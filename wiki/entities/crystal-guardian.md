@@ -1,0 +1,50 @@
+---
+type: entity
+tags: [enemies, balance]
+aliases: [Crystal Guardian, Boss, Mini boss]
+updated: 2026-12-07
+reviewed: true
+---
+# Crystal Guardian
+
+The mini boss. A large crystal in the Guardian Sanctum with a fixed three-step attack cycle that players learn and dodge.
+
+## Current design
+
+Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
+
+| Stat | Value |
+|---|---|
+| Health | 1500 |
+| Speed | 5 |
+| Aggro radius | 44 (the sanctum) |
+| Time between attacks | 3.2 s |
+| XP | 200 |
+| Respawn | 30 s |
+| Body radius | 5 |
+| Crowd control | Durations × 0.25; cannot be pulled |
+
+**Attack cycle** (repeats in this order)
+
+| Step | Attack |
+|---|---|
+| 1. Slam | Warning circle of radius 16 around itself for 1.2 s, then 30 damage |
+| 2. Crystal rain | For each player in the sanctum: a circle of radius 7 on the player (1.0 s, 22 damage) and two circles of radius 6 scattered up to 14 studs away (1.3 s, 22 damage) |
+| 3. Summon | Two [[green-slime]] minions 11 studs away. With 4 minions already alive it slams instead |
+
+Between attacks it walks toward the nearest player and stops within 9 studs. A boss health bar appears on the HUD within 80 studs ([[hud-and-spellbook]]). Its death shows a large blast and plays the unlock sound. It gives no reward beyond XP.
+
+## Decisions
+
+- **2026-12-07 — A fixed, repeating cycle.** *Why:* the brief asks for predictable patterns players can dodge.
+- **2026-12-07 — Health 1500.** Raised from an initial 1200 so the fight lasts roughly half a minute against a rotation of spells. First guess.
+- **2026-12-07 — Quarter crowd-control duration, cannot be pulled.** *Why:* prevents stun-locking ([[status-effects]]).
+- **2026-12-07 — At most four minions alive.** *Why:* keeps the fight readable and the enemy count bounded.
+
+## Open questions
+
+- The boss kill has no reward. See [[open-questions]].
+
+## Related
+
+[[enemy-behavior]] · [[arena-map]] · [[progression]] · [[armored-golem]]

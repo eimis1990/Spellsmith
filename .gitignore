@@ -1,0 +1,15 @@
+# Roblox place files and other binary assets stay out of the repo (code, map script and wiki only)
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Obsidian: per-machine settings and plugin data (may contain provider settings); the vault is just the markdown
+.obsidian/
+
+# Local tooling
+__pycache__/
+.DS_Store
+.claude/settings.local.json

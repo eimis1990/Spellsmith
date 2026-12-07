@@ -1,0 +1,603 @@
+-- All visual and audio feedback. Effects are composed the same way spells are:
+-- behavior handlers (projectile / burst / vortex) draw the shape, the element supplies color,
+-- particles and a flair, and modifier handlers (chain / echo) add their own layer.
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Defs = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("SpellDefinitions"))
+local player = Players.LocalPlayer
+
+local Effects = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "Effects"
+folder.Parent = workspace
+Effects.folder = folder
+
+local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
+local UP = Vector3.new(0, 1, 0)
+local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- lays a cylinder flat on the ground
+
+-- Placeholder audio: sounds that ship with the Roblox client, re-pitched per element.
+local SOUNDS = {
+	cast = "rbxasset://sounds/swoosh.wav",
+	impact = "rbxasset://sounds/hit.wav",
+	explosion = "rbxasset://sounds/impact_explosion_03.mp3",
+	vortex = "rbxasset://sounds/Rocket whoosh 01.wav",
+	zap = "rbxasset://sounds/flashbulb.wav",
+	shatter = "rbxasset://sounds/glassbreak.wav",
+	pop = "rbxasset://sounds/splat.wav",
+	slam = "rbxasset://sounds/collide.wav",
+	unlock = "rbxasset://sounds/victory.wav",
+	click = "rbxasset://sounds/clickfast.wav",
+	equip = "rbxasset://sounds/electronicpingshort.wav",
+	deny = "rbxasset://sounds/switch.wav",
+	dash = "rbxasset://sounds/action_jump.mp3",
+	hurt = "rbxasset://sounds/ouch.ogg",
+}
+
+-- Per-element particle look. An element without an entry still works using DEFAULT_STYLE and its colors.
+local STYLE = {
+	Fire = { texture = "rbxasset://textures/particles/fire_main.dds", accel = Vector3.new(0, 14, 0), speed = NumberRange.new(3, 9), life = NumberRange.new(0.35, 0.8), size = 2.4, pitch = 0.9, spin = 5.5 },
+	Frost = { texture = SPARKLES, accel = Vector3.new(0, -12, 0), speed = NumberRange.new(4, 10), life = NumberRange.new(0.5, 1), size = 1.3, pitch = 1.3, spin = 3.5 },
+	Lightning = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(14, 26), life = NumberRange.new(0.12, 0.3), size = 1, pitch = 1.7, spin = 9 },
+}
+local DEFAULT_STYLE = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(4, 10), life = NumberRange.new(0.3, 0.7), size = 1.3, pitch = 1, spin = 5 }
+
+local projectiles = {} -- [id] = { part, dir, speed, left }
+local vortexes = {} -- [id] = { hub, disc, base, angle, speed, alive }
+local restC0, stamps = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local shake = 0
+
+---------------------------------------------------------------- helpers
+
+local function elementOf(id)
+	return Defs.Elements[id] or Defs.Elements.Fire
+end
+
+local function styleOf(id)
+	return STYLE[id] or DEFAULT_STYLE
+end
+
+local function newPart(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in pairs(props) do
+		p[key] = value
+	end
+	p.Parent = folder
+	return p
+end
+
+local anchor = newPart({ Name = "Anchor", Transparency = 1, Size = Vector3.one, Position = Vector3.zero })
+
+-- A short-lived point in the world to hang sounds, particles and billboards on.
+local function at(pos, life)
+	local a = Instance.new("Attachment")
+	a.Parent = anchor
+	a.WorldPosition = pos
+	Debris:AddItem(a, life or 2)
+	return a
+end
+
+local function tween(inst, time, props, style, direction)
+	local t = TweenService:Create(inst, TweenInfo.new(time, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out), props)
+	t:Play()
+	return t
+end
+
+local function sfx(name, where, pitch, volume)
+	local id = SOUNDS[name]
+	if not id then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume or 0.5
+	sound.PlaybackSpeed = pitch or 1
+	sound.RollOffMinDistance = 14
+	sound.RollOffMaxDistance = 140
+	if typeof(where) == "Vector3" then
+		sound.Parent = at(where, 4)
+	else
+		sound.Parent = where or SoundService
+		Debris:AddItem(sound, 7)
+	end
+	sound:Play()
+	return sound
+end
+
+local function emitter(parent, elementId, rate)
+	local element, style = elementOf(elementId), styleOf(elementId)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = style.texture
+	pe.Color = ColorSequence.new(element.color, element.color2)
+	pe.LightEmission = 0.9
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, style.size), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.1, 1)
+	pe.Lifetime = style.life
+	pe.Speed = style.speed
+	pe.Acceleration = style.accel
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Rotation = NumberRange.new(0, 360)
+	pe.RotSpeed = NumberRange.new(-90, 90)
+	pe.Rate = rate
+	pe.Parent = parent
+	return pe
+end
+
+-- One-shot burst of element particles at a point.
+local function puff(elementId, pos, count)
+	local pe = emitter(at(pos, 1.6), elementId, count / 0.1)
+	task.delay(0.1, function()
+		pe.Enabled = false
+	end)
+end
+
+local function colorPuff(pos, color, count, speed)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(color)
+	pe.LightEmission = 0.6
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0, 1)
+	pe.Lifetime = NumberRange.new(0.4, 0.9)
+	pe.Speed = NumberRange.new(speed * 0.5, speed)
+	pe.Acceleration = Vector3.new(0, -20, 0)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Rate = count / 0.1
+	pe.Parent = at(pos, 1.6)
+	task.delay(0.1, function()
+		pe.Enabled = false
+	end)
+end
+
+-- Jagged bolt between two points.
+local function arc(a, b, color, jitter, thickness, life)
+	local segments = math.clamp(math.floor((b - a).Magnitude / 4), 2, 9)
+	local prev = a
+	for i = 1, segments do
+		local point = a:Lerp(b, i / segments)
+		if i < segments then
+			point += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * jitter
+		end
+		local length = (point - prev).Magnitude
+		if length > 0.05 then
+			local seg = newPart({ Size = Vector3.new(thickness, thickness, length), Color = color, CFrame = CFrame.lookAt(prev, point) * CFrame.new(0, 0, -length / 2) })
+			tween(seg, life, { Transparency = 1, Size = Vector3.new(0.05, 0.05, length) })
+			Debris:AddItem(seg, life + 0.05)
+		end
+		prev = point
+	end
+end
+
+local function ring(angleIndex, count, radius, minFrac, maxFrac)
+	local angle = angleIndex / count * math.pi * 2 + math.random() * 0.6
+	local r = radius * (minFrac + math.random() * (maxFrac - minFrac))
+	return Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
+end
+
+---------------------------------------------------------------- element flairs
+-- What each element adds on top of any area effect (burst, echo, vortex tick).
+
+local FLAIR = {}
+
+FLAIR.Fire = function(pos, radius)
+	local count = math.clamp(math.floor(radius * 0.8), 4, 9)
+	for i = 1, count do
+		puff("Fire", pos + ring(i, count, radius, 0.25, 0.9) + UP * 0.6, 7)
+	end
+end
+
+FLAIR.Frost = function(pos, radius)
+	local count = math.clamp(math.floor(radius * 0.7), 4, 8)
+	for i = 1, count do
+		local height = 2 + math.random() * 3
+		local base = pos + ring(i, count, radius, 0.4, 0.9)
+		local tilt = CFrame.Angles(math.rad(math.random(-18, 18)), math.rad(math.random(0, 90)), math.rad(math.random(-18, 18)))
+		local shard = newPart({ Size = Vector3.new(0.9, height, 0.9), Material = Enum.Material.Ice, Color = Color3.fromRGB(200, 235, 255), Transparency = 0.15, CFrame = CFrame.new(base - UP * height * 0.5) * tilt })
+		tween(shard, 0.12, { CFrame = CFrame.new(base + UP * height * 0.4) * tilt })
+		task.delay(0.5, function()
+			tween(shard, 0.3, { Transparency = 1, Size = Vector3.new(0.1, height, 0.1) })
+		end)
+		Debris:AddItem(shard, 0.9)
+	end
+	puff("Frost", pos + UP * 1.5, 18)
+	sfx("shatter", pos, 1.4, 0.18)
+end
+
+FLAIR.Lightning = function(pos, radius)
+	local color = elementOf("Lightning").color2
+	for i = 1, 3 do
+		local strike = pos + ring(i, 3, radius, 0, 0.75)
+		arc(strike + Vector3.new(math.random(-5, 5), 36, math.random(-5, 5)), strike, color, 2.4, 0.55, 0.22)
+		puff("Lightning", strike + UP, 8)
+	end
+	sfx("zap", pos, 0.8, 0.4)
+end
+
+local function flair(elementId, pos, radius)
+	local fn = FLAIR[elementId]
+	if fn then
+		fn(pos, radius)
+	else
+		puff(elementId, pos + UP, 24) -- unknown element: generic particles in its colors
+	end
+end
+
+---------------------------------------------------------------- feedback
+
+function Effects.shake(amount, pos, range)
+	if pos then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		local dist = (root.Position - pos).Magnitude
+		if dist >= range then
+			return
+		end
+		amount *= 1 - dist / range
+	end
+	shake = math.max(shake, amount)
+end
+
+function Effects.ui(name)
+	sfx(name, nil, 1, 0.45)
+end
+
+local function damageNumber(pos, dmg, color, small, resisted)
+	local a = at(pos + Vector3.new(math.random() * 2 - 1, 3 + math.random(), math.random() * 2 - 1), 1)
+	local scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 720, 0.8, 1.8) -- readable on any resolution
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(160 * scale, 44 * scale)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = math.floor((small and 15 or math.clamp(17 + dmg * 0.3, 19, 36)) * scale)
+	label.Text = resisted and (dmg .. " resist") or tostring(dmg)
+	label.TextColor3 = resisted and Color3.fromRGB(190, 190, 200) or color
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = 0.25
+	label.Parent = gui
+	gui.Parent = a
+	tween(gui, 0.75, { StudsOffset = Vector3.new(0, 3, 0) })
+	tween(label, 0.75, { TextTransparency = 1, TextStrokeTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+end
+
+-- Enemy hit reaction: a quick white flash.
+local function flash(model)
+	local highlight = model:FindFirstChild("HitFlash")
+	if not highlight then
+		highlight = Instance.new("Highlight")
+		highlight.Name = "HitFlash"
+		highlight.FillColor = Color3.new(1, 1, 1)
+		highlight.OutlineTransparency = 1
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.Parent = model
+	end
+	local stamp = os.clock()
+	stamps[highlight] = stamp
+	highlight.FillTransparency = 0.2
+	highlight.Enabled = true
+	tween(highlight, 0.18, { FillTransparency = 1 })
+	task.delay(0.2, function()
+		if stamps[highlight] == stamp then
+			highlight.Enabled = false
+		end
+	end)
+end
+
+-- Played instantly for the local caster, and from the server "cast" event for everyone else.
+function Effects.castFeedback(char, elementId)
+	local element = elementOf(elementId)
+	local wand = char:FindFirstChild("Wand")
+	local tip = wand and wand:FindFirstChild("Tip")
+	local pos = tip and tip.Position or (char:GetPivot().Position + UP)
+	if tip then
+		tip.Color = element.color
+	end
+
+	local flare = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = element.color2, Position = pos, Transparency = 0.1 })
+	tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
+	Debris:AddItem(flare, 0.25)
+	puff(elementId, pos, 8)
+	sfx("cast", pos, styleOf(elementId).pitch, 0.5)
+
+	-- quick procedural arm thrust; it never locks movement
+	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
+	if shoulder and shoulder:IsA("Motor6D") then
+		local rest = restC0[shoulder]
+		if not rest then
+			rest = shoulder.C0
+			restC0[shoulder] = rest
+		end
+		local raise = shoulder.Name == "RightShoulder" and CFrame.Angles(math.rad(95), 0, 0) or CFrame.Angles(0, 0, math.rad(95))
+		local stamp = os.clock()
+		stamps[shoulder] = stamp
+		tween(shoulder, 0.07, { C0 = rest * raise })
+		task.delay(0.18, function()
+			if stamps[shoulder] == stamp and shoulder.Parent then
+				tween(shoulder, 0.22, { C0 = rest })
+			end
+		end)
+	end
+end
+
+function Effects.dash(root)
+	colorPuff(root.Position - UP * 2, Color3.fromRGB(220, 210, 255), 14, 10)
+	sfx("dash", root.Position, 0.8, 0.5)
+	local camera = workspace.CurrentCamera
+	tween(camera, 0.09, { FieldOfView = 78 })
+	task.delay(0.1, function()
+		tween(camera, 0.25, { FieldOfView = 70 })
+	end)
+end
+
+---------------------------------------------------------------- server-driven effects
+
+local handlers = {}
+
+handlers.cast = function(d)
+	if d.player ~= player and d.player and d.player.Character then
+		Effects.castFeedback(d.player.Character, d.element)
+	end
+end
+
+local function retireProjectile(p)
+	p.part.Transparency = 1
+	for _, child in ipairs(p.part:GetChildren()) do
+		if child:IsA("ParticleEmitter") or child:IsA("PointLight") then
+			child.Enabled = false
+		end
+	end
+	Debris:AddItem(p.part, 0.6) -- let the trail fade out
+end
+
+handlers.projectile = function(d)
+	local element = elementOf(d.element)
+	local fast = d.speed > 150
+	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (fast and 1.1 or 1.7), Color = element.color, Position = d.origin })
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.6, 0)
+	a1.Position = Vector3.new(0, -0.6, 0)
+	a0.Parent = ball
+	a1.Parent = ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Color = ColorSequence.new(element.color2, element.color)
+	trail.Transparency = NumberSequence.new(0, 1)
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Lifetime = fast and 0.2 or 0.32
+	trail.LightEmission = 1
+	trail.Parent = ball
+	emitter(ball, d.element, 45)
+	local light = Instance.new("PointLight")
+	light.Color = element.color
+	light.Range = 14
+	light.Brightness = 2.5
+	light.Parent = ball
+	projectiles[d.id] = { part = ball, dir = d.dir, speed = d.speed, left = d.range }
+end
+
+handlers.projectileEnd = function(d)
+	local p = projectiles[d.id]
+	if p then
+		projectiles[d.id] = nil
+		p.part.Position = d.pos
+		retireProjectile(p)
+	end
+	if d.hit then
+		local element = elementOf(d.element)
+		local pop = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = element.color2, Position = d.pos, Transparency = 0.2 })
+		tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
+		Debris:AddItem(pop, 0.3)
+		puff(d.element, d.pos, 14)
+		sfx("impact", d.pos, styleOf(d.element).pitch, 0.55)
+	end
+end
+
+-- Also used for Echo impacts (d.echo), drawn slightly smaller and higher pitched.
+handlers.burst = function(d)
+	local element = elementOf(d.element)
+	local scale = d.echo and 0.85 or 1
+	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = d.pos + UP, Transparency = 0.25 })
+	tween(sphere, 0.32, { Size = Vector3.one * d.radius * 2 * scale, Transparency = 1 })
+	Debris:AddItem(sphere, 0.4)
+	local light = Instance.new("PointLight")
+	light.Color = element.color
+	light.Range = d.radius * 2.5
+	light.Brightness = 4
+	light.Parent = sphere
+	local shock = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = element.color2, Transparency = 0.3, CFrame = CFrame.new(d.pos + UP * 0.35) * FLAT })
+	tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
+	Debris:AddItem(shock, 0.5)
+	flair(d.element, d.pos, d.radius * scale)
+	sfx("explosion", d.pos, styleOf(d.element).pitch * (d.echo and 1.3 or 1), d.echo and 0.45 or 0.7)
+	Effects.shake(d.echo and 0.35 or 0.65, d.pos, 60)
+end
+
+local function endVortex(id)
+	local v = vortexes[id]
+	if not v then
+		return
+	end
+	vortexes[id] = nil
+	v.alive = false
+	tween(v.disc, 0.4, { Transparency = 1 })
+	for _, child in ipairs(v.hub:GetDescendants()) do
+		if child:IsA("ParticleEmitter") or child:IsA("Trail") or child:IsA("PointLight") then
+			child.Enabled = false
+		end
+	end
+	Debris:AddItem(v.disc, 0.5)
+	Debris:AddItem(v.hub, 1)
+end
+
+handlers.vortexEnd = function(d)
+	endVortex(d.id)
+end
+
+handlers.vortex = function(d)
+	local element, style = elementOf(d.element), styleOf(d.element)
+	local r = d.radius
+	local disc = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = element.color, Transparency = 0.8, CFrame = CFrame.new(d.pos + UP * 0.3) * FLAT })
+	tween(disc, 0.3, { Size = Vector3.new(0.2, r * 2, r * 2) })
+
+	-- An invisible hub spins; ribbons hung on it draw the swirl. Ribbon lifetime is tied to the
+	-- spin speed so every element sweeps the same arc and the arms stay readable (no solid wall).
+	local hub = newPart({ Transparency = 1, Size = Vector3.new(r * 1.4, 1, r * 1.4), CFrame = CFrame.new(d.pos + UP * 1.2) })
+	local function ribbon(p0, p1, sweep, alpha)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position = p0
+		a1.Position = p1
+		a0.Parent = hub
+		a1.Parent = hub
+		local trail = Instance.new("Trail")
+		trail.Attachment0 = a0
+		trail.Attachment1 = a1
+		trail.Color = ColorSequence.new(element.color, element.color2)
+		trail.Transparency = NumberSequence.new(alpha, 1)
+		trail.Lifetime = sweep / style.spin
+		trail.LightEmission = 0.3
+		trail.Parent = hub
+	end
+	for i = 1, 4 do -- flat spiral arms sweeping the ground
+		local angle = i / 4 * math.pi * 2
+		local inner = Vector3.new(math.cos(angle) * r * 0.15, -0.8, math.sin(angle) * r * 0.15)
+		local outer = Vector3.new(math.cos(angle + 0.9) * r * 0.95, -0.8, math.sin(angle + 0.9) * r * 0.95)
+		ribbon(inner, outer, 0.8, 0.35)
+	end
+	for i = 1, 3 do -- upright wisps for height
+		local angle = i / 3 * math.pi * 2 + 0.5
+		local foot = Vector3.new(math.cos(angle) * r * 0.7, -0.8, math.sin(angle) * r * 0.7)
+		ribbon(foot, foot + Vector3.new(0, 3.2, 0), 1, 0.5)
+	end
+	emitter(hub, d.element, 30)
+	local light = Instance.new("PointLight")
+	light.Color = element.color
+	light.Range = r * 1.5
+	light.Brightness = 1.2
+	light.Parent = hub
+	sfx("vortex", hub, style.pitch, 0.5)
+
+	local v = { hub = hub, disc = disc, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
+	vortexes[d.id] = v
+	task.spawn(function()
+		for _ = 1, math.floor(d.duration / d.tick) do
+			if not v.alive then
+				return
+			end
+			flair(d.element, d.pos, r * 0.8)
+			task.wait(d.tick)
+		end
+		endVortex(d.id)
+	end)
+end
+
+handlers.chain = function(d)
+	local element = elementOf(d.element)
+	for i = 1, #d.points - 1 do
+		arc(d.points[i] + UP, d.points[i + 1] + UP, element.color2, 1.3, 0.5, 0.28)
+		puff(d.element, d.points[i + 1] + UP, 8)
+	end
+	sfx("zap", d.points[1], styleOf(d.element).pitch, 0.5)
+end
+
+handlers.hits = function(d)
+	local color = elementOf(d.element).color
+	for _, hit in ipairs(d.hits) do
+		damageNumber(hit.pos, hit.dmg, color, d.dot, hit.resisted)
+		if hit.model and hit.model.Parent then
+			flash(hit.model)
+		end
+	end
+end
+
+handlers.death = function(d)
+	colorPuff(d.pos, d.color, 26 + d.size * 6, 16)
+	sfx("pop", d.pos, d.boss and 0.5 or (1 + math.random() * 0.3), 0.6)
+	if d.boss then
+		local blast = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 4, Color = d.color, Position = d.pos, Transparency = 0.2 })
+		tween(blast, 0.6, { Size = Vector3.one * 50, Transparency = 1 })
+		Debris:AddItem(blast, 0.7)
+		sfx("explosion", d.pos, 0.6, 0.9)
+		sfx("unlock", nil, 1, 0.6)
+		Effects.shake(1.2, d.pos, 120)
+	end
+end
+
+-- Enemy area attack warning: the inner disc fills the outer ring, then it lands.
+handlers.telegraph = function(d)
+	local base = CFrame.new(d.pos + UP * 0.32) * FLAT
+	local diameter = d.radius * 2
+	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = Color3.fromRGB(255, 60, 60), Transparency = 0.78 })
+	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = Color3.fromRGB(255, 90, 60), Transparency = 0.45 })
+	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
+	task.delay(d.delay, function()
+		outer:Destroy()
+		inner.Color = Color3.fromRGB(255, 230, 200)
+		tween(inner, 0.25, { Transparency = 1 })
+		Debris:AddItem(inner, 0.3)
+		colorPuff(d.pos + UP, Color3.fromRGB(255, 140, 80), 30, 22)
+		sfx("slam", d.pos, 0.7, 0.8)
+		Effects.shake(0.9, d.pos, d.radius * 3)
+	end)
+end
+
+function Effects.handle(kind, data)
+	local handler = handlers[kind]
+	if handler and type(data) == "table" then
+		handler(data)
+	end
+end
+
+-- Called once per frame by the client script.
+function Effects.update(dt)
+	for id, p in pairs(projectiles) do
+		local step = p.speed * dt
+		p.left -= step
+		if p.left <= 0 then
+			projectiles[id] = nil
+			retireProjectile(p)
+		else
+			p.part.Position += p.dir * step
+		end
+	end
+
+	for _, v in pairs(vortexes) do
+		v.angle += v.speed * dt
+		v.hub.CFrame = v.base * CFrame.Angles(0, v.angle, 0)
+	end
+
+	if shake > 0 then
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			if shake > 0.02 then
+				hum.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * 2 * shake
+				shake *= math.max(0, 1 - dt * 9)
+			else
+				shake = 0
+				hum.CameraOffset = Vector3.zero
+			end
+		end
+	end
+end
+
+return Effects

@@ -1,0 +1,46 @@
+---
+type: concept
+tags: [enemies, combat]
+aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe zones]
+updated: 2026-12-07
+reviewed: true
+---
+# Enemy behavior
+
+The rules every enemy shares. Each type's numbers and special moves are on its own page: [[green-slime]], [[frost-slime]], [[armored-golem]], [[crystal-guardian]], [[training-dummy]].
+
+## Current design
+
+Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
+
+**Territory and targeting**
+
+- Every enemy has a home (its spawn marker) and an aggro radius around it.
+- It targets the nearest living player who is inside that territory. With no target it walks home.
+- An enemy hit by a player is provoked for 6 s and chases that player even outside its territory, up to 2.5 × its aggro radius from home.
+- One Green Slime, the greeter, has an aggro radius of 50 on its first spawn only, so it walks up to a new player on the spawn pad.
+- The spawn pad, the forge and the training ground lie outside every territory. They are safe unless the player provokes something.
+
+**Attacks**
+
+- Melee enemies hit when in range, on a per-type cooldown.
+- Area attacks are telegraphed: a red disc on the ground with an inner disc that fills during the windup. Players still inside when it fills take the damage. If the attacker dies first, no damage is dealt.
+
+**Life cycle**
+
+- Enemies respawn at home after a per-type delay. Slimes summoned by the boss do not respawn.
+- A kill credits every player who damaged the enemy ([[progression]]).
+- Enemies move with a Roblox Humanoid owned by the server. Slow and stun are applied through walk speed ([[status-effects]]).
+- Health bars float above enemies and scale with the enemy's size.
+
+## Decisions
+
+- **2026-12-07 — Humanoid-based enemies.** *Why:* smooth replicated movement and speed-based slow and stun for free. *Instead of:* moving anchored parts from the server, which looks choppy.
+- **2026-12-07 — Territory-based aggro.** *Why:* enemies should not chase a player across the map.
+- **2026-12-07 — One greeter slime and a short aggro radius for the rest.** In playtest three slimes rushed the spawn pad, an idle player died in about 20 seconds, and players were attacked while using the spellbook. *Instead of:* all starting slimes rushing.
+- **2026-12-07 — Being hit provokes.** *Why:* with short aggro radii, shooting enemies from outside their territory would otherwise be free.
+- **2026-12-07 — Telegraphed area attacks.** *Why:* the brief asks for clear ground indicators and dodgeable patterns.
+
+## Related
+
+[[status-effects]] · [[arena-map]] · [[combat-and-controls]]

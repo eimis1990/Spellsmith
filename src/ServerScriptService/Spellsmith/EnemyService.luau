@@ -1,0 +1,638 @@
+-- Enemy state, AI, damage and status effects. Combat + status logic live here because
+-- they only ever act on enemy records (ponytail: split out a CombatService when players can be spell targets).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
+
+local EnemyService = {}
+local enemies = {} -- alive enemy records
+EnemyService.list = enemies
+EnemyService.onDefeat = nil -- function(player, enemy), set by Main
+EnemyService.dummy = nil -- the training dummy record
+
+local folder = Instance.new("Folder")
+folder.Name = "Enemies"
+folder.Parent = workspace
+
+local STEP = 0.15 -- AI tick, seconds
+local HIP = 0.3 -- gap between an enemy's root and the ground
+local PULL_SPEED = 15
+local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+local function flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+---------------------------------------------------------------- models
+
+-- Creates a part at `cf` (relative to the root, which sits at the origin while building) and welds it on.
+local function add(model, root, cf, props)
+	local p = Instance.new("Part")
+	p.CanCollide = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for key, value in pairs(props) do
+		p[key] = value
+	end
+	p.CFrame = cf
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = p
+	weld.Parent = p
+	p.Parent = model
+	return p
+end
+
+local function buildSlime(model, root, def)
+	local s = def.size
+	local body = add(model, root, CFrame.new(), { Name = "Body", Size = s, Color = def.color, Transparency = 0.12, CanCollide = true })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = body
+	add(model, root, CFrame.new(-s.X * 0.15, s.Y * 0.2, -s.Z * 0.15), { Name = "Shine", Shape = Enum.PartType.Ball, Size = Vector3.one * s.X * 0.28, Color = Color3.new(1, 1, 1), Transparency = 0.55 })
+	for _, side in ipairs({ -1, 1 }) do
+		add(model, root, CFrame.new(side * s.X * 0.2, s.Y * 0.08, -s.Z * 0.43), { Name = "Eye", Shape = Enum.PartType.Ball, Size = Vector3.one * s.X * 0.15, Color = Color3.fromRGB(20, 20, 30) })
+	end
+	if def.aura then
+		for i = 1, 3 do
+			add(model, root, CFrame.new((i - 2) * s.X * 0.22, s.Y * 0.45, 0) * CFrame.Angles(0, 0, math.rad((2 - i) * 18)), { Name = "Spike", Size = Vector3.new(0.5, s.Y * 0.55, 0.5), Color = Color3.fromRGB(215, 240, 255), Material = Enum.Material.Ice })
+		end
+		add(model, root, CFrame.new(0, -s.Y / 2 - 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2), { Name = "Aura", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, def.aura * 2, def.aura * 2), Color = Color3.fromRGB(150, 215, 255), Transparency = 0.86, Material = Enum.Material.Neon, CanQuery = false, CastShadow = false })
+	end
+end
+
+local function buildGolem(model, root, def)
+	local dark = Color3.fromRGB(70, 72, 82)
+	local steel = Color3.fromRGB(150, 155, 170)
+	local slate, plate = Enum.Material.Slate, Enum.Material.DiamondPlate
+	add(model, root, CFrame.new(0, 0.9, 0), { Name = "Torso", Size = Vector3.new(5, 3.8, 3), Color = def.color, Material = slate, CanCollide = true })
+	add(model, root, CFrame.new(0, 1.1, -1.6), { Name = "Plate", Size = Vector3.new(3.6, 2.6, 0.4), Color = steel, Material = plate })
+	add(model, root, CFrame.new(0, 3.6, 0), { Name = "Head", Size = Vector3.new(2.2, 1.6, 2.2), Color = dark, Material = slate })
+	for _, side in ipairs({ -1, 1 }) do
+		add(model, root, CFrame.new(side * 0.55, 3.7, -1.12), { Name = "Eye", Size = Vector3.new(0.5, 0.3, 0.1), Color = Color3.fromRGB(255, 150, 40), Material = Enum.Material.Neon })
+		add(model, root, CFrame.new(side * 3.4, 0.4, 0), { Name = "Arm", Size = Vector3.new(1.7, 4.8, 1.9), Color = dark, Material = slate })
+		add(model, root, CFrame.new(side * 3.4, 2.9, 0), { Name = "Pauldron", Size = Vector3.new(2.2, 1, 2.4), Color = steel, Material = plate })
+		add(model, root, CFrame.new(side * 1.2, -2.5, 0), { Name = "Leg", Size = Vector3.new(1.8, 3, 2), Color = dark, Material = slate, CanCollide = true })
+	end
+end
+
+local function buildGuardian(model, root, def)
+	local cyan = Color3.fromRGB(110, 235, 255)
+	local neon = Enum.Material.Neon
+	local turn = CFrame.Angles(0, math.rad(45), 0)
+	add(model, root, CFrame.new(0, -4.5, 0) * turn, { Name = "Base", Size = Vector3.new(5, 5, 5), Color = Color3.fromRGB(60, 45, 95), Material = Enum.Material.Slate, CanCollide = true })
+	add(model, root, CFrame.new(0, 0.5, 0) * turn, { Name = "Core", Size = Vector3.new(6.5, 8, 6.5), Color = def.color, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = true })
+	local heart = add(model, root, CFrame.new(0, 0.5, 0), { Name = "Heart", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, Color = Color3.fromRGB(255, 120, 230), Material = neon })
+	local light = Instance.new("PointLight")
+	light.Color = def.color
+	light.Range = 30
+	light.Brightness = 3
+	light.Parent = heart
+	add(model, root, CFrame.new(0, 6, 0) * turn, { Name = "Crown", Size = Vector3.new(3, 3.6, 3), Color = cyan, Material = neon })
+	for i = 1, 4 do
+		add(model, root, CFrame.Angles(0, math.rad(i * 90), 0) * CFrame.new(0, 1.5, -5) * CFrame.Angles(math.rad(-22), 0, 0), { Name = "Shard", Size = Vector3.new(1.6, 7.5, 1.6), Color = cyan, Material = neon, Transparency = 0.1 })
+	end
+end
+
+local function buildDummy(model, root)
+	local brown = Color3.fromRGB(120, 85, 55)
+	local straw = Color3.fromRGB(210, 180, 120)
+	local wood, fabric = Enum.Material.Wood, Enum.Material.Fabric
+	add(model, root, CFrame.new(0, -1.6, 0), { Name = "Post", Size = Vector3.new(0.8, 3.4, 0.8), Color = brown, Material = wood })
+	add(model, root, CFrame.new(0, 0.9, 0), { Name = "Body", Size = Vector3.new(2.8, 2.6, 1.4), Color = straw, Material = fabric, CanCollide = true })
+	add(model, root, CFrame.new(0, 0.9, -0.75), { Name = "Target", Size = Vector3.new(1.3, 1.3, 0.1), Color = Color3.fromRGB(225, 70, 70) })
+	add(model, root, CFrame.new(0, 1.6, 0), { Name = "Arms", Size = Vector3.new(5, 0.6, 0.6), Color = brown, Material = wood })
+	add(model, root, CFrame.new(0, 2.9, 0), { Name = "Head", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, Color = straw, Material = fabric })
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Stats"
+	gui.Size = UDim2.fromScale(9, 3.6) -- sized in studs so it reads the same at any resolution
+	gui.StudsOffset = Vector3.new(0, 6.5, 0)
+	gui.MaxDistance = 90
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(22, 17, 36)
+	label.BackgroundTransparency = 0.25
+	label.BorderSizePixel = 0
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 205, 90)
+	label.Text = "TRAINING DUMMY\nHit me to measure damage"
+	label.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = label
+	gui.Parent = root
+end
+
+---------------------------------------------------------------- types
+
+local Types = {
+	GreenSlime = {
+		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
+		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
+		aggro = 26, xp = 10, respawn = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
+		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildSlime,
+	},
+	FrostSlime = {
+		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
+		aggro = 30, xp = 20, respawn = 8, radius = 2.2, hop = true,
+		aura = 12, -- players inside this radius are slowed
+		resist = { Frost = 0.25 }, immune = { slow = true },
+		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildSlime,
+	},
+	Golem = {
+		name = "Armored Golem", hp = 260, speed = 6.5, attackRange = 8, attackCd = 2.8,
+		aggro = 32, xp = 45, respawn = 12, radius = 3.2,
+		pullable = false, ccMult = 0.5,
+		slam = { radius = 10, windup = 0.9, damage = 28 },
+		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildGolem,
+	},
+	Guardian = {
+		name = "Crystal Guardian", boss = true, hp = 1500, speed = 5, attackRange = 9, attackCd = 3.2,
+		aggro = 44, xp = 200, respawn = 30, radius = 5,
+		pullable = false, ccMult = 0.25,
+		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildGuardian,
+	},
+	Dummy = {
+		name = "Training Dummy", dummy = true, hp = math.huge, radius = 1.8, pullable = false,
+		size = Vector3.new(3, 6, 2), color = Color3.fromRGB(210, 180, 120), build = buildDummy,
+	},
+}
+
+---------------------------------------------------------------- spawning
+
+local function statusEmitter(root, name, texture, c1, c2, accelY)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = name
+	pe.Enabled = false
+	pe.Texture = texture
+	pe.Color = ColorSequence.new(c1, c2)
+	pe.LightEmission = 0.8
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(0.4, 0.8)
+	pe.Rate = 14
+	pe.Speed = NumberRange.new(1, 3)
+	pe.Acceleration = Vector3.new(0, accelY, 0)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Parent = root
+	return pe
+end
+
+local function healthBar(root, def)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "HealthBar"
+	gui.Size = UDim2.fromScale(def.size.X * 1.1, def.boss and 0.8 or 0.4) -- in studs: scales with the enemy
+	gui.StudsOffset = Vector3.new(0, def.size.Y / 2 + 1.4, 0)
+	gui.MaxDistance = 110
+	gui.LightInfluence = 0
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(22, 17, 36)
+	back.BackgroundTransparency = 0.2
+	back.BorderSizePixel = 0
+	back.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = def.boss and Color3.fromRGB(200, 90, 255) or Color3.fromRGB(235, 70, 80)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	gui.Parent = root
+	return fill
+end
+
+function EnemyService.spawn(typeId, position, opts)
+	opts = opts or {}
+	local def = Types[typeId]
+	if not def then
+		warn("[Spellsmith] unknown enemy type:", typeId)
+		return nil
+	end
+
+	local model = Instance.new("Model")
+	model.Name = def.name
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = def.size
+	root.Transparency = 1
+	root.CanCollide = false
+	root.Parent = model
+	model.PrimaryPart = root
+	def.build(model, root, def)
+
+	local hum
+	if def.dummy then
+		root.Anchored = true
+	else
+		-- A Humanoid gives smooth replicated movement and WalkSpeed-based slow/stun for free.
+		hum = Instance.new("Humanoid")
+		hum.RigType = Enum.HumanoidRigType.R15
+		hum.HipHeight = HIP
+		hum.WalkSpeed = def.speed
+		hum.UseJumpPower = true
+		hum.JumpPower = def.hop and 24 or 0
+		hum.AutoJumpEnabled = false
+		hum.RequiresNeck = false
+		hum.BreakJointsOnDeath = false
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.Parent = model
+	end
+
+	local e = {
+		typeId = typeId,
+		def = def,
+		model = model,
+		root = root,
+		hum = hum,
+		hp = def.hp,
+		home = Vector3.new(position.X, 0, position.Z),
+		yaw = opts.yaw or 0,
+		aggro = opts.aggro or def.aggro, -- territory radius around home; a spawn can override it
+		minion = opts.minion,
+		summoner = opts.summoner,
+		minions = 0,
+		phase = 0,
+		contributors = {},
+		slowUntil = 0,
+		slowFactor = 1,
+		stunUntil = 0,
+		busyUntil = 0,
+		pullUntil = 0,
+		nextAttack = os.clock() + 1,
+		nextHop = 0,
+		emitters = {
+			burn = statusEmitter(root, "Burn", FIRE, Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20), 8),
+			slow = statusEmitter(root, "Chill", SPARKLES, Color3.fromRGB(230, 245, 255), Color3.fromRGB(110, 200, 255), -4),
+			stun = statusEmitter(root, "Shock", SPARKLES, Color3.fromRGB(235, 215, 255), Color3.fromRGB(175, 100, 255), 0),
+		},
+	}
+
+	if def.dummy then
+		e.stats = { total = 0, last = 0, lastT = -100, startT = 0 }
+		e.label = root.Stats.Label
+		EnemyService.dummy = e
+	else
+		e.fill = healthBar(root, def)
+		model:SetAttribute("HP", def.hp)
+		model:SetAttribute("MaxHP", def.hp)
+	end
+
+	model:PivotTo(CFrame.new(position.X, def.size.Y / 2 + HIP, position.Z) * CFrame.Angles(0, e.yaw, 0))
+	model.Parent = folder
+	if hum then
+		root:SetNetworkOwner(nil) -- server-owned so clients cannot move enemies
+	end
+	table.insert(enemies, e)
+	return e
+end
+
+---------------------------------------------------------------- combat
+
+local function kill(e)
+	e.dead = true
+	local index = table.find(enemies, e)
+	if index then
+		table.remove(enemies, index)
+	end
+	Fx:FireAllClients("death", { pos = e.root.Position, color = e.def.color, size = e.def.radius, boss = e.def.boss })
+	if EnemyService.onDefeat then
+		-- progression is awarded once to every player who damaged this enemy
+		for player in pairs(e.contributors) do
+			if player.Parent then
+				EnemyService.onDefeat(player, e)
+			end
+		end
+	end
+	if e.summoner then
+		e.summoner.minions -= 1
+	end
+	e.model:Destroy()
+	if not e.minion then
+		task.delay(e.def.respawn, function()
+			EnemyService.spawn(e.typeId, e.home, { yaw = e.yaw })
+		end)
+	end
+end
+
+-- Returns damage dealt and whether it was resisted. The amount always comes from server-side spell stats.
+function EnemyService.damage(e, amount, elementId, player)
+	if e.dead then
+		return 0, false
+	end
+	local def = e.def
+	local mult = def.resist and def.resist[elementId] or 1
+	local dmg = math.max(1, math.floor(amount * mult + 0.5))
+
+	if def.dummy then
+		local stats, now = e.stats, os.clock()
+		if now - stats.lastT > 6 then -- idle for a while: start a new measurement
+			stats.total = 0
+			stats.startT = now
+		end
+		stats.total += dmg
+		stats.last = dmg
+		stats.lastT = now
+		return dmg, false
+	end
+
+	if player then
+		e.contributors[player] = true
+		-- being hit provokes the enemy, so sniping from outside its territory still starts a fight
+		e.provoked = player
+		e.provokedUntil = os.clock() + 6
+	end
+	e.hp -= dmg
+	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / def.hp, 0, 1), 1)
+	e.model:SetAttribute("HP", math.max(0, e.hp))
+	if e.hp <= 0 then
+		kill(e)
+	end
+	return dmg, mult < 1
+end
+
+-- Applies an element's status. Status kinds are generic, so a new element only needs data.
+function EnemyService.applyStatus(e, element, hitDamage, player)
+	local status = element.status
+	if not status or e.dead then
+		return
+	end
+	local def = e.def
+	if def.immune and def.immune[status.kind] then
+		return
+	end
+	local now = os.clock()
+	local cc = def.ccMult or 1
+	if status.kind == "burn" then
+		local dps = hitDamage * status.dpsFraction
+		local burn = e.burn
+		if burn and burn.dps > dps then
+			burn.untilT = now + status.duration -- keep the stronger burn, refresh it
+		else
+			e.burn = { dps = dps, untilT = now + status.duration, nextTick = now + 0.5, elementId = element.id, player = player }
+		end
+	elseif status.kind == "slow" then
+		e.slowFactor = status.factor
+		e.slowUntil = now + status.duration * cc
+	elseif status.kind == "stun" then
+		e.stunUntil = math.max(e.stunUntil, now + status.duration * cc)
+	end
+end
+
+function EnemyService.pull(e, pos, duration)
+	if e.def.pullable ~= false and not e.dead then
+		e.pullTo = pos
+		e.pullUntil = os.clock() + duration
+	end
+end
+
+function EnemyService.knock(e, dir)
+	if e.hum and e.def.pullable ~= false and not e.dead then
+		e.root:ApplyImpulse(dir * e.root.AssemblyMass * 14)
+	end
+end
+
+-- Enemies whose body overlaps the circle, nearest first. ponytail: 2D test, assumes a flat arena.
+function EnemyService.inRadius(pos, radius, cap, exclude)
+	local found = {}
+	for _, e in ipairs(enemies) do
+		if not (exclude and exclude[e]) then
+			local p = e.root.Position
+			local dx, dz = p.X - pos.X, p.Z - pos.Z
+			local reach = radius + e.def.radius
+			local d2 = dx * dx + dz * dz
+			if d2 <= reach * reach then
+				table.insert(found, { e = e, d2 = d2 })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.d2 < b.d2
+	end)
+	local out = {}
+	for i = 1, math.min(#found, cap or #found) do
+		out[i] = found[i].e
+	end
+	return out
+end
+
+-- Shows a ground indicator on every client, then damages players still inside after `delay`.
+function EnemyService.telegraph(pos, radius, delay, damage, source)
+	pos = Vector3.new(pos.X, 0, pos.Z)
+	Fx:FireAllClients("telegraph", { pos = pos, radius = radius, delay = delay })
+	task.delay(delay, function()
+		if source and source.dead then
+			return
+		end
+		for _, player in ipairs(Players:GetPlayers()) do
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health > 0 and flat(root.Position - pos).Magnitude <= radius then
+				hum:TakeDamage(damage)
+			end
+		end
+	end)
+end
+
+---------------------------------------------------------------- AI
+
+local function livePlayers()
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 then
+			table.insert(list, { player = player, hum = hum, pos = root.Position })
+		end
+	end
+	return list
+end
+
+local function moveToward(e, target, speed, now)
+	local offset = flat(target - e.root.Position)
+	if offset.Magnitude < 1.5 then
+		e.hum:Move(Vector3.zero)
+		return
+	end
+	e.hum.WalkSpeed = speed
+	e.hum:Move(offset.Unit)
+	if e.def.hop and now >= e.nextHop then
+		e.hum.Jump = true
+		e.nextHop = now + 0.6 + math.random() * 0.4
+	end
+end
+
+-- Predictable three-step cycle: slam around itself, crystal rain on players, summon slimes.
+local function bossAttack(e, targets, now)
+	e.phase = e.phase % 3 + 1
+	local here = e.root.Position
+	if e.phase == 1 or (e.phase == 3 and e.minions >= 4) then
+		EnemyService.telegraph(here, 16, 1.2, 30, e)
+		e.busyUntil = now + 1.4
+	elseif e.phase == 2 then
+		for _, target in ipairs(targets) do
+			EnemyService.telegraph(target.pos, 7, 1, 22, e)
+			for _ = 1, 2 do
+				local scatter = Vector3.new(math.random(-14, 14), 0, math.random(-14, 14))
+				EnemyService.telegraph(target.pos + scatter, 6, 1.3, 22, e)
+			end
+		end
+		e.busyUntil = now + 0.6
+	else
+		for _ = 1, 2 do
+			local angle = math.random() * math.pi * 2
+			EnemyService.spawn("GreenSlime", here + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 11, { minion = true, summoner = e, aggro = 60 })
+			e.minions += 1
+		end
+		e.busyUntil = now + 1
+	end
+	e.nextAttack = now + e.def.attackCd
+end
+
+local function updateDummy(e, now)
+	local stats = e.stats
+	local idle = now - stats.lastT
+	if idle <= 6 then
+		local dps = stats.total / math.max(1, stats.lastT - stats.startT)
+		e.label.Text = string.format("Last hit: %d\nDPS: %.1f\nTotal: %d", stats.last, dps, stats.total)
+		e.labelIdle = false
+	elseif not e.labelIdle then
+		e.label.Text = "TRAINING DUMMY\nHit me to measure damage"
+		e.labelIdle = true
+	end
+end
+
+local function step()
+	local now = os.clock()
+	local players = livePlayers()
+	local dots = {} -- burn ticks this step, batched per element into one Fx event
+
+	for i = #enemies, 1, -1 do
+		local e = enemies[i]
+		local def = e.def
+
+		local burn = e.burn
+		if burn then
+			if now >= burn.untilT then
+				e.burn = nil
+			elseif now >= burn.nextTick then
+				burn.nextTick = now + 0.5
+				local pos = e.root.Position
+				local dmg = EnemyService.damage(e, burn.dps * 0.5, burn.elementId, burn.player)
+				local list = dots[burn.elementId]
+				if not list then
+					list = {}
+					dots[burn.elementId] = list
+				end
+				table.insert(list, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
+			end
+		end
+		if e.dead then
+			continue
+		end
+
+		e.emitters.burn.Enabled = e.burn ~= nil
+		e.emitters.slow.Enabled = now < e.slowUntil
+		e.emitters.stun.Enabled = now < e.stunUntil
+
+		if def.dummy then
+			updateDummy(e, now)
+			continue
+		end
+
+		local hum = e.hum
+		if now < e.stunUntil or now < e.busyUntil then
+			hum:Move(Vector3.zero)
+			continue
+		end
+		if e.pullTo and now < e.pullUntil then
+			moveToward(e, e.pullTo, PULL_SPEED, now) -- swept by a vortex: no attacking
+			continue
+		end
+
+		-- target the nearest player standing inside this enemy's territory
+		local target, best = nil, math.huge
+		local inTerritory = {}
+		for _, p in ipairs(players) do
+			local fromHome = flat(p.pos - e.home).Magnitude
+			local provoked = e.provoked == p.player and now < e.provokedUntil and fromHome <= e.aggro * 2.5
+			if fromHome <= e.aggro or provoked then
+				table.insert(inTerritory, p)
+				local dist = flat(p.pos - e.root.Position).Magnitude
+				if dist < best then
+					target, best = p, dist
+				end
+			end
+		end
+
+		local speed = def.speed * (now < e.slowUntil and e.slowFactor or 1)
+		if not target then
+			moveToward(e, e.home, def.speed, now)
+		elseif def.boss then
+			if now >= e.nextAttack then
+				hum:Move(Vector3.zero)
+				bossAttack(e, inTerritory, now)
+			elseif best > def.attackRange then
+				moveToward(e, target.pos, speed, now)
+			else
+				hum:Move(Vector3.zero)
+			end
+		elseif best <= def.attackRange then
+			hum:Move(Vector3.zero)
+			if now >= e.nextAttack then
+				e.nextAttack = now + def.attackCd
+				if def.slam then
+					EnemyService.telegraph(e.root.Position, def.slam.radius, def.slam.windup, def.slam.damage, e)
+					e.busyUntil = now + def.slam.windup + 0.4
+				else
+					target.hum:TakeDamage(def.damage)
+				end
+			end
+		else
+			moveToward(e, target.pos, speed, now)
+		end
+	end
+
+	for elementId, hits in pairs(dots) do
+		Fx:FireAllClients("hits", { element = elementId, dot = true, hits = hits })
+	end
+
+	-- Frost Slime aura: slow players standing near one
+	for _, p in ipairs(players) do
+		local chilled = false
+		for _, e in ipairs(enemies) do
+			if e.def.aura and flat(p.pos - e.root.Position).Magnitude <= e.def.aura then
+				chilled = true
+				break
+			end
+		end
+		if p.player:GetAttribute("Chilled") ~= chilled then
+			p.player:SetAttribute("Chilled", chilled)
+			p.hum.WalkSpeed = chilled and 9 or 16
+		end
+	end
+end
+
+function EnemyService.start()
+	task.spawn(function()
+		while true do
+			task.wait(STEP)
+			local ok, err = pcall(step)
+			if not ok then
+				warn("[Spellsmith] enemy step failed:", err)
+			end
+		end
+	end)
+end
+
+return EnemyService

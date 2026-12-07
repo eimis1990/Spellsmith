@@ -1,0 +1,38 @@
+---
+type: entity
+tags: [enemies, balance]
+aliases: [Frost Slime]
+updated: 2026-12-07
+reviewed: true
+---
+# Frost Slime
+
+A tougher slime that punishes relying on Frost and slows players who stand near it.
+
+## Current design
+
+Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
+
+| Stat | Value |
+|---|---|
+| Health | 90 |
+| Speed | 9 (hops while moving) |
+| Attack | 8 damage, melee, every 1.2 s, range 6 |
+| Aggro radius | 30 |
+| XP | 20 |
+| Respawn | 8 s |
+| Body radius | 2.2 |
+| Frost damage taken | 25% |
+| Immune to | slow |
+| Aura | Players within 12 studs move at speed 9 instead of 16, and the HUD shows "Chilled" |
+
+Three live in the Frost Field ([[arena-map]]). Measured in playtest: Ice Bolt dealt 5, Fireball 22.
+
+## Decisions
+
+- **2026-12-07 — Resists Frost and slows nearby players, from the brief.** *Why:* shows why switching elements matters.
+- **2026-12-07 — Resistance is 25% damage taken, plus slow immunity.** *Why:* strong enough that the damage number makes the lesson obvious. First guess.
+
+## Related
+
+[[enemy-behavior]] · [[elements]] · [[status-effects]] · [[green-slime]]

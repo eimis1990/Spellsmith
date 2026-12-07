@@ -1,0 +1,36 @@
+---
+type: entity
+tags: [enemies, balance]
+aliases: [Armored Golem, Golem]
+updated: 2026-12-07
+reviewed: true
+---
+# Armored Golem
+
+A slow, heavy enemy whose one attack hurts. It teaches players to move and to try spells beyond the basic bolt.
+
+## Current design
+
+Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
+
+| Stat | Value |
+|---|---|
+| Health | 260 |
+| Speed | 6.5 |
+| Attack | Slam: warning circle of radius 10 for 0.9 s, then 28 damage to players inside. Starts when a player is within 8 studs, every 2.8 s |
+| Aggro radius | 32 |
+| XP | 45 |
+| Respawn | 12 s |
+| Body radius | 3.2 |
+| Crowd control | Durations × 0.5; cannot be pulled by a Vortex |
+
+Two live in the Golem Quarry ([[arena-map]]). The golem stands still during the windup and for 0.4 s after the slam lands. Measured in playtest: the slam dealt 28.
+
+## Decisions
+
+- **2026-12-07 — Slow with one powerful, telegraphed attack, from the brief.** *Why:* encourages movement; the dash exists for this ([[combat-and-controls]]).
+- **2026-12-07 — Cannot be pulled, half crowd-control duration.** *Why:* a heavy enemy should not be trivialised by Vortex or Lightning ([[status-effects]]).
+
+## Related
+
+[[enemy-behavior]] · [[crystal-guardian]] · [[status-effects]]

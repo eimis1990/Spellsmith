@@ -1,0 +1,38 @@
+{
+  "name": "Spellsmith",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Spellsmith": {
+        "$path": "src/ReplicatedStorage/Spellsmith",
+        "Remotes": {
+          "$className": "Folder",
+          "Ready": { "$className": "RemoteEvent" },
+          "Cast": { "$className": "RemoteEvent" },
+          "SaveSpell": { "$className": "RemoteEvent" },
+          "TestSpell": { "$className": "RemoteEvent" },
+          "DevUnlockAll": { "$className": "RemoteEvent" },
+          "State": { "$className": "RemoteEvent" },
+          "Unlock": { "$className": "RemoteEvent" },
+          "Fx": { "$className": "RemoteEvent" }
+        }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Spellsmith": {
+        "$path": "src/ServerScriptService/Spellsmith"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Spellsmith": {
+          "$path": "src/StarterPlayerScripts/Spellsmith"
+        }
+      }
+    }
+  }
+}

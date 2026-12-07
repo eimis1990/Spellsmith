@@ -70,3 +70,15 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Code: the desktop cursor now hits only enemies and the ground ([[combat-and-controls]]).
 - Enemy homes in the slime clearing moved ([[green-slime]]).
 - Verified in playtest: the first kill from spawn, aimed Fireballs under the canopy, Frost Slimes chasing, a Golem slam, the Guardian's full attack cycle and its health bar, and a clear trail. Not verified: frame rate and phones ([[open-questions]]).
+
+## [2026-12-07] build | Lantern Court modular map library
+
+- Added 55 build pieces, eight trees, six architectural and paving examples, and the complete courtyard beside the existing kit. Registered all 70 templates with `Kit.build` and in Rojo ([[asset-kit]], [[architecture]]).
+- Preserved the smooth beveled surfaces, warm palette, and eleven-lobe oak ([[art-style]]). Studio raycasts confirmed the five tread heights and the flush landing, and library checks covered placement, rotation, scaling and foliage collision.
+
+## [2026-12-07] change | Studio-made assets kept out of git
+
+- The owner asked to push the project without assets, which live in Roblox Studio. The unpushed Lantern Court commit was split: its code and wiki changes are kept, and its 63 Rojo asset files (3.2 MB) stay on this machine, ignored by git ([[asset-kit]]).
+- `default.project.json` no longer maps Lantern Court and marks `ServerStorage.Spellsmith` with `$ignoreUnknownInstances`, so Rojo leaves the Studio library alone ([[architecture]]).
+- Checked: Studio's scripts match `src/`; the library in Studio has 70 templates, 857 parts and no scripts.
+- Open: the place is a local file, not saved to Roblox ([[open-questions]]).

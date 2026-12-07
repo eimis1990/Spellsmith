@@ -44,7 +44,8 @@
     "ServerStorage": {
       "$className": "ServerStorage",
       "Spellsmith": {
-        "$path": "src/ServerStorage/Spellsmith"
+        "$path": "src/ServerStorage/Spellsmith",
+        "$ignoreUnknownInstances": true
       }
     },
     "StarterPlayer": {

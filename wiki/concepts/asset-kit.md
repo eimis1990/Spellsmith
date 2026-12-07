@@ -11,9 +11,24 @@ The reusable stud-style pieces every map is built from: ground tiles, modular tr
 
 ## Current design
 
-**Pipeline**
+**Lantern Court library**
 
-1. `assets/kit/kit.py` defines every asset as a list of boxes (size, position, rotation, palette colour, flags), in Roblox units and axes. Assets can reuse other assets (`use(...)`), so composed trees are made of the trunk, branch and leaf modules.
+In Studio, open `ServerStorage.Spellsmith.LanternCourt`. Copy a model from `Parts` or `Assemblies` into `Workspace.Map` to place it by hand. The same models are available to map scripts through `Kit.build`. Each template has a `KitId` attribute. For example, `Kit.build("lc_round_oak", CFrame.new(12, 0, 4))` returns the complete oak with its pivot at the base. The optional `scale` multiplies all dimensions. The Blender palette is baked into the solid geometry.
+
+| Lantern Court contents | Count |
+|---|---:|
+| Individual modules across seven families | 55 |
+| Architectural and paving examples | 6 |
+| Assembled trees | 8 |
+| Complete courtyard | 1 |
+
+Tile pivots sit at walking height. Centers are 8 studs apart, with the original 1.28-stud plate depth. Walls and railings share posts at 32-stud intervals. Bays run along local +X. Each stair lane spans 8 studs and climbs 8 studs over 16 studs along local −Z. Its five treads rise 1.6 studs each. Set the landing's front-left bottom pivot at the far end of the lane. Each individual model has a `SnapGuide` attribute in Roblox coordinates.
+
+**Where it lives**: in the Studio place only (`ServerStorage.Spellsmith.LanternCourt`, 70 templates, 857 parts, no scripts). The place file is the copy that moves between machines, so it must be saved to Roblox (or copied) to reach another PC. The library is not in git. Its Rojo source folder, `assets/kit/lantern_court/` (`default.project.json` plus `solids/`), exists only on the machine it was made on and is ignored by git. The repo's Rojo project marks `ServerStorage.Spellsmith` with `$ignoreUnknownInstances`, so a Rojo sync leaves the library alone; `studio/import_scripts.luau` only touches scripts, so it does too.
+
+**Original stud-style kit pipeline**
+
+1. `assets/kit/kit.py` defines each original stud-style asset as a list of boxes (size, position, rotation, palette colour, flags), in Roblox units and axes. Assets can reuse other assets (`use(...)`), so composed trees are made of the trunk, branch and leaf modules.
 2. Running it in headless Blender writes three things:
    - `assets/kit/spellsmith_kit.blend`: one scene per category, one collection per asset, for looking around in 3D. Regenerated, not committed.
    - `assets/kit/previews/*.jpg`: labelled review sheets (tiles, trees, fences, props, structures). Committed.
@@ -29,7 +44,7 @@ Command:
 
 Add `-- --no-render` to skip the sheets.
 
-**Asset list** (version 2, 80 assets, 742 parts)
+**Original stud-style asset list** (version 2, 80 assets, 742 parts)
 
 | Category | Assets |
 |---|---|
@@ -66,6 +81,9 @@ The sheets also show preview-only examples (a tiled path, a fence run and corner
 - **2026-12-07 — Version 2: forest giants, undergrowth, and human-scale props.** *Why:* the owner wanted a deep forest with large trees and sensible sizes ([[feedback-2026-12-07-deep-forest]]). Giants are their own designs with tall clear trunks, root flares and thick limbs, *instead of* scaling up the small trees, whose short trunks look wrong when large.
 - **2026-12-07 — A player figure on every preview sheet.** *Why:* so scale can be judged at a glance.
 - **2026-12-07 — Map scripts require a copy of the Kit module.** Studio caches a module's first result for the whole edit session, so a freshly imported KitData was ignored until the copy was used.
+
+- **2026-12-07 — Studio-made asset libraries live in the place, not in git.** Owner's instruction: "Don't push assets, those are stored inside roblox studio." Lantern Court's Rojo files were removed from the commit before it was pushed and are now ignored. *Consequence:* the repo cannot rebuild Lantern Court; the place must be saved to Roblox to move between PCs.
+- **2026-12-07 — Add Lantern Court beside the original kit.** Templates share the existing tile grid and build API. Native solids preserve the approved Blender bevels, canopy colors, and eleven-lobe oak. Keeping stored templates in ServerStorage makes examples available for map construction.
 
 ## Open questions
 

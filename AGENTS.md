@@ -92,6 +92,7 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 ## Git
 
 - Commit code and wiki together, in one commit per change, with a message that says what changed in the game.
-- Never commit place files or other binary assets (`.gitignore` blocks them).
+- Never commit place files, binary assets, or asset libraries made in Studio (such as Lantern Court in `ServerStorage.Spellsmith.LanternCourt`). Those live in the Roblox place, which is the only copy; `.gitignore` blocks their files and the Rojo project ignores them.
+- To work on another PC, the place must come with you: save or publish it to Roblox (or copy the `.rbxl`). The repo alone rebuilds the scripts, the original kit and the world, but not Studio-made assets.
 - The remote is public. Do not commit secrets, API keys or personal data.
 - Push only when the owner has asked for it.

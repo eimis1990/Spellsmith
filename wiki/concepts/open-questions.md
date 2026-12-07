@@ -36,6 +36,7 @@ Everything raised but not decided, and everything built but not verified. When o
 | Fire and Lightning vortex visuals | Not looked at again after the vortex rework; Frost was |
 | Pacing | "First kill within 10 seconds" and "all runes in 3–5 minutes" were not timed with a human player |
 | Rojo sync and rebuild on a new machine | `rojo build` passes; live sync and a fresh rebuild were not tried. The repo-to-Studio import (`studio/import_scripts.luau`) was used successfully |
+| Moving the place to another PC | The place is saved to a local file, not to Roblox. Studio-made assets such as Lantern Court travel only with the place, so it must be published or saved to Roblox (or the file copied) before work moves to another PC |
 | Performance of the world | About 16,300 parts (undergrowth 7,500, forest 5,800) and 17 lights. Frame rate could not be measured: Studio throttled the unfocused playtest window to 15 fps even with the map removed. Untested on phones. Thinning undergrowth is the first lever |
 
 **Known limitations**

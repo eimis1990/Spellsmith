@@ -11,13 +11,17 @@ Spellsmith uses Roblox stud style: blocky, toy-like pieces with round studs on t
 
 ## Current design
 
-**How studs are made**
+**Original stud-style kit**
 
 - Every non-glowing part is `Plastic` with `TopSurface = Studs`. Roblox draws one stud per stud of surface, on Plastic only (tested: SmoothPlastic and Slate show no studs).
 - Glowing parts (crystals, lanterns, runes, portals) are `Neon` and have no studs.
 - Small decoration (grass blades, flowers, mushrooms, ferns, cracks, vines, banners) has no studs, no collision, and is ignored by raycasts, so it never blocks spells or aim.
 - All foliage (every leaf, pine and blossom colour) has studs but no collision and is ignored by raycasts: players and the camera pass through leaves, and canopies never catch spells or the cursor. Trunks stay solid.
-- No meshes or uploaded images: every asset is plain Parts.
+- The original 80 assets use native Roblox Parts.
+
+**Lantern Court**
+
+This additional library uses the Blender surfaces directly as native Studio solids. Warm lilac-gray stone, chestnut rails, purple pennants, gold trim and graduated greens carry across the pieces. Real bevels shape the edges. Foliage and small ornaments allow movement and raycasts through them. Flame and lantern cores use Neon. The oak has eleven staggered leaf lobes with broad faces and a narrow corner radius. Lantern Court surfaces are smooth, ready for a future stud-texture pass. See [[asset-kit]] for the stud measurements.
 
 **Scale and grid**
 
@@ -69,6 +73,8 @@ Spellsmith uses Roblox stud style: blocky, toy-like pieces with round studs on t
 - **2026-12-07 — Everything is sized against a 5.5-stud player.** Mushrooms shrank from 2.5 to 1.25 studs, flowers and tufts by about a third, fence posts from 7.8 to 5.5, crates from 3 to 2.4; forest giants were added at 38 to 52 studs. *Why:* the owner said sizes should make sense: "mushrooms should not be half size of trees" ([[feedback-2026-12-07-deep-forest]]).
 - **2026-12-07 — Foliage never collides or blocks raycasts.** *Why:* in a forest the canopy is everywhere: it must not stop players, pop the camera, eat spells or catch the cursor.
 - **2026-12-07 — Forest lighting for Mission 1.** Late afternoon (clock 15.2), thicker green-tinted haze, faint sun rays and a light colour grade. *Why:* shafts of light under a canopy, and haze that hides how long the strip is. Superseded the earlier early-afternoon settings.
+
+- **2026-12-07 — Keep the approved Lantern Court surface treatment.** Smooth faces and modeled bevels preserve the Blender shapes while the stud-texture pass is deferred.
 
 ## Related
 

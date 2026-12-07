@@ -14,7 +14,7 @@ local SpellService = {}
 
 local worldParams = RaycastParams.new()
 worldParams.FilterType = Enum.RaycastFilterType.Include
-worldParams.FilterDescendantsInstances = { workspace:WaitForChild("Arena") }
+worldParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") } -- spells stop on map geometry
 
 local projectiles = {} -- active server-side projectiles
 local vortexes = {} -- [player] = { active vortex records }

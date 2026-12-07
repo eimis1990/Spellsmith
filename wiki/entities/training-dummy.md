@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Training Dummy
 
-A target that cannot die, for measuring spells. It stands on the Training Ground next to spawn.
+A target that cannot die, for measuring spells. It stands in the [[lobby]] at (20, 2), facing the plaza centre.
 
 ## Current design
 
@@ -18,7 +18,7 @@ Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 - Damage per second is total damage divided by the time since the first hit of the current measurement. After 6 s without a hit the next hit starts a new measurement.
 - Hitting it gives no XP and no progress toward runes.
 - "Test Spell" in the spellbook casts the unsaved spell at it for free when the player is within 45 studs ([[hud-and-spellbook]]).
-- It is in a safe zone ([[enemy-behavior]]).
+- The lobby has no enemies ([[enemy-behavior]]).
 
 ## Decisions
 
@@ -27,4 +27,4 @@ Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 
 ## Related
 
-[[arena-map]] · [[hud-and-spellbook]] · [[spell-system]]
+[[lobby]] · [[hud-and-spellbook]] · [[spell-system]]

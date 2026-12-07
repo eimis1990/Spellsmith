@@ -342,7 +342,7 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 task.spawn(function()
-	local prompt = workspace:WaitForChild("Arena"):WaitForChild("SpellForge"):WaitForChild("Anvil"):WaitForChild("ForgePrompt")
+	local prompt = workspace:WaitForChild("Map"):WaitForChild("Lobby"):WaitForChild("SpellForge"):WaitForChild("Anvil"):WaitForChild("ForgePrompt")
 	prompt.Triggered:Connect(function()
 		Book.open()
 	end)

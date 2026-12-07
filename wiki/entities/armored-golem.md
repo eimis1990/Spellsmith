@@ -24,7 +24,7 @@ Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 | Body radius | 3.2 |
 | Crowd control | Durations × 0.5; cannot be pulled by a Vortex |
 
-Two live in the Golem Quarry ([[arena-map]]). The golem stands still during the windup and for 0.4 s after the slam lands. Measured in playtest: the slam dealt 28.
+Two live in the ruins of [[mission-1-forest-path]]: (-14, -316), (14, -324). The golem stands still during the windup and for 0.4 s after the slam lands. Measured in playtest: the slam dealt 28.
 
 ## Decisions
 

@@ -24,7 +24,7 @@ The owner's brief for the first proof of concept, received 2026-12-07. Stored un
 | Spells | Spell = Element + Behavior + Modifier; 3 of each; 27 combinations; no per-combination scripts; no recursive modifiers | [[spell-system]], [[elements]], [[behaviors]], [[modifiers]] |
 | Mana | 100 mana, 12 per second, cooldowns 0.65 / 2.5 / 5 s; mana encourages switching, not waiting | [[mana-and-cooldowns]] |
 | Enemies | Green Slime, Frost Slime, Armored Golem, Crystal Guardian mini boss; respawning | [[enemy-behavior]] and the enemy pages |
-| Map | Spawn area, arena, forge, training dummy, stronger area, boss encounter; primitive geometry | [[arena-map]] |
+| Map | Spawn area, arena, forge, training dummy, stronger area, boss encounter; primitive geometry | [[arena-map]] (retired), now [[lobby]] and [[mission-1-forest-path]] |
 | Progression | Guaranteed rune unlocks at 1, 3, 5, 8, 12, 15 defeats; all within 3–5 minutes; dev unlock | [[progression]] |
 | Controls | Desktop and mobile control sets; mouse aim; camera aim with assist on mobile | [[combat-and-controls]] |
 | UI | Compact HUD; spellbook with live preview, locked runes visible, three saved spells | [[hud-and-spellbook]] |

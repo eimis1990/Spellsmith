@@ -4,15 +4,16 @@ Read this file at the start of every session. It is the single set of rules for 
 
 ## What this repo is
 
-Spellsmith is a Roblox magic action RPG where players combine runes (Element + Behavior + Modifier) into their own spells. This repo holds the code, the script that generates the map, and the wiki of design decisions. It holds no binary assets: the Roblox place file is not here.
+Spellsmith is a Roblox magic action RPG where players combine runes (Element + Behavior + Modifier) into their own spells. This repo holds the code, the asset kit, the script that generates the world, and the wiki of design decisions. It holds no large binary assets: the Roblox place file and the Blender file are not here.
 
 | Path | What it is |
 |---|---|
 | `wiki/` | The design wiki. The record of what the game is and why. Start at `wiki/index.md`. |
-| `raw/` | Source documents exactly as received (briefs, playtest notes, feedback). Never edit them. |
+| `raw/` | Source documents exactly as received (briefs, art references, playtest notes, feedback). Never edit them. |
 | `src/` | The game's Luau scripts, laid out for Rojo. Must always equal the scripts in the Studio place. |
-| `studio/` | Scripts to run inside Roblox Studio: `build_arena.luau` generates the map, `export_scripts.luau` exports scripts to `src/`. |
-| `tools/` | `export_server.py` (receives the export) and `wiki_lint.py` (checks the wiki). |
+| `assets/kit/` | The stud-style asset kit: `kit.py` (the definitions, run in headless Blender) and `previews/` (rendered review sheets). See `wiki/concepts/asset-kit.md`. |
+| `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio. |
+| `tools/` | `studio_bridge.py` (serves the repo to Studio for the scripts above) and `wiki_lint.py` (checks the wiki). |
 | `default.project.json` | Rojo project mapping `src/` into the place. |
 
 ## Rule 1: the wiki is updated in the same change as the game
@@ -26,7 +27,7 @@ The owner uses the wiki to look up the current decision on anything: spells, ene
 5. `python3 tools/wiki_lint.py` reports 0 problems.
 6. `src/` matches the scripts in Studio (see "Keeping Studio and src in sync").
 
-This applies to any of the following, however small: gameplay logic, a balance number, a spell, enemy, status effect or rune, the map or a spawn position, controls, HUD or spellbook, effects or audio, architecture, the workflow itself, and anything the owner decides in conversation even when no code changes. If a session ends with a design question raised but unresolved, add it to `wiki/concepts/open-questions.md`.
+This applies to any of the following, however small: gameplay logic, a balance number, a spell, enemy, status effect or rune, the map, a mission, a spawn position, an asset or the art style, controls, HUD or spellbook, effects or audio, architecture, the workflow itself, and anything the owner decides in conversation even when no code changes. If a session ends with a design question raised but unresolved, add it to `wiki/concepts/open-questions.md`.
 
 Before changing or proposing a design, read the wiki page for that area first, so the change builds on earlier decisions and does not silently contradict them. When a new decision replaces an old one, keep the old entry and mark it `Superseded on <date> by …`. Never delete history.
 
@@ -64,10 +65,13 @@ Decision entry format:
 
 The game runs from a Roblox Studio place. `src/` is the code of record and must equal the scripts in that place whenever you commit.
 
-- **You edited scripts in Studio** (for example through the Roblox Studio MCP): run `python3 tools/export_server.py`, then run `studio/export_scripts.luau` inside Studio in Edit mode. It rewrites `src/` to match Studio exactly.
-- **You edited files in `src/`**: sync them into Studio with Rojo (`rojo serve`, then Connect in the Studio Rojo plugin) before playtesting. `rojo build` passes on this project; live sync had not been tried as of 2026-12-07.
-- **New machine or new place**: open an empty Baseplate, sync `src/` in with Rojo, then run `studio/build_arena.luau` once in Studio to generate the map, lighting and enemy spawn markers. This path had not been tried end to end as of 2026-12-07.
-- **Map changes** are made in `studio/build_arena.luau` and re-run, never by hand-moving parts, so the map stays reproducible from the repo.
+Start the bridge first for any of the Studio steps below: `python3 tools/studio_bridge.py`. Studio scripts can then be run from the Roblox Studio MCP `execute_luau` tool with `loadstring(game:GetService("HttpService"):GetAsync("http://127.0.0.1:34873/studio/<file>"))()`, or pasted into the command bar (which needs Allow HTTP Requests).
+
+- **You edited scripts in Studio** (for example through the Roblox Studio MCP): run `studio/export_scripts.luau` in Edit mode. It rewrites `src/` to match Studio exactly.
+- **You edited files in `src/`**: run `studio/import_scripts.luau` in Edit mode before playtesting (or use Rojo: `rojo serve`, then Connect in the Studio Rojo plugin; untested live as of 2026-12-07).
+- **New machine or new place**: open an empty Baseplate, import `src/`, then run `studio/build_map.luau` once to generate the world, lighting and enemy spawn markers. This path had not been tried end to end as of 2026-12-07.
+- **World changes** are made in `studio/build_map.luau` and re-run, never by hand-moving parts, so the world stays reproducible from the repo.
+- **Asset changes** are made in `assets/kit/kit.py`, then: run `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py` (rewrites the previews and `KitData.luau`), look at the sheet, import `src/` into Studio, re-run `studio/build_map.luau`. Never edit `KitData.luau` by hand, and never treat hand edits in the `.blend` as saved: the script is the source.
 
 ## Working conventions
 
@@ -81,6 +85,9 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 - Scripts can only be edited in Edit mode: stop the playtest first.
 - Code run with `execute_luau` during a playtest cannot share module state with the running game (a `require` there is a separate copy). Drive the game through its RemoteEvents from the Client datamodel instead.
 - Under device emulation, simulated mouse input lands off-target; log `UserInputService.InputBegan` positions to calibrate.
+- Studio caches a module's first `require` result for the whole edit session. Edit-time scripts that need fresh module data must require a `:Clone()` of the module, as `build_map.luau` does with Kit.
+- Moving a player's character with `Humanoid:Move` from the server does not work (the client's controls override it). To test walking, set the camera on the client and send keyboard input.
+- Studio throttles an unfocused playtest window (about 15 fps), so frame rate measured through the MCP is not meaningful.
 
 ## Git
 

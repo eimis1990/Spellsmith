@@ -1,7 +1,7 @@
 ---
 type: concept
 tags: [enemies, combat]
-aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe zones]
+aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
 updated: 2026-12-07
 reviewed: true
 ---
@@ -18,8 +18,8 @@ Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 - Every enemy has a home (its spawn marker) and an aggro radius around it.
 - It targets the nearest living player who is inside that territory. With no target it walks home.
 - An enemy hit by a player is provoked for 6 s and chases that player even outside its territory, up to 2.5 × its aggro radius from home.
-- One Green Slime, the greeter, has an aggro radius of 50 on its first spawn only, so it walks up to a new player on the spawn pad.
-- The spawn pad, the forge and the training ground lie outside every territory. They are safe unless the player provokes something.
+- The [[lobby]] has no enemies and is walled, so nothing can chase a player into it.
+- A spawn marker may carry an `Aggro` attribute that overrides the radius for its first spawn only. No marker uses it since the lobby replaced the POC arena.
 
 **Attacks**
 
@@ -37,10 +37,11 @@ Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 
 - **2026-12-07 — Humanoid-based enemies.** *Why:* smooth replicated movement and speed-based slow and stun for free. *Instead of:* moving anchored parts from the server, which looks choppy.
 - **2026-12-07 — Territory-based aggro.** *Why:* enemies should not chase a player across the map.
-- **2026-12-07 — One greeter slime and a short aggro radius for the rest.** In playtest three slimes rushed the spawn pad, an idle player died in about 20 seconds, and players were attacked while using the spellbook. *Instead of:* all starting slimes rushing.
+- **2026-12-07 — One greeter slime and a short aggro radius for the rest.** In playtest three slimes rushed the spawn pad, an idle player died in about 20 seconds, and players were attacked while using the spellbook. *Instead of:* all starting slimes rushing. Greeter superseded on 2026-12-07: players now spawn in the walled [[lobby]] and the first slimes are visible through its gate; the short aggro radius stays.
+- **2026-12-07 — The lobby replaces safe zones.** *Why:* one walled hub is simpler and safer than keeping spots outside every territory ([[level-structure]]).
 - **2026-12-07 — Being hit provokes.** *Why:* with short aggro radii, shooting enemies from outside their territory would otherwise be free.
 - **2026-12-07 — Telegraphed area attacks.** *Why:* the brief asks for clear ground indicators and dodgeable patterns.
 
 ## Related
 
-[[status-effects]] · [[arena-map]] · [[combat-and-controls]]
+[[status-effects]] · [[mission-1-forest-path]] · [[lobby]] · [[combat-and-controls]]

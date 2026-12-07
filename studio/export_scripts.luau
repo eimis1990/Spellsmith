@@ -1,5 +1,5 @@
 -- Mirrors every Spellsmith script from the open Studio place into src/ (Studio -> repo).
--- 1. In the repo: python3 tools/export_server.py
+-- 1. In the repo: python3 tools/studio_bridge.py
 -- 2. Run this file in Studio, Edit mode: through the Roblox Studio MCP `execute_luau` tool,
 --    or pasted into the command bar (the command bar needs Game Settings > Security > Allow HTTP Requests).
 -- File names follow Rojo conventions, so default.project.json can sync the same files back in.
@@ -8,6 +8,7 @@ local HttpService = game:GetService("HttpService")
 local roots = {
 	{ game:GetService("ReplicatedStorage").Spellsmith, "ReplicatedStorage/Spellsmith" },
 	{ game:GetService("ServerScriptService").Spellsmith, "ServerScriptService/Spellsmith" },
+	{ game:GetService("ServerStorage").Spellsmith, "ServerStorage/Spellsmith" },
 	{ game:GetService("StarterPlayer").StarterPlayerScripts.Spellsmith, "StarterPlayerScripts/Spellsmith" },
 }
 local SUFFIX = { Script = ".server.luau", LocalScript = ".client.luau", ModuleScript = ".luau" }

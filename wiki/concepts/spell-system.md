@@ -64,7 +64,7 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 - **2026-12-07 — One data module for all three rune kinds.** *Why:* the tables fit on a screen. *Instead of:* the brief's example of separate Element, Behavior and Modifier definition modules. Split when they outgrow one file.
 - **2026-12-07 — Secondary flag plus a per-cast budget of 12.** *Why:* the brief requires no recursive chains or echoes and a cap on generated impacts.
 - **2026-12-07 — Modifiers on area spells.** Chain jumps only to enemies the impact did not already hit, so it extends reach. Echo on a Projectile repeats as a small burst (radius 6) at the impact point, so it still matters if the target died. On a Vortex both modifiers trigger on every tick, within the budget. *Instead of:* triggering once per cast.
-- **2026-12-07 — Projectiles fly horizontally and hits are tested in 2D.** *Why:* the map is flat and it makes aiming forgiving. *Known ceiling:* this breaks if the map gains height; see [[arena-map]].
+- **2026-12-07 — Projectiles fly horizontally and hits are tested in 2D.** *Why:* the map is flat and it makes aiming forgiving. *Known ceiling:* this breaks if the map gains height; see [[mission-1-forest-path]].
 
 ## Open questions
 

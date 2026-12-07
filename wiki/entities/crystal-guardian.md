@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Crystal Guardian
 
-The mini boss. A large crystal in the Guardian Sanctum with a fixed three-step attack cycle that players learn and dodge.
+The mini boss. A large crystal in the Guardian clearing at the end of [[mission-1-forest-path]], in front of the end gate, with a fixed three-step attack cycle that players learn and dodge.
 
 ## Current design
 
@@ -17,7 +17,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 |---|---|
 | Health | 1500 |
 | Speed | 5 |
-| Aggro radius | 44 (the sanctum) |
+| Aggro radius | 44 (the clearing, home at (0, -452)) |
 | Time between attacks | 3.2 s |
 | XP | 200 |
 | Respawn | 30 s |
@@ -29,7 +29,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 | Step | Attack |
 |---|---|
 | 1. Slam | Warning circle of radius 16 around itself for 1.2 s, then 30 damage |
-| 2. Crystal rain | For each player in the sanctum: a circle of radius 7 on the player (1.0 s, 22 damage) and two circles of radius 6 scattered up to 14 studs away (1.3 s, 22 damage) |
+| 2. Crystal rain | For each player in the clearing: a circle of radius 7 on the player (1.0 s, 22 damage) and two circles of radius 6 scattered up to 14 studs away (1.3 s, 22 damage) |
 | 3. Summon | Two [[green-slime]] minions 11 studs away. With 4 minions already alive it slams instead |
 
 Between attacks it walks toward the nearest player and stops within 9 studs. A boss health bar appears on the HUD within 80 studs ([[hud-and-spellbook]]). Its death shows a large blast and plays the unlock sound. It gives no reward beyond XP.
@@ -47,4 +47,4 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 
 ## Related
 
-[[enemy-behavior]] · [[arena-map]] · [[progression]] · [[armored-golem]]
+[[enemy-behavior]] · [[mission-1-forest-path]] · [[progression]] · [[armored-golem]]

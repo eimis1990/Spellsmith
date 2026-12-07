@@ -26,7 +26,7 @@ Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]
 | Immune to | slow |
 | Aura | Players within 12 studs move at speed 9 instead of 16, and the HUD shows "Chilled" |
 
-Three live in the Frost Field ([[arena-map]]). Measured in playtest: Ice Bolt dealt 5, Fireball 22.
+Three live in the frost glade of [[mission-1-forest-path]]: (-12, -196), (12, -202), (0, -216). Measured in playtest: Ice Bolt dealt 5, Fireball 22.
 
 ## Decisions
 

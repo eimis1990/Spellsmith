@@ -20,7 +20,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[hud-and-spellbook]] — HUD layout and scaling, the forging window, slots, notifications.
 - [[effects-and-audio]] — How visuals mirror the runes; placeholder sounds.
 - [[level-structure]] — Lobby hub, straight missions, a gate at the end of each.
-- [[art-style]] — Stud style, the palette, the 8-stud tile grid, lighting.
+- [[art-style]] — Stud style, sizes against the player, the palette, the tile grid, lighting.
 - [[asset-kit]] — The Blender-made modular kit: what is in it and how to change it.
 - [[architecture]] — Modules, server and client roles, remotes, where code, map and wiki live.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
@@ -28,7 +28,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 ## Entities: things in the game
 
 - [[lobby]] — The circular hub: spawn, Spell Forge, training dummy, gate to Mission 1.
-- [[mission-1-forest-path]] — The first mission: forest road, four encounters, sealed end gate.
+- [[mission-1-forest-path]] — The first mission: a winding trail through a deep forest, four clearings, sealed end gate.
 - [[elements]] — Fire, Frost, Lightning.
 - [[behaviors]] — Projectile, Burst, Vortex.
 - [[modifiers]] — None, Chain, Echo.
@@ -44,6 +44,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[poc-brief]] — The owner's original brief, 2026-12-07.
 - [[poc-build-session-2026-12-07]] — What the first build verified, changed and left open.
 - [[art-references-2026-12-07]] — The four art reference images and the first-map request.
+- [[feedback-2026-12-07-deep-forest]] — Owner feedback: walk in a deep forest, sensible sizes.
 
 ## History
 

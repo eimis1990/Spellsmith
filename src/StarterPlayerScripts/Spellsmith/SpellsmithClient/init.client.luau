@@ -70,15 +70,17 @@ end
 
 ---------------------------------------------------------------- aiming
 
+-- The cursor only ever hits enemies or the ground, so tree trunks and canopies never pull the aim point
+-- up into the trees (spells still stop on trunks on the server).
 local aimParams = RaycastParams.new()
-aimParams.FilterType = Enum.RaycastFilterType.Exclude
+aimParams.FilterType = Enum.RaycastFilterType.Include
+aimParams.FilterDescendantsInstances = { enemies, workspace:WaitForChild("Map"):WaitForChild("Ground") }
 
--- Desktop: aim at whatever is under the cursor.
-local function mouseAim(char)
+-- Desktop: aim at the enemy or ground spot under the cursor.
+local function mouseAim()
 	local camera = workspace.CurrentCamera
 	local mouse = UserInputService:GetMouseLocation()
 	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-	aimParams.FilterDescendantsInstances = { char, Effects.folder }
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, aimParams)
 	if hit then
 		return hit.Position
@@ -134,7 +136,7 @@ local function tryCast()
 		return
 	end
 
-	local aim = assist and assistAim(root) or mouseAim(char)
+	local aim = assist and assistAim(root) or mouseAim()
 	state.manaBase = current - spell.mana
 	state.manaT = now
 	state.cooldownEnd[slot] = now + spell.cooldown

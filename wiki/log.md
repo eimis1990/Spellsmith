@@ -58,3 +58,15 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-07] change | Repo and Studio bridge
 
 - `tools/export_server.py` became `tools/studio_bridge.py`, which also serves `src/` to the new `studio/import_scripts.luau` and lets Studio load `studio/` scripts. ServerStorage added to the Rojo project and both sync scripts ([[architecture]]).
+
+## [2026-12-07] ingest | Owner feedback: make Mission 1 a deep forest
+
+- Saved as `raw/2026-12-07-feedback-deep-forest.md`; summary: [[feedback-2026-12-07-deep-forest]].
+
+## [2026-12-07] change | Mission 1 reworked into a deep forest; kit version 2
+
+- Kit: forest giants (`tree_giant_oak`, `tree_giant_pine`, `tree_ancient`), `tree_backdrop`, `sapling`, `fern`, `stump`, `log_large`, `boulder`, `forest_floor_patch`, `tile_edge_snow_dirt`; mushrooms, flowers, tufts, fences and crates resized to the player; foliage never collides or blocks raycasts; a player figure on every sheet ([[asset-kit]], [[art-style]]).
+- Mission 1: a winding dirt trail through giant trees across a 128-stud play area, four clearings for the fights, undergrowth, forest lighting and haze; cliffs only behind the end gate. 16,310 parts ([[mission-1-forest-path]], [[level-structure]]).
+- Code: the desktop cursor now hits only enemies and the ground ([[combat-and-controls]]).
+- Enemy homes in the slime clearing moved ([[green-slime]]).
+- Verified in playtest: the first kill from spawn, aimed Fireballs under the canopy, Frost Slimes chasing, a Golem slam, the Guardian's full attack cycle and its health bar, and a clear trail. Not verified: frame rate and phones ([[open-questions]]).

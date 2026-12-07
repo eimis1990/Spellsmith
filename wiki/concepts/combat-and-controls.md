@@ -24,7 +24,7 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 **Casting**
 
 - Holding the cast input re-casts as soon as the cooldown ends.
-- Desktop aims at whatever is under the cursor.
+- Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
 - The character turns to face the aim direction on each cast.
 - Feedback is instant and local: arm thrust, flare at the wand tip, cast sound, hotbar cooldown. The spell itself appears when the server confirms.
@@ -51,6 +51,7 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-07 — Local feedback first, spell on server confirmation.** *Why:* responsive feel without trusting the client. *Instead of:* fully predicted projectiles, which is more work than a POC needs.
 - **2026-12-07 — Dash has no invulnerability.** *Why:* enemy attacks are telegraphed ground circles, so movement alone is enough to dodge.
 - **2026-12-07 — Camera-direction aim with assist on mobile.** *Why:* the brief; there is no cursor on touch.
+- **2026-12-07 — The cursor only hits enemies and the ground.** *Why:* under a forest canopy the cursor otherwise lands on leaves high above, which put Bursts and Vortexes in the wrong place. *Instead of:* hitting anything under the cursor.
 
 ## Related
 

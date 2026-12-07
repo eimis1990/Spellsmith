@@ -36,8 +36,7 @@ Everything raised but not decided, and everything built but not verified. When o
 | Fire and Lightning vortex visuals | Not looked at again after the vortex rework; Frost was |
 | Pacing | "First kill within 10 seconds" and "all runes in 3–5 minutes" were not timed with a human player |
 | Rojo sync and rebuild on a new machine | `rojo build` passes; live sync and a fresh rebuild were not tried. The repo-to-Studio import (`studio/import_scripts.luau`) was used successfully |
-| Performance of the new world | About 12,800 parts and 30 lantern lights. Frame rate could not be measured: Studio throttled the unfocused playtest window to 15 fps even with the map removed. Untested on phones |
-| Mission 1 combat end to end | The map was playtested for spawn, the first kill, the forge prompt, walking through the gate and the walls. Frost Slimes, Golems and the boss were not fought again in their new homes |
+| Performance of the world | About 16,300 parts (undergrowth 7,500, forest 5,800) and 17 lights. Frame rate could not be measured: Studio throttled the unfocused playtest window to 15 fps even with the map removed. Untested on phones. Thinning undergrowth is the first lever |
 
 **Known limitations**
 

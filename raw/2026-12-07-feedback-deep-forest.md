@@ -1,0 +1,3 @@
+<!-- Raw source. Do not edit. Owner feedback on the first Mission 1 map, received 2026-12-07. Summarised in wiki/sources/feedback-2026-12-07-deep-forest.md. -->
+
+It's nice but at the same time it's still a path with trees on a sides, I want it to feel like a deep forest, I should be walking like in a forest, so we need nice large tress etc. so even though we have straight line map it shouldn't feel like it from my perfective. And scale of things should also make sense more, like mushrooms should not be half size of trees etc...

@@ -23,7 +23,7 @@ Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.lua
 | Respawn | 4 s |
 | Body radius | 1.8 |
 
-- Five live in the woodland approach of [[mission-1-forest-path]], just past the lobby gate: (-10, -66), (10, -70), (0, -84), (-16, -100), (14, -104). The nearest is visible and in Fireball range from the spawn.
+- Five live in the slime clearing of [[mission-1-forest-path]], just past the lobby gate: (-12, -72), (6, -76), (-4, -90), (-16, -98), (8, -100). The nearest is visible and in Fireball range from the spawn.
 - The [[crystal-guardian]] summons them as minions; those have an aggro radius of 60 and do not respawn.
 - No resistances or immunities.
 

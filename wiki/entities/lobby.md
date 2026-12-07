@@ -20,20 +20,20 @@ Source: the lobby section of `studio/build_map.luau`. Coordinates are (x, z) in 
 | Spell Forge | (-20, 2) | `forge_altar` facing the centre; press E within 14 studs to open the spellbook ([[hud-and-spellbook]]) |
 | Training dummy | (20, 2) | Faces the centre ([[training-dummy]]) |
 | Lobby gate | (0, -38) | `gate_arch` with an open, walk-through portal into Mission 1 |
-| Fence ring | radius 38 | Posts every 12 degrees with lanterns and banners; open for 60 degrees around the gate |
+| Fence ring | radius 38 | Head-high posts (5.5 studs) every 12 degrees with lanterns and banners; open for 60 degrees around the gate |
 | Crystals | (-24, -18), (24, -18), (-22, 24), (22, 24) | Purple crystal clusters |
 | Lantern posts | (-13, -30), (13, -30) | Either side of the gate |
 
 - Invisible walls at radius 40 close the lobby except through the gate; players cannot leave over the fence.
-- Trees fill the land outside the ring, and cliffs stand behind it at z = 76.
-- The first [[green-slime]] stands 83 studs from spawn and is visible through the open gate, inside Fireball range (95).
+- Giant trees enclose the lobby outside the ring, so it reads as a sunlit clearing in the forest.
+- The first [[green-slime]] stands about 89 studs from spawn and is visible through the open gate, inside Fireball range (95).
 
 ## Decisions
 
 - **2026-12-07 — A small circular lobby with a gate to Mission 1.** Owner's design.
 - **2026-12-07 — The lobby is safe.** No enemies, and walls stop anything chasing a player in. *Why:* forging and testing spells needs quiet. This replaces the POC's safe zones and greeter slime ([[enemy-behavior]]).
 - **2026-12-07 — Forge and dummy moved into the lobby.** *Why:* they are hub functions, not mission content.
-- **2026-12-07 — First enemies are visible from spawn through the gate.** *Why:* the brief wants a first kill within about 10 seconds. Verified in playtest: a Fireball cast from spawn killed the nearest slime and unlocked Frost.
+- **2026-12-07 — First enemies are visible from spawn through the gate.** *Why:* the brief wants a first kill within about 10 seconds. Verified in playtest, again after the forest rework: Fireballs cast from spawn killed the nearest slime and unlocked Frost.
 
 ## Related
 

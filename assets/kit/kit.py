@@ -71,9 +71,16 @@ def rot(rx=0, ry=0, rz=0):
             @ Matrix.Rotation(math.radians(rz), 3, "Z"))
 
 
+FOLIAGE = {"leaf", "leaf_light", "leaf_dark", "pine", "pine_dark", "blossom", "blossom_light", "blossom_dark"}
+
+
 def B(size, pos=(0, 0, 0), color="stone", r=(0, 0, 0), studs=True, shape="B", glow=False, light=None,
       collide=True, query=True, alpha=0.0, name=None):
-    """One box (or shape="C" cylinder along local X, "S" ball). light = (range, brightness) adds a PointLight."""
+    """One box (or shape="C" cylinder along local X, "S" ball). light = (range, brightness) adds a PointLight.
+    Foliage never collides and is ignored by raycasts: players walk through leaves, and canopies never catch
+    spells, aim or the camera."""
+    if color in FOLIAGE:
+        collide, query = False, False
     return {"s": Vector(size), "p": Vector(pos), "R": rot(*r), "c": color,
             "st": studs and shape == "B" and not glow, "sh": shape, "g": glow, "l": light,
             "nc": not collide, "nq": not query, "a": alpha, "n": name}
@@ -104,10 +111,16 @@ def use(name, pos=(0, 0, 0), yaw=0, scale=1.0, r=None, colors=None):
     return out
 
 
+def scaled(parts, k):
+    """The same parts made k times bigger about the asset origin."""
+    return [dict(q, p=q["p"] * k, s=q["s"] * k) for q in parts]
+
+
 def tuft(x=0, z=0, h=1.0):
-    return [D((0.35, 1.3 * h, 0.35), (x - 0.3, 0.6 * h, z), "grass_dark", (0, 0, 14)),
-            D((0.35, 1.7 * h, 0.35), (x, 0.8 * h, z + 0.2), "grass_light"),
-            D((0.35, 1.1 * h, 0.35), (x + 0.35, 0.5 * h, z - 0.15), "grass", (10, 0, -14))]
+    """Grass tuft about 1 stud tall (a player is 5.5)."""
+    return [D((0.28, 0.8 * h, 0.28), (x - 0.25, 0.38 * h, z), "grass_dark", (0, 0, 14)),
+            D((0.28, 1.1 * h, 0.28), (x, 0.52 * h, z + 0.15), "grass_light"),
+            D((0.28, 0.7 * h, 0.28), (x + 0.28, 0.32 * h, z - 0.12), "grass", (10, 0, -14))]
 
 
 def banner(x, y, z, face=-1, w=1.6, h=3.0):
@@ -123,12 +136,12 @@ def banner(x, y, z, face=-1, w=1.6, h=3.0):
             D((w * 0.36, w * 0.36, 0.12), (x, y + 0.15, z + d), "gold", (0, 0, 45))]
 
 
-def lantern(x, y, z, light=(16, 1.6)):
-    """Hanging lantern centred at (x, y, z)."""
-    return [B((1.4, 0.35, 1.4), (x, y + 0.75, z), "wood_dark"),
-            B((1.0, 1.2, 1.0), (x, y, z), "lantern_glow", glow=True, light=light, collide=False),
-            B((1.4, 0.3, 1.4), (x, y - 0.72, z), "wood_dark", studs=False)] + [
-            D((0.16, 1.2, 0.16), (x + sx * 0.6, y, z + sz * 0.6), "wood_dark") for sx in (-1, 1) for sz in (-1, 1)]
+def lantern(x, y, z, light=(16, 1.6), k=1.0):
+    """Hanging lantern centred at (x, y, z), k times the standard size."""
+    return [B((1.4 * k, 0.35 * k, 1.4 * k), (x, y + 0.75 * k, z), "wood_dark"),
+            B((1.0 * k, 1.2 * k, 1.0 * k), (x, y, z), "lantern_glow", glow=True, light=light, collide=False),
+            B((1.4 * k, 0.3 * k, 1.4 * k), (x, y - 0.72 * k, z), "wood_dark", studs=False)] + [
+            D((0.16 * k, 1.2 * k, 0.16 * k), (x + sx * 0.6 * k, y, z + sz * 0.6 * k), "wood_dark") for sx in (-1, 1) for sz in (-1, 1)]
 
 
 # ---------------------------------------------------------------- ground tiles
@@ -192,7 +205,7 @@ def define_tiles():
     asset("tile_dirt_pebbles", "tiles", plain("dirt", [pebble(-1.5, 1, "rock"), pebble(1.8, -1.6, "rock_dark", 0.8), pebble(2.4, 2.2, "rock", 0.6)]))
     asset("tile_dirt_worn", "tiles", plain("dirt", [D((2.6, 0.05, 1.8), (-1.4, 0.025, 1.2), "dirt_dark", (0, 20, 0)),
                                                     D((1.6, 0.05, 2.4), (2, 0.025, -1.8), "dirt_dark", (0, -15, 0))]))
-    pairs = [("grass", "stone"), ("grass", "dirt"), ("dirt", "stone"), ("grass", "snow"), ("snow", "stone")]
+    pairs = [("grass", "stone"), ("grass", "dirt"), ("dirt", "stone"), ("grass", "snow"), ("snow", "stone"), ("snow", "dirt")]
     for a, b in pairs:
         asset("tile_edge_%s_%s" % (a, b), "tiles", mask_tile(EDGE, {"A": a, "B": b}))
     for a, b in pairs[:3]:
@@ -284,33 +297,88 @@ def define_trees():
                                     for q in oak] + petals)
     asset("example_sizes", "trees", use("tree_oak", (-9, 0, 0), scale=0.6) + use("tree_oak", (0, 0, 0)) + use("tree_oak", (12, 0, 0), scale=1.4),
           preview_only=True)
+    define_giant_trees()
+
+
+def roots(n, reach, h, seed=0):
+    """Root flares running out from the trunk and dipping into the ground. Decoration: they never snag players."""
+    out = []
+    for i in range(n):
+        a = 360 / n * i + seed
+        rad = math.radians(a)
+        out.append(B((reach, h, h * 0.8), (math.cos(rad) * reach * 0.45, h * 0.3, -math.sin(rad) * reach * 0.45),
+                     "trunk_dark", (0, a, -16), collide=False, query=False))
+    return out
+
+
+def limb(yaw, y, length, width, tilt, start):
+    """A thick branch leaving the trunk at height y, `start` studs from its centre, rising outward at `tilt` degrees."""
+    rad, t = math.radians(yaw), math.radians(tilt)
+    out = length / 2 * math.sin(t) + start
+    return B((width, length, width), (math.cos(rad) * out, y + length / 2 * math.cos(t), -math.sin(rad) * out),
+             "trunk", (0, yaw, -tilt))
+
+
+def crown(blocks):
+    return [B(size, pos, color) for size, pos, color in blocks]
+
+
+def define_giant_trees():
+    """Forest giants: tall clear trunks and canopies high enough to walk under (a player is 5.5 studs)."""
+    oak = [B((5, 26, 5), (0, 13, 0), "trunk"), B((6.4, 3, 6.4), (0, 1.5, 0), "trunk_dark")] + roots(5, 7, 2.2, 20)
+    oak += [limb(30, 15, 11, 2.2, 48, 2), limb(165, 17, 10, 2.2, 48, 2), limb(250, 19, 9, 2, 46, 2)]
+    oak += crown([((15, 8, 15), (0, 29, 0), "leaf"), ((11, 7, 11), (-9, 26, 3), "leaf_dark"),
+                  ((12, 7, 10), (8, 27, -5), "leaf"), ((10, 6, 10), (3, 34.5, 2), "leaf_light"),
+                  ((9, 6, 9), (-5, 33, -6), "leaf"), ((9, 6, 8), (6, 24.5, 7), "leaf_dark"),
+                  ((7, 5, 7), (-2, 38, -1), "leaf_light")])
+    asset("tree_giant_oak", "trees", oak)
+
+    pine = [B((3.6, 34, 3.6), (0, 17, 0), "trunk")] + roots(4, 5, 1.6, 45)
+    for i, w in enumerate([22, 19, 16, 13, 10, 7, 4]):
+        pine.append(B((w, 3, w), (0, 12.5 + i * 4.4, 0), "pine_dark" if i % 2 == 0 else "pine", (0, 45 * (i % 2), 0)))
+    asset("tree_giant_pine", "trees", pine)
+
+    ancient = [B((8, 18, 8), (0, 9, 0), "trunk"), B((10, 3, 10), (0, 1.5, 0), "trunk_dark"),
+               D((3, 5, 0.6), (0.5, 8, -4.2), "moss"), D((0.6, 6, 3), (4.2, 11, 1), "moss")] + roots(7, 10, 3, 10)
+    ancient += [limb(a, 14, 14, 3, 62, 3.5) for a in (20, 110, 200, 290)]
+    ancient += crown([((18, 8, 18), (0, 24, 0), "leaf"), ((12, 7, 12), (11, 22, 3), "leaf_dark"),
+                      ((12, 7, 12), (-11, 22, -2), "leaf"), ((12, 7, 11), (2, 22, 11), "leaf_dark"),
+                      ((11, 7, 12), (-3, 23, -11), "leaf"), ((10, 6, 10), (0, 30.5, 0), "leaf_light"),
+                      ((8, 5, 8), (6, 29, -6), "leaf"), ((8, 5, 8), (-7, 28.5, 5), "leaf_light")])
+    asset("tree_ancient", "trees", ancient)
+
+    asset("tree_backdrop", "trees", [B((4, 26, 4), (0, 13, 0), "trunk")] + crown([
+        ((16, 10, 16), (0, 27, 0), "leaf"), ((12, 8, 12), (4, 33, -2), "leaf_light"), ((10, 7, 10), (-5, 23, 4), "leaf_dark")]))
+    asset("sapling", "trees", [B((0.8, 4.2, 0.8), (0, 2.1, 0), "trunk")] + crown([
+        ((2.8, 2.2, 2.8), (0, 4.8, 0), "leaf"), ((1.8, 1.6, 1.8), (0.4, 6.5, 0.2), "leaf_light"), ((1.6, 1.4, 1.6), (-1.1, 4.2, -0.6), "leaf_dark")]))
 
 
 # ---------------------------------------------------------------- fences
 
 def post():
-    return [B((2.4, 1, 2.4), (0, 0.5, 0), "rock"),
-            B((1.6, 5.4, 1.6), (0, 3.7, 0), "wood"),
-            B((1.8, 0.5, 1.8), (0, 5.3, 0), "metal", studs=False),
-            B((2.1, 0.9, 2.1), (0, 6.85, 0), "wood_light"),
-            B((1.2, 0.5, 1.2), (0, 7.55, 0), "wood")]
+    """About 5.5 studs tall, like the player; rails sit at waist and chest height."""
+    return [B((1.8, 0.6, 1.8), (0, 0.3, 0), "rock"),
+            B((1.2, 3.9, 1.2), (0, 2.55, 0), "wood"),
+            B((1.35, 0.35, 1.35), (0, 3.7, 0), "metal", studs=False),
+            B((1.6, 0.6, 1.6), (0, 4.8, 0), "wood_light"),
+            B((0.9, 0.35, 0.9), (0, 5.27, 0), "wood")]
 
 
 def define_fences():
     asset("fence_post", "fences", post())
-    asset("fence_post_lantern", "fences", post() + [D((0.4, 0.4, 1.6), (0, 5.9, -1.4), "metal")] + lantern(0, 5.0, -2.3, (14, 1.4)))
-    asset("fence_post_banner", "fences", post() + banner(0, 3.9, -0.92, -1, 1.4, 2.6))
-    segment = [B((6.6, 0.9, 0.8), (0, 5.0, 0), "wood"),
-               B((6.6, 0.9, 0.8), (0, 1.9, 0), "wood"),
-               B((0.8, 2.3, 0.6), (0, 3.45, 0), "wood_dark"),
-               B((0.6, 3.3, 0.5), (-1.6, 3.45, 0), "wood_dark", (0, 0, -50)),
-               B((0.6, 3.3, 0.5), (1.6, 3.45, 0), "wood_dark", (0, 0, 50)),
-               D((0.9, 0.7, 0.2), (0, 1.9, -0.48), "metal"),
-               D((0.9, 0.7, 0.2), (0, 1.9, 0.48), "metal"),
-               B((1.4, 0.6, 1.0), (-1.8, 5.7, 0), "leaf"),
-               B((1.0, 0.5, 0.9), (2.1, 5.65, 0.1), "leaf_light"),
-               D((0.35, 1.1, 0.3), (-1.4, 4.9, -0.5), "leaf_dark"),
-               D((0.35, 0.8, 0.3), (2.4, 5.0, -0.5), "leaf")] + tuft(-2.6, 0.2, 0.8) + tuft(2.6, -0.3, 0.7)
+    asset("fence_post_lantern", "fences", post() + [D((0.3, 0.3, 1.2), (0, 4.05, -1.05), "metal")] + lantern(0, 3.4, -1.7, (12, 1.3), 0.7))
+    asset("fence_post_banner", "fences", post() + banner(0, 2.75, -0.68, -1, 1.0, 1.8))
+    segment = [B((6.8, 0.7, 0.6), (0, 3.6, 0), "wood"),
+               B((6.8, 0.7, 0.6), (0, 1.4, 0), "wood"),
+               B((0.6, 1.5, 0.45), (0, 2.5, 0), "wood_dark"),
+               B((0.45, 3.3, 0.4), (-1.85, 2.5, 0), "wood_dark", (0, 0, -62)),
+               B((0.45, 3.3, 0.4), (1.85, 2.5, 0), "wood_dark", (0, 0, 62)),
+               D((0.7, 0.5, 0.15), (0, 1.4, -0.36), "metal"),
+               D((0.7, 0.5, 0.15), (0, 1.4, 0.36), "metal"),
+               B((1.1, 0.45, 0.8), (-1.8, 4.17, 0), "leaf"),
+               B((0.8, 0.4, 0.7), (2.1, 4.15, 0.05), "leaf_light"),
+               D((0.3, 0.8, 0.25), (-1.5, 3.55, -0.4), "leaf_dark"),
+               D((0.3, 0.6, 0.25), (2.4, 3.6, -0.4), "leaf")] + tuft(-2.6, 0.2, 0.7) + tuft(2.6, -0.3, 0.6)
     asset("fence_segment", "fences", segment)   # spans x = -4..4 between two posts
     run = []
     for i in range(4):
@@ -338,12 +406,12 @@ def define_props():
     asset("rock_small", "props", [B((2, 1.4, 1.8), (0, 0.7, 0), "rock", (0, 15, 0)), B((1.2, 0.9, 1.2), (1.3, 0.45, 0.7), "rock_dark")])
     asset("rock_large", "props", [B((4, 3, 3.4), (0, 1.5, 0), "rock"), B((2.6, 2, 2.4), (2, 1, 1), "rock_dark", (0, 20, 0)),
                                   B((2, 1.6, 2.2), (-0.8, 3.8, 0.2), "rock", (0, 30, 8)), B((2.2, 0.4, 1.8), (0.6, 3.2, -0.6), "moss")])
-    mushroom = [D((0.8, 1.2, 0.8), (0, 0.6, 0), "white"), D((2.4, 0.9, 2.4), (0, 1.55, 0), "mushroom_red"),
-                D((1.6, 0.5, 1.6), (0, 2.25, 0), "mushroom_red"), D((0.45, 0.08, 0.45), (0.4, 2.53, -0.3), "white"),
-                D((0.35, 0.08, 0.35), (-0.45, 2.53, 0.35), "white"), D((0.4, 0.4, 0.08), (0.6, 1.6, -1.24), "white"),
-                D((0.08, 0.4, 0.4), (-1.24, 1.55, 0.3), "white")]
-    asset("mushroom", "props", mushroom)
-    asset("mushroom_cluster", "props", use("mushroom", scale=1.2) + use("mushroom", (1.8, 0, 0.9), 30, 0.6) + use("mushroom", (-1.4, 0, -0.8), 60, 0.5))
+    mushroom = [D((0.4, 0.6, 0.4), (0, 0.3, 0), "white"), D((1.2, 0.45, 1.2), (0, 0.78, 0), "mushroom_red"),
+                D((0.8, 0.25, 0.8), (0, 1.12, 0), "mushroom_red"), D((0.22, 0.05, 0.22), (0.2, 1.26, -0.15), "white"),
+                D((0.18, 0.05, 0.18), (-0.22, 1.26, 0.18), "white"), D((0.2, 0.2, 0.05), (0.3, 0.8, -0.63), "white"),
+                D((0.05, 0.2, 0.2), (-0.63, 0.78, 0.15), "white")]
+    asset("mushroom", "props", mushroom)  # about 1.25 studs: ankle-to-shin height on a player
+    asset("mushroom_cluster", "props", use("mushroom", scale=1.1) + use("mushroom", (0.9, 0, 0.45), 30, 0.7) + use("mushroom", (-0.7, 0, -0.4), 60, 0.55))
     crate = [B((3, 3, 3), (0, 1.5, 0), "wood")]
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -351,20 +419,43 @@ def define_props():
         crate.append(D((3.1, 0.45, 0.45), (0, 2.85, sx * 1.4), "wood_dark"))
         crate.append(D((3.1, 0.45, 0.45), (0, 0.2, sx * 1.4), "wood_dark"))
     crate.append(D((0.4, 3.6, 0.15), (0, 1.5, -1.56), "wood_dark", (0, 0, 45)))
-    asset("crate", "props", crate)
-    asset("crate_stack", "props", use("crate") + use("crate", (3.3, 0, 0.5), 12) + use("crate", (1.5, 3, 0.2), -15, 0.85))
+    asset("crate", "props", scaled(crate, 0.8))  # 2.4 studs: waist height
+    asset("crate_stack", "props", use("crate") + use("crate", (2.65, 0, 0.4), 12) + use("crate", (1.2, 2.4, 0.15), -15, 0.85))
     asset("grass_tuft", "props", tuft())
     flower = [D((0.15, 1.1, 0.15), (0, 0.55, 0), "leaf_dark"), D((0.6, 0.1, 0.25), (0.3, 0.45, 0), "leaf", (0, 0, -30)),
               D((0.3, 0.15, 0.3), (0, 1.2, 0), "flower_yellow")]
     flower += [D((0.42, 0.12, 0.42), (math.cos(a) * 0.36, 1.15, math.sin(a) * 0.36), "white", (0, 45, 0)) for a in (0, 1.571, 3.142, 4.712)]
-    asset("flower", "props", flower)
-    asset("flower_patch", "props", use("flower") + use("flower", (1.1, 0, 0.6), 40, 0.8) + use("flower", (-0.9, 0, 0.9), 80, 0.9) + tuft(0.3, -0.9, 0.8))
+    asset("flower", "props", scaled(flower, 0.7))
+    asset("flower_patch", "props", use("flower") + use("flower", (0.8, 0, 0.45), 40, 0.8) + use("flower", (-0.65, 0, 0.65), 80, 0.9) + tuft(0.25, -0.65, 0.7))
     asset("bush", "props", [B((3, 2, 3), (0, 1, 0), "leaf_dark", collide=False, query=False),
                             B((2.4, 1.8, 2.2), (1.4, 0.9, 0.8), "leaf", collide=False, query=False),
                             B((1.8, 1.4, 1.8), (-0.6, 2.4, -0.2), "leaf_light", collide=False, query=False)])
     asset("log", "props", [B((7, 1.8, 1.8), (0, 0.9, 0), "trunk"), D((0.2, 1.4, 1.4), (3.55, 0.9, 0), "wood_light"),
                            D((0.2, 1.4, 1.4), (-3.55, 0.9, 0), "wood_light"), B((2.4, 0.4, 1.4), (-1, 2.0, 0), "moss")]
-          + use("mushroom", (2.0, 1.8, 0.1), 0, 0.45))
+          + use("mushroom", (2.0, 1.8, 0.1), 0, 0.8))
+    fern = [D((0.4, 0.8, 0.4), (0, 0.4, 0), "leaf_dark")]
+    for i in range(6):
+        a = 60 * i + 15
+        fern.append(D((2.4, 0.12, 0.6), (math.cos(math.radians(a)) * 1.05, 0.7, -math.sin(math.radians(a)) * 1.05),
+                      "leaf" if i % 2 else "leaf_dark", (0, a, 30)))
+    asset("fern", "props", fern)
+    asset("stump", "props", [B((3.6, 2.2, 3.6), (0, 1.1, 0), "trunk"), D((3.0, 0.1, 3.0), (0, 2.25, 0), "wood_light"),
+                             D((1.6, 0.12, 1.6), (0, 2.31, 0), "wood"), B((1.2, 0.9, 1.2), (2.1, 0.45, 0.3), "trunk_dark"),
+                             B((1.1, 0.8, 1.1), (-1.6, 0.4, 1.5), "trunk_dark"), D((1.6, 0.3, 1.2), (1.0, 1.7, -1.85), "moss")]
+          + use("mushroom", (1.9, 0, -1.4), 20, 0.8))
+    asset("log_large", "props", [B((16, 3.2, 3.2), (0, 1.6, 0), "trunk"), D((0.2, 2.6, 2.6), (8.05, 1.6, 0), "wood_light"),
+                                 D((0.2, 2.6, 2.6), (-8.05, 1.6, 0), "wood_light"), D((0.25, 1.3, 1.3), (8.12, 1.6, 0), "wood"),
+                                 B((6, 0.5, 2.4), (-3, 3.45, 0), "moss"), B((3, 0.4, 2), (4.5, 3.4, 0.2), "moss"),
+                                 B((0.9, 2.4, 0.9), (2, 4.0, 0.6), "trunk", (20, 0, -25))]
+          + use("mushroom_cluster", (-6, 3.2, 0.4), 40) + use("fern", (5.5, 0, 2.4), 10, 0.8))
+    asset("boulder", "props", [B((8, 5, 7), (0, 2.5, 0), "rock"), B((5, 3.5, 5), (3.6, 1.75, 2.6), "rock_dark", (0, 20, 0)),
+                               B((4, 3, 4.4), (-1.8, 6.4, 0.4), "rock", (0, 35, 6)), B((6, 0.6, 5), (0.4, 5.3, -0.6), "moss"),
+                               D((0.6, 2.6, 0.4), (-2, 3.6, -3.6), "moss"), D((0.6, 1.8, 0.4), (1.6, 4.0, -3.6), "moss")])
+    asset("forest_floor_patch", "props", [D((3, 0.06, 2), (0, 0.03, 0), "leaf_dark", (0, 15, 0)),
+                                          D((2, 0.07, 2.4), (1.6, 0.035, 1.0), "moss", (0, -20, 0)),
+                                          D((1.6, 0.05, 1.2), (-1.6, 0.025, -1.2), "dirt_dark", (0, 40, 0)),
+                                          D((2.2, 0.12, 0.12), (0.4, 0.1, -0.8), "trunk_dark", (0, 60, 0)),
+                                          D((0.5, 0.06, 0.5), (-0.6, 0.06, 1.3), "leaf_light", (0, 30, 0))])
 
 
 # ---------------------------------------------------------------- structures
@@ -423,11 +514,20 @@ def define_structures():
                                       B((3, 0.4, 1.4), (-2, 4.1, 0.1), "moss")])
 
 
+def player_figure():
+    """Preview only: a 5.5-stud blocky player, so every sheet shows scale."""
+    return [B((0.9, 2.3, 0.9), (-0.5, 1.15, 0), "metal", studs=False), B((0.9, 2.3, 0.9), (0.5, 1.15, 0), "metal", studs=False),
+            B((2, 2, 1), (0, 3.3, 0), "banner", studs=False), B((0.8, 2, 0.8), (-1.45, 3.3, 0), "white", studs=False),
+            B((0.8, 2, 0.8), (1.45, 3.3, 0), "white", studs=False), B((1.2, 1.2, 1.2), (0, 4.9, 0), "white", studs=False)]
+
+
 define_tiles()
 define_trees()
 define_fences()
 define_props()
 define_structures()
+for _category, _title, _yaw in CATEGORIES:
+    asset("player_for_scale_" + _category, _category, player_figure(), preview_only=True)
 
 
 # ---------------------------------------------------------------- Roblox export
@@ -628,7 +728,7 @@ def layout(names, yaw, text):
     for n in names:
         lo, hi = bounds(use(n, yaw=yaw))
         boxes[n] = (lo, hi)
-    names = sorted(names, key=lambda n: (ASSETS[n]["preview_only"], boxes[n][1].y))
+    names = sorted(names, key=lambda n: (0 if n.startswith("player_for_scale") else 2 if ASSETS[n]["preview_only"] else 1, boxes[n][1].y))
     total = sum((hi.x - lo.x + 4) * (hi.z - lo.z + 6) for lo, hi in boxes.values())
     row_width = max(max(hi.x - lo.x for lo, hi in boxes.values()) + 4, math.sqrt(total * 1.9))
     def slot(n):  # wide enough for the asset and its label
@@ -701,7 +801,8 @@ def build_sheet(category, title, yaw):
         for q in ASSETS[n]["parts"]:
             build_object(q, col, base)
         cx = x + (lo.x + hi.x) / 2
-        label(n + ("  (example)" if ASSETS[n]["preview_only"] else ""), col, cx, z + hi.z + 1.0, text, -DEPTH if tile_sheet else 0)
+        name = "player, 5.5 studs" if n.startswith("player_for_scale") else n + ("  (example)" if ASSETS[n]["preview_only"] else "")
+        label(name, col, cx, z + hi.z + 1.0, text, -DEPTH if tile_sheet else 0)
         lo_all = Vector((min(lo_all.x, x + lo.x), 0, min(lo_all.z, z + lo.z)))
         hi_all = Vector((max(hi_all.x, x + hi.x), 0, max(hi_all.z, z + hi.z + 3)))
     label(title, root, (lo_all.x + hi_all.x) / 2, hi_all.z + 3, text * 2.2, -DEPTH if tile_sheet else 0)

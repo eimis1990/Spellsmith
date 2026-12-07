@@ -13,7 +13,7 @@ local Config = {
 	MaxVortexPerPlayer = 2,
 	MaxModifierImpacts = 12, -- chain jumps + echoes allowed per cast
 
-	TestRange = 45, -- "Test Spell" works within this distance of the training dummy
+	TestRange = 80, -- "Test Spell" works within this distance of the training dummy: the Spells Market's anvil is 64.2 from it and the forge opens up to 14 from the anvil
 
 	Starting = { "Fire", "Projectile", "None" }, -- element, behavior, modifier
 

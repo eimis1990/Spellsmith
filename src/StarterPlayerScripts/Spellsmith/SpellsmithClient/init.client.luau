@@ -12,10 +12,14 @@ local Remotes = Shared:WaitForChild("Remotes")
 local Config = require(Shared:WaitForChild("Config"))
 local Defs = require(Shared:WaitForChild("SpellDefinitions"))
 local Factory = require(Shared:WaitForChild("SpellFactory"))
+local CastZones = require(Shared:WaitForChild("CastZones"))
 local UI = require(script:WaitForChild("UIKit"))
 local Effects = require(script:WaitForChild("SpellEffectsController"))
 local HUD = require(script:WaitForChild("HUDController"))
 local Book = require(script:WaitForChild("SpellbookController"))
+local Aim = require(script:WaitForChild("AimIndicator"))
+local Music = require(script:WaitForChild("MusicController"))
+local Portal = require(script:WaitForChild("PortalEffects"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -76,14 +80,21 @@ local aimParams = RaycastParams.new()
 aimParams.FilterType = Enum.RaycastFilterType.Include
 aimParams.FilterDescendantsInstances = { enemies, workspace:WaitForChild("Map"):WaitForChild("Ground") }
 
--- Desktop: aim at the enemy or ground spot under the cursor.
+local function enemyOf(instance) -- the enemy model a part belongs to, or nil
+	while instance and instance.Parent ~= enemies do
+		instance = instance.Parent
+	end
+	return instance
+end
+
+-- Desktop: aim at the enemy or ground spot under the cursor. Also returns the enemy model under it, if any.
 local function mouseAim()
 	local camera = workspace.CurrentCamera
 	local mouse = UserInputService:GetMouseLocation()
 	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, aimParams)
 	if hit then
-		return hit.Position
+		return hit.Position, enemyOf(hit.Instance)
 	end
 	if ray.Direction.Y < -0.01 then
 		return ray.Origin + ray.Direction * (-ray.Origin.Y / ray.Direction.Y) -- ground plane
@@ -91,12 +102,12 @@ local function mouseAim()
 	return ray.Origin + ray.Direction * 200
 end
 
--- Touch: aim along the camera, snapping to the enemy closest to that line.
+-- Touch: aim along the camera, snapping to the enemy closest to that line. Also returns that enemy's model.
 local function assistAim(root)
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local forward = Vector3.new(look.X, 0, look.Z)
 	forward = forward.Magnitude > 0.01 and forward.Unit or root.CFrame.LookVector
-	local best, bestScore = nil, 0.8 -- cos of roughly 37 degrees
+	local best, bestModel, bestScore = nil, nil, 0.8 -- cos of roughly 37 degrees
 	for _, model in ipairs(enemies:GetChildren()) do
 		local part = model:IsA("Model") and model.PrimaryPart
 		if part then
@@ -105,12 +116,12 @@ local function assistAim(root)
 			if dist > 0.5 and dist < 75 then
 				local score = offset.Unit:Dot(forward) - dist / 400
 				if score > bestScore then
-					best, bestScore = part.Position, score
+					best, bestModel, bestScore = part.Position, model, score
 				end
 			end
 		end
 	end
-	return best or (root.Position + forward * 40)
+	return best or (root.Position + forward * 40), bestModel
 end
 
 ---------------------------------------------------------------- actions
@@ -126,6 +137,14 @@ local function tryCast()
 	if not char then
 		return
 	end
+	if not CastZones.canCast(root.Position) then
+		if now - lastWarn > 1.5 then
+			lastWarn = now
+			HUD.toast("Spells work only in the training ground", UI.Theme.Muted)
+			Effects.ui("deny")
+		end
+		return
+	end
 	local current = mana()
 	if current < spell.mana then
 		if now - lastWarn > 1 then
@@ -136,7 +155,7 @@ local function tryCast()
 		return
 	end
 
-	local aim = assist and assistAim(root) or mouseAim()
+	local aim = if assist then assistAim(root) else mouseAim()
 	state.manaBase = current - spell.mana
 	state.manaT = now
 	state.cooldownEnd[slot] = now + spell.cooldown
@@ -148,7 +167,8 @@ local function tryCast()
 	if dir.Magnitude > 0.5 then
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
 	end
-	Effects.castFeedback(char, spell.ElementId)
+	Effects.castFeedback(char, spell.ElementId, spell.BehaviorId)
+	Aim.cast(spell, root, aim)
 	HUD.clearHint()
 end
 
@@ -207,6 +227,10 @@ local ctx = {
 	slotPressed = selectSlot,
 	dash = dash,
 	nearDummy = nearDummy,
+	canCast = function() -- false in the lobby outside the training ground (CastZones)
+		local _, _, root = parts()
+		return root == nil or CastZones.canCast(root.Position)
+	end,
 	toast = function(text, color)
 		HUD.toast(text, color)
 	end,
@@ -218,6 +242,9 @@ local ctx = {
 	end,
 	openSpellbook = function(runeId)
 		Book.open(nil, runeId)
+	end,
+	forgeChanged = function(open)
+		HUD.setForgeMode(open)
 	end,
 	setHolding = function(on, useAssist)
 		holding = on
@@ -241,7 +268,7 @@ local ctx = {
 		Remotes.TestSpell:FireServer(config)
 		local char = parts()
 		if char then
-			Effects.castFeedback(char, config.ElementId)
+			Effects.castFeedback(char, config.ElementId, config.BehaviorId)
 		end
 	end,
 	devUnlockAll = function()
@@ -251,6 +278,26 @@ local ctx = {
 
 HUD.init(ctx)
 Book.init(ctx)
+Music.init(function()
+	local _, _, root = parts()
+	return root
+end)
+Aim.init({
+	state = state,
+	root = function()
+		local _, _, root = parts()
+		return root
+	end,
+	aim = function(root) -- what the indicator shows: the assist on touch screens, the cursor elsewhere
+		if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+			return assistAim(root)
+		end
+		return mouseAim()
+	end,
+	forgeOpen = function()
+		return Book.isOpen()
+	end,
+})
 
 ---------------------------------------------------------------- server events
 
@@ -320,7 +367,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		holding, assist = true, false
 		tryCast()
 	elseif slotKeys[input.KeyCode] then
-		selectSlot(slotKeys[input.KeyCode])
+		if Book.isOpen() then
+			Book.setTarget(slotKeys[input.KeyCode]) -- in the forge the number keys pick where Create & Equip saves
+		else
+			selectSlot(slotKeys[input.KeyCode])
+		end
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		dash()
 	elseif input.KeyCode == Enum.KeyCode.B then
@@ -334,6 +385,8 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
+Portal.start() -- the lobby portal turns, glows and sparkles (its own frame loop, only near the gate)
+
 -- One frame loop for everything visual; holding the cast input re-casts as soon as the cooldown ends.
 RunService.RenderStepped:Connect(function(dt)
 	if holding then
@@ -341,6 +394,8 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	Effects.update(dt)
 	HUD.update(dt)
+	Aim.update(dt)
+	Music.update(dt)
 end)
 
 task.spawn(function()

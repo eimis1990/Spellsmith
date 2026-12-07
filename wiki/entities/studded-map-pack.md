@@ -1,0 +1,68 @@
+---
+type: entity
+tags: [map, workflow]
+aliases: [Studded map pack, 1000+ Studded Map Pack, StuddedPack, Map pack, Bought assets, EmperorDrJack]
+updated: 2026-12-07
+reviewed: true
+---
+# Studded map pack
+
+The "1000+ Studded Map Pack" by drjackkykill aka @EmperorDrJack, which the owner bought on BuiltByBit (seller: macvankiem). It has 1,000 modular map pieces in 20 biomes, built from anchored Plastic parts with Roblox's Studs surfaces, without meshes, textures or asset ids. Since 2026-12-07, 14 of its pieces are in our place at `ServerStorage.Spellsmith.StuddedPack`, and the [[lobby]] uses 10 of them for its stream, pond, waterfall, bridge, paths, gate stairs and three trees. The pack's licence forbids sharing the pieces, so they live only in the Studio place, never in this public repo.
+
+## Current design
+
+**Licence** (the pack's BuiltByBit Standard EULA notice): use in unlimited projects of the licence holder; modification, hosting and commercial use allowed; redistribution not permitted; reselling, transferring or sublicensing prohibited; the existing creator credit must not be removed or changed. For this repo that means:
+
+- No piece, part list or generated import script may be committed. The pieces exist only in the place, which travels between machines through Roblox ([[architecture]]).
+- Every piece keeps the credit: the library folder has the attributes `Product`, `Credit` ("drjackkykill aka @EmperorDrJack"), `Seller` and `License`, and every model has `Credit` = "@EmperorDrJack".
+- The wiki may describe and name the pieces. It holds no screenshots of them.
+
+**Library**: `ServerStorage.Spellsmith.StuddedPack`, one Model per piece. Each keeps the pack's attributes (`PackId`, `Kind`, `Biome`, `PartCount`, `Grid`) and its PrimaryPart `Body`. `studio/build_map.luau` stops with an error naming the folder if it is missing.
+
+| Piece | Pack id | Biome | Kind | Parts | In the lobby |
+|---|---|---|---|---:|---|
+| Autumn Maple | B02-038 | Deep Forest | Plant | 199 | 2, south corners, scale 2.6 |
+| Grass Stairs 16 | B01-007 | Grassland | Terrain | 54 | the gate's stairs, widened |
+| Pond Tile 32 | B01-044 | Grassland | Water | 76 | the pond, east corner |
+| River Corner 32 | B01-046 | Grassland | Water | 53 | not used |
+| River Straight 32 | B01-045 | Grassland | Water | 47 | 3, the stream, cut to 16 wide |
+| Waterfall Cliff 16 | B01-047 | Grassland | Water | 77 | at the west wall |
+| Swamp Lamp Post | B10-030 | Murky Swamp | Decor | 9 | not used |
+| Swamp Path Corner | B10-012 | Murky Swamp | Path | 12 | not used |
+| Swamp Path Cross | B10-014 | Murky Swamp | Path | 19 | the crossroads |
+| Swamp Path Straight | B10-011 | Murky Swamp | Path | 9 | 4 |
+| Swamp Path T Junction | B10-013 | Murky Swamp | Path | 13 | not used |
+| Swamp Pillar Lamp | B10-026 | Murky Swamp | Fence | 46 | 2, beside the crossroads |
+| Swamp Plank Bridge 16 | B10-021 | Murky Swamp | Path | 72 | over the stream |
+| Weeping Willow | B10-036 | Murky Swamp | Plant | 235 | by the pond, scale 2.6 |
+
+**The pack's grid**: ground tiles are 32 × 32 and 4 thick, their pivot at the tile's centre and bottom, so the walkable top is 4 above it. River channels are 12 wide and centred on the tile, so river, pond and waterfall pieces line up. Path pieces are 16 × 16 with an 8-wide track and lie on a tile's top. Stairs rise 8. Our ground's top is y = 0, so the lobby puts water tiles at y −4 and path pieces at y 0. The pack's own zones put a waterfall 13 studs beyond its river tile's centre and 3.4 higher; the lobby copies that.
+
+**How the lobby uses them** (`studio/build_map.luau`, lobby section): `packAt` clones a piece, applies the colour changes, scales it if asked, and places it in `Map.Lobby`. Changes made at build time, never to the library:
+
+- `trimX` cuts each river tile across its channel to 16 wide (the channel and a 2-stud bank each side), so the stream takes 16 studs of the lobby instead of 32.
+- The Grass Stairs' steps are 5 studs wider (16) and their grass-topped cheeks move 2.5 outward, to fill the gate's stair opening ([[mission-gate]]).
+- Colours ([[art-style]]): the water pieces' turf takes the lawn's green (150, 196, 66); the swamp paths' browns are 30% lighter; glowing parts take the kit's lantern-glass colour, and the lobby's glow rule then makes them matt.
+- The water pieces' thin parts (reeds and stems narrower than 1 stud, 92 parts in the lobby) carry `SpellsPass`, so spells fly over the stream ([[behaviors]]).
+- The trees' leaves (the parts of a `Plant` piece that are green, or orange where the bark is a dull brown) do not collide and are left out of raycasts, like every canopy in the world: players walk through them, and spells, the aim and the camera pass.
+- They keep the pack's material, Plastic with Studs surfaces; `Kit`'s "Studs" MaterialVariant is not put on them.
+
+The lobby holds 1,176 of the pack's parts.
+
+**Getting more pieces**: open the pack's place ("1000+ Studded Map Pack.rbxl") in a second Studio window. Its pieces stand in `Workspace.StuddedMapPack.<biome>.Pieces`, 50 per biome. Copy a Model from there and paste it into our place's `ServerStorage.Spellsmith.StuddedPack`, then add `Credit` = "@EmperorDrJack" to it. On 2026-12-07 the 14 pieces were instead read through the Studio MCP and rebuilt in our place by generated scripts, which stayed on the PC and are not in the repo.
+
+## Decisions
+
+- **2026-12-07 — The pack's pieces live only in the place.** They are copied into `ServerStorage.Spellsmith.StuddedPack` and never committed: no pieces, no part lists, no import scripts. *Why:* the licence forbids redistribution, and the repo is public. *Instead of:* rebuilding them from the repo, as the box kit's libraries are, which would publish them.
+- **2026-12-07 — The creator credit stays on the folder and on every piece.** *Why:* the licence says the existing credit must not be removed or changed. *Instead of:* plain copies without attributes.
+- **2026-12-07 — Only the pieces in use are copied.** 14 pieces: the six on the owner's screenshots and the ones they need (river straight and corner, waterfall, the other path shapes, a plain lamp post). *Why:* a small library is easy to keep track of and more can be copied at any time. *Instead of:* whole biomes, 50 pieces each.
+- **2026-12-07 — Changes are made when the map is built, not to the library.** Cutting, widening, recolouring and `SpellsPass` happen in `studio/build_map.luau`. *Why:* the library stays as bought, and every change is in the repo and reproducible. *Instead of:* editing the pieces in Studio, which would leave the changes only in the place.
+- **2026-12-07 — The trees at scale 2.6, their leaves walk-through.** The maples and the willow are placed at twice their first scale, and their leaves stop colliding when the map is built. *Why:* the owner asked for them about twice as large ([[feedback-2026-12-07-lobby-wall-and-casting]]); at that size their leaves hang over the lawn, the wall and the pond ([[lobby]]). *Instead of:* solid leaves, which would block players and spells under the low branches.
+
+## Open questions
+
+- Should the bridge's globes and the pillar lamps glow? By the lobby's glow rule they are matt ([[open-questions]]).
+
+## Related
+
+[[lobby]] · [[feedback-2026-12-07-map-pack-lobby]] · [[asset-kit]] · [[art-style]] · [[architecture]] · [[mission-gate]] · [[open-questions]]

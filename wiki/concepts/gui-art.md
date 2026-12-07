@@ -1,0 +1,60 @@
+---
+type: concept
+tags: [ui, workflow]
+aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images]
+updated: 2026-12-07
+reviewed: true
+---
+# GUI art
+
+The art in the HUD and the Spell Forge window is generated images, not hand-drawn. It covers icons, runes, frames, buttons and the 27 spell preview pictures ([[hud-and-spellbook]]). They were made with fal.ai from crops of the owner's two GUI concepts ([[gui-concepts-2026-12-07]]), cut out and cleaned by script, and uploaded to Roblox. The scripts are in `tools/ui_art/`. The images themselves are not in git: they live on Roblox, and their asset ids are in `UIAssets.luau`.
+
+## Current design
+
+**What exists** (86 images, all uploaded to Roblox on 2026-12-07)
+
+| Group | Names | Count |
+|---|---|---|
+| Runes | `rune_<id>` for all nine runes | 9 |
+| Spell icons | `spell_<element>_<behavior>` (Fire, Frost, Lightning × Projectile, Burst, Vortex) | 9 |
+| Icons | heart, mana, spellbook, runes, quests, dash, wand, mouse, lock, drop, stopwatch, check, play | 13 |
+| Row icons and ornaments | `cat_element`, `cat_behavior`, `cat_modifier`; `orn_sparkle`, `orn_gem`, `orn_crest` | 6 |
+| Frames | window, title plaque, close, rune and selected rune, octagon, tile and gold tile, stat box, gold, purple and square buttons, portrait ring, level badge, bar, hotbar, slot and selected slot, badge, dash | 20 |
+| Glows | `glow_soft` (9-slice) and `glow_round`, tinted in code | 2 |
+| Spell previews | `preview_<element>_<behavior>_<modifier>`, 768 × 429 | 27 |
+
+- Icons and runes are 256 × 256 with transparent backgrounds.
+- 12 frames are 9-slice: `UIAssets` stores their slice margins, and `UIKit.setImage` sets `SliceCenter` and `SliceScale`, so one image fits any size.
+- Glows are drawn as siblings behind their target (one ZIndex lower), because children always draw above their parent.
+
+**Pipeline** (scripts in `tools/ui_art/`, run from the git-ignored working folder `assets/ui/`)
+
+| Step | Script | What it does |
+|---|---|---|
+| 1 | `gen_sheets.py` | Crops the concepts in `raw/` as references and asks fal.ai (`fal-ai/nano-banana-pro/edit`) for sheets of items on flat green (#00FF00): icon grids and stacks of empty frames |
+| 2 | `gen_previews.py` | One preview picture per rune combination, in the style of the concept's Infernal Storm art. Fire + Vortex + Chain is a high-resolution redraw of that art |
+| 3 | `process_all.py` (with `process.py`) | Keys out the green (alpha from greenness, colours unmixed from the green, spill removed), cuts sheets into items, mirrors frames to make them symmetric, fits icons to 256, adds soft glows, writes `out/*.png` and `out/manifest.json` |
+| 4 | `upload_all.py` | Uploads new images through the Studio MCP `upload_image` tool (via `studio_mcp.py`) from a localhost server, writing `out/ids.json` |
+| 5 | `build_assets_module.py` | Writes `src/StarterPlayerScripts/Spellsmith/SpellsmithClient/UIAssets.luau` |
+
+- fal.ai needs the `FAL_KEY` environment variable. It is never stored in the repo.
+- Every fal.ai call is logged without images to `assets/ui/fal_log.jsonl`. The first run logged 35 generations: 26 at 1K and 9 at 2K.
+- After step 5, import `src/` into Studio (AGENTS.md, "Keeping Studio and src in sync").
+- `assets/ui/` holds the raw sheets, crops and processed PNGs. It exists only on the Windows PC that made it. The uploaded images on Roblox are what the game uses; to change one, regenerate or edit it there and rerun steps 3 to 5.
+
+## Decisions
+
+- **2026-12-07 — GUI art is generated with fal.ai from the owner's concepts.** *Why:* the owner asked to "use fal.ai" for the GUI elements and buttons and to match the concepts exactly. *Instead of:* cutting pieces straight out of the concept images (too small, with baked-in text) or drawing everything with Roblox frames and strokes.
+- **2026-12-07 — Sheets on flat green, keyed by script.** *Why:* the model cannot output transparency; a flat key colour can be removed cleanly. Unmixing the green from edge pixels avoids green fringes. Lightning's violet needed extra despill.
+- **2026-12-07 — Frames are empty 9-slice images; text, numbers and bars are Roblox objects.** *Why:* text in images cannot change, and 9-slice frames stretch to any size without blurring corners. *Instead of:* whole buttons with baked labels.
+- **2026-12-07 — A painted preview for each of the 27 combinations.** *Why:* the concept's preview picture is the reward of forging; a generic picture per element would lose it. Adding a rune now means generating its combinations too.
+- **2026-12-07 — Generated images stay out of git.** `assets/ui/` is git-ignored. *Why:* the repo holds no binary assets ([[architecture]]); the images live on Roblox and the scripts can remake them.
+
+## Open questions
+
+- The play icon on Test Spell is slightly soft at large sizes.
+- Previews must be generated for every new rune's combinations; nothing checks that a combination has one (a missing one shows no picture).
+
+## Related
+
+[[hud-and-spellbook]] · [[gui-concepts-2026-12-07]] · [[art-style]] · [[architecture]]

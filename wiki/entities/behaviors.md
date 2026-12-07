@@ -19,7 +19,7 @@ Code: `Behaviors` table in `SpellDefinitions.luau`; executors in `SpellService.l
 | Burst | 38 | 2.5 s | 25 | 3 defeats |
 | Vortex | 9 per tick (8 ticks) | 5 s | 40 | 8 defeats |
 
-**Projectile**: speed 90 studs/s, range 95, hit radius 1.5. Flies level in the aim direction and hits the first enemy in its path, with a small knockback. Stops on map geometry such as trees and pillars.
+**Projectile**: speed 90 studs/s, range 95, hit radius 1.5. Flies level in the aim direction and hits the first enemy in its path, with a small knockback. Stops on map geometry such as trees and pillars, except parts marked `SpellsPass` (the lobby training ground's fence and the reeds and stems of the lobby's stream and pond), which it flies through (`wallHit` in `SpellService.luau`).
 
 **Burst**: instant explosion of radius 10 at the aimed spot, up to 60 studs from the caster. Hits up to 12 enemies.
 

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Fx = Shared:WaitForChild("Remotes"):WaitForChild("Fx")
 local Config = require(Shared.Config)
 local Factory = require(Shared.SpellFactory)
+local CastZones = require(Shared.CastZones)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
 
@@ -15,6 +16,24 @@ local SpellService = {}
 local worldParams = RaycastParams.new()
 worldParams.FilterType = Enum.RaycastFilterType.Include
 worldParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") } -- spells stop on map geometry
+
+-- The map geometry a segment hits first. Parts marked SpellsPass (the training ground's fence, studio/build_map.luau)
+-- let spells through: the ray goes on from just inside the part, which it then no longer sees.
+local function wallHit(from, delta)
+	for _ = 1, 8 do -- a ray across the yard meets at most a rail, a post and a rail at each side
+		local hit = workspace:Raycast(from, delta, worldParams)
+		if not (hit and hit.Instance:GetAttribute("SpellsPass")) then
+			return hit
+		end
+		local rest = delta.Magnitude - (hit.Position - from).Magnitude - 0.05
+		if rest <= 0 then
+			return nil
+		end
+		from = hit.Position + delta.Unit * 0.05
+		delta = delta.Unit * rest
+	end
+	return nil
+end
 
 local projectiles = {} -- active server-side projectiles
 local vortexes = {} -- [player] = { active vortex records }
@@ -190,7 +209,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 
-		local wall = workspace:Raycast(p.pos, p.dir * step, worldParams)
+		local wall = wallHit(p.pos, p.dir * step)
 		if wall and (wall.Position - p.pos).Magnitude < hitT then
 			table.remove(projectiles, i)
 			Fx:FireAllClients("projectileEnd", { id = p.id, pos = wall.Position, element = elementId, hit = true })
@@ -237,7 +256,7 @@ local function execute(player, spell, char, root, aim)
 		tip.Color = spell.element.color
 	end
 
-	Fx:FireAllClients("cast", { player = player, element = spell.ElementId })
+	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId })
 	-- budget caps how many chain jumps / echoes this single cast may generate
 	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts }
 	BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
@@ -254,9 +273,13 @@ function SpellService.cast(player, slot, aim)
 	if not char or not config or not Progression.owns(data, config) then
 		return
 	end
+	local now = os.clock()
+	if not CastZones.canCast(root.Position) then -- the lobby, outside the training ground
+		Progression.syncMana(player, data, now) -- undoes the mana the client spent in advance
+		return
+	end
 
 	local spell = Factory.build(config)
-	local now = os.clock()
 	if now < data.cooldowns[slot] - 0.1 then -- small leeway for network jitter
 		return
 	end

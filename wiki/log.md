@@ -82,3 +82,222 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - `default.project.json` no longer maps Lantern Court and marks `ServerStorage.Spellsmith` with `$ignoreUnknownInstances`, so Rojo leaves the Studio library alone ([[architecture]]).
 - Checked: Studio's scripts match `src/`; the library in Studio has 70 templates, 857 parts and no scripts.
 - Open: the place is a local file, not saved to Roblox ([[open-questions]]).
+
+## [2026-12-07] lint | Wiki checked against the code
+
+- Every balance number on the rune, enemy, mana and progression pages matches `Config.luau`, `SpellDefinitions.luau` and `EnemyService.luau`; enemy homes match `studio/build_map.luau`.
+- Corrected from `KitData.luau`: 22 tiles and 28 trees (not 20 and 29), giant oak 40 studs (not 38), composed trees 10 to 16 studs ([[asset-kit]]); placed giants 32 to 53 studs and younger trees 14 to 34 ([[art-style]], [[feedback-2026-12-07-deep-forest]]).
+- Fireball's mana made precise: held down it drains about 0.3 mana per second, then casts at regeneration pace with a "Not enough mana" warning about once a second ([[mana-and-cooldowns]]). Whether to make it balance exactly is open ([[open-questions]]).
+
+## [2026-12-07] change | Commands for Windows
+
+- Work continues on a second PC running Windows. `AGENTS.md`, `README.md`, `assets/kit/kit.py` and [[asset-kit]] now also give the Windows forms: `python` instead of `python3`, and Blender under Program Files ([[architecture]]).
+- Not tried: the Windows Blender command, as Blender is not installed on that PC ([[open-questions]]).
+
+## [2026-12-07] decision | Mission 1 layout options proposed
+
+- The owner asked for top-down layouts that keep the straight strip but do not feel straight. Two proposals were drawn to scale: A, a switchback trail; B, forks and pockets. Neither is chosen ([[open-questions]], [[mission-1-forest-path]]).
+- Measured on the plans: typical clear view down the trail is 88 studs today, 64 in A and 66 in B; the walk from gate to end gate is 506, 642 and 601 studs.
+
+## [2026-12-07] build | Mission 1 rebuilt as an explorable Lantern Court forest
+
+- The owner chose layout B and asked for a forest to wander in, built from the new assets, polished, with no random objects or neon. Their message is in `raw/2026-12-07-feedback-explorable-forest.md` ([[feedback-2026-12-07-explorable-forest]]).
+- `studio/build_map.luau` rewritten. Trails fork round an old grove, side paths lead to the fern hollow, the ice hollow and the tower nook, a keep wall splits the ruins, and boulder outcrops bend the gorge. Big trees, 50 to 78 studs tall, stand 15 to 29 studs apart on open meadow, so players can leave the trail. The end is a crenellated wall with a sealed, bannered gate ([[mission-1-forest-path]], [[level-structure]]).
+- Everything is built from Lantern Court: ground tiles with transition tiles chosen by corner mask, trees composed by the new `Kit.tree` (the library's assembled trees are broken in the place), stonework, rocks and grass. The undergrowth, lantern posts, crystals and all lights are gone; the forge's flame is the only neon. `Kit.studs` is off ([[asset-kit]], [[art-style]]).
+- The lobby was rebuilt the same way: a paved plaza inside a garden wall, the Spell Forge as a witchlight brazier on a pier, and a gateway to the mission ([[lobby]]).
+- Enemies: two more green slimes in the fern hollow, one more frost slime in the ice hollow, frost homes moved with the glade, golems on each side of the keep wall ([[green-slime]], [[frost-slime]], [[armored-golem]]).
+- Lighting changed to a soft afternoon with a lilac haze ([[art-style]]). The world is now 7,075 parts, down from about 16,300 ([[open-questions]]).
+- Verified in Studio: every enemy marker spawns its enemy, the forge prompt exists, the trail lanes are clear, leaves never block raycasts, the camera view in play, and Studio's scripts match `src/`. Not verified: frame rate and phones, multiplayer, and pressing E at the forge in play. The place was then saved to Roblox as version 9 ([[open-questions]], [[architecture]]).
+
+## [2026-12-07] ingest | Owner's lobby reference
+
+- Saved as `raw/2026-12-07-art-lobby.webp`; summary: [[art-reference-lobby-2026-12-07]]. The owner asked for a lobby layout to follow when building it.
+
+## [2026-12-07] decision | Lobby layout plan drawn
+
+- New page [[lobby-layout-plan]] with a to-scale drawing, `wiki/entities/lobby-layout-plan.svg`. The lobby grows to 128 × 120 studs: a spawn octagon at (0, 40) facing a walk to a portal dais on today's gateway line (z −24 to −40, top at y 8), the Spells Market (the Spell Forge) at (−40, −8), the Wands Market at (40, −8), and the dummy in a practice ring at (−44, 26), within Test Spell range of the forge. A stream and pond are left for later.
+- Build order: phase 1 from Lantern Court pieces that exist, phase 2 the new pieces (stalls, portal arch and swirl, lantern posts and more), phase 3 water and vendors.
+- The owner's calls are listed: the portal, the forge, wands, glow, the view of the first slimes and the walk surface ([[open-questions]], [[lobby]], [[level-structure]]). Nothing is built and no code changed.
+
+## [2026-12-07] ingest | Owner's GUI concepts
+
+- Saved as `raw/2026-12-07-gui-concept-hud.webp` and `raw/2026-12-07-gui-concept-forge.webp`; summary: [[gui-concepts-2026-12-07]]. The owner asked to use fal.ai for the GUI elements and buttons and to match the HUD and the forge view exactly.
+
+## [2026-12-07] build | GUI rebuilt from the concepts with fal.ai art
+
+- 86 images generated with fal.ai (`fal-ai/nano-banana-pro/edit`, 35 logged calls) from crops of the concepts: 9 runes, 9 spell icons, 13 icons, 20 frames (12 of them 9-slice), ornaments, glows and 27 spell preview pictures. They were keyed off green, cut out, uploaded to Roblox and listed in the generated `UIAssets.luau`. Scripts in `tools/ui_art/`; working files in the git-ignored `assets/ui/` ([[gui-art]], [[architecture]]).
+- HUD rewritten: player panel with portrait, level, HP and MP; Spellbook, Runes and Quests buttons; the "Cast your spell!" banner; a framed hotbar; a round Dash button; boss bar and rune notification restyled. Toasts moved to their own layer so they show over the forge ([[hud-and-spellbook]]).
+- Spell Forge rewritten as a centred window with dim and blur: rune rows, formula, Runes Unlocked strip, preview picture, name, description, Mana Cost and Cooldown boxes, Create & Equip with a target-slot badge, Test Spell. The HUD shrinks to a level bar while it is open ([[hud-and-spellbook]]).
+- Enemy plates restyled (name pill and bar with hit points), and the training dummy's sign and the Spell Forge sign use the GUI's fonts ([[enemy-behavior]], [[training-dummy]], [[lobby]], [[art-style]]). `studio/build_map.luau` re-run.
+- Not taken over from the concepts: level-locked slots, enemy levels, and the mock-up mana cost; Quests is a placeholder ([[open-questions]]).
+- Verified in Studio on desktop: every image loads; the HUD and forge match the concepts; dev unlock, choosing Fire + Vortex + Chain (Infernal Storm, 56 mana, 6.25 s), Create & Equip into slot 2, Test Spell hiding the window for 2.4 s, the Runes popover, the Quests toast, a locked-rune toast over the forge, a Fireball cast (mana 100 to 92, cooldown overlay, banner gone), enemy plates; the six changed scripts in Studio equal `src/`. Not verified: the rune notification and boss bar in play, phones, multiplayer ([[open-questions]]).
+
+## [2026-12-07] decision | Lobby and missions become separate places
+
+- The owner plans many missions, perhaps 100, each with its own map, and does not want them in one place. Decided: one experience with the lobby as its start place and a place for each mission, joined by teleports. It supersedes "one continuous place for now" ([[level-structure]], [[architecture]]).
+- Consequences recorded: progress must be saved to survive a teleport ([[progression]]); Lantern Court must reach every place, as a package ([[asset-kit]]); teleports only run in the published experience ([[open-questions]]).
+- [[lobby-layout-plan]] revised, drawing included: the portal teleports, the back stairs and the view into Mission 1 are gone, and the build order starts by splitting the places. Open: how a mission is chosen at the portal, solo or party runs, and whether missions that share a look share one place ([[lobby]], [[mission-1-forest-path]]). Nothing is built and no code changed.
+
+## [2026-12-07] change | Place saved with the new GUI
+
+- With the owner's OK, the Studio place was saved to Roblox as version 13 (Team Create). It holds the new HUD, Spell Forge and enemy plate scripts, which equal `src/`, and the rebuilt world. Saving does not publish: players see it only after a publish ([[architecture]]).
+
+## [2026-12-07] decision | One lobby portal for every mission
+
+- The owner chose one portal over a gate per mission. Stepping into it opens a list of the player's unlocked missions; picking one teleports them to its place, and the plate names the next mission ([[lobby-layout-plan]], [[level-structure]], [[lobby]]).
+- The mission list is a new window to build ([[hud-and-spellbook]]); what each entry shows is open ([[open-questions]]). The plan's canvas was updated to match. Nothing is built.
+
+## [2026-12-07] ingest | Owner's mission gate sheet
+
+- Saved as `raw/2026-12-07-art-mission-gate.webp`; summary: [[art-reference-mission-gate-2026-12-07]]. The owner asked for the exact gate, built in headless Blender from the parts shown, without the stud style for now.
+
+## [2026-12-07] build | Mission gate modelled in the box kit
+
+- New page [[mission-gate]]. `assets/kit/kit.py` (version 3) adds eight gate pieces and the assembled `mission_gate`: 32 × 16 footprint, 29.9 tall, landing 6.5 up, opening 12 × 14.5, 500 parts, no studs. Review sheet `assets/kit/previews/gate.jpg` laid out like the owner's: hero, front, side and top views, then the pieces.
+- The box kit gains wedges, corner wedges and front-face text, and a `-- --only <categories>` switch for rendering some sheets. `Kit.build` in `src/ServerStorage/Spellsmith/Kit/init.luau` builds the new shapes and the text (a SurfaceGui; `opts.text` sets it per placement). KitData regenerated: 89 assets, 1,661 parts ([[asset-kit]]).
+- Gate palette sampled from the sheet ([[art-style]]). The lobby plan's portal arch row now points at the gate, and the size difference is an open question ([[lobby-layout-plan]], [[open-questions]]).
+- Blender 5.3 (Steam) runs the kit on the Windows PC, so the "asset kit on Windows" item is closed ([[open-questions]]).
+- Verified: the sheet against the owner's sheet, view by view; `Kit.build("mission_gate")` in Studio's Edit datamodel on a copy of the new module, unparented (shapes, bounding box, text, lights, no studs). Not verified: the gate seen in Studio, since Studio was in a playtest. The place's Kit module and KitData were not updated, so `src/` is ahead of Studio until `studio/import_scripts.luau` is run.
+
+## [2026-12-07] change | Mission gate added to the place's asset library
+
+- The owner asked for the gates in the place, to use when the lobby is built. New `studio/build_gate_library.luau` builds the eight pieces (`Parts`) and the whole gate (`Assemblies`) into `ServerStorage.Spellsmith.MissionGate` from Kit and KitData, replacing the folder on each run ([[mission-gate]], [[asset-kit]], [[architecture]], [[lobby-layout-plan]]).
+- First the place's Kit module and KitData were brought up to date: they were the only two of the 15 scripts that differed, and a checksum of every script now matches `src/`.
+- Seen in Studio's renderer on a temporary copy, removed afterwards: shapes and the "Mission 1" plate are right; Neon is brighter and pinker than the sheet, not tuned ([[open-questions]]).
+- With the owner's OK, the place was then saved to Roblox as version 15 (Team Create), holding the gate library and the updated Kit and KitData. Saving does not publish ([[architecture]]).
+
+## [2026-12-07] ingest | Owner's calls on the lobby plan, wands and spell charges
+
+- Saved as `raw/2026-12-07-feedback-lobby-decisions.md`; summary: [[feedback-2026-12-07-lobby-decisions]].
+- Solo runs for now: up to about 20 players per lobby, each going into their own missions; party maps maybe later ([[level-structure]], [[lobby-layout-plan]], [[architecture]]).
+- The mission list is a spiral progression map round the lobby: square mission pictures with numbers above, locked ones dark with a lock icon. Decided, not built ([[hud-and-spellbook]]).
+- Wands: 2 at the start, 4 spell slots each, presets of forged spells; forging uses one charge of a spell and charges are bought. Decided, not built ([[spell-system]], [[progression]]).
+- Spells Market: the owner asked for an opinion. Proposed, not decided: it sells spell charges, mission progress widens its stock, a currency earned in missions pays, and the forge at its counter writes spells into wands ([[progression]], [[open-questions]]).
+- Glow only in the pink crystals ([[art-style]], [[lobby]]).
+
+## [2026-12-07] build | Lobby built with the mission gate and the stud texture
+
+- `studio/build_map.luau` builds the lobby after the plan: the spawn circle with the gold sigil and curb at (0, 40), the walk and court, the [[mission-gate]] at (0, −32) at scale 1.25 on a dais of Lantern Court landing blocks, the Spells Market (the Spell Forge, prompt over its counter) and the Wands Market at (±40, −6), the practice ring with the [[training-dummy]] at (−44, 26), fences, cliffs, the east parapet, four tall oaks, 44 flower patches and 14 bushes. A wall behind the gate closes the lobby; the old garden-wall ring, gateway and brazier forge are gone ([[lobby]], [[lobby-layout-plan]]).
+- New `src/ServerScriptService/Spellsmith/PortalService.luau`, started from `Main.server.luau`: touching the portal moves a player to Mission 1's trail head, (0, −48), until the places split ([[architecture]], [[level-structure]], [[mission-1-forest-path]]).
+- `assets/kit/kit.py` version 4: the `lobby` category (market stall, spells and wands goods, spawn sigil, curb and diagonal curb), sheet `assets/kit/previews/lobby.jpg`; the gate's stone is no longer kept smooth, and `gate.jpg` was re-rendered. KitData: 95 assets, 1,945 parts ([[asset-kit]]).
+- Stud texture: new `assets/kit/stud_texture.py` draws three images (uploaded to Roblox; working files in the git-ignored `assets/kit/studs/`); the map script makes a "Studs" MaterialVariant from them, and `Kit` (`Kit.studs = true`) puts it on every non-Neon part of Lantern Court copies, composed trees and box-kit parts, except three greenery templates. 7,181 of 9,375 parts carry it, in the lobby and Mission 1 ([[art-style]], [[asset-kit]]).
+- Glow rule: in the lobby every Neon part except the pink crystals becomes matt and every light is removed: 56 Neon parts, no lights in the world ([[art-style]]).
+- Ground tiles draw their variants from their own seeds and the lobby from its own random sequence. This redrew Mission 1's random forest once: 269 trees (86 in play) instead of 293 (97); trails, landmarks and enemies are unchanged ([[mission-1-forest-path]], [[green-slime]]).
+- Verified in a Studio playtest: spawn on the sigil, the forge prompt at the Spells Market opening the Spell Forge with Test Spell available (dummy 31.2 studs away), the portal moving the player into Mission 1, no errors; screenshots compared with the reference; Mission 1 looked at from the trail head and from above. All 16 scripts in Studio equal `src/` by checksum. Not verified: phones, a second player. The place was not saved to Roblox in this change.
+
+## [2026-12-07] change | Place saved with the built lobby
+
+- With the owner's OK, the Studio place was saved to Roblox as version 17 (Team Create). It holds the built lobby and Mission 1, the "Studs" MaterialVariant, `PortalService` and Kit and KitData version 4, all equal to `src/`. Saving does not publish: players see it only after a publish ([[architecture]], [[lobby]]).
+
+## [2026-12-07] build | Casting gestures, aim circle and crosshair, generated sound effects and music
+
+- Owner's request saved as `raw/2026-12-07-feedback-casting-and-audio.md`; summary: [[feedback-2026-12-07-casting-and-audio]].
+- New `CastGestures.luau`: every cast plays a gesture made in code. The behavior moves the wand arm (Projectile flick, Burst raise and slam, Vortex stir) and the element the off hand (Fire fist, Frost open palm, Lightning raised arm), blended over walking through the joints' `Transform`. It drives both `AnimationConstraint` joints (current avatars) and `Motor6D` joints. The server's `cast` event now carries the behavior, so other players' gestures play too. The old shoulder thrust is gone ([[combat-and-controls]], [[architecture]]).
+- New `AimIndicator.luau`: Burst and Vortex show a magic circle on the ground where they will land (as wide as the area, element colors, the server's own landing rule); Projectile shows a crosshair instead of the cursor, white, red over an enemy in range. Images from the new `tools/vfx/aim_textures.py` (circle generated with fal.ai), working files git-ignored in `assets/vfx/` ([[combat-and-controls]], [[effects-and-audio]]).
+- Audio, generated with fal.ai's sonilo models, with both model links kept on the new page [[audio]]: 23 sound effects (cast, impact, burst and vortex in one version per element) packed into one uploaded sound sheet played by region, and a lobby and a Mission 1 music track, looped in headless Blender. New `tools/audio/` (`make_audio.py`, `music_loop.py`, `upload_audio.py`, `build_audio_module.py`), generated `AudioAssets.luau`, new `MusicController.luau` crossfading the tracks at z = −40. `PortalService` now sends the moved player a `portal` Fx event for the portal sound. Placeholder sounds retired ([[audio]], [[effects-and-audio]], [[architecture]], [[lobby]], [[mission-1-forest-path]]).
+- Music: two takes of each track were made; take 2 of both is in the game, chosen from level profiles because take 1 of the lobby track drops to near silence. Both takes are in `assets/audio/music/` for the owner to compare ([[open-questions]]).
+- `.gitignore` adds `assets/vfx/` and `assets/audio/`.
+- Verified in a Studio playtest on desktop: each gesture frozen mid-pose and looked at from the side, front and behind (the Projectile strike was turned to point out to the right after it was hidden from behind); the Frost Nova circle on the ground; the crosshair red over the training dummy; casts by mouse hitting the dummy; every sound tried playing its own region of the sheet; the portal sound and the switch to the Mission 1 track; no errors. All 20 scripts in Studio equal `src/` by checksum. Not verified: listening to any of the audio, phones, a second player's view of gestures.
+
+## [2026-12-07] change | Place saved with the casting gestures and generated audio
+
+- With the owner's OK, the Studio place was saved to Roblox as version 20 (Team Create). It holds `CastGestures`, `AimIndicator`, `MusicController`, `AudioAssets` and the updated client, effects, spell and portal scripts, all equal to `src/`. Saving does not publish: players see it only after a publish ([[architecture]], [[audio]]).
+
+## [2026-12-07] ingest | Training ground image
+
+- The owner's image of a training ground, with "now create this for our training ground. Again headless blender", saved unchanged as `raw/2026-12-07-art-training-ground.webp`; summary: [[art-reference-training-ground-2026-12-07]].
+
+## [2026-12-07] build | Training ground in the box kit
+
+- `assets/kit/kit.py` version 5: new category `training` with `training_floor` (a checkered lawn 34.6 across in 3-stud checks, cut along the circle), `training_post`, `training_rails`, `training_dummy` (5.3 tall: round base, post, body with a cream star, arms, neck, octagonal head), `training_flower` (a daisy; the lilac one by recolour), `training_tuft`, and the assemblies `training_ring` (no dummy, 349 parts) and `training_ground` (371 parts). 20 posts with a 6.9-stud gap at the front. New palette colours `tg_*`. Helpers `disc_cell`, `merge_rects` and `octagon_prism`; `star` takes a second radius; the pieces row of the gate sheet became `pieces_row`, shared by both sheets ([[training-ground]], [[asset-kit]], [[art-style]]).
+- New review sheet `assets/kit/previews/training.jpg` (hero view as on the image, top and front views, the pieces), compared with the image; the wood and grass were darkened a little and the tufts made bigger to match it.
+- KitData: 103 assets, 2,876 parts. It only adds to the place's KitData: every existing asset and colour is unchanged, so the world does not change.
+- Checked in Studio, in a running playtest's server, on an unparented copy of the repo's Kit: both assemblies build with the counts, shapes and sizes of `kit.py`. Not seen in Studio's renderer. The place's KitData is not updated yet: Studio was in a playtest. Not placed in the lobby ([[lobby]], [[training-dummy]], [[open-questions]]).
+
+## [2026-12-07] change | Training ground in the place's asset library; KitData split by category
+
+- The owner asked, once the playtest was stopped, to add the training ground to the place's assets. New `studio/build_kit_libraries.luau`, replacing `build_gate_library.luau`, builds both box-kit libraries: `ServerStorage.Spellsmith.MissionGate` (unchanged, 919 parts) and the new `ServerStorage.Spellsmith.TrainingGround` (`Parts`: the lawn, post, rails, dummy, the white and the lilac daisy and the tuft; `Assemblies`: `training_ground` and `training_ring`; 940 parts) ([[training-ground]], [[asset-kit]], [[mission-gate]], [[architecture]]).
+- `kit.py` now writes KitData as a folder, `src/ServerStorage/Spellsmith/Kit/KitData/`: `init.luau` with the palette, merging one module per category. The single `KitData.luau` (293,631 characters with the training ground) was over Studio's 200,000-character limit for a script source. The non-training assets and the palette are the same as the place's old KitData, so the world does not change ([[asset-kit]]).
+- `src/` loaded into the place: all 28 scripts match `src/`, and the place's `Kit` builds all 103 box-kit assets. A copy of `training_ground` was looked at in Studio's renderer and then removed; captures in `assets/kit/previews/training_studio_check.jpg` ([[training-ground]], [[open-questions]]).
+- `AGENTS.md`: the `studio/` row names the new script, and the asset rule names `KitData/`.
+- The place is not saved yet.
+
+## [2026-12-07] ingest | Feedback on the lobby's spawn area
+
+- The owner's feedback, with a screenshot of the spawn area, saved as `raw/2026-12-07-feedback-lobby-spawn-area.md` (the screenshot is not stored); summary: [[feedback-2026-12-07-lobby-spawn-area]].
+
+## [2026-12-07] change | Lobby spawn redesigned; the training ground replaces the practice ring
+
+- `studio/build_map.luau`: the spawn circle is loam out to 26 studs from (0, 40) (`SPAWN_R`, about 52 across), instead of a paved octagon 32 across. Its curb and the four fence runs beside it are removed, and the four lanterns moved to the circle's diagonals at (±22, 18) and (±22, 62) ([[lobby]], [[lobby-layout-plan]]).
+- The box kit's `training_ring` now stands at (−45, 28) as `Map.Lobby.TrainingGround`, its gap facing the spawn and its lawn sunk 0.27 so ground effects show on it. The paved practice ring, its loam path and its two crates are gone. The Dummy marker moved there and faces the gap ([[training-ground]], [[training-dummy]]).
+- The fence's posts, rails and dressing carry the attribute `SpellsPass`; the new `wallHit` in `SpellService.luau` lets projectiles fly through such parts. `CanQuery = false` was tried first and does not work on parts that collide ([[behaviors]], [[lobby]]).
+- `EnemyService.luau`: `buildDummy` builds the kit's `training_dummy` (through `Kit`, now also required at run time) instead of the straw dummy; its sign sits 5.2 above the root instead of 6.5 ([[training-dummy]], [[architecture]], [[asset-kit]]).
+- Grass tufts in the lobby grow only at the feet of the oaks, the parapet and the cliffs; flowers keep clear of the spawn circle and the training ground. The lobby has 2,749 parts, the world 9,432 ([[lobby]], [[mission-1-forest-path]], [[open-questions]]).
+- New open question: the stream planned for the west side would cross the training ground ([[open-questions]]).
+- Verified in a Studio playtest: the spawn area looked at from above, from the gate side, from the walk and from the spawn; the dummy close up; Test Spell from the forge (30.5 studs) and a Fireball through the south fence both hit the dummy; no errors. Not verified: walking into the fence and through the gap, phones. The place is not saved.
+
+## [2026-12-07] change | Place saved with the redesigned spawn area
+
+- With the owner's OK, the Studio place was saved to Roblox as version 25 (Team Create). It holds the lobby rebuilt by `studio/build_map.luau` with the loam spawn circle and the training ground in place of the practice ring, the updated `EnemyService` and `SpellService`, and the earlier session's training ground library (`ServerStorage.Spellsmith.TrainingGround`) and KitData folder. All 28 scripts equal `src/` by checksum, checked just before the save. Saving does not publish: players see it only after a publish ([[architecture]], [[lobby]], [[training-ground]]).
+
+## [2026-12-07] ingest | Request for small classic studs
+
+- The owner's request, with the Resurface plugin installed in Studio for it, saved as `raw/2026-12-07-feedback-classic-studs.md`; summary: [[feedback-2026-12-07-classic-studs]].
+
+## [2026-12-07] change | Classic small studs from the Resurface plugin's maps
+
+- The Studio MCP cannot use Resurface: the plugin is installed but offers no actions the MCP can press. Its code shows it makes a MaterialVariant from the classic Studs surface's colour map `rbxassetid://10509831729` and normal map `rbxassetid://10509831753`, at `StudsPerTile` 1 ([[feedback-2026-12-07-classic-studs]]).
+- `studio/build_map.luau` gives the game's "Studs" MaterialVariant those two maps, no roughness map, `StudsPerTile` 1. Every studded part (7,240) uses the variant by name, so nothing else changed. `assets/kit/stud_texture.py` and its uploaded images are kept as the fallback, no longer used ([[art-style]], [[asset-kit]]).
+- New open question: whether to redraw the classic studs ourselves, since the images belong to the plugin's author ([[open-questions]]).
+- Checked in Studio: both maps load; the world was rebuilt from the map script, and the lobby (from the gate side, the stall, the gate) and Mission 1's trail head were looked at; the studs show on the ground, trunks, leaves, stone and wood. MaterialService also holds four unused "2022 Stud" variants (Glacier base, the same maps) that the build did not make; they were left alone. `src/` did not change. The place is not saved.
+
+## [2026-12-07] change | Place saved with the classic studs
+
+- With the owner's OK, the Studio place was saved to Roblox as version 27 (Team Create), after a playtest that someone else had running in Studio ended. It holds the "Studs" MaterialVariant with the classic Studs maps and the world rebuilt by `studio/build_map.luau`. All 28 scripts equal `src/` by checksum, checked just before the save. Version 26 was saved by someone else in between. Saving does not publish ([[architecture]], [[art-style]]).
+
+## [2026-12-07] ingest | Request to use the bought map pack in the lobby
+
+- The owner's request, which came with six screenshots of pieces from the pack's place, saved as `raw/2026-12-07-feedback-map-pack-lobby.md` without the screenshots (a paid pack whose licence forbids sharing it); summary: [[feedback-2026-12-07-map-pack-lobby]].
+
+## [2026-12-07] change | Lobby stream, bridge, path and gate stairs from the map pack
+
+- 14 pieces of the "1000+ Studded Map Pack" by @EmperorDrJack were found in the pack's place (opened in a second Studio) and copied into ours at `ServerStorage.Spellsmith.StuddedPack`, with the creator credit on the folder and on each piece. They live only in the place; nothing of the pack is in the repo ([[studded-map-pack]], [[architecture]], [[asset-kit]]).
+- `studio/build_map.luau`: a stream along z = 24 from the pack's waterfall at the west wall to its pond tile in the east corner, crossed by the main path on the plank bridge; the loam walks and court replaced by the pack's swamp path (straight, crossroads with branches to both markets, two pillar lamps); the gate's own stairs replaced by the pack's Grass Stairs, widened; two autumn maples in the south corners and the willow by the pond. Colour changes and the glow rule fit the pieces to the lobby ([[lobby]], [[mission-gate]], [[art-style]]).
+- To make room, the spawn circle moved from (0, 40) to (0, 58), the training ground from (−45, 28) to (−45, 51), and the lobby's south wall from z 80 to 96. Mission 1's forest does not change; a new tree line closes the south wall ([[lobby]], [[lobby-layout-plan]], [[training-ground]]).
+- `Config.TestRange` 45 → 60, because the dummy is now 54 to 56 studs from the forge's counter; the stream's reeds carry `SpellsPass` so spells fly over it ([[training-dummy]], [[hud-and-spellbook]], [[behaviors]]).
+- Open questions: the stream's course is settled; new: whether the pack's lamps may glow, water in Mission 1 ([[open-questions]]).
+- `AGENTS.md`: bought assets, and anything made from them, are never committed.
+- Checked in a Studio playtest: spawn at (0, 58); walking over the bridge and up the Grass Stairs into the portal reached Mission 1's trail head; Test Spell from the forge counter (54.3 studs, over the stream) and from beside the spawn hit the dummy; no errors from the game's scripts. Looked at from above, from the spawn and towards the south edge. Not checked: stepping into the stream, phones, a second player. The world now has 10,784 parts, 56 Neon, no lights. All 28 scripts in Studio equal `src/`. The place is not saved.
+
+## [2026-12-07] ingest | Requests for the markets, a lobby wall, no casting in the lobby, bigger trees
+
+- The owner's message, with a screenshot of the Spells Market on its apron, saved as `raw/2026-12-07-feedback-lobby-wall-and-casting.md`; summary: [[feedback-2026-12-07-lobby-wall-and-casting]].
+
+## [2026-12-07] change | Lobby wall, markets facing their path, casting only on the training ground, trees doubled
+
+- Box kit version 6 (105 assets, 2,924 parts): new `lobby_wall` (9.8 high) and `lobby_wall_pier` (12.9); `market_stall` reworked: counter between the front posts, front posts up through the awning carrying the sign, pointed valance ([[asset-kit]], [[art-style]]).
+- `studio/build_map.luau`: the markets at (∓43.4, −8) facing their branch of the path, which now runs in under the counters; aprons and the stalls' lantern posts removed, crates moved to the stalls' sides. The wall down both sides and along the south edge, 24 sections and 25 piers, replacing the east parapet. The training ground moved to (−44, 51) to clear it. The dais's landing blocks were placed 4 studs off (their pivot is not their centre) and now sit where the dais is drawn. The map pack's maples and willow at scale 2.6, their leaves walk-through ([[lobby]], [[training-ground]], [[studded-map-pack]], [[lobby-layout-plan]]).
+- Casting: new `src/ReplicatedStorage/Spellsmith/CastZones.luau`, reading attributes the map script sets on `Map.Lobby`. In the lobby spells work only within 17.3 of the training ground's centre: `AimIndicator` shows no aim elsewhere, `init.client.luau` refuses the cast with a toast, `HUDController` moves the tutorial banner away, and `SpellService.cast` ignores it ([[combat-and-controls]], [[hud-and-spellbook]], [[architecture]]).
+- `Config.TestRange` 60 → 75, so Test Spell still reaches the dummy from anywhere the forge opens ([[training-dummy]]).
+- New open question: whether Test Spell from the forge should need the player on the training ground too ([[open-questions]]).
+- Checked in Studio: the map script ran; the markets, the wall, the dais, the trees and the lobby from above were looked at. Playtest: no aim and no cast at the spawn (click and a direct remote); aim and a cast on the training ground's lawn and in Mission 1; Test Spell hit the dummy from the counter, 59.8 away. `src/` equals Studio (29 scripts). The place is not saved.
+
+## [2026-12-07] change | Place saved with the lobby wall and the casting rule
+
+- With the owner's OK, the Studio place was saved to Roblox as version 38 (Team Create). It holds the map pack's pieces in `ServerStorage.Spellsmith.StuddedPack` and the lobby built from them (not saved on its own before), the box kit's version 6 with the lobby wall and reworked market stall, the world rebuilt by `studio/build_map.luau`, and the scripts of `src/` (29, equal to Studio), with the new `CastZones` module ([[architecture]], [[lobby]]).
+
+
+## [2026-12-08] ingest | A bigger training ground, a glowing portal, a wall behind the gate
+
+- New raw file `raw/2026-12-08-feedback-training-ground-portal-wall.md` and its summary [[feedback-2026-12-08-training-ground-portal-wall]]: the owner had scaled up the training ground by hand in Studio and asked for the dummy and the cast area to follow, for a "fancy" glowing, animated portal with particles, and for a wall so Mission 1 cannot be seen from behind the gate.
+
+## [2026-12-08] change | The training ground at the owner's size, the portal effect, the high wall
+
+- `studio/build_map.luau`: `training_ring` at scale 1.256 (`RING_SCALE`), centred at (−39.8, 56.2), sunk 0.35; the cast radius (`CAST_R` = 21.7), the dummy marker and the yard's clear zone come from the same constants ([[training-ground]], [[lobby]], [[combat-and-controls]]).
+- `Config.TestRange` 75 → 80: the anvil is 64.2 from the dummy and the forge opens up to 14 from it ([[training-dummy]], [[hud-and-spellbook]]).
+- Box kit version 7 (107 assets, 3,000 parts): new `lobby_wall_high` (19.8) and `lobby_wall_pier_high` (22.9). The map script stands them along the whole north edge at z −41, 8 sections between 9 piers ([[asset-kit]], [[lobby]], [[art-style]], [[mission-1-forest-path]]).
+- Glow rule: in the lobby the portal surface, swirl and gold trim stay Neon too (132 parts); the lantern glass and the pack's lamps stay matt ([[art-style]], [[lobby]], [[lobby-layout-plan]]).
+- New client module `PortalEffects.luau`: the swirl turns (40° a second), the surface and a violet light breathe, a spiral haze, an aura, rim motes, spilling and rising sparkles; a flash on the new `Fx` kind `portalFlash`, which `PortalService` sends to every client when it moves a player, and the others hear the portal sound at the portal. Three textures drawn by the new `tools/vfx/portal_textures.py` and uploaded to Roblox ([[mission-gate]], [[effects-and-audio]], [[audio]], [[architecture]]).
+- Checked in Studio: `src/` imported, the map script ran (12,343 parts, 188 Neon); the dummy marker and the cast area read back; the fence clear of the wall; the high wall touching only the bounds and two oak roots on Mission 1's side. Looked at: the training ground from above, the dais looking north, Mission 1's trail head looking back, the gate. Playtest: the effect built (19 emitters, textures loaded), the swirl turning, the flash seen slowed down; the sparkles made bigger and the light softer after a look; casting at 19.8 from the yard's centre worked and at 23.5 was refused; Test Spell at 77.7 cast; the portal moved the player and the flash reached the client. No errors from the game's scripts. `src/` equals Studio (30 scripts). Not verified: the effect at real speed by eye, phones and low graphics quality, a second player, jumping at the high wall ([[open-questions]]).
+- New open question: the camera can zoom out over the high wall ([[open-questions]]). The portal's look is settled and its question removed.
+- The place is not saved yet with these changes.

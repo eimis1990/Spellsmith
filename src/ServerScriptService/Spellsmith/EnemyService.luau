@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
+local Kit = require(game:GetService("ServerStorage"):WaitForChild("Spellsmith"):WaitForChild("Kit"))
 
 local EnemyService = {}
 local enemies = {} -- alive enemy records
@@ -98,36 +99,47 @@ local function buildGuardian(model, root, def)
 	end
 end
 
-local function buildDummy(model, root)
-	local brown = Color3.fromRGB(120, 85, 55)
-	local straw = Color3.fromRGB(210, 180, 120)
-	local wood, fabric = Enum.Material.Wood, Enum.Material.Fabric
-	add(model, root, CFrame.new(0, -1.6, 0), { Name = "Post", Size = Vector3.new(0.8, 3.4, 0.8), Color = brown, Material = wood })
-	add(model, root, CFrame.new(0, 0.9, 0), { Name = "Body", Size = Vector3.new(2.8, 2.6, 1.4), Color = straw, Material = fabric, CanCollide = true })
-	add(model, root, CFrame.new(0, 0.9, -0.75), { Name = "Target", Size = Vector3.new(1.3, 1.3, 0.1), Color = Color3.fromRGB(225, 70, 70) })
-	add(model, root, CFrame.new(0, 1.6, 0), { Name = "Arms", Size = Vector3.new(5, 0.6, 0.6), Color = brown, Material = wood })
-	add(model, root, CFrame.new(0, 2.9, 0), { Name = "Head", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, Color = straw, Material = fabric })
+-- The dummy is the asset kit's training_dummy (kit.py, the training ground's dummy), built on the ground under the
+-- root. It never moves, so its parts stay anchored and need no welds.
+local function buildDummy(model, root, def)
+	local look = Kit.build("training_dummy", CFrame.new(0, -def.size.Y / 2 - HIP, 0))
+	for _, p in ipairs(look:GetChildren()) do
+		p.Parent = model
+	end
+	look:Destroy()
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Stats"
 	gui.Size = UDim2.fromScale(9, 3.6) -- sized in studs so it reads the same at any resolution
-	gui.StudsOffset = Vector3.new(0, 6.5, 0)
+	gui.StudsOffset = Vector3.new(0, 5.2, 0) -- its lower edge about 1.2 over the dummy's head
 	gui.MaxDistance = 90
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(22, 17, 36)
-	label.BackgroundTransparency = 0.25
+	label.BackgroundColor3 = Color3.fromRGB(30, 22, 48)
+	label.BackgroundTransparency = 0.08
 	label.BorderSizePixel = 0
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Heavy)
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(255, 205, 90)
+	label.TextColor3 = Color3.fromRGB(255, 226, 150)
 	label.Text = "TRAINING DUMMY\nHit me to measure damage"
 	label.Parent = gui
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
+	corner.CornerRadius = UDim.new(0.22, 0)
 	corner.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.1, 0)
+	padding.PaddingBottom = UDim.new(0.1, 0)
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.Parent = label
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(214, 160, 70)
+	stroke.Thickness = 2
+	stroke.Transparency = 0.2
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = label
 	gui.Parent = root
 end
 
@@ -186,27 +198,58 @@ local function statusEmitter(root, name, texture, c1, c2, accelY)
 	return pe
 end
 
+-- Name plate and health bar over an enemy, styled like the HUD (raw/2026-12-07-gui-concept-hud.webp):
+-- a dark name pill over a rounded bar with the hit points written on it.
+local HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Heavy)
+local INK = Color3.fromRGB(36, 18, 52)
+
+local function ui(class, props, parent)
+	local inst = Instance.new(class)
+	for key, value in pairs(props) do
+		inst[key] = value
+	end
+	inst.Parent = parent
+	return inst
+end
+
 local function healthBar(root, def)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "HealthBar"
-	gui.Size = UDim2.fromScale(def.size.X * 1.1, def.boss and 0.8 or 0.4) -- in studs: scales with the enemy
-	gui.StudsOffset = Vector3.new(0, def.size.Y / 2 + 1.4, 0)
-	gui.MaxDistance = 110
-	gui.LightInfluence = 0
-	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(22, 17, 36)
-	back.BackgroundTransparency = 0.2
-	back.BorderSizePixel = 0
-	back.Parent = gui
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = def.boss and Color3.fromRGB(200, 90, 255) or Color3.fromRGB(235, 70, 80)
-	fill.BorderSizePixel = 0
-	fill.Parent = back
+	local gui = ui("BillboardGui", {
+		Name = "HealthBar",
+		-- in studs: scales with the enemy and with distance, like the world
+		Size = UDim2.fromScale(def.boss and def.size.X * 1.1 or math.max(5, def.size.X * 1.6), def.boss and 2.4 or 1.7),
+		StudsOffset = Vector3.new(0, def.size.Y / 2 + (def.boss and 2.2 or 1.6), 0),
+		MaxDistance = 110,
+		LightInfluence = 0,
+	}, nil)
+	local plate = ui("TextLabel", {
+		Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.8, 0.46),
+		BackgroundColor3 = Color3.fromRGB(30, 22, 48), BackgroundTransparency = 0.08, BorderSizePixel = 0,
+		FontFace = HEAVY, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = def.name,
+	}, gui)
+	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, plate)
+	ui("UIPadding", { PaddingTop = UDim.new(0.14, 0), PaddingBottom = UDim.new(0.12, 0), PaddingLeft = UDim.new(0.08, 0), PaddingRight = UDim.new(0.08, 0) }, plate)
+	ui("UIStroke", { Color = Color3.fromRGB(150, 120, 210), Transparency = 0.55, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
+
+	local back = ui("Frame", { Name = "Bar", Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(1, 0.44), BackgroundColor3 = Color3.fromRGB(26, 14, 30), BorderSizePixel = 0 }, gui)
+	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, back)
+	ui("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
+	local fill = ui("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, back)
+	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
+	local top, mid, bottom
+	if def.boss then
+		top, mid, bottom = Color3.fromRGB(236, 180, 255), Color3.fromRGB(200, 90, 255), Color3.fromRGB(120, 40, 190)
+	else
+		top, mid, bottom = Color3.fromRGB(255, 130, 130), Color3.fromRGB(235, 64, 72), Color3.fromRGB(168, 28, 40)
+	end
+	ui("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.45, mid), ColorSequenceKeypoint.new(1, bottom) }) }, fill)
+	local text = ui("TextLabel", {
+		Name = "HP", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = HEAVY, TextScaled = true,
+		TextColor3 = Color3.new(1, 1, 1), Text = def.hp .. " / " .. def.hp, ZIndex = 2,
+	}, back)
+	ui("UIPadding", { PaddingTop = UDim.new(0.1, 0), PaddingBottom = UDim.new(0.08, 0) }, text)
+	ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, text)
 	gui.Parent = root
-	return fill
+	return fill, text
 end
 
 function EnemyService.spawn(typeId, position, opts)
@@ -281,7 +324,7 @@ function EnemyService.spawn(typeId, position, opts)
 		e.label = root.Stats.Label
 		EnemyService.dummy = e
 	else
-		e.fill = healthBar(root, def)
+		e.fill, e.hpText = healthBar(root, def)
 		model:SetAttribute("HP", def.hp)
 		model:SetAttribute("MaxHP", def.hp)
 	end
@@ -352,6 +395,7 @@ function EnemyService.damage(e, amount, elementId, player)
 	end
 	e.hp -= dmg
 	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / def.hp, 0, 1), 1)
+	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. def.hp
 	e.model:SetAttribute("HP", math.max(0, e.hp))
 	if e.hp <= 0 then
 		kill(e)

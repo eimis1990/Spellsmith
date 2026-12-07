@@ -1,8 +1,8 @@
 ---
 type: concept
 tags: [combat, ui]
-aliases: [Combat, Controls, Aiming, Dash]
-updated: 2026-12-07
+aliases: [Combat, Controls, Aiming, Dash, Casting gestures, Aim circle, Crosshair]
+updated: 2026-12-08
 reviewed: true
 ---
 # Combat and controls
@@ -11,24 +11,56 @@ Third-person combat on normal Roblox movement and camera. Casting never locks mo
 
 ## Current design
 
-Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback).
+Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback), `CastGestures.luau` (casting gestures), `AimIndicator.luau` (aim circle and crosshair), `ReplicatedStorage/Spellsmith/CastZones.luau` (where casting works).
 
 | Action | Desktop | Mobile |
 |---|---|---|
 | Move / jump | WASD / Space | Joystick / jump button |
 | Cast | Left mouse | Gold cast button |
-| Switch spell | 1–3, or click a slot | Tap a slot |
+| Switch spell | 1–3, or click a slot (in the Spell Forge, 1–3 pick the slot Create & Equip saves to) | Tap a slot |
 | Dash | Q | Dash button |
 | Spellbook | B, the Spellbook button, or E at the forge | Spellbook button or forge prompt |
 
 **Casting**
 
+- Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
 - Holding the cast input re-casts as soon as the cooldown ends.
 - Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
 - The character turns to face the aim direction on each cast.
-- Feedback is instant and local: arm thrust, flare at the wand tip, cast sound, hotbar cooldown. The spell itself appears when the server confirms.
-- The wand is a cosmetic part welded to the hand. Its tip takes the color of the equipped element.
+- Feedback is instant and local: the casting gesture, a flare at the wand tip, the cast sound, the hotbar cooldown. The spell itself appears when the server confirms.
+- The wand is a cosmetic part welded to the right hand. Its tip takes the color of the equipped element.
+
+**Casting gestures**
+
+Every cast plays a gesture made in code: the behavior moves the wand arm, the element moves the off hand.
+
+| Behavior | Wand arm | Length |
+|---|---|---|
+| Projectile | Drawn up and back, then flicked forward and out to the right of the body at 0.08–0.16 s, so it shows past the torso from the camera behind | 0.55 s |
+| Burst | Both arms raised overhead, then slammed down towards the ground at 0.17–0.29 s | 0.8 s |
+| Vortex | The wand stirs two circles in front of the body, 0.1–0.8 s | 1.15 s |
+
+| Element | Off hand |
+|---|---|
+| Fire | A fist drawn back at the hip, punched forward with the strike |
+| Frost | An open palm held out in front, warding |
+| Lightning | Raised to the sky, calling the storm down |
+
+- Poses are blended over Roblox's own animations through each joint's `Transform`, every frame after the Animator, so walking and jumping play on underneath and casting never locks movement.
+- Current avatars have `AnimationConstraint` joints and older rigs `Motor6D` joints; both work. R15 only: an R6 character casts without a gesture.
+- `Transform` does not replicate, so every client animates every caster: its own at once, other players' from the server's `cast` event, which carries the element and behavior.
+
+**Where a spell will land**
+
+While a spell is equipped, the Spell Forge is closed and spells work where the player stands, the game shows where it will go. In the lobby outside the training ground neither marker shows and the mouse cursor stays. The client only shows the aim; the server still decides where spells land.
+
+| Spell | Shows | Details |
+|---|---|---|
+| Burst, Vortex | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24), in the element's colors: an outer circle and a smaller inner one turning the other way. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
+| Projectile | A crosshair in place of the mouse cursor | White; red and 18% larger over an enemy within the bolt's range (95 studs, plus 2). Faded while the spell cools down. 40 px at a 720 px screen height, scaled 0.7–1.6 with the screen |
+
+On touch screens both sit where the aim assist points. The circle and crosshair images are made by `tools/vfx/aim_textures.py` (the circle generated with fal.ai, the crosshair drawn) and uploaded to Roblox; their working files are in the git-ignored `assets/vfx/`.
 
 **Dash**
 
@@ -52,6 +84,11 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-07 — Dash has no invulnerability.** *Why:* enemy attacks are telegraphed ground circles, so movement alone is enough to dodge.
 - **2026-12-07 — Camera-direction aim with assist on mobile.** *Why:* the brief; there is no cursor on touch.
 - **2026-12-07 — The cursor only hits enemies and the ground.** *Why:* under a forest canopy the cursor otherwise lands on leaves high above, which put Bursts and Vortexes in the wrong place. *Instead of:* hitting anything under the cursor.
+- **2026-12-07 — Casting gestures in code, per behavior and element.** Owner's request: the character should use its hands to make a different gesture for each kind of spell. The behavior moves the wand arm and the element the off hand, so the 27 spells get 9 combinations from 6 poses, and a new element or behavior needs one pose. *Why:* the same rune-composition rule as the effects ([[effects-and-audio]]); poses in code blend over walking with no animation assets to upload. *Instead of:* animations made in the Animation Editor, one per spell. Supersedes the shoulder thrust.
+- **2026-12-07 — The Projectile strike points out to the right.** Seen from behind, a strike straight ahead was hidden by the torso and hat; aimed 23° to the right and a little up, the arm and wand show. *Instead of:* straight ahead, which only read from the side.
+- **2026-12-07 — A magic circle where area spells land, a crosshair for projectiles.** Owner's request: ground circles where each spell will land, and for shooting spells a crosshair that is white and turns red on an enemy. The circle uses the server's own landing rule, so it never promises a spot the server will not use. *Instead of:* a circle at the raw cursor position, which is wrong past 60 studs.
+- **2026-12-07 — No casting in the lobby outside the training ground.** The owner: "Make so we won't have a target and can't shoot spells inside lobby except once we are inside training circle" ([[feedback-2026-12-07-lobby-wall-and-casting]]). *Why:* the owner's request. The client hides the aim and refuses the click, and the server, which decides casts, checks the same area, so a changed client cannot cast there. *Instead of:* a check only in the client; or an invisible no-cast part, which the spells' raycasts and the aim would have to skip.
+- **2026-12-08 — The lobby's cast area follows the training ground's size.** Its radius is the lawn's (17.3) times the yard's scale, now 1.256: 21.7 ([[training-ground]]). *Why:* the owner scaled the yard up, and the area where spells work had kept the old size. The map script writes both from the same constants. *Instead of:* a radius typed in by hand, which drifted the first time the yard changed.
 
 ## Related
 

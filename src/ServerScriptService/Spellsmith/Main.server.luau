@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Factory = require(Shared.SpellFactory)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
+local Portal = require(script.Parent.PortalService)
 local Spell = require(script.Parent.SpellService)
 
 if RunService:IsStudio() then
@@ -99,3 +100,4 @@ for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	Enemy.spawn(marker:GetAttribute("EnemyType"), marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro") })
 end
 Enemy.start()
+Portal.start()

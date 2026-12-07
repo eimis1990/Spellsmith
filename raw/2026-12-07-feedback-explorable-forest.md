@@ -1,0 +1,3 @@
+<!-- Raw source. Do not edit. Owner feedback on the two Mission 1 layout proposals, received 2026-12-07. Summarised in wiki/sources/feedback-2026-12-07-explorable-forest.md. -->
+
+Nice I like B, but I would love our forest to be more explorable, not like just a path and tress are too small and in one place for player to wonder around, I want to be able to wonder in a forest too. Please use our new assets, you can get rid of stud style for now, just use what our new assets look like fix if smth needs to be fixed and make the map look polished and clean, don't add random unnecessary objects or neons, it's a magical forest. Rebuild our first mission now!

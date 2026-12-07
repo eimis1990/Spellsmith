@@ -23,7 +23,7 @@ The owner's reaction to the first version of [[mission-1-forest-path]]. Stored u
 | Feedback | Change | Page |
 |---|---|---|
 | Walking in a forest, not past one | Giant trees fill the whole play area; their canopies close over a winding trail | [[mission-1-forest-path]] |
-| Large trees | Forest giants 38 to 40 studs tall with canopies from about 22 studs up | [[asset-kit]] |
+| Large trees | Forest giants 34 to 40 studs tall before scaling, with canopies from about 22 studs up | [[asset-kit]] |
 | Should not feel straight | The trail curves through S-bends, trunks block long views, and haze hides the far end | [[mission-1-forest-path]] |
 | Sizes should make sense | Every asset sized against a 5.5-stud player; mushrooms shrank from 2.5 to 1.25 studs, fences from 7.8 to 5.5 | [[art-style]] |
 

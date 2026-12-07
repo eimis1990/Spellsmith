@@ -27,6 +27,8 @@ Rules for people and AI agents are in [`AGENTS.md`](AGENTS.md). The short versio
 python3 tools/wiki_lint.py
 ```
 
+On Windows, use `python` instead of `python3`.
+
 ## Asset kit
 
 Reusable stud-style pieces, defined in [`assets/kit/kit.py`](assets/kit/kit.py) and rendered by headless Blender. Details in [`wiki/concepts/asset-kit.md`](wiki/concepts/asset-kit.md).

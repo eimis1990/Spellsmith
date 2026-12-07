@@ -26,12 +26,13 @@ Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]
 | Immune to | slow |
 | Aura | Players within 12 studs move at speed 9 instead of 16, and the HUD shows "Chilled" |
 
-Three live in the frost glade of [[mission-1-forest-path]]: (-12, -196), (12, -202), (0, -216). Measured in playtest: Ice Bolt dealt 5, Fireball 22.
+Four live in [[mission-1-forest-path]]: three in the frost glade, (-12, -206), (12, -210), (0, -226), and one in the ice hollow, (-46, -266). Measured in playtest: Ice Bolt dealt 5, Fireball 22.
 
 ## Decisions
 
 - **2026-12-07 — Resists Frost and slows nearby players, from the brief.** *Why:* shows why switching elements matters.
 - **2026-12-07 — Resistance is 25% damage taken, plus slow immunity.** *Why:* strong enough that the damage number makes the lesson obvious. First guess.
+- **2026-12-07 — Homes moved with the frost glade, and one more in the ice hollow.** The glade's centre moved from (0, -204) to (0, -214). *Why:* layout B; the dead-end pocket needs a reason to visit ([[mission-1-forest-path]]).
 
 ## Related
 

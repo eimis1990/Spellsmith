@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Spellsmith wiki
@@ -11,24 +11,30 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Concepts: systems and rules
 
-- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed.
+- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; wands (decided, not built).
 - [[mana-and-cooldowns]] — 100 mana, 12 per second; how cost and cooldown are checked.
 - [[status-effects]] — Burn, slow, stun and Vortex pull; which enemies resist them.
-- [[progression]] — Rune unlocks by defeats, XP and levels, what is saved.
-- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, dash.
+- [[progression]] — Rune unlocks by defeats, XP and levels, what is saved; spell charges and the Spells Market proposal.
+- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, dash, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks, respawn.
-- [[hud-and-spellbook]] — HUD layout and scaling, the forging window, slots, notifications.
-- [[effects-and-audio]] — How visuals mirror the runes; placeholder sounds.
-- [[level-structure]] — Lobby hub, straight missions, a gate at the end of each.
-- [[art-style]] — Stud style, sizes against the player, the palette, the tile grid, lighting.
-- [[asset-kit]] — The Blender-made modular kit: what is in it and how to change it.
+- [[hud-and-spellbook]] — The HUD and the Spell Forge window as in the owner's concepts: layout, scaling, slots, toasts, notifications; the mission map (decided, not built).
+- [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews), the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
+- [[effects-and-audio]] — How visuals mirror the runes, the casting gestures and aim markers in brief, element sounds.
+- [[audio]] — The fal.ai sound effects and music (model links for next time), the sound sheet, the music loops and switch, `tools/audio/`, `AudioAssets`.
+- [[level-structure]] — Lobby hub with one portal, straight missions, a gate at the end of each; separate places and solo runs decided.
+- [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
+- [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture.
 - [[architecture]] — Modules, server and client roles, remotes, where code, map and wiki live.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
 ## Entities: things in the game
 
-- [[lobby]] — The circular hub: spawn, Spell Forge, training dummy, gate to Mission 1.
-- [[mission-1-forest-path]] — The first mission: a winding trail through a deep forest, four clearings, sealed end gate.
+- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate on a dais with the portal to Mission 1, Spells Market (the Spell Forge) and Wands Market, the training ground.
+- [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
+- [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
+- [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
+- [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn, two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
+- [[mission-1-forest-path]] — The first mission: an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian and a sealed end wall.
 - [[elements]] — Fire, Frost, Lightning.
 - [[behaviors]] — Projectile, Burst, Vortex.
 - [[modifiers]] — None, Chain, Echo.
@@ -36,7 +42,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[frost-slime]] — Resists Frost, slows nearby players.
 - [[armored-golem]] — Slow, one heavy telegraphed slam.
 - [[crystal-guardian]] — Mini boss with a three-step cycle, guarding the end gate.
-- [[training-dummy]] — Immortal target with damage statistics, in the lobby.
+- [[training-dummy]] — Immortal target with damage statistics, in the lobby's training ground.
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
@@ -45,6 +51,18 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[poc-build-session-2026-12-07]] — What the first build verified, changed and left open.
 - [[art-references-2026-12-07]] — The four art reference images and the first-map request.
 - [[feedback-2026-12-07-deep-forest]] — Owner feedback: walk in a deep forest, sensible sizes.
+- [[feedback-2026-12-07-explorable-forest]] — Owner feedback: layout B, a forest to wander in, built from the new assets, no neon.
+- [[art-reference-lobby-2026-12-07]] — The owner's lobby image: spawn pad, portal on a stair dais, Spells and Wands Markets.
+- [[art-reference-mission-gate-2026-12-07]] — The owner's "Mission 45" gate asset sheet: hero, front, side and top views and the modular pieces.
+- [[art-reference-training-ground-2026-12-07]] — The owner's training ground image: a checkered lawn in a round wooden fence with a training dummy.
+- [[gui-concepts-2026-12-07]] — The owner's two GUI concepts: the gameplay HUD and the Spell Forge window.
+- [[feedback-2026-12-07-lobby-decisions]] — The owner's calls: solo runs, the spiral mission map, wands and spell charges, glow only in the pink crystals; build the lobby with a stud texture.
+- [[feedback-2026-12-07-casting-and-audio]] — The owner's request for casting gestures, ground circles and a crosshair, and fal.ai sound effects and music (with the model links).
+- [[feedback-2026-12-07-classic-studs]] — The owner's request for small, real-looking studs with the Resurface plugin instead of the round stud texture.
+- [[feedback-2026-12-07-lobby-wall-and-casting]] — The owner's requests to tidy the markets and face them to the path, wall the lobby, allow casting there only on the training ground, and double the map pack's trees.
+- [[feedback-2026-12-08-training-ground-portal-wall]] — The owner's requests to follow the training ground they scaled up, make the portal glow and animate, and wall off the view behind the gate.
+- [[feedback-2026-12-07-map-pack-lobby]] — The owner's request to use the bought map pack in the lobby: a path, a water corner, a bridge over the water, nicer stairs for the portal.
+- [[feedback-2026-12-07-lobby-spawn-area]] — The owner's feedback on the lobby's spawn area: no random borders, a larger dirt circle instead of paving, the training ground beside it.
 
 ## History
 

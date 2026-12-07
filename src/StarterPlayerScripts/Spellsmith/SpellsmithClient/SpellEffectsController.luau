@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Defs = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("SpellDefinitions"))
+local Gestures = require(script.Parent:WaitForChild("CastGestures"))
 local player = Players.LocalPlayer
 
 local Effects = {}
@@ -21,25 +22,13 @@ local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 local UP = Vector3.new(0, 1, 0)
 local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- lays a cylinder flat on the ground
 
--- Placeholder audio: sounds that ship with the Roblox client, re-pitched per element.
-local SOUNDS = {
-	cast = "rbxasset://sounds/swoosh.wav",
-	impact = "rbxasset://sounds/hit.wav",
-	explosion = "rbxasset://sounds/impact_explosion_03.mp3",
-	vortex = "rbxasset://sounds/Rocket whoosh 01.wav",
-	zap = "rbxasset://sounds/flashbulb.wav",
-	shatter = "rbxasset://sounds/glassbreak.wav",
-	pop = "rbxasset://sounds/splat.wav",
-	slam = "rbxasset://sounds/collide.wav",
-	unlock = "rbxasset://sounds/victory.wav",
-	click = "rbxasset://sounds/clickfast.wav",
-	equip = "rbxasset://sounds/electronicpingshort.wav",
-	deny = "rbxasset://sounds/switch.wav",
-	dash = "rbxasset://sounds/action_jump.mp3",
-	hurt = "rbxasset://sounds/ouch.ogg",
-}
+-- Sound effects: stretches of one generated sound sheet (AudioAssets, wiki/concepts/audio.md). Spell sounds come
+-- in one version per element (cast_Frost); an element without its own borrows Fire's, re-pitched by its STYLE.
+local Audio = require(script.Parent:WaitForChild("AudioAssets"))
+local Portal = require(script.Parent:WaitForChild("PortalEffects"))
 
--- Per-element particle look. An element without an entry still works using DEFAULT_STYLE and its colors.
+-- Per-element particle look. An element without an entry still works using DEFAULT_STYLE and its colors. pitch is
+-- used only for an element with no sounds of its own.
 local STYLE = {
 	Fire = { texture = "rbxasset://textures/particles/fire_main.dds", accel = Vector3.new(0, 14, 0), speed = NumberRange.new(3, 9), life = NumberRange.new(0.35, 0.8), size = 2.4, pitch = 0.9, spin = 5.5 },
 	Frost = { texture = SPARKLES, accel = Vector3.new(0, -12, 0), speed = NumberRange.new(4, 10), life = NumberRange.new(0.5, 1), size = 1.3, pitch = 1.3, spin = 3.5 },
@@ -49,7 +38,7 @@ local DEFAULT_STYLE = { texture = SPARKLES, accel = Vector3.zero, speed = Number
 
 local projectiles = {} -- [id] = { part, dir, speed, left }
 local vortexes = {} -- [id] = { hub, disc, base, angle, speed, alive }
-local restC0, stamps = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+local stamps = setmetatable({}, { __mode = "k" })
 local shake = 0
 
 ---------------------------------------------------------------- helpers
@@ -96,25 +85,48 @@ local function tween(inst, time, props, style, direction)
 	return t
 end
 
-local function sfx(name, where, pitch, volume)
-	local id = SOUNDS[name]
-	if not id then
+local function vary() -- a slight random pitch, so repeated casts do not sound identical
+	return 0.94 + math.random() * 0.12
+end
+
+-- Plays a sound from the sheet: at a position (3D), on an instance, or flat (nil). elementId picks name_<element>.
+local function sfx(name, where, pitch, volume, elementId)
+	local span = elementId and Audio.regions[name .. "_" .. elementId] or Audio.regions[name]
+	pitch = pitch or 1
+	if not span and elementId then
+		span = Audio.regions[name .. "_Fire"]
+		pitch *= styleOf(elementId).pitch / styleOf("Fire").pitch
+	end
+	if not span then
 		return nil
 	end
 	local sound = Instance.new("Sound")
-	sound.SoundId = id
+	sound.SoundId = Audio.sheet
+	sound.PlaybackRegionsEnabled = true
+	sound.PlaybackRegion = NumberRange.new(span[1], span[2])
 	sound.Volume = volume or 0.5
-	sound.PlaybackSpeed = pitch or 1
+	sound.PlaybackSpeed = pitch
 	sound.RollOffMinDistance = 14
 	sound.RollOffMaxDistance = 140
+	local life = (span[2] - span[1]) / pitch + 0.3
 	if typeof(where) == "Vector3" then
-		sound.Parent = at(where, 4)
+		sound.Parent = at(where, math.max(life, 1))
 	else
 		sound.Parent = where or SoundService
-		Debris:AddItem(sound, 7)
+		Debris:AddItem(sound, life)
 	end
 	sound:Play()
 	return sound
+end
+
+do -- load the sheet once at start, so the first sound of each kind plays on time
+	local sheet = Instance.new("Sound")
+	sheet.Name = "SpellsmithSoundSheet"
+	sheet.SoundId = Audio.sheet
+	sheet.Parent = SoundService
+	task.spawn(function()
+		game:GetService("ContentProvider"):PreloadAsync({ sheet })
+	end)
 end
 
 local function emitter(parent, elementId, rate)
@@ -213,7 +225,7 @@ FLAIR.Frost = function(pos, radius)
 		Debris:AddItem(shard, 0.9)
 	end
 	puff("Frost", pos + UP * 1.5, 18)
-	sfx("shatter", pos, 1.4, 0.18)
+	sfx("shatter", pos, 1.2, 0.18)
 end
 
 FLAIR.Lightning = function(pos, radius)
@@ -303,7 +315,7 @@ local function flash(model)
 end
 
 -- Played instantly for the local caster, and from the server "cast" event for everyone else.
-function Effects.castFeedback(char, elementId)
+function Effects.castFeedback(char, elementId, behaviorId)
 	local element = elementOf(elementId)
 	local wand = char:FindFirstChild("Wand")
 	local tip = wand and wand:FindFirstChild("Tip")
@@ -316,26 +328,10 @@ function Effects.castFeedback(char, elementId)
 	tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
 	Debris:AddItem(flare, 0.25)
 	puff(elementId, pos, 8)
-	sfx("cast", pos, styleOf(elementId).pitch, 0.5)
+	sfx("cast", pos, vary(), 0.5, elementId)
 
-	-- quick procedural arm thrust; it never locks movement
-	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
-	if shoulder and shoulder:IsA("Motor6D") then
-		local rest = restC0[shoulder]
-		if not rest then
-			rest = shoulder.C0
-			restC0[shoulder] = rest
-		end
-		local raise = shoulder.Name == "RightShoulder" and CFrame.Angles(math.rad(95), 0, 0) or CFrame.Angles(0, 0, math.rad(95))
-		local stamp = os.clock()
-		stamps[shoulder] = stamp
-		tween(shoulder, 0.07, { C0 = rest * raise })
-		task.delay(0.18, function()
-			if stamps[shoulder] == stamp and shoulder.Parent then
-				tween(shoulder, 0.22, { C0 = rest })
-			end
-		end)
-	end
+	-- the casting gesture: the behavior moves the wand arm, the element the off hand; it never locks movement
+	Gestures.play(char, behaviorId, elementId)
 end
 
 function Effects.dash(root)
@@ -354,7 +350,7 @@ local handlers = {}
 
 handlers.cast = function(d)
 	if d.player ~= player and d.player and d.player.Character then
-		Effects.castFeedback(d.player.Character, d.element)
+		Effects.castFeedback(d.player.Character, d.element, d.behavior)
 	end
 end
 
@@ -408,7 +404,7 @@ handlers.projectileEnd = function(d)
 		tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
 		Debris:AddItem(pop, 0.3)
 		puff(d.element, d.pos, 14)
-		sfx("impact", d.pos, styleOf(d.element).pitch, 0.55)
+		sfx("impact", d.pos, vary(), 0.55, d.element)
 	end
 end
 
@@ -428,7 +424,7 @@ handlers.burst = function(d)
 	tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
 	Debris:AddItem(shock, 0.5)
 	flair(d.element, d.pos, d.radius * scale)
-	sfx("explosion", d.pos, styleOf(d.element).pitch * (d.echo and 1.3 or 1), d.echo and 0.45 or 0.7)
+	sfx("burst", d.pos, vary() * (d.echo and 1.25 or 1), d.echo and 0.45 or 0.7, d.element)
 	Effects.shake(d.echo and 0.35 or 0.65, d.pos, 60)
 end
 
@@ -494,7 +490,7 @@ handlers.vortex = function(d)
 	light.Range = r * 1.5
 	light.Brightness = 1.2
 	light.Parent = hub
-	sfx("vortex", hub, style.pitch, 0.5)
+	sfx("vortex", hub, 1, 0.5, d.element)
 
 	local v = { hub = hub, disc = disc, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
 	vortexes[d.id] = v
@@ -516,7 +512,7 @@ handlers.chain = function(d)
 		arc(d.points[i] + UP, d.points[i + 1] + UP, element.color2, 1.3, 0.5, 0.28)
 		puff(d.element, d.points[i + 1] + UP, 8)
 	end
-	sfx("zap", d.points[1], styleOf(d.element).pitch, 0.5)
+	sfx("zap", d.points[1], vary(), 0.5)
 end
 
 handlers.hits = function(d)
@@ -536,7 +532,7 @@ handlers.death = function(d)
 		local blast = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 4, Color = d.color, Position = d.pos, Transparency = 0.2 })
 		tween(blast, 0.6, { Size = Vector3.one * 50, Transparency = 1 })
 		Debris:AddItem(blast, 0.7)
-		sfx("explosion", d.pos, 0.6, 0.9)
+		sfx("burst", d.pos, 0.7, 0.9, "Fire")
 		sfx("unlock", nil, 1, 0.6)
 		Effects.shake(1.2, d.pos, 120)
 	end
@@ -558,6 +554,20 @@ handlers.telegraph = function(d)
 		sfx("slam", d.pos, 0.7, 0.8)
 		Effects.shake(0.9, d.pos, d.radius * 3)
 	end)
+end
+
+-- Sent only to the player the lobby portal has just moved (PortalService).
+handlers.portal = function()
+	sfx("portal", nil, 1, 0.6)
+end
+
+-- Sent to everyone when a player steps through the lobby portal: the portal flares, and the others hear it there.
+handlers.portalFlash = function(d)
+	Portal.flash()
+	local where = Portal.position()
+	if where and d.player ~= Players.LocalPlayer then
+		sfx("portal", where, 1, 0.5)
+	end
 end
 
 function Effects.handle(kind, data)

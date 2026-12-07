@@ -2,7 +2,7 @@
 type: concept
 tags: [open-question]
 aliases: [Open questions, Undecided, Not verified, Known limitations]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Open questions
@@ -19,33 +19,59 @@ Everything raised but not decided, and everything built but not verified. When o
 | What does defeating the boss give? | 2026-12-07 | Currently 200 XP only ([[crystal-guardian]]). Proposed, not decided: a visible reward such as a title or wand glow |
 | What follows the 15th defeat? | 2026-12-07 | All runes are unlocked and no goal remains. Proposed, not decided: a fourth, sealed rune in each spellbook row to show the system goes deeper |
 | How is enemy difficulty signposted? | 2026-12-07 | Nothing tells a player the golems or boss are a step up before they walk in |
-| Should progress be saved? | 2026-12-07 | Session-only today, by the brief |
+| Should progress be saved? | 2026-12-07 | Session-only today, by the brief. The decided split into a lobby place and mission places needs saving: a teleport starts a new server ([[progression]], [[level-structure]]). Wands and spell charges are long-lived progress too |
 | Final balance | 2026-12-07 | Every number is a first guess |
-| What does reaching an end gate do? | 2026-12-07 | Mission 1's end gate is sealed. Undecided: mission complete screen, reward, unlocking Mission 2, teleport ([[level-structure]]) |
-| Checkpoints and mission reset | 2026-12-07 | Dying respawns the player in the lobby, about 470 studs from the boss; enemies never reset as a group |
-| More lobby gates? | 2026-12-07 | The lobby has one gate. Whether later missions get their own gates in the ring, or are reached only through end gates, is open ([[lobby]]) |
-| Water, waterfalls and bridges | 2026-12-07 | In the scene reference, not yet in the kit ([[asset-kit]]) |
+| Should Fireball balance exactly? | 2026-12-07 | Held down, it drains about 0.3 mana per second, so after about 5½ minutes "Not enough mana" shows about once a second while it keeps casting ([[mana-and-cooldowns]]). Possible fixes, none decided: regeneration 12.5, or a 0.67 s cooldown |
+| What does reaching an end gate do? | 2026-12-07 | Mission 1's end gate is sealed. With a place per mission it will teleport, to the next mission's place or back to the lobby. Undecided: which, a mission complete screen, reward, unlocking Mission 2 ([[level-structure]]) |
+| Checkpoints and mission reset | 2026-12-07 | Dying respawns the player in the lobby; the way back is the portal to the trail head, about 400 studs from the boss. Enemies never reset as a group |
+| The way back from a mission | 2026-12-07 | The portal moves players into Mission 1, and nothing brings them back but respawning (dying or resetting). Mission end gates are to teleport ([[level-structure]]) |
+| A place per mission, or per group of missions? | 2026-12-07 | Missions that share a look (a forest world, an ice world) could share one place and differ in enemies and route ([[level-structure]]) |
+| What does the Spells Market sell? | 2026-12-07 | The owner is unsure and asked for an opinion. Proposed, not decided: it sells spell charges, mission progress widens what it stocks, a currency earned in missions pays, and the forge at its counter writes a spell into a wand slot for one charge ([[progression]]). Then also open: the currency, prices, starting charges |
+| Wands and charges: the details | 2026-12-07 | Decided: 2 wands of 4 slots, forging uses one charge ([[spell-system]]). Open: how the active wand is switched in play and shown on the HUD; whether a charge belongs to an element rune (suggested) or to one exact combination; whether Test Spell stays free; what the Wands Market sells besides more wands ([[hud-and-spellbook]]) |
+| Mission map details | 2026-12-07 | Decided: a spiral web round the lobby, square pictures, numbers above, locked ones dark with a lock ([[hud-and-spellbook]]). Open: whether a locked picture shows under the overlay, how far ahead the spiral reaches, the phone layout, and the mission pictures, to be generated later |
+| Lobby: the remaining calls | 2026-12-07 | Walks are studded loam, which reads close to the reference's brick; brick tiles are still possible. The first-kill clock starts on arriving in Mission 1, about 27 studs from the nearest slime ([[lobby-layout-plan]]) |
+| Camera zoom over the high wall? | 2026-12-08 | The high wall behind the gate hides Mission 1 from a player on the dais, but the camera can zoom out to 128 studs and look over it. Limit the zoom in the lobby, or leave it ([[lobby]])? |
+| Test Spell outside the training ground? | 2026-12-07 | Casting in the lobby works only on the training ground's lawn, but Test Spell from the Spell Forge still works at the Spells Market, about 64 studs away, since it is not a cast. Should it need the player on the lawn too ([[lobby]], [[hud-and-spellbook]])? |
+| Our own classic stud images? | 2026-12-07 | The studs use the Resurface plugin's classic Studs maps, images that belong to the plugin's author. Redrawing them in the same style with `assets/kit/stud_texture.py` and uploading them to the owner's account would end that dependence ([[art-style]]) |
+| Does Mission 1 keep the stud texture? | 2026-12-07 | The owner asked for studs in the lobby; the shared `Kit` module put them on Mission 1 as well ([[art-style]], [[mission-1-forest-path]]) |
+| Water in Mission 1? | 2026-12-07 | The scene reference has waterfalls. The lobby's stream, pond, waterfall and bridge are map pack pieces ([[studded-map-pack]]); Mission 1 has no water, and the box kit and Lantern Court have no water pieces ([[asset-kit]]) |
+| Should the map pack's lamps glow? | 2026-12-07 | The bridge's four globes and the two pillar lamps by the crossroads are matt cream by the lobby's glow rule, which allows only the pink crystals to glow ([[lobby]]). The owner may want an exception for them |
+| Snow and ice ground | 2026-12-07 | Lantern Court has no snow tiles, and tinted meadow tiles looked like rugs, so the frost glade has meadow underfoot and only its spruces are frosted ([[mission-1-forest-path]]). Needs snow and snow-transition tiles in the library |
+| What is Quests? | 2026-12-07 | The HUD has a Quests button from the owner's GUI concept, but it only says "Quests are coming soon" ([[hud-and-spellbook]]) |
+| Level-locked slots and enemy levels? | 2026-12-07 | The GUI concept locks slots 2 and 3 until levels 3 and 5 and shows "Lv. 1" on enemies. Neither is built: slots are the three saved spells, and enemies have no levels. Ties in with what levels should do ([[gui-concepts-2026-12-07]]) |
+| Infernal Storm's mana cost | 2026-12-07 | The GUI concept shows 47; the code gives 56 from the rune multipliers ([[spell-system]]). The game shows 56. Change the numbers only if 47 was meant |
+| Which music takes? | 2026-12-07 | fal.ai made two takes of each track; take 2 of both is in the game, chosen because take 1 of the lobby track drops to near silence for a few seconds. Both takes of both tracks are in `assets/audio/music/` on the Windows PC for the owner to compare by ear ([[audio]]) |
+| Music and sound settings | 2026-12-07 | There is no volume slider or mute for music or effects |
+| Repair Lantern Court's assembled trees? | 2026-12-07 | The eight assembled trees and `lc_path_and_plaza` are broken in the place (every piece at the origin). `Kit.tree` replaces the trees, so they could also be deleted ([[asset-kit]]) |
 
 **Not verified**
 
 | Item | Status as of 2026-12-07 |
 |---|---|
 | Multiplayer | Only one client was ever run. Shared enemies and per-player kill credit are untested with two players |
-| Audio | Sound files load; nobody has listened to them |
+| Audio | The generated effects and music load and play in a Studio playtest, each effect from its own region of the sheet, and the music switches at the portal. Nobody has listened to them: the volumes, how each effect fits its moment, and the music's loop points are untested by ear ([[audio]]) |
+| Casting gestures, aim circle, crosshair | Seen in a Studio playtest on desktop: all three gestures and the three off hands frozen mid-pose and looked at from the side, front and behind; the Frost Nova circle on the ground; the crosshair turning red over the training dummy; real casts with the mouse. Not seen: the crosshair on a phone (it sits at the aim assist's point), another player's gestures (needs two clients), an R6 avatar ([[combat-and-controls]]) |
 | Real touch device | Tested only in Studio's iPhone emulation, and there only the cast button was pressed. Dash, slot taps and spellbook taps on a phone are untested |
 | Fire and Lightning vortex visuals | Not looked at again after the vortex rework; Frost was |
 | Pacing | "First kill within 10 seconds" and "all runes in 3–5 minutes" were not timed with a human player |
 | Rojo sync and rebuild on a new machine | `rojo build` passes; live sync and a fresh rebuild were not tried. The repo-to-Studio import (`studio/import_scripts.luau`) was used successfully |
-| Moving the place to another PC | The place is saved to a local file, not to Roblox. Studio-made assets such as Lantern Court travel only with the place, so it must be published or saved to Roblox (or the file copied) before work moves to another PC |
-| Performance of the world | About 16,300 parts (undergrowth 7,500, forest 5,800) and 17 lights. Frame rate could not be measured: Studio throttled the unfocused playtest window to 15 fps even with the map removed. Untested on phones. Thinning undergrowth is the first lever |
+| Mission gate in Roblox | Placed in the lobby and playtested on desktop in Studio: walking into the portal moves the player to Mission 1. Not seen on a phone or with a second player ([[mission-gate]]) |
+| Training ground in Roblox | Placed in the lobby; its dummy was hit by Test Spell from the forge counter (across the stream since 2026-12-07) and from beside the spawn circle, and by a Fireball through the fence. Not tried: walking into the fence and through the gap ([[training-ground]]) |
+| Rebuilt lobby | Playtested on desktop in Studio on 2026-12-07: spawn, the forge prompt at the Spells Market, Test Spell at the dummy, the portal; again after the map pack: the walk over the bridge and up the Grass Stairs into the portal, Test Spell across the stream. Not tried: stepping into the stream and climbing out, phones, a second player, the lobby full of 20 players ([[lobby]]) |
+| Teleports between places | Not built: the portal moves players within the place for now. Teleports do not run in Studio playtests, so every change to them needs a test in the published experience ([[architecture]]) |
+| Moving the place to another PC | The place has been published to Roblox: the Windows PC opened it from the cloud. Studio-made assets such as Lantern Court travel only with the place, so changes made in Studio must be saved to Roblox before work moves. The world itself can always be regenerated with `studio/build_map.luau` in a place that has the Lantern Court library |
+| New GUI on phones and in multiplayer | Playtested on desktop in Studio: HUD, forge, rune selection, Create & Equip, Test Spell, toasts, a cast with its cooldown, enemy plates. Not seen: the rune notification and the boss bar in the new style, the touch layout (the forge scales to about 0.52 on a phone), and a second player |
+| Performance of the world | 12,343 parts as of 2026-12-08 (forest 4,081, ground 2,671, lobby 5,392 with the bigger training ground and the high wall), 8,779 of them with the stud texture, 188 Neon, and no lights in the map; each client adds the portal's light and 19 emitters near it; before the Lantern Court rebuild it was about 16,300 parts and 17 lights. Frame rate could not be measured: Studio throttles an unfocused playtest window to about 15 fps. Untested on phones. Trees outside the walls are the first lever |
+| The portal effect at real speed, on phones, for a second player | Looked at in Studio from the stairs and the side, with the flash slowed down; not seen at real speed by eye, on a phone or low graphics quality, or by a second player, who should hear the portal sound at the portal ([[mission-gate]]) |
 
 **Known limitations**
 
-- Sounds, icons and enemy models are placeholders; enemies have no animation beyond the slime hop.
+- Enemy models are placeholders; enemies have no animation beyond the slime hop.
 - The projectile appears on server confirmation; only the cast flash and sound are instant.
 - Hit detection is 2D and assumes a flat map ([[mission-1-forest-path]]).
 - A boss warning disc stays visible if the boss dies mid-windup (it deals no damage).
-- On a phone the spellbook covers the hotbar and its rune buttons are small.
+- On a phone the Spell Forge window scales to about 0.52, so its rune buttons are small.
+- Every new rune needs preview pictures for its combinations, generated with the GUI art pipeline ([[gui-art]]).
 
 ## Decisions
 

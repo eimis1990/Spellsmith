@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, spells]
 aliases: [Effects, VFX, Audio, Sounds, Visual identity]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Effects and audio
@@ -40,25 +40,34 @@ Code: `SpellEffectsController.luau` (client only). The server sends one `Fx` eve
 - Hit enemies flash white.
 - Camera shake on bursts, enemy slams and taking damage, scaled by distance.
 - Enemy area attacks show a red warning disc ([[enemy-behavior]]).
+- Every cast plays a gesture: the behavior moves the wand arm, the element the off hand ([[combat-and-controls]]).
+- Area spells show a magic circle where they will land, which flashes outward on the cast; projectiles show a crosshair that turns red on an enemy ([[combat-and-controls]]).
+
+**Lobby portal**
+
+The [[mission-gate]]'s portal in the [[lobby]] glows, its swirl turns and sparkles drift in from the rim and out towards the stairs, under a breathing violet light. When someone steps through, it flashes for everyone, and the others hear the portal sound at the portal. Code: `PortalEffects.luau`, which runs only while the camera is within 220 studs of the portal; its layers and numbers are on [[mission-gate]].
 
 **Audio**
 
-All sounds are placeholders that ship with the Roblox client, re-pitched per element (Fire 0.9, Frost 1.3, Lightning 1.7): cast, impact, explosion, vortex, zap, shatter, enemy death, slam, unlock, UI click, equip, deny, dash, hurt.
+Sound effects and music are generated with fal.ai and uploaded to Roblox; see [[audio]]. Spell sounds follow the runes too: cast, impact, burst and vortex each have one sound per element, so a Frost Nova sounds icy and a Lightning Vortex buzzes. An element with no sounds of its own borrows Fire's, re-pitched (Fire 0.9, Frost 1.3, Lightning 1.7 in the style table).
 
 Every temporary object is removed automatically after its effect. A playtest confirmed none are left behind.
 
 ## Decisions
 
 - **2026-12-07 — Effects mirror the rune structure.** *Why:* the brief wants players to recognise which runes contribute to a spell. *Instead of:* one hand-made effect per spell.
-- **2026-12-07 — Built-in sounds as placeholders.** *Why:* they always load and need no asset permissions. To be replaced with real audio.
+- **2026-12-07 — Built-in sounds as placeholders.** *Why:* they always load and need no asset permissions. To be replaced with real audio. Superseded on 2026-12-07 by generated audio ([[audio]]).
 - **2026-12-07 — Vortex ribbons reworked.** The first version used six upright trails that merged into a solid, blown-out wall. Now flat spiral arms plus wisps, with trail length tied to spin speed and low glow.
 - **2026-12-07 — Hurt flash toned down.** The first version tinted the whole screen pink during sustained damage.
 - **2026-12-07 — All effects are client-side.** *Why:* the server stays cheap and each client can render at its own pace.
+- **2026-12-07 — Generated sounds, one per element for spell sounds.** Owner's request: nice sound effects made with fal.ai. *Why:* the element should be heard as well as seen. *Instead of:* one sound per kind re-pitched per element, which is the same sound played at three speeds ([[audio]]).
+- **2026-12-08 — The lobby portal glows and moves.** A client module turns the gate's own swirl parts and adds a light, a spiral haze, an aura, sparkles and a flash ([[mission-gate]]). *Why:* the owner asked for a "fancy" portal "with particle effects" ([[feedback-2026-12-08-training-ground-portal-wall]]). *Instead of:* a flipbook laid over the swirl, which would hide the modelled swirl.
 
 ## Open questions
 
-- Audio could not be judged by ear during the build; only that the files load. See [[open-questions]].
+- The portal effect has no lower setting for phones or low graphics quality yet ([[mission-gate]]).
+- Nobody has listened to the generated audio yet; volumes are first guesses. See [[audio]] and [[open-questions]].
 
 ## Related
 
-[[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]]
+[[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]]

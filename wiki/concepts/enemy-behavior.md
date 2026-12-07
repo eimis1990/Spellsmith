@@ -31,7 +31,7 @@ Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 - Enemies respawn at home after a per-type delay. Slimes summoned by the boss do not respawn.
 - A kill credits every player who damaged the enemy ([[progression]]).
 - Enemies move with a Roblox Humanoid owned by the server. Slow and stun are applied through walk speed ([[status-effects]]).
-- Health bars float above enemies and scale with the enemy's size.
+- A plate floats above each enemy: its name on a dark rounded pill, and under it a rounded bar (red; purple for the boss) with "hp / max". It scales with the enemy's size and hides beyond 110 studs (`healthBar` in `EnemyService.luau`). Enemies have no levels, so the concept's "Lv. 1" is not shown ([[gui-concepts-2026-12-07]]).
 
 ## Decisions
 
@@ -40,6 +40,7 @@ Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 - **2026-12-07 — One greeter slime and a short aggro radius for the rest.** In playtest three slimes rushed the spawn pad, an idle player died in about 20 seconds, and players were attacked while using the spellbook. *Instead of:* all starting slimes rushing. Greeter superseded on 2026-12-07: players now spawn in the walled [[lobby]] and the first slimes are visible through its gate; the short aggro radius stays.
 - **2026-12-07 — The lobby replaces safe zones.** *Why:* one walled hub is simpler and safer than keeping spots outside every territory ([[level-structure]]).
 - **2026-12-07 — Being hit provokes.** *Why:* with short aggro radii, shooting enemies from outside their territory would otherwise be free.
+- **2026-12-07 — Enemy plates in the GUI's style.** Name pill plus a rounded bar with hit points as numbers, in the HUD's fonts. *Why:* the owner's HUD concept shows plates like this. *Instead of:* a bare bar.
 - **2026-12-07 — Telegraphed area attacks.** *Why:* the brief asks for clear ground indicators and dodgeable patterns.
 
 ## Related

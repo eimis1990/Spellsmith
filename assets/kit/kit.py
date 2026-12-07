@@ -1,27 +1,40 @@
-"""Spellsmith stud-style asset kit, version 1.
+r"""Spellsmith stud-style asset kit, version 7 (version 5, with the training ground, plus the lobby wall and the
+reworked market stall in version 6, and the high wall behind the dais in version 7).
 
 Run from the repo root with headless Blender:
 
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py
+    Windows (PowerShell): & "C:\Program Files\Blender Foundation\Blender <version>\blender.exe" -b --factory-startup --python assets/kit/kit.py
+      (Blender from Steam: "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe")
     add  -- --no-render   to skip the preview renders (fast; still writes the .blend and the Roblox data)
+    add  -- --only gate   to render only the named sheets (comma-separated: tiles,trees,fences,props,structures,gate,lobby,
+                          training)
 
 Every asset is a list of boxes in Roblox units and axes: 1 unit = 1 stud, Y is up, -Z is forward, and the
 origin is the ground point under the asset (for tiles: the centre of the top face). The script writes:
 
     assets/kit/spellsmith_kit.blend                 every asset in its own collection, one scene per category
     assets/kit/previews/<category>.jpg              labelled review sheets
-    src/ServerStorage/Spellsmith/Kit/KitData.luau   the same boxes for Roblox, built by Kit.build
+    src/ServerStorage/Spellsmith/Kit/KitData/       the same boxes for Roblox, built by Kit.build: init.luau (the
+                                                    palette) and one module per category
 
 This file is the source of truth. Hand edits made in the .blend are not read back: change the asset here,
-re-run, then load KitData into Studio (see AGENTS.md). Studs: Roblox draws one stud per stud on the top face
-of Plastic parts; the renders model them as small cylinders.
+re-run, then load KitData into Studio (see AGENTS.md). Studs: a part marked st gets the "Studs" MaterialVariant in
+Roblox (one stud per stud on every face, see wiki/concepts/art-style.md); the renders model them as small cylinders
+on the top face.
+
+Part shapes match Roblox Part.Shape: B block, C cylinder (along local X), S ball, W wedge (rises towards +Z,
+its slope faces -Z and up), K corner wedge (apex above the +X -Z corner). Both wedge shapes were measured in
+Studio by raycasting on 2026-12-07.
 """
 import json
 import math
 import os
 import random
 import sys
+import tempfile
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -29,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 RENDER = "--no-render" not in ARGS
+ONLY = set(ARGS[ARGS.index("--only") + 1].split(",")) if "--only" in ARGS else None
 
 # Sampled from the art references (raw/2026-12-07-art-*.webp), then evened out.
 PALETTE = {
@@ -50,6 +64,17 @@ PALETTE = {
     "crystal": (146, 70, 238), "ice": (120, 196, 255),
     "portal": (160, 76, 244), "portal_dark": (96, 34, 184),
     "mushroom_red": (226, 62, 58), "white": (246, 242, 236), "flower_yellow": (255, 214, 60),
+    # mission gate, sampled from raw/2026-12-07-art-mission-gate.webp
+    "gate_stone": (162, 140, 194), "gate_stone_light": (184, 164, 214), "gate_stone_dark": (138, 116, 170),
+    "gate_gold": (246, 178, 44), "gate_purple": (118, 38, 166), "gate_purple_light": (152, 70, 200),
+    "sign_text": (255, 247, 234), "sign_stroke": (62, 22, 92), "gear_dark": (86, 60, 92),
+    "lantern_dark": (74, 44, 50), "crystal_pink": (214, 84, 240), "trim_glow": (255, 172, 52),
+    "portal_violet": (140, 44, 214), "swirl_outer": (178, 56, 236), "swirl_mid": (218, 78, 248), "swirl": (240, 124, 252), "swirl_light": (255, 214, 255),
+    # training ground, sampled from raw/2026-12-07-art-training-ground.webp (tg = training ground)
+    "tg_grass_light": (128, 168, 36), "tg_grass_dark": (100, 145, 30),
+    "tg_wood": (198, 112, 58), "tg_wood_dark": (160, 90, 42), "tg_wood_deep": (118, 64, 28), "tg_base": (170, 104, 70),
+    "tg_star": (246, 230, 200), "tg_lilac": (222, 168, 238), "tg_peach": (247, 200, 148),
+    "tg_stem": (108, 150, 36), "tg_leaf": (122, 164, 42), "tg_tuft": (156, 196, 60), "tg_tuft_dark": (120, 162, 44),
     "label": (70, 44, 104), "sheet": (226, 222, 236),
 }
 
@@ -59,6 +84,9 @@ CATEGORIES = [  # category id, sheet title, yaw applied to each asset in the she
     ("fences", "Modular wooden border  (posts every 8 studs)", -20),
     ("props", "Props", -25),
     ("structures", "Structures", -20),
+    ("gate", "Mission gate", 0),  # drawn by build_gate_sheet: four views of the gate and its pieces
+    ("lobby", "Lobby pieces  (market stall and its goods, spawn sigil, curb, low and high wall)", -25),
+    ("training", "Training ground", 0),  # drawn by build_training_sheet, like the gate's
 ]
 
 ASSETS = {}  # name -> {"category", "parts", "preview_only"}
@@ -75,15 +103,18 @@ FOLIAGE = {"leaf", "leaf_light", "leaf_dark", "pine", "pine_dark", "blossom", "b
 
 
 def B(size, pos=(0, 0, 0), color="stone", r=(0, 0, 0), studs=True, shape="B", glow=False, light=None,
-      collide=True, query=True, alpha=0.0, name=None):
-    """One box (or shape="C" cylinder along local X, "S" ball). light = (range, brightness) adds a PointLight.
+      collide=True, query=True, alpha=0.0, name=None, text=None):
+    """One box (or shape="C" cylinder along local X, "S" ball, "W" wedge, "K" corner wedge).
+    r is (rx, ry, rz) in degrees or a rotation Matrix. light = (range, brightness) adds a PointLight.
+    text = {"v": text, "c": colour, "s": outline colour, "w": width, "h": height (fractions of the front face)}
+    puts a label on the part's front (-Z) face; Kit.build can replace the text per placement.
     Foliage never collides and is ignored by raycasts: players walk through leaves, and canopies never catch
     spells, aim or the camera."""
     if color in FOLIAGE:
         collide, query = False, False
-    return {"s": Vector(size), "p": Vector(pos), "R": rot(*r), "c": color,
+    return {"s": Vector(size), "p": Vector(pos), "R": r.copy() if isinstance(r, Matrix) else rot(*r), "c": color,
             "st": studs and shape == "B" and not glow, "sh": shape, "g": glow, "l": light,
-            "nc": not collide, "nq": not query, "a": alpha, "n": name}
+            "nc": not collide, "nq": not query, "a": alpha, "n": name, "t": text}
 
 
 def D(size, pos=(0, 0, 0), color="leaf", r=(0, 0, 0), **kw):
@@ -114,6 +145,12 @@ def use(name, pos=(0, 0, 0), yaw=0, scale=1.0, r=None, colors=None):
 def scaled(parts, k):
     """The same parts made k times bigger about the asset origin."""
     return [dict(q, p=q["p"] * k, s=q["s"] * k) for q in parts]
+
+
+def move(parts, pos=(0, 0, 0), r=(0, 0, 0)):
+    """The same parts turned by r (degrees or a Matrix) about the origin, then moved by pos."""
+    R = r.copy() if isinstance(r, Matrix) else rot(*r)
+    return [dict(q, p=R @ q["p"] + Vector(pos), R=R @ q["R"]) for q in parts]
 
 
 def tuft(x=0, z=0, h=1.0):
@@ -514,6 +551,704 @@ def define_structures():
                                       B((3, 0.4, 1.4), (-2, 4.1, 0.1), "moss")])
 
 
+# ---------------------------------------------------------------- mission gate
+# Built from the owner's asset sheet (raw/2026-12-07-art-mission-gate.webp). Gate frame: origin on the ground under
+# the centre of the portal, x across (the viewer's left is +X), y up, -Z towards the stairs. Footprint 32 x 16.
+
+RISE, TREAD = 1.3, 1.5            # stair riser and tread
+LAND = 5 * RISE                   # 6.5: walking height of the landing and the portal floor
+FRONT = -9.5                      # foot of the stairs
+TOP_RISER = FRONT + 4 * TREAD     # -3.5: front edge of the landing
+ARCH_Z0, ARCH_Z1 = -0.5, 4.5      # front and back faces of the arch
+BACK = 6.5                        # back edge of the platform
+SPRING = 8.5                      # spring line of the arch above the landing (15 above the ground)
+OPENING = 6.0                     # half-width of the opening; its arch is a half circle of this radius
+STONES = ("gate_stone", "gate_stone_light", "gate_stone", "gate_stone_dark")
+DECO = dict(studs=False, collide=False, query=False)
+
+
+def tri(a, b, c, t, color, **kw):
+    """A wedge whose cross-section is the right triangle a (the right angle), b, c, extruded t along its normal."""
+    a, b, c = Vector(a), Vector(b), Vector(c)
+    up, back = c - a, a - b                      # Roblox wedge: local +Y runs from a to c, local +Z from b to a
+    assert abs(up.dot(back)) < 1e-6 * up.length * back.length, "the legs must be perpendicular"
+    Y, Z = up.normalized(), back.normalized()
+    return B((t, up.length, back.length), (b + c) / 2, color, Matrix((Y.cross(Z), Y, Z)).transposed(), shape="W", **kw)
+
+
+def bar(p, q, w, t, color, z=0.0, extra=0.0, **kw):
+    """A box from p to q in the XY plane (lengthened by `extra` at both ends), w wide, t thick, centred at depth z."""
+    d = Vector((q[0] - p[0], q[1] - p[1], 0))
+    mid = Vector(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z))
+    return B((d.length + 2 * extra, w, t), mid, color, (0, 0, math.degrees(math.atan2(d.y, d.x))), **kw)
+
+
+def star(r, waist, t, color, ry=None, **kw):
+    """Four-point star in the XY plane, tips r from the centre (the upper and lower tips ry, if given), t thick:
+    eight wedges meeting at the centre."""
+    out = []
+    for ang in (0, 90, 180, 270):
+        d = Vector((round(math.cos(math.radians(ang))), round(math.sin(math.radians(ang))), 0))
+        side = Vector((-d.y, d.x, 0))
+        tip = d * (r if d.y == 0 else (ry or r))
+        out += [tri((0, 0, 0), tip, side * s * waist, t, color, **kw) for s in (-1, 1)]
+    return out
+
+
+def pyramid(half, h, color, **kw):
+    """Square pyramid on the origin, base 2 * half across, apex h up: four corner wedges, apexes at the centre."""
+    out = []
+    for qx in (-1, 1):
+        for qz in (-1, 1):
+            inward = Vector((-qx, 0, -qz))  # a corner wedge's apex is over its local +X -Z corner
+            yaw = max((0, 90, 180, 270), key=lambda y: (rot(0, y, 0) @ Vector((1, 0, -1))).dot(inward))
+            out.append(B((half, h, half), (qx * half / 2, h / 2, qz * half / 2), color, (0, yaw, 0), shape="K", **kw))
+    return out
+
+
+def crystal(w, h, tip, color="crystal_pink", **kw):
+    """Crystal standing on the origin: a square prism w across and h tall, turned 45 degrees, with a pyramid tip."""
+    return move([B((w, h, w), (0, h / 2, 0), color, **kw)] + move(pyramid(w / 2, tip, color, **kw), (0, h, 0)), r=(0, 45, 0))
+
+
+def blade(length, width, color):
+    """Leaf blade standing on the origin in the XY plane: a flat base `width` across, tip `length` up."""
+    return [tri((0, 0, 0), (0, length, 0), (s * width / 2, 0, 0), 0.12, color) for s in (-1, 1)]
+
+
+def splits(a, b, size, offset=0.0):
+    """Cuts [a, b] into pieces about `size` long, the first cut `offset` in, without slivers under a third of size."""
+    cuts = sorted({a, b} | {round(a + offset + k * size, 6) for k in range(int((b - a) / size) + 2)
+                            if a + 1e-6 < a + offset + k * size < b - 1e-6})
+    if len(cuts) > 2 and cuts[1] - cuts[0] < size / 3:
+        del cuts[1]
+    if len(cuts) > 2 and cuts[-1] - cuts[-2] < size / 3:
+        del cuts[-2]
+    return list(zip(cuts[:-1], cuts[1:]))
+
+
+def bricks(x0, x1, y0, y1, z0, z1, bx, by, bz, seed=0, colors=STONES):
+    """Fills a box with staggered blocks about bx x by x bz, each a stone shade picked by a seeded draw."""
+    rng = random.Random(seed)
+    out = []
+    for i, (ya, yb) in enumerate(splits(y0, y1, by)):
+        for j, (za, zb) in enumerate(splits(z0, z1, bz, bz / 2 if i % 2 else 0)):
+            for xa, xb in splits(x0, x1, bx, bx / 2 if (i + j) % 2 else 0):
+                out.append(B((xb - xa, yb - ya, zb - za), ((xa + xb) / 2, (ya + yb) / 2, (za + zb) / 2), rng.choice(colors)))
+    return out
+
+
+def ring(cy, r_in, r_out, z0, z1, colors, fronts, **kw):
+    """An arch of voussoirs round (0, cy) from 0 to 180 degrees, one block per entry of r_out (its outer radius).
+    Neighbouring outer corners meet. Each block's front stands fronts[i % n] ahead of z0, so neighbours never
+    share a front plane (overlapping coplanar faces flicker in Roblox)."""
+    step = 180 / len(r_out)
+    out = []
+    for i, ro in enumerate(r_out):
+        th = math.radians(step * (i + 0.5))
+        zf = z0 - fronts[i % len(fronts)]
+        rm = (r_in + ro) / 2
+        out.append(B((2 * ro * math.tan(math.radians(step / 2)), ro - r_in, z1 - zf),
+                     (math.cos(th) * rm, cy + math.sin(th) * rm, (zf + z1) / 2), colors[i % len(colors)],
+                     (0, 0, math.degrees(th) - 90), **kw))
+    return out
+
+
+def gate_stairs():
+    """Stair segment: four steps, 12 wide, rising 5.2 over 6 towards +Z. Origin under the middle of the run."""
+    rng = random.Random(4)
+    out = []
+    for k in range(4):
+        z0 = -3 + k * TREAD
+        for xa, xb in splits(-6, 6, 3, 1.5 if k % 2 else 0):
+            out.append(B((xb - xa, (k + 1) * RISE, TREAD), ((xa + xb) / 2, (k + 1) * RISE / 2, z0 + TREAD / 2), rng.choice(STONES)))
+    return out
+
+
+def gate_stringer():
+    """Sloped side wall of the stairs: 2.4 wide, 5.4 long, 2.3 tall at the front rising to 7 at the back, in three
+    blocks with wedge tops."""
+    seg, slope = 1.8, 4.7 / 5.4
+    out = []
+    for s in range(3):
+        z = -2.7 + s * seg + seg / 2
+        base = 2.3 + slope * seg * s
+        out.append(B((2.4, base, seg), (0, base / 2, z), ("gate_stone", "gate_stone_dark", "gate_stone")[s]))
+        out.append(B((2.4, slope * seg, seg), (0, base + slope * seg / 2, z), ("gate_stone_light", "gate_stone", "gate_stone_light")[s], shape="W"))
+    return out
+
+
+def gate_lantern(y):
+    """Lantern standing at height y: glowing box with a cross mullion on every face, stepped roof and knob, 4.1 tall."""
+    dark = "lantern_dark"
+    mid = y + 0.3 + 1.1
+    out = [B((2.5, 0.3, 2.5), (0, y + 0.15, 0), dark, studs=False),
+           B((2.0, 2.2, 2.0), (0, mid, 0), "lantern_glow", glow=True, light=(14, 1.4), collide=False),
+           D((2.06, 0.16, 2.06), (0, mid, 0), dark), D((0.16, 2.2, 2.06), (0, mid, 0), dark), D((2.06, 2.2, 0.16), (0, mid, 0), dark),
+           B((2.9, 0.45, 2.9), (0, y + 2.725, 0), dark, studs=False), B((2.1, 0.35, 2.1), (0, y + 3.125, 0), dark, studs=False),
+           D((0.6, 0.35, 0.6), (0, y + 3.475, 0), dark), D((1.0, 0.45, 1.0), (0, y + 3.875, 0), dark)]
+    out += [D((0.28, 2.2, 0.28), (sx * 0.95, mid, sz * 0.95), dark) for sx in (-1, 1) for sz in (-1, 1)]
+    return out
+
+
+def gate_pillar():
+    """Side pillar: a 3.6-stud stone pedestal 1.8 tall with a lantern on top. Origin under its centre."""
+    return [B((3.6, 1.5, 3.6), (0, 0.75, 0), "gate_stone"), B((3.7, 0.3, 3.7), (0, 1.65, 0), "gate_stone_light")] + gate_lantern(1.8)
+
+
+def gate_portal():
+    """Portal opening: two jambs, a nine-block arch, a glowing gold trim and the swirling portal. Opening 12 wide and
+    14.5 tall (a half circle on 8.5 of straight jamb), 20 wide over the jambs, 5 deep. Origin on its floor under the
+    centre of the portal surface, which is 0.5 behind the front face. Parts named Portal and Swirl are the effect."""
+    out = []
+    for s in (-1, 1):
+        lo, hi = sorted((OPENING * s, 10 * s))
+        out += bricks(lo, hi, 0, SPRING, ARCH_Z0, ARCH_Z1, 2, 1.7, 5, seed=8 + s)
+        out.append(B((1.2, 1.9, 1.1), (6.4 * s, 0.95, -0.95), "gate_stone_light"))  # plinth at the foot of the opening
+        out.append(B((0.45, SPRING - 1.9, 0.35), (6.225 * s, (SPRING + 1.9) / 2, -0.675), "trim_glow", glow=True, **DECO))
+    out += ring(SPRING, OPENING, [8.3] * 9, ARCH_Z0, ARCH_Z1, ("gate_stone", "gate_stone_light"), (0.04, 0.12))
+    out += ring(SPRING, OPENING, [6.45] * 9, -0.85, -0.5, ("trim_glow",), (0,), glow=True, **DECO)
+    # the portal surface fills the opening; the swirl is drawn on it in front, centred 6.5 up
+    out.append(B((12, SPRING, 0.2), (0, SPRING / 2, 0), "portal_violet", glow=True, name="Portal", **DECO))
+    out.append(B((0.2, 12.16, 12.16), (0, SPRING, 0), "portal_violet", (0, 90, 0), shape="C", glow=True, light=(22, 2),
+                 name="Portal", **DECO))
+    cy = 6.5
+    for d, color, z in ((11.4, "swirl_outer", -0.12), (8.4, "swirl_mid", -0.14), (4.8, "swirl", -0.16), (1.8, "swirl_light", -0.19)):
+        out.append(D((0.03, d, d), (0, cy, z), color, (0, 90, 0), shape="C", glow=True, name="Swirl"))
+    for k in range(6):  # three bright arms winding out from the centre, three faint ones between them
+        bright = k % 2 == 0
+        n, turn, reach = (20, 400, 5.3) if bright else (12, 300, 4.6)
+        pts = []
+        for j in range(n + 1):
+            t = j / n
+            a = math.radians(90 + k * 60 - t * turn)
+            pts.append((math.cos(a) * (0.4 + reach * t), cy + math.sin(a) * (0.4 + reach * t)))
+        for j in range(n):
+            w = 0.1 + (0.3 if bright else 0.16) * math.sin(math.pi * (j + 0.5) / n) ** 0.7
+            color = ("swirl_light" if j < 0.7 * n else "swirl") if bright else "swirl"
+            out.append(bar(pts[j], pts[j + 1], w, 0.05, color, z=-0.22 if bright else -0.205,
+                           extra=0.06, glow=True, name="Swirl", **DECO))
+    rng = random.Random(45)
+    for _ in range(16):  # sparkles
+        r, a = rng.uniform(1.4, 5.7), rng.uniform(0, 2 * math.pi)
+        x, y = math.cos(a) * r, cy + math.sin(a) * r
+        if abs(x) < 5.6 and 0.5 < y < 12:
+            k = rng.uniform(0.14, 0.26)
+            out.append(D((k, k, 0.05), (x, y, -0.25), "swirl_light", (0, 0, 45), glow=True, name="Swirl"))
+    out.append(D((11.6, 0.06, 0.7), (0, 0.03, -0.6), "swirl", glow=True))  # glow on the floor at the foot of the portal
+    return out
+
+
+def gate_sign_arch():
+    """Arch and top sign (removable): a seven-block outer arch that rests on the portal's jambs, the name plate and
+    the gear crest. Origin on the spring line under the centre. The plate's text is set per placement."""
+    out = ring(0, 8.3, [9.75, 11, 11, 11, 11, 11, 9.75], ARCH_Z0, ARCH_Z1,
+               ("gate_stone_light", "gate_stone", "gate_stone_dark", "gate_stone_light", "gate_stone_dark", "gate_stone", "gate_stone_light"),
+               (0.08, 0.16))
+    # name plate: a long hexagon 17.2 x 4.6 with a raised gold frame round a purple panel
+    zf, zb, zp = -1.9, -0.5, -1.7         # frame front, back, panel front
+    top, bot, mid, xe, xt = 8.3, 3.7, 6.0, 7.2, 8.6
+    depth, zc = zb - zf, (zf + zb) / 2
+    out += [B((2 * xe, 0.55, depth), (0, top - 0.275, zc), "gate_gold"), B((2 * xe, 0.55, depth), (0, bot + 0.275, zc), "gate_gold")]
+    for sx in (-1, 1):
+        for (x0, y0), (x1, y1) in (((xe, top), (xt, mid)), ((xt, mid), (xe, bot))):
+            p, q = Vector((sx * x0, y0)), Vector((sx * x1, y1))
+            n = Vector((-(q - p).y, (q - p).x)).normalized()
+            n = n if n.dot(Vector((0, mid)) - p) > 0 else -n
+            out.append(bar(p + n * 0.275, q + n * 0.275, 0.55, depth, "gate_gold", z=zc, extra=0.2))
+    out.append(B((2 * xe, top - bot - 0.8, zb - zp), (0, mid, (zp + zb) / 2), "gate_purple", name="Sign",
+                 text={"v": "Mission 1", "c": "sign_text", "s": "sign_stroke", "w": 0.66, "h": 0.74}))
+    out += [tri((0, bot, -0.7), (sx * 0.75, bot, -0.7), (0, bot - 0.9, -0.7), 0.4, "trim_glow", glow=True, **DECO) for sx in (-1, 1)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            out.append(tri((sx * xe, mid, (zp + zb) / 2), (sx * 8.0, mid, (zp + zb) / 2), (sx * xe, mid + sy * 1.9, (zp + zb) / 2),
+                           zb - zp, "gate_purple"))
+        out += move(star(0.95, 0.28, 0.12, "gate_gold", **DECO), (sx * 6.25, mid, zp - 0.06))
+    # gear crest: gold rim with five teeth over a dark face, a gold hub ring and a star
+    gy = 10.6
+    out.append(B((0.9, 6.8, 6.8), (0, gy, -0.95), "gate_gold", (0, 90, 0), shape="C"))
+    for a in (0, 45, 90, 135, 180):
+        out.append(B((1.4, 1.1, 0.9), (math.cos(math.radians(a)) * 3.75, gy + math.sin(math.radians(a)) * 3.75, -0.95), "gate_gold", (0, 0, a - 90)))
+    out += [D((0.06, 5.4, 5.4), (0, gy, -1.43), "gear_dark", (0, 90, 0), shape="C"),
+            D((0.12, 4.3, 4.3), (0, gy, -1.52), "gate_gold", (0, 90, 0), shape="C"),
+            D((0.06, 2.9, 2.9), (0, gy, -1.61), "gear_dark", (0, 90, 0), shape="C")]
+    out += move(star(1.15, 0.32, 0.08, "gate_gold", **DECO), (0, gy, -1.68))
+    out += [bar((sx * 4.9, 8.35), (sx * 2.0, 9.4), 0.5, 0.9, "gate_gold", z=-1.05) for sx in (-1, 1)]  # gear braces
+    return out
+
+
+def gate_banner():
+    """Hanging banner: a 6.7-stud gold rod with collars and end caps, purple cloth 3.7 wide with a pointed foot, gold edges
+    and a star; 8.1 long below the rod. Origin at the middle of the rod. Faces -Z; decoration only."""
+    out = [D((6.0, 0.5, 0.5), (0, 0, 0), "gate_gold", shape="C"),
+           D((3.7, 5.6, 0.2), (0, -3.2, 0), "gate_purple"), D((2.9, 0.8, 0.34), (0, -0.55, 0), "gate_purple_light")]
+    for sx in (-1, 1):
+        out += [D((0.55, 0.85, 0.85), (sx * 2.05, 0, 0), "gate_gold", shape="C"), D((0.7, 1.05, 1.05), (sx * 2.85, 0, 0), "gate_gold", shape="C"),
+                D((0.2, 1.3, 1.3), (sx * 3.25, 0, 0), "gate_gold", shape="C"),
+                tri((0, -6, 0), (sx * 1.85, -6, 0), (0, -8.1, 0), 0.2, "gate_purple", **DECO),
+                D((0.32, 5.6, 0.3), (sx * 1.85, -3.2, 0), "gate_gold"),
+                bar((sx * 1.85, -6), (0, -8.1), 0.32, 0.3, "gate_gold", extra=0.14, **DECO)]
+    return out + move(star(1.1, 0.3, 0.1, "gate_gold", **DECO), (0, -3.0, -0.15))
+
+
+def gate_crystals(m=1):
+    """Crystal planter for a front corner: a low stone box with four glowing crystals and leaves at its ends.
+    Origin under its centre; m = -1 gives the mirror image for the other side."""
+    out = [B((4.4, 1.1, 3.0), (0, 0.55, 0), "gate_stone_light")]
+    kw = dict(glow=True, alpha=0.05, **DECO)
+    for x, z, w, h, tip, tx, tz, yaw in ((0.1, 0.1, 1.3, 2.9, 1.1, 0, 4, 10), (-1.2, 0.25, 0.95, 1.9, 0.85, 0, 24, 30),
+                                       (1.25, -0.1, 0.9, 1.6, 0.75, -6, -26, 15), (-0.4, -0.9, 0.65, 0.9, 0.55, -28, 6, 40)):
+        out += move(crystal(w, h, tip, **kw), (m * x, 1.1, z), rot(tx, 0, m * tz) @ rot(0, m * yaw, 0))
+    for x, z, yaw, tilt, length, color in ((2.3, 0.5, 90, 40, 2.8, "leaf"), (2.4, -0.7, 65, 50, 2.3, "leaf_light"),
+                                           (2.0, 1.3, 125, 36, 2.4, "leaf_dark"), (2.6, 0.0, 100, 62, 1.8, "leaf_light"),
+                                           (-2.3, 0.5, -90, 42, 2.2, "leaf"), (-2.3, -0.7, -112, 52, 1.8, "leaf_light"),
+                                           (0.9, 1.6, 10, 34, 2.0, "leaf_dark"), (-0.8, 1.6, -15, 40, 1.7, "leaf")):
+        out += move(blade(length, 1.0, color), (m * x, 0, z), rot(0, m * yaw, 0) @ rot(tilt, 0, 0))
+    return out
+
+
+def gate_platform():
+    """Base platform in the gate frame (before centring): the landing at 6.5, a slab round the sides, a terrace on
+    each side at landing height, a higher step behind each lantern, and fill under the pillars."""
+    rng = random.Random(3)
+    out = []
+    for row, (za, zb) in enumerate(((TOP_RISER, -2.0), (-2.0, ARCH_Z0))):
+        for xa, xb in splits(-OPENING, OPENING, 3, 1.5 if row else 0):
+            out.append(B((xb - xa, LAND, zb - za), ((xa + xb) / 2, LAND / 2, (za + zb) / 2), rng.choice(STONES)))
+    out.append(B((12, LAND, BACK - ARCH_Z0), (0, LAND / 2, (ARCH_Z0 + BACK) / 2), "gate_stone"))
+    for s in (-1, 1):
+        def span(a, b):
+            return sorted((a * s, b * s))
+        x0, x1 = span(6, 8.4)
+        out.append(B((x1 - x0, LAND, BACK + 4.1), ((x0 + x1) / 2, LAND / 2, (BACK - 4.1) / 2), "gate_stone"))
+        out += bricks(*span(8.4, 16), 0, RISE, FRONT, BACK, 2.6, RISE, 4, seed=10 + s)               # slab
+        out += bricks(*span(8.4, 14.6), RISE, LAND, -5.6, BACK, 3.1, 5.2 / 3, 6, seed=20 + s)        # terrace
+        out += bricks(*span(10, 12.8), LAND, LAND + 2 * RISE, ARCH_Z0, BACK, 2.8, RISE, 3.5, seed=30 + s)  # step
+    return out
+
+
+PLATFORM_AT = (0, 0, -1.5)  # the platform's footprint centre in the gate frame
+
+
+def define_gate():
+    asset("gate_stairs", "gate", gate_stairs())
+    asset("gate_stringer", "gate", gate_stringer())
+    asset("gate_pillar", "gate", gate_pillar())
+    asset("gate_portal", "gate", gate_portal())
+    asset("gate_sign_arch", "gate", gate_sign_arch())
+    asset("gate_banner", "gate", gate_banner())
+    asset("gate_crystals", "gate", gate_crystals())
+    asset("gate_platform", "gate", move(gate_platform(), -Vector(PLATFORM_AT)))
+    gate = (use("gate_platform", PLATFORM_AT) + use("gate_stairs", (0, 0, -6.5)) + use("gate_portal", (0, LAND, 0))
+            + use("gate_sign_arch", (0, LAND + SPRING, 0)) + use("gate_crystals", (11.6, RISE, -7.5))
+            + move(gate_crystals(-1), (-11.6, RISE, -7.5)))
+    for s in (-1, 1):
+        gate += use("gate_stringer", (7.2 * s, 0, -6.8)) + use("gate_pillar", (8.8 * s, LAND, -2.3)) + use("gate_banner", (12 * s, 18.5, 1.0))
+    asset("mission_gate", "gate", gate)
+
+
+# ---------------------------------------------------------------- lobby pieces
+# After the owner's lobby reference (raw/2026-12-07-art-lobby.webp). Stall frame: origin on the ground under the
+# centre of the stall, the counter at the front (-Z). The stall's goods share its frame, so both are placed at the
+# same CFrame.
+
+STALL_SLOPE = 2 / 7.2  # the awning rises 2 studs from the front posts to the back posts
+
+
+def market_stall():
+    """A wooden market stall 16 wide and 8 deep: a counter at the front with three dark panels and a gold star,
+    shelves at the back, four posts, a purple and white striped awning that slopes down to the front and ends in a
+    pointed valance, two hanging lanterns, and a gold-framed purple sign board hung on the front posts above the
+    awning. The sign's text is set per placement. Counter and counter top fill the space between the front posts."""
+    out = [B((14.1, 3.2, 1.8), (0, 1.6, -2.7), "wood"),                 # counter
+           B((14.1, 0.4, 2.4), (0, 3.4, -2.8), "wood_light")]           # counter top, 3.6 up
+    out += [D((3.8, 2.2, 0.12), (x, 1.6, -3.66), "wood_dark") for x in (-4.6, 0, 4.6)]
+    out += move(star(0.9, 0.26, 0.1, "gate_gold", **DECO), (0, 1.6, -3.8))
+    out += [B((14, 6.4, 0.8), (0, 3.2, 3.2), "wood_dark"),               # back board and two shelves
+            B((13, 0.3, 1.6), (0, 2.6, 2.4), "wood_light", studs=False),
+            B((13, 0.3, 1.6), (0, 5.0, 2.4), "wood_light", studs=False)]
+    tilt = -math.degrees(math.atan(STALL_SLOPE))  # turns a part's +Z end up the awning's slope
+    for sx in (-1, 1):
+        out += [B((0.6, 6.4, 1.8), (sx * 6.8, 3.2, 2.4), "wood"),        # shelf ends
+                B((0.9, 12.6, 0.9), (sx * 7.5, 6.3, -3.6), "wood"),      # front post, up through the awning to the sign
+                B((1.2, 0.4, 1.2), (sx * 7.5, 12.8, -3.6), "wood_light"),  # its cap
+                B((0.9, 10.4, 0.9), (sx * 7.5, 5.2, 3.6), "wood"),       # back post, to 10.4
+                B((0.6, 0.6, 7.5), (sx * 7.5, 9.4, 0), "wood_dark", (tilt, 0, 0)),  # beam under the awning
+                D((1.4, 0.3, 0.3), (sx * 8.05, 7.9, -3.6), "metal"),     # lantern bracket and chain
+                D((0.12, 0.5, 0.12), (sx * 8.6, 7.55, -3.6), "metal")]
+        out += lantern(sx * 8.6, 6.75, -3.6, (12, 1.2), 0.75)
+    # awning: eight stripes, 2 wide, from z -4.8 to 4.0 on a line 0.3 above the beams
+    z0, z1 = -4.8, 4.0
+    zc = (z0 + z1) / 2
+    yc = 8.7 + (zc + 3.6) * STALL_SLOPE
+    length = (z1 - z0) * math.sqrt(1 + STALL_SLOPE ** 2)
+    y_front = 8.7 + (z0 + 3.6) * STALL_SLOPE
+    for i in range(8):
+        x, color = -7 + 2 * i, ("gate_purple", "white")[i % 2]
+        out += [B((2, 0.3, length), (x, yc, zc), color, (tilt, 0, 0), studs=False),
+                D((2, 0.7, 0.2), (x, y_front - 0.45, z0 - 0.05), color)]             # valance
+        tip = y_front - 0.8  # each stripe's valance ends in a point, 0.7 deep
+        out += [tri((x, tip, z0 - 0.05), (x + s, tip, z0 - 0.05), (x, tip - 0.7, z0 - 0.05), 0.2, color, **DECO) for s in (-1, 1)]
+    out.append(D((16.4, 0.25, 0.3), (0, y_front - 0.05, z0 - 0.1), "gate_gold"))
+    # sign board hung on the front of the front posts (their front face is at z -4.05), above the awning: a purple
+    # panel in a gold frame with pointed ends and two stars
+    sy, sz = 11.2, -4.25
+    out += [B((12.4, 2.6, 0.4), (0, sy, sz), "gate_purple", studs=False, name="Sign",
+              text={"v": "Spells Market", "c": "sign_text", "s": "sign_stroke", "w": 0.76, "h": 0.72}),
+            B((13.0, 0.35, 0.6), (0, sy + 1.45, sz + 0.05), "gate_gold", studs=False),
+            B((13.0, 0.35, 0.6), (0, sy - 1.45, sz + 0.05), "gate_gold", studs=False)]
+    for sx in (-1, 1):
+        out += [B((2.05, 2.05, 0.6), (sx * 6.25, sy, sz + 0.05), "gate_gold", (0, 0, 45), studs=False),
+                B((1.5, 1.5, 0.5), (sx * 6.25, sy, sz - 0.02), "gate_purple", (0, 0, 45), studs=False)]
+        out += move(star(0.55, 0.17, 0.1, "gate_gold", **DECO), (sx * 5.55, sy, sz - 0.28))
+    return out
+
+
+def book(x, y, z, w, h, d, color, yaw=0, lying=False):
+    """A book standing on its foot at (x, y, z) (lying flat with lying=True), with a gold band on its spine."""
+    if lying:
+        return [B((w, d, h), (x, y + d / 2, z), color, (0, yaw, 0), studs=False),
+                D((w + 0.04, d * 0.4, 0.2), (x, y + d / 2, z), "gate_gold", (0, yaw, 0))]
+    return [B((w, h, d), (x, y + h / 2, z), color, (0, yaw, 0), studs=False),
+            D((w + 0.04, 0.2, d + 0.04), (x, y + h * 0.75, z), "gate_gold", (0, yaw, 0))]
+
+
+def potion(x, y, z, color, k=1.0):
+    """A round potion bottle with a neck and a cork, standing at (x, y, z)."""
+    return [B((0.9 * k, 0.9 * k, 0.9 * k), (x, y + 0.45 * k, z), color, shape="S", studs=False, collide=False),
+            D((0.36 * k, 0.5 * k, 0.36 * k), (x, y + 1.05 * k, z), "white", alpha=0.3),
+            D((0.42 * k, 0.25 * k, 0.42 * k), (x, y + 1.38 * k, z), "wood_light")]
+
+
+SHELVES = (2.75, 5.15)  # tops of the stall's two shelves
+COUNTER = 3.6           # top of the counter
+BOOKS = ("banner", "gate_purple_light", "portal_dark", "mushroom_red", "ice", "grass_dark")
+
+
+def shelf_books(seed):
+    rng = random.Random(seed)
+    out = []
+    for y in SHELVES:
+        x = -6.0
+        while x < 6.0:
+            w = rng.uniform(0.35, 0.6)
+            if rng.random() < 0.15:
+                x += 0.6  # a gap
+            elif x + w < 6.0:
+                out += book(x + w / 2, y, 2.4, w, rng.uniform(1.1, 1.7), 1.1, rng.choice(BOOKS), rng.uniform(-6, 6))
+            x += w + 0.05
+    return out
+
+
+def stall_goods_spells():
+    """The Spells Market's goods: spellbooks on the shelves, a stack of books, an open book and three potions on the
+    counter. Same frame as market_stall."""
+    out = shelf_books(5)
+    out += book(-5.0, COUNTER, -2.8, 1.8, 1.3, 0.45, "gate_purple", 8, lying=True)
+    out += book(-5.1, COUNTER + 0.45, -2.75, 1.6, 1.2, 0.4, "portal_dark", -14, lying=True)
+    out += [D((2.6, 0.12, 1.7), (-1.6, COUNTER + 0.06, -2.8), "gate_purple", (0, -6, 0)),        # open book: cover
+            D((1.2, 0.12, 1.5), (-2.2, COUNTER + 0.2, -2.8), "white", (0, -6, 7)),               # and pages
+            D((1.2, 0.12, 1.5), (-1.0, COUNTER + 0.2, -2.86), "white", (0, -6, -7))]
+    for x, color, k in ((2.4, "crystal_pink", 1.0), (3.6, "ice", 0.85), (4.9, "flower_yellow", 1.1)):
+        out += potion(x, COUNTER, -2.7, color, k)
+    return out
+
+
+def stall_goods_wands():
+    """The Wands Market's goods: a rack of six wands with coloured tips and two wand boxes on the counter, and wand
+    boxes on the shelves. Same frame as market_stall."""
+    out = [B((7, 0.5, 1.2), (1.8, COUNTER + 0.25, -2.7), "wood_dark", studs=False)]
+    for i, tip in enumerate(("crystal_pink", "ice", "gold", "flower_yellow", "crystal", "mushroom_red")):
+        x = -1.0 + i * 1.12
+        out += [D((0.22, 2.8, 0.22), (x, COUNTER + 1.9, -2.7), "trunk_dark", (-8, 0, 0)),
+                D((0.3, 0.3, 0.3), (x, COUNTER + 0.75, -2.7), "gold"),
+                D((0.5, 0.5, 0.5), (x, COUNTER + 3.35, -2.5), tip, shape="S")]
+    for x, color in ((-5.0, "gate_purple"), (-4.8, "portal_dark")):
+        out += [B((2.6, 0.5, 1.0), (x, COUNTER + 0.25 + (0.5 if color == "portal_dark" else 0), -2.8), color, (0, 6, 0), studs=False),
+                D((0.3, 0.52, 1.04), (x, COUNTER + 0.25 + (0.5 if color == "portal_dark" else 0), -2.8), "gate_gold", (0, 6, 0))]
+    rng = random.Random(9)
+    for y in SHELVES:
+        for x in (-4.6, -1.6, 1.4, 4.4):
+            color = rng.choice(("gate_purple", "portal_dark", "banner", "wood_dark"))
+            out += [B((2.4, 0.4, 0.8), (x, y + 0.2, 2.4), color, (0, rng.uniform(-5, 5), 0), studs=False),
+                    D((0.3, 0.42, 0.84), (x, y + 0.2, 2.4), "gate_gold")]
+    return out
+
+
+def spawn_sigil():
+    """The spawn sigil, flat on the paving: a gold ring 12 across, a thin inner ring and a four-point star, 0.08 thick.
+    Decoration only."""
+    out = []
+    for r, w, n in ((5.65, 0.7, 32), (4.3, 0.25, 28)):
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            seg = 2 * (r + w / 2) * math.tan(math.pi / n) + 0.04
+            out.append(D((seg, 0.08, w), (math.cos(a) * r, 0.04, math.sin(a) * r), "gate_gold", (0, -math.degrees(a) - 90, 0)))
+    out += move(star(3.9, 0.95, 0.08, "gate_gold", **DECO), (0, 0.05, 0), (-90, 0, 0))
+    out += [D((0.7, 0.08, 0.7), (math.cos(a) * 3.0, 0.04, math.sin(a) * 3.0), "gate_gold", (0, 45, 0))
+            for a in (math.pi / 4, 3 * math.pi / 4, 5 * math.pi / 4, 7 * math.pi / 4)]
+    return out
+
+
+def curb(length, seed):
+    """A low stone curb along x, centred on the origin: blocks 1.2 high and 1.6 deep."""
+    rng = random.Random(seed)
+    n = max(1, round(length / 4))
+    w = length / n
+    return [B((w - 0.12, 1.2, 1.6), (-length / 2 + w * (i + 0.5), 0.6, 0), rng.choice(("gate_stone", "gate_stone_light", "gate_stone_dark")))
+            for i in range(n)]
+
+
+WALL_TOP = 9.8  # the lobby wall's coping: well above a jump from the ground (Roblox's default jump is 7.2)
+WALL_TOP_HIGH = 19.8  # the high wall behind the dais: above the eyes of a player on the dais (top at 8)
+
+
+def lobby_wall(length, seed, top=WALL_TOP):
+    """A section of the lobby's boundary wall along x, centred on the origin, its inner face towards -Z: a dark plinth
+    2.8 deep, a body 1.8 deep of staggered blocks in the gate's stone shades, and a light coping, `top` high (9.8;
+    19.8 for the high wall). Its ends stop at the centres of the piers that stand at both ends."""
+    return ([B((length, 1.2, 2.8), (0, 0.6, 0), "gate_stone_dark")]
+            + bricks(-length / 2, length / 2, 1.2, top - 0.8, -0.9, 0.9, 4.0, 1.95, 1.8, seed)
+            + [B((length, 0.8, 2.6), (0, top - 0.4, 0), "gate_stone_light")])
+
+
+def lobby_wall_pier(top=WALL_TOP):
+    """A pier of the lobby wall: a dark base, stone courses, a gold band under a light cap and a stone pyramid with a
+    gold ball on top, 3.1 above the wall's coping (12.9 high; 22.9 for the high wall, which also has a gold band at
+    8.9, level with the low wall's)."""
+    dy = top - WALL_TOP
+    out = [B((3.8, 1.4, 3.8), (0, 0.7, 0), "gate_stone_dark")]
+    shades = ("gate_stone", "gate_stone_light", "gate_stone", "gate_stone_dark")
+    for i, (ya, yb) in enumerate(splits(1.4, 10.2 + dy, 2.2)):
+        w = 3.2 if i % 2 == 0 else 3.3  # courses alternate a little in size, like laid stones
+        out.append(B((w, yb - ya, w), (0, (ya + yb) / 2, 0), shades[i % len(shades)]))
+    if dy > 0:
+        out.append(D((3.5, 0.35, 3.5), (0, 8.9, 0), "gate_gold"))
+    out += [D((3.5, 0.35, 3.5), (0, 8.9 + dy, 0), "gate_gold"),
+            B((4.0, 0.7, 4.0), (0, 10.55 + dy, 0), "gate_stone_light")]
+    out += move(pyramid(1.5, 1.3, "gate_stone", studs=False), (0, 10.9 + dy, 0))
+    out.append(B((0.9, 0.9, 0.9), (0, 12.45 + dy, 0), "gate_gold", shape="S", studs=False))
+    return out
+
+
+def define_lobby():
+    asset("market_stall", "lobby", market_stall())
+    asset("stall_goods_spells", "lobby", stall_goods_spells())
+    asset("stall_goods_wands", "lobby", stall_goods_wands())
+    asset("spawn_sigil", "lobby", spawn_sigil())
+    asset("curb", "lobby", curb(8, 1))                       # 8 long: an edge of the 8-stud grid
+    asset("curb_diagonal", "lobby", curb(8 * math.sqrt(2), 2))  # 11.3 long: across one tile corner to corner
+    asset("lobby_wall", "lobby", lobby_wall(16, 3))           # 16 long: pier centre to pier centre
+    asset("lobby_wall_pier", "lobby", lobby_wall_pier())
+    asset("lobby_wall_high", "lobby", lobby_wall(16, 5, WALL_TOP_HIGH))  # behind the dais, hiding Mission 1
+    asset("lobby_wall_pier_high", "lobby", lobby_wall_pier(WALL_TOP_HIGH))
+
+
+# ---------------------------------------------------------------- training ground
+# After the owner's training ground reference (raw/2026-12-07-art-training-ground.webp): a round checkered lawn in a
+# two-rail wooden fence with a gap at the front, and a wooden training dummy in the middle. Measured on the image in
+# checker cells, then one cell = 3 studs, which makes the dummy about a player's height. Frame: origin on the ground
+# under the centre of the lawn, the gap in the fence at the front (-Z).
+
+CELL = 3.0           # checker cells, 3 x 3 studs; a cell corner is at the centre
+FLOOR = 0.3          # the lawn is 0.3 thick, lying on the ground
+LAWN_R = 17.3        # the lawn's radius
+FENCE_R = 17.0       # the posts' centres
+POST_W, POST_H = 1.2, 3.5
+FENCE_STEP = 17.5    # degrees between neighbouring posts; the gap at the front is 360 - 19 * 17.5 = 27.5
+RAILS = ((2.54, 0.73), (1.37, 0.63))  # (centre height, height) of the upper and lower rail, both 0.45 deep
+
+
+def merge_rects(rects):
+    """Merges (x0, x1, z0, z1) rectangles that share a whole edge until none do."""
+    rects = list(rects)
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(rects)):
+            for j in range(i + 1, len(rects)):
+                a, b = rects[i], rects[j]
+                if abs(a[2] - b[2]) < 1e-6 and abs(a[3] - b[3]) < 1e-6 and (abs(a[1] - b[0]) < 1e-6 or abs(b[1] - a[0]) < 1e-6):
+                    rects[i] = (min(a[0], b[0]), max(a[1], b[1]), a[2], a[3])
+                elif abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) < 1e-6 and (abs(a[3] - b[2]) < 1e-6 or abs(b[3] - a[2]) < 1e-6):
+                    rects[i] = (a[0], a[1], min(a[2], b[2]), max(a[3], b[3]))
+                else:
+                    continue
+                del rects[j]
+                merged = True
+                break
+            if merged:
+                break
+    return rects
+
+
+def disc_cell(x0, x1, z0, z1, r):
+    """The part of the square [x0, x1] x [z0, z1] inside the circle of radius r round the origin, with the arc
+    replaced by its chord (a cell is so small next to the circle that the two are within 0.07 studs). Returns
+    rectangles (x0, x1, z0, z1) and, if the chord is slanted, the right triangle (corner, end, end) next to it."""
+    corners = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+    if all(math.hypot(x, z) <= r for x, z in corners):
+        return [(x0, x1, z0, z1)], None
+    pts = []
+    for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
+        dx, dz = bx - ax, bz - az
+        a, b, c = dx * dx + dz * dz, 2 * (ax * dx + az * dz), ax * ax + az * az - r * r
+        disc = b * b - 4 * a * c
+        if disc < 0:
+            continue
+        for t in ((-b - math.sqrt(disc)) / (2 * a), (-b + math.sqrt(disc)) / (2 * a)):
+            p = (ax + t * dx, az + t * dz)
+            if -1e-9 <= t <= 1 + 1e-9 and all(math.dist(p, q) > 1e-6 for q in pts):
+                pts.append(p)
+    if len(pts) < 2:
+        return [], None
+    (px, pz), (qx, qz) = max(((p, q) for p in pts for q in pts), key=lambda pq: math.dist(*pq))
+
+    def inside(x, z):  # on the circle's centre side of the chord
+        side = lambda u, v: (qx - px) * (v - pz) - (qz - pz) * (u - px)
+        return side(x, z) * side(0, 0) > 0
+
+    bx0, bx1, bz0, bz1 = min(px, qx), max(px, qx), min(pz, qz), max(pz, qz)
+    xs, zs = sorted({x0, x1, bx0, bx1}), sorted({z0, z1, bz0, bz1})
+    rects = []
+    for xa, xb in zip(xs, xs[1:]):
+        for za, zb in zip(zs, zs[1:]):
+            if (xa, xb, za, zb) != (bx0, bx1, bz0, bz1) and inside((xa + xb) / 2, (za + zb) / 2):
+                rects.append((xa, xb, za, zb))
+    triangle = None
+    if bx1 - bx0 > 0.04 and bz1 - bz0 > 0.04:
+        corner = next(c for c in ((px, qz), (qx, pz)) if inside(*c))
+        triangle = (corner, (px, pz), (qx, qz))
+    return [q for q in merge_rects(rects) if q[1] - q[0] > 0.04 and q[3] - q[2] > 0.04], triangle
+
+
+def training_floor():
+    """The checkered lawn: 3-stud cells in two greens, cut to a circle of radius 17.3; 0.3 thick, lying on the ground.
+    Cells at the edge are cut along the circle with flat wedges."""
+    out = []
+    n = math.ceil(LAWN_R / CELL)
+    for i in range(-n, n):
+        for j in range(-n, n):
+            color = "tg_grass_light" if (i + j) % 2 == 0 else "tg_grass_dark"
+            rects, triangle = disc_cell(i * CELL, (i + 1) * CELL, j * CELL, (j + 1) * CELL, LAWN_R)
+            out += [B((xb - xa, FLOOR, zb - za), ((xa + xb) / 2, FLOOR / 2, (za + zb) / 2), color) for xa, xb, za, zb in rects]
+            if triangle:
+                a, b, c = ((x, FLOOR / 2, z) for x, z in triangle)
+                out.append(tri(a, b, c, FLOOR, color))
+    return out
+
+
+def training_post():
+    """Fence post 1.2 square and 3.5 tall with a small square cap on top and a board seam on its outer and inner faces.
+    Origin under its centre; its front (-Z) faces out of the ring."""
+    out = [B((POST_W, POST_H, POST_W), (0, POST_H / 2, 0), "tg_wood"),
+           B((0.7, 0.22, 0.7), (0, POST_H + 0.11, 0), "tg_wood")]
+    out += [D((0.06, POST_H - 0.3, 0.02), (-0.18 * s, POST_H / 2, s * (POST_W / 2 + 0.01)), "tg_wood_deep") for s in (-1, 1)]
+    return out
+
+
+def fence_chord():
+    return 2 * FENCE_R * math.sin(math.radians(FENCE_STEP / 2))
+
+
+def training_rails():
+    """The two rails between neighbouring posts (5.2 apart on the ring), along local X, centred on the origin; their
+    ends go 0.15 into the posts."""
+    length = fence_chord() - POST_W + 0.3
+    return [B((length, h, 0.45), (0, y, 0), "tg_wood") for y, h in RAILS]
+
+
+def octagon_prism(w, h, y, color):
+    """A prism h tall standing at height y whose cross-section is a regular octagon w across the flats: a middle
+    band, two end bands and four flat wedges for the cut corners."""
+    c = w * (2 - math.sqrt(2)) / 2    # the cut on each corner
+    m = w / 2 - c                     # half the length of a side
+    yc = y + h / 2
+    out = [B((w, h, 2 * m), (0, yc, 0), color), B((2 * m, h, c), (0, yc, -(m + c / 2)), color), B((2 * m, h, c), (0, yc, m + c / 2), color)]
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            out.append(tri((sx * m, yc, sz * m), (sx * w / 2, yc, sz * m), (sx * m, yc, sz * w / 2), h, color))
+    return out
+
+
+def training_dummy():
+    """The training dummy, 5.3 tall: a round base 2.6 across, a square post, a body block with a cream four-point star
+    on its front, arms 4 across, a short round neck and an octagonal head with a board seam. Origin under its centre;
+    it faces -Z."""
+    out = [B((0.42, 2.6, 2.6), (0, 0.21, 0), "tg_base", (0, 0, 90), shape="C"),
+           B((0.85, 1.55, 0.85), (0, 0.42 + 0.775, 0), "tg_wood_dark"),
+           D((0.05, 1.3, 0.02), (0.12, 0.42 + 0.775, -0.435), "tg_wood_deep"),
+           B((1.55, 1.95, 1.2), (0, 1.97 + 0.975, 0), "tg_wood"),         # body, 1.97 to 3.92
+           B((4.0, 0.75, 0.75), (0, 3.92 - 0.15 - 0.375, 0), "tg_wood"),  # arms, through the body, 0.15 under its top
+           B((0.25, 0.75, 0.75), (0, 3.92 + 0.125, 0), "tg_wood_deep", (0, 0, 90), shape="C")]  # neck
+    out += octagon_prism(1.04, 1.17, 4.17, "tg_wood")                     # head, 4.17 to 5.34
+    out.append(D((0.05, 1.0, 0.02), (0.08, 4.17 + 0.585, -0.53), "tg_wood_deep"))
+    out += move(star(0.5, 0.15, 0.06, "tg_star", ry=0.64, **DECO), (0, 2.9, -0.63))
+    return out
+
+
+def training_flower():
+    """A daisy about 1.1 tall: a stem with two leaves and a head of five round white petals round a yellow middle,
+    tilted 35 degrees towards its front (-Z). Recolour the petals ({white = "tg_lilac", flower_yellow = "tg_peach"})
+    for the lilac one. Decoration only."""
+    out = [D((0.12, 0.85, 0.12), (0, 0.425, 0), "tg_stem")]
+    out += [D((0.42, 0.07, 0.2), (s * 0.2, 0.28, 0), "tg_leaf", (0, 0, s * 32)) for s in (-1, 1)]
+    head = [D((0.12, 0.28, 0.28), (0, 0.06, 0), "flower_yellow", (0, 0, 90), shape="C")]
+    for k in range(5):
+        a = math.radians(90 + 72 * k)
+        head.append(D((0.08, 0.38, 0.38), (math.cos(a) * 0.23, 0, math.sin(a) * 0.23), "white", (0, 0, 90), shape="C"))
+    return out + move(head, (0, 0.9, 0), (-35, 0, 0))
+
+
+def training_tuft():
+    """A grass tuft about 1.4 tall: a fan of three pointed blades facing the front and two more across it."""
+    out = []
+    for yaw, rz, length, width, color in ((0, 0, 1.4, 0.46, "tg_tuft"), (0, 34, 1.1, 0.42, "tg_tuft"), (0, -34, 1.05, 0.42, "tg_tuft"),
+                                          (90, 22, 0.95, 0.38, "tg_tuft_dark"), (90, -26, 0.9, 0.38, "tg_tuft_dark")):
+        out += move(blade(length, width, color), (0, 0, 0.05 if yaw else 0), rot(0, yaw, 0) @ rot(0, 0, rz))
+    return [dict(q, nc=True, nq=True) for q in out]  # walk-through, like all grass
+
+
+def ring_point(deg, r):
+    """The point r from the centre at `deg` degrees round the ring: 0 is the front (-Z), 90 is +X."""
+    a = math.radians(deg)
+    return (r * math.sin(a), 0, -r * math.cos(a))
+
+
+# flowers and tufts as on the reference: (asset, x, z, yaw, recolour)
+TRAINING_DRESSING = (
+    ("training_flower", 12.7, 9.6, -8, None), ("training_flower", 11.4, 10.6, 6, {"white": "tg_lilac", "flower_yellow": "tg_peach"}),
+    ("training_tuft", 9.0, 13.0, 10, None), ("training_tuft", -9.8, 12.5, -12, None), ("training_tuft", 12.8, -7.8, 15, None),
+    ("training_flower", -11.3, -8.7, -10, None), ("training_tuft", -10.2, -10.1, 5, None),
+)
+
+
+def training_ring():
+    """The training ground without its dummy: the lawn, 20 posts with 19 rail spans and the dressing."""
+    out = use("training_floor")
+    angles = sorted(s * ((360 - 19 * FENCE_STEP) / 2 + FENCE_STEP * j) for s in (-1, 1) for j in range(10))
+    for deg in angles:
+        out += use("training_post", ring_point(deg, FENCE_R), -deg)
+    spans = [(a, b) for a, b in zip(angles, angles[1:]) if b - a < FENCE_STEP + 1e-6] + [(angles[-1], angles[0] + 360)]
+    for a, b in spans:
+        mid = (a + b) / 2
+        out += use("training_rails", ring_point(mid, FENCE_R * math.cos(math.radians(FENCE_STEP / 2))), -mid)
+    for name, x, z, yaw, colors in TRAINING_DRESSING:
+        out += use(name, (x, FLOOR, z), yaw, colors=colors)
+    return out
+
+
+def define_training():
+    asset("training_floor", "training", training_floor())
+    asset("training_post", "training", training_post())
+    asset("training_rails", "training", training_rails())
+    asset("training_dummy", "training", training_dummy())
+    asset("training_flower", "training", training_flower())
+    asset("training_tuft", "training", training_tuft())
+    asset("training_ring", "training", training_ring())
+    asset("training_ground", "training", use("training_ring") + use("training_dummy", (0, FLOOR, 0)))
+
+
 def player_figure():
     """Preview only: a 5.5-stud blocky player, so every sheet shows scale."""
     return [B((0.9, 2.3, 0.9), (-0.5, 1.15, 0), "metal", studs=False), B((0.9, 2.3, 0.9), (0.5, 1.15, 0), "metal", studs=False),
@@ -526,6 +1261,9 @@ define_trees()
 define_fences()
 define_props()
 define_structures()
+define_gate()
+define_lobby()
+define_training()
 for _category, _title, _yaw in CATEGORIES:
     asset("player_for_scale_" + _category, _category, player_figure(), preview_only=True)
 
@@ -565,29 +1303,67 @@ def export_part(q):
         d["l"] = list(q["l"])
     if q["n"]:
         d["n"] = q["n"]
+    if q["t"]:
+        d["t"] = q["t"]
     return json.dumps(d, separators=(",", ":"))
 
 
-def export_luau(path):
-    lines = ["{", '"version":1,', '"palette":' + json.dumps({k: list(v) for k, v in PALETTE.items() if k not in ("label", "sheet")},
-                                                            separators=(",", ":")) + ",", '"assets":{']
+MAX_SOURCE = 200000  # Studio refuses to set a script's Source of this many characters or more
+
+
+def export_luau(folder):
+    """Writes the Roblox data as a ModuleScript folder: init.luau holds the palette and merges the assets from one
+    child module per category, because the whole kit no longer fits in one script (MAX_SOURCE)."""
     names = [n for n in ASSETS if not ASSETS[n]["preview_only"]]
-    for i, name in enumerate(names):
-        a = ASSETS[name]
-        lo, hi = bounds(a["parts"])
-        lines.append('"%s":{"category":"%s","size":%s,"parts":[' % (name, a["category"], json.dumps([fmt(v, 2) for v in hi - lo])))
-        lines.append(",\n".join(export_part(q) for q in a["parts"]))
-        lines.append("]}" + ("," if i < len(names) - 1 else ""))
-    lines.append("}}")
-    body = "\n".join(lines)
-    json.loads(body)  # fails loudly if the generated JSON is broken
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("-- GENERATED by assets/kit/kit.py. Do not edit: change the asset there and re-run it.\n")
-        f.write("-- %d assets. Each part: s = size, p = position, r = rotation matrix (row-major), c = palette colour,\n" % len(names))
-        f.write("-- st = studs on top, g = glow (Neon), nc = no collision, nq = ignored by raycasts, sh = shape, a = transparency,\n")
-        f.write("-- l = PointLight {range, brightness}, n = part name.\n")
-        f.write('return game:GetService("HttpService"):JSONDecode([==[\n' + body + "\n]==])\n")
+    os.makedirs(folder, exist_ok=True)
+    written = {}
+    for category, _title, _yaw in CATEGORIES:
+        mine = [n for n in names if ASSETS[n]["category"] == category]
+        if not mine:
+            continue
+        lines = ["{"]
+        for i, name in enumerate(mine):
+            a = ASSETS[name]
+            lo, hi = bounds(a["parts"])
+            lines.append('"%s":{"category":"%s","size":%s,"parts":[' % (name, category, json.dumps([fmt(v, 2) for v in hi - lo])))
+            lines.append(",\n".join(export_part(q) for q in a["parts"]))
+            lines.append("]}" + ("," if i < len(mine) - 1 else ""))
+        lines.append("}")
+        body = "\n".join(lines)
+        json.loads(body)  # fails loudly if the generated JSON is broken
+        written[category + ".luau"] = ("-- GENERATED by assets/kit/kit.py. Do not edit: change the asset there and re-run it.\n"
+                                       "-- The box kit's %s assets (%d); KitData (init.luau) merges every category.\n" % (category, len(mine))
+                                       + 'return game:GetService("HttpService"):JSONDecode([==[\n' + body + "\n]==])\n")
+    palette = json.dumps({"version": 1, "palette": {k: list(v) for k, v in PALETTE.items() if k not in ("label", "sheet")}},
+                         separators=(",", ":"))
+    written["init.luau"] = "\n".join([
+        "-- GENERATED by assets/kit/kit.py. Do not edit: change the asset there and re-run it.",
+        "-- The box kit's data: the palette here, the assets (%d) in one child module per category. Split because Studio" % len(names),
+        "-- refuses a script source of %d characters or more." % MAX_SOURCE,
+        "-- Each part: s = size, p = position, r = rotation matrix (row-major), c = palette colour,",
+        "-- st = studs on top, g = glow (Neon), nc = no collision, nq = ignored by raycasts,",
+        "-- sh = shape (B block, C cylinder, S ball, W wedge, K corner wedge), a = transparency,",
+        "-- l = PointLight {range, brightness}, n = part name, t = text on the front face {v text, c colour, s outline, w, h}.",
+        'local data = game:GetService("HttpService"):JSONDecode([==[' + palette + "]==])",
+        "data.assets = {}",
+        "for _, module in script:GetChildren() do",
+        '\tif module:IsA("ModuleScript") then',
+        "\t\tfor name, asset in require(module) do",
+        "\t\t\tdata.assets[name] = asset",
+        "\t\tend",
+        "\tend",
+        "end",
+        "return data",
+        ""])
+    for file, text in written.items():
+        assert len(text) < MAX_SOURCE, "%s is %d characters: Studio cannot load it; split it further" % (file, len(text))
+        with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+            f.write(text)
+    for file in os.listdir(folder):  # categories that no longer have assets
+        if file.endswith(".luau") and file not in written:
+            os.remove(os.path.join(folder, file))
+    if os.path.exists(folder + ".luau"):  # the single-file KitData.luau written before 2026-12-07
+        os.remove(folder + ".luau")
     return len(names), sum(len(ASSETS[n]["parts"]) for n in names)
 
 
@@ -602,25 +1378,42 @@ def srgb_to_linear(c):
 
 
 MATERIALS = {}
+GLOW = {"swirl_light": 1.4, "swirl": 1.35, "swirl_mid": 1.3, "swirl_outer": 1.25, "portal_violet": 1.2, "trim_glow": 1.15,
+        "lantern_glow": 1.8}
 
 
-def material(color, glow=False, alpha=0.0):
-    key = (color, glow, alpha)
+def material(color, glow=False, alpha=0.0, flat=False):
+    """flat: unlit, exactly the palette colour (labels drawn in front of a camera)."""
+    key = (color, glow, alpha, flat)
     if key in MATERIALS:
         return MATERIALS[key]
     mat = bpy.data.materials.new("%s%s" % (color, "_glow" if glow else ""))
-    mat.use_nodes = True
+    if hasattr(mat, "use_nodes") and not mat.use_nodes:
+        mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     rgb = [srgb_to_linear(v) for v in PALETTE[color]] + [1]
     bsdf.inputs["Base Color"].default_value = rgb
     bsdf.inputs["Roughness"].default_value = 0.45
-    if glow:
+    if glow or flat:
         bsdf.inputs["Emission Color"].default_value = rgb
-        bsdf.inputs["Emission Strength"].default_value = 1.1
+        bsdf.inputs["Emission Strength"].default_value = GLOW.get(color, 1.1) if glow else 1.0
+    if flat:
+        bsdf.inputs["Base Color"].default_value = (0, 0, 0, 1)
+        bsdf.inputs["Specular IOR Level"].default_value = 0
     if alpha:
         bsdf.inputs["Alpha"].default_value = 1 - alpha
     MATERIALS[key] = mat
     return mat
+
+
+def finish(mesh):
+    """Turns every face outward (the wedge meshes are written without caring about winding)."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    return mesh
 
 
 def box_mesh(name, s):
@@ -630,6 +1423,24 @@ def box_mesh(name, s):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     return mesh
+
+
+def wedge_mesh(name, s):
+    """Roblox wedge: full bottom and back (+Z) faces; the slope runs from the bottom front edge to the top back edge."""
+    x, y, z = s.x / 2, s.y / 2, s.z / 2
+    verts = [(-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z), (-x, y, z), (x, y, z)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], [(0, 1, 2, 3), (3, 2, 5, 4), (0, 4, 5, 1), (0, 3, 4), (1, 5, 2)])
+    return finish(mesh)
+
+
+def corner_wedge_mesh(name, s):
+    """Roblox corner wedge: a square base and an apex above its +X -Z corner."""
+    x, y, z = s.x / 2, s.y / 2, s.z / 2
+    verts = [(-x, -y, -z), (x, -y, -z), (x, -y, z), (-x, -y, z), (x, y, -z)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (0, 3, 4), (3, 2, 4)])
+    return finish(mesh)
 
 
 def cylinder_mesh(name, s, axis="X", n=24):
@@ -683,16 +1494,18 @@ def stud_mesh():
 def build_object(q, collection, base):
     """Creates one part. `base` is the Roblox-space placement of its asset in the sheet."""
     s = q["s"]
-    mesh = {"B": box_mesh, "C": cylinder_mesh, "S": ball_mesh}[q["sh"]]("part", s)
+    mesh = {"B": box_mesh, "C": cylinder_mesh, "S": ball_mesh, "W": wedge_mesh, "K": corner_wedge_mesh}[q["sh"]]("part", s)
     mesh.materials.append(material(q["c"], q["g"], q["a"]))
     obj = bpy.data.objects.new(q["n"] or q["c"], mesh)
     local = Matrix.Translation(q["p"]) @ q["R"].to_4x4()
     obj.matrix_world = TO_BLENDER @ base @ local
-    if q["sh"] == "B" and min(s) > 0.3:
+    if q["sh"] in "BWK" and min(s) > 0.3:
         bevel = obj.modifiers.new("bevel", "BEVEL")
         bevel.width = min(0.07, min(s) * 0.15)
         bevel.segments = 2
     collection.objects.link(obj)
+    if q.get("t"):
+        part_text(q, collection, TO_BLENDER @ base @ local)
     if q["st"]:
         nx, nz = int(s.x + 1e-3), int(s.z + 1e-3)
         if nx * nz <= 400:
@@ -706,6 +1519,41 @@ def build_object(q, collection, base):
                     stud.matrix_parent_inverse = Matrix.Identity(4)
                     stud.matrix_basis = Matrix.Translation(((i - (nx - 1) / 2), s.y / 2 + 0.1, (k - (nz - 1) / 2)))
                     collection.objects.link(stud)
+
+
+FONT_FILES = ["C:/Windows/Fonts/georgiab.ttf", "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+              "/Library/Fonts/Georgia Bold.ttf"]  # a bold serif, close to Merriweather Bold used in Roblox
+FONTS = {}
+
+
+def sign_font():
+    if "sign" not in FONTS:
+        path = next((p for p in FONT_FILES if os.path.exists(p)), None)
+        FONTS["sign"] = bpy.data.fonts.load(path) if path else None
+    return FONTS["sign"]
+
+
+def part_text(q, collection, world):
+    """Preview of a part's SurfaceGui label: the text centred on its front (-Z) face, fitted into w x h of the face,
+    with a dark outline behind it."""
+    t, s = q["t"], q["s"]
+    w, h = t["w"] * s.x, t["h"] * s.y
+    size = min(h / 1.0, w / (0.56 * len(t["v"])))  # rough fit: about 0.56 em per character in a bold serif
+    # text lies in its local XY plane facing +Z; turned 180 degrees about Y it faces the part's -Z face and reads
+    # left to right for someone standing in front
+    for color, offset, dz in ((t["s"], size * 0.07, 0.015), (t["c"], 0.0, 0.03)):
+        curve = bpy.data.curves.new("text", "FONT")
+        curve.body = t["v"]
+        curve.align_x, curve.align_y = "CENTER", "CENTER"
+        curve.size = size
+        curve.offset = offset
+        curve.extrude = 0.01
+        if sign_font():
+            curve.font = sign_font()
+        curve.materials.append(material(color))
+        obj = bpy.data.objects.new("text " + t["v"], curve)
+        obj.matrix_world = world @ Matrix.Translation((0, 0, -s.z / 2 - dz)) @ rot(0, 180, 0).to_4x4()
+        collection.objects.link(obj)
 
 
 def label(text, collection, x, z, size, ground=0.0):
@@ -849,11 +1697,313 @@ def build_sheet(category, title, yaw):
     return scene
 
 
+# ---------------------------------------------------------------- the mission gate sheet
+
+def gate_scene(name):
+    """A scene for gate renders: transparent film (composited onto the sheet later), sky light, a sun from the
+    front left (the viewer's left is +X) and a ground plane for shadows."""
+    scene = bpy.data.scenes.new(name)
+    set_engine(scene)
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.film_transparent = True
+    scene.view_settings.view_transform = "Standard"
+    try:
+        scene.eevee.taa_render_samples = 64
+    except AttributeError:
+        pass
+    world = bpy.data.worlds.new(name)
+    if hasattr(world, "use_nodes") and not world.use_nodes:
+        world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = [srgb_to_linear(v) for v in (236, 228, 240)] + [1]
+    bg.inputs["Strength"].default_value = 0.5
+    scene.world = world
+    root = bpy.data.collections.new(name)
+    scene.collection.children.link(root)
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 3.3
+    sun.data.angle = math.radians(10)
+    sun.rotation_euler = (math.radians(-42), 0, math.radians(-34))
+    root.objects.link(sun)
+    plane = bpy.data.meshes.new("ground")
+    plane.from_pydata([(-5000, -5000, 0), (5000, -5000, 0), (5000, 5000, 0), (-5000, 5000, 0)], [], [(0, 1, 2, 3)])
+    matte = material("sheet").copy()
+    bsdf = matte.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    plane.materials.append(matte)
+    ground = bpy.data.objects.new("ground", plane)
+    ground.location = (0, 0, -0.01)
+    root.objects.link(ground)
+    return scene, root
+
+
+def place(name, root, pos=(0, 0, 0)):
+    col = bpy.data.collections.new(name)
+    root.children.link(col)
+    for q in ASSETS[name]["parts"]:
+        build_object(q, col, Matrix.Translation(pos))
+    return col
+
+
+def view_camera(root, eye, target, up=(0, 1, 0), lens=None):
+    """Camera at eye looking at target, both in Roblox coordinates; ortho unless a lens (mm) is given."""
+    data = bpy.data.cameras.new("camera")
+    data.type = "PERSP" if lens else "ORTHO"
+    if lens:
+        data.lens = lens
+    data.clip_start, data.clip_end = 0.5, 3000
+    cam = bpy.data.objects.new("camera", data)
+    e = TO_BLENDER @ Vector(eye)
+    back = (e - TO_BLENDER @ Vector(target)).normalized()
+    right = (TO_BLENDER.to_3x3() @ Vector(up)).cross(back).normalized()
+    upv = back.cross(right)
+    cam.matrix_world = Matrix.Translation(e) @ Matrix((right, upv, back)).transposed().to_4x4()
+    root.objects.link(cam)
+    return cam
+
+
+def corners(collections):
+    pts = []
+    for col in collections:
+        for obj in col.all_objects:
+            if obj.type == "MESH" and obj.parent is None:
+                pts += [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+    return pts
+
+
+def frame(cam, pts, size, band=0.12, margin=1.08):
+    """Fits the points into the frame above a caption band at the bottom. Returns the frame in the camera's own
+    plane, where captions go: (centre x, centre y, width, height), in scene units for an ortho camera and at unit
+    distance for a perspective one."""
+    w, h = size
+    aspect = w / h
+    M = cam.matrix_world.to_3x3()
+    right, up, back = M.col[0], M.col[1], M.col[2]
+    data = cam.data
+    centre = sum(pts, Vector()) / len(pts)
+    if data.type == "ORTHO":
+        xs, ys = [p.dot(right) for p in pts], [p.dot(up) for p in pts]
+        fh = max((max(ys) - min(ys)) * margin / (1 - band), (max(xs) - min(xs)) * margin / aspect)
+        data.ortho_scale = max(fh * aspect, fh)
+        cy = (max(ys) + min(ys)) / 2 - band * fh / 2
+        cam.location = right * (max(xs) + min(xs)) / 2 + up * cy + back * (centre.dot(back) + 600)
+        return 0.0, 0.0, fh * aspect, fh
+    # perspective: keep the view direction, back away until everything fits, then centre with the lens shift
+    half = (data.sensor_width / 2) / data.lens  # tangent of half the frame's larger side
+    tw, th = (half, half / aspect) if aspect >= 1 else (half * aspect, half)
+    dist = 10.0
+    for _ in range(80):
+        cam.location = centre + back * dist
+        px, py = [], []
+        for p in pts:
+            v = p - cam.location
+            z = -v.dot(back)
+            px.append(v.dot(right) / z)
+            py.append(v.dot(up) / z)
+        if (max(px) - min(px)) * margin <= 2 * tw and (max(py) - min(py)) * margin <= 2 * th * (1 - band):
+            break
+        dist *= 1.06
+    data.shift_x = (max(px) + min(px)) / 2 / (2 * half)
+    data.shift_y = ((max(py) + min(py)) / 2 - band * th) / (2 * half)
+    return data.shift_x * 2 * half, data.shift_y * 2 * half, 2 * tw, 2 * th
+
+
+def camera_label(cam, text, x, y, height):
+    """Caption fixed in front of the camera at (x, y) of its frame (units as returned by frame), `height` tall."""
+    curve = bpy.data.curves.new("label", "FONT")
+    curve.body = text
+    curve.align_x, curve.align_y = "CENTER", "CENTER"
+    if sign_font():
+        curve.font = sign_font()
+    dist = 1.0 if cam.data.type == "PERSP" else 5.0
+    curve.size = height * (dist if cam.data.type == "PERSP" else 1)
+    curve.materials.append(material("label", flat=True))
+    obj = bpy.data.objects.new("label " + text, curve)
+    obj.parent = cam
+    k = dist if cam.data.type == "PERSP" else 1.0
+    obj.location = (x * k, y * k, -dist)
+    for col in cam.users_collection:
+        col.objects.link(obj)
+    return obj
+
+
+def render_view(scene, cam, size, path, labels, hidden=()):
+    """hidden: collections and object names left out of this render."""
+    gone = set()
+    for h in hidden:
+        gone |= {o.name for o in h.all_objects} if isinstance(h, bpy.types.Collection) else {h}
+    for obj in scene.objects:
+        if obj.name.startswith("label"):
+            obj.hide_render = obj not in labels
+        elif obj.type in ("MESH", "FONT"):
+            obj.hide_render = obj.name in gone
+    scene.camera = cam
+    scene.render.resolution_x, scene.render.resolution_y = size
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True, scene=scene.name)
+
+
+GROUND_TEXT = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))).transposed()  # lying face up, read from the front (-Z)
+
+
+def build_gate_sheet():
+    """The mission gate's review sheet, laid out like the owner's asset sheet: hero, front, side and top views of
+    the assembled gate, then every piece in a row. Returns the two scenes and a function that renders the sheet."""
+    gate_s, gate_root = gate_scene("gate")
+    cols = [place("mission_gate", gate_root)]
+    players = [place("player_for_scale_gate", gate_root, (-4.0, 0, -12.0))]
+    target = (0, 13, -1.5)
+    views = {  # name: camera, slot (left, top), size, caption
+        "hero": (view_camera(gate_root, (40, 40, -88), target, lens=70), (0, 0), (1320, 1160), "Hero view (three-quarter)"),
+        "front": (view_camera(gate_root, (0, 22, -200), target), (1320, 0), (600, 600), "Front view"),
+        "side": (view_camera(gate_root, (-200, 16, -1.5), target), (1920, 0), (480, 600), "Side view"),
+        "top": (view_camera(gate_root, (0, 200, -1.5), (0, 0, -1.5), up=(0, 0, 1)), (1320, 600), (1080, 560), "Top view"),
+    }
+    labels = {}
+    for key, (cam, _slot, size, caption) in views.items():
+        hero = key == "hero"
+        cx, cy, fw, fh = frame(cam, corners(cols + (players if key in ("hero", "front") else [])), size, band=0.17 if hero else 0.12)
+        labels[key] = [camera_label(cam, caption, cx, cy - fh * (0.395 if hero else 0.44), fh * 0.045)]
+        if hero:
+            labels[key].append(camera_label(cam, "Mission gate: footprint 32 x 16, 29.9 tall; landing 6.5 up; opening 12 x 14.5",
+                                            cx, cy - fh * 0.455, fh * 0.026))
+
+    pieces_s, pieces_root = gate_scene("gate_pieces")
+    order = ["gate_stairs", "gate_stringer", "gate_pillar", "gate_sign_arch", "gate_banner", "gate_portal", "gate_crystals",
+             "gate_platform", "player_for_scale_gate"]
+    pcam, plabels = pieces_row(pieces_root, order, 1.9, 3.5, (22, 60, -120), 4)
+
+    def render(path):
+        tmp = tempfile.mkdtemp(prefix="gate_sheet_")
+        shots = []
+        for key, (cam, slot, size, _caption) in views.items():
+            file = os.path.join(tmp, key + ".png")
+            hidden = (players if key in ("side", "top") else []) + (["ground"] if key in ("front", "side", "top") else [])
+            render_view(gate_s, cam, size, file, labels[key], hidden)
+            shots.append((file, slot, size))
+        file = os.path.join(tmp, "pieces.png")
+        render_view(pieces_s, pcam, (2400, 600), file, plabels)
+        shots.append((file, (0, 1160), (2400, 600)))
+        compose(shots, (2400, 1760), path, bg=ground_colour(shots[0][0]))
+
+    return [gate_s, pieces_s], render
+
+
+def pieces_row(root, order, size, gap, eye, look_y, shape=(2400, 600), offset=1.0):
+    """Places the named assets in a row, left to right as seen from the front (which is along -X), each with its
+    name on the ground in front of it (`size` tall), and frames them with a camera `eye` away from the row's middle.
+    Returns the camera and the labels."""
+    cursor, cols, extents = 0.0, [], []
+    for name in order:
+        lo, hi = bounds(ASSETS[name]["parts"])
+        body = "player, 5.5 studs" if name.startswith("player") else name
+        text_w = 0.56 * size * len(body)  # Georgia Bold runs about 0.56 em a character
+        slot = max(hi.x - lo.x, text_w)
+        x = cursor - slot / 2 - (lo.x + hi.x) / 2
+        cols.append(place(name, root, (x, max(0.0, -lo.y), 0)))
+        curve = bpy.data.curves.new("label", "FONT")
+        curve.body = body
+        curve.align_x, curve.align_y = "CENTER", "TOP"
+        curve.size = size
+        if sign_font():
+            curve.font = sign_font()
+        curve.materials.append(material("label", flat=True))
+        obj = bpy.data.objects.new("label " + name, curve)
+        obj.matrix_world = TO_BLENDER @ Matrix.Translation((x + (lo.x + hi.x) / 2, 0.02, lo.z - offset)) @ GROUND_TEXT.to_4x4()
+        root.objects.link(obj)
+        extents += [obj.matrix_world @ Vector((u * text_w / 2, v * size * 1.1, 0)) for u in (-1, 1) for v in (0, -1)]
+        cursor -= slot + gap
+    cam = view_camera(root, (cursor / 2 + eye[0], eye[1], eye[2]), (cursor / 2, look_y, 0))
+    frame(cam, corners(cols) + extents, shape, band=0.0, margin=1.04)
+    return cam, [o for o in root.all_objects if o.name.startswith("label")]
+
+
+def build_training_sheet():
+    """The training ground's review sheet, laid out like the gate's: a hero view from the front as on the owner's
+    image, top and front views, then every piece in a row."""
+    scene, root = gate_scene("training")
+    ground = next(o.name for o in root.objects if o.name.startswith("ground"))  # "ground.002": the gate's scenes came first
+    cols = [place("training_ground", root)]
+    players = [place("player_for_scale_training", root, (3.2, FLOOR, -6.0))]
+    views = {  # name: camera, slot (left, top), size, caption
+        "hero": (view_camera(root, (0, 57, -76), (0, 1.5, 0), lens=55), (0, 0), (1500, 1160), "Hero view (as on the reference)"),
+        "top": (view_camera(root, (0, 200, 0), (0, 0, 0), up=(0, 0, 1)), (1500, 0), (900, 780), "Top view"),
+        "front": (view_camera(root, (0, 3, -200), (0, 3, 0)), (1500, 780), (900, 380), "Front view"),
+    }
+    labels = {}
+    for key, (cam, _slot, size, caption) in views.items():
+        hero = key == "hero"
+        cx, cy, fw, fh = frame(cam, corners(cols + (players if key != "top" else [])), size, band=0.15 if hero else 0.14)
+        labels[key] = [camera_label(cam, caption, cx, cy - fh * (0.405 if hero else 0.43), fh * (0.04 if hero else 36 / size[1]))]
+        if hero:
+            labels[key].append(camera_label(cam, "Training ground: lawn 34.6 across in 3-stud cells; fence 3.7 tall, 20 posts, "
+                                            "gap 6.9 wide at the front; dummy 5.3 tall", cx, cy - fh * 0.46, fh * 0.024))
+    pieces_s, pieces_root = gate_scene("training_pieces")
+    order = ["training_post", "training_rails", "training_dummy", "training_flower", "training_tuft", "player_for_scale_training"]
+    pcam, plabels = pieces_row(pieces_root, order, 0.62, 1.6, (6, 14, -30), 2, offset=0.45)
+
+    def render(path):
+        tmp = tempfile.mkdtemp(prefix="training_sheet_")
+        shots = []
+        for key, (cam, slot, size, _caption) in views.items():
+            file = os.path.join(tmp, key + ".png")
+            hidden = (players if key == "top" else []) + ([ground] if key in ("front", "top") else [])
+            render_view(scene, cam, size, file, labels[key], hidden)
+            shots.append((file, slot, size))
+        file = os.path.join(tmp, "pieces.png")
+        render_view(pieces_s, pcam, (2400, 600), file, plabels)
+        shots.append((file, (0, 1160), (2400, 600)))
+        compose(shots, (2400, 1760), path, bg=ground_colour(shots[0][0]))
+
+    return [scene, pieces_s], render
+
+
+def ground_colour(file):
+    """The lit ground's colour, read from the bottom-left corner of a render, so every slot shares one background."""
+    img = bpy.data.images.load(file)
+    c = [v * 255 for v in img.pixels[0:3]]
+    bpy.data.images.remove(img)
+    return c
+
+
+def compose(shots, size, path, bg=(236, 230, 240)):
+    """Pastes renders (straight alpha) onto one sheet; slots are (left, top) in pixels."""
+    import numpy as np
+    W, H = size
+    canvas = np.empty((H, W, 4), np.float32)
+    canvas[:] = [c / 255 for c in bg] + [1]
+    for file, (left, top), (w, h) in shots:
+        img = bpy.data.images.load(file)
+        px = np.empty(w * h * 4, np.float32)
+        img.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)
+        y0 = H - top - h  # Blender images start at the bottom row
+        region = canvas[y0:y0 + h, left:left + w]
+        a = px[:, :, 3:4]
+        region[:, :, :3] = px[:, :, :3] * a + region[:, :, :3] * (1 - a)
+        bpy.data.images.remove(img)
+    out = bpy.data.images.new("gate_sheet", W, H, alpha=False)
+    out.pixels.foreach_set(canvas.ravel())
+    out.filepath_raw = path
+    out.file_format = "JPEG"
+    out.save()
+    bpy.data.images.remove(out)
+
+
 def main():
-    count, parts = export_luau(os.path.join(ROOT, "src", "ServerStorage", "Spellsmith", "Kit", "KitData.luau"))
+    count, parts = export_luau(os.path.join(ROOT, "src", "ServerStorage", "Spellsmith", "Kit", "KitData"))
     print("KitData: %d assets, %d parts" % (count, parts))
+    for name in ("mission_gate", "training_floor", "training_dummy", "training_ring", "training_ground"):
+        lo, hi = bounds(ASSETS[name]["parts"])
+        print("%s: %d parts, %.1f x %.1f x %.1f (x %.1f..%.1f, y %.1f..%.1f, z %.1f..%.1f)" % (
+            name, len(ASSETS[name]["parts"]), *(hi - lo), lo.x, hi.x, lo.y, hi.y, lo.z, hi.z))
     first = bpy.context.scene
-    scenes = [build_sheet(*c) for c in CATEGORIES]
+    scenes = [build_sheet(*c) for c in CATEGORIES if c[0] not in ("gate", "training")]
+    gate_scenes, render_gate = build_gate_sheet()
+    training_scenes, render_training = build_training_sheet()
     bpy.context.window.scene = scenes[0] if bpy.context.window else None
     bpy.data.scenes.remove(first)
     blend = os.path.join(HERE, "spellsmith_kit.blend")
@@ -862,9 +2012,19 @@ def main():
     if RENDER:
         os.makedirs(os.path.join(HERE, "previews"), exist_ok=True)
         for scene in scenes:
+            if ONLY and scene.name not in ONLY:
+                continue
             scene.render.filepath = os.path.join(HERE, "previews", scene.name + ".jpg")
             bpy.ops.render.render(write_still=True, scene=scene.name)
             print("rendered", scene.render.filepath, "with", scene.render.engine)
+        if not ONLY or "gate" in ONLY:
+            path = os.path.join(HERE, "previews", "gate.jpg")
+            render_gate(path)
+            print("rendered", path)
+        if not ONLY or "training" in ONLY:
+            path = os.path.join(HERE, "previews", "training.jpg")
+            render_training(path)
+            print("rendered", path)
 
 
 main()

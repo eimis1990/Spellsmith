@@ -12,9 +12,11 @@ Spellsmith is a Roblox magic action RPG where players combine runes (Element + B
 | `raw/` | Source documents exactly as received (briefs, art references, playtest notes, feedback). Never edit them. |
 | `src/` | The game's Luau scripts, laid out for Rojo. Must always equal the scripts in the Studio place. |
 | `assets/kit/` | The stud-style asset kit: `kit.py` (the definitions, run in headless Blender) and `previews/` (rendered review sheets). See `wiki/concepts/asset-kit.md`. |
-| `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio. |
+| `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio, `build_kit_libraries.luau` builds the box kit's mission gate and training ground into the place's asset library. |
 | `tools/` | `studio_bridge.py` (serves the repo to Studio for the scripts above) and `wiki_lint.py` (checks the wiki). |
 | `default.project.json` | Rojo project mapping `src/` into the place. |
+
+Commands in this file are written for macOS. On Windows, run Python as `python` instead of `python3` (there `python3` is only a Microsoft Store shortcut), and use the Windows Blender command given under "Keeping Studio and src in sync".
 
 ## Rule 1: the wiki is updated in the same change as the game
 
@@ -71,7 +73,7 @@ Start the bridge first for any of the Studio steps below: `python3 tools/studio_
 - **You edited files in `src/`**: run `studio/import_scripts.luau` in Edit mode before playtesting (or use Rojo: `rojo serve`, then Connect in the Studio Rojo plugin; untested live as of 2026-12-07).
 - **New machine or new place**: open an empty Baseplate, import `src/`, then run `studio/build_map.luau` once to generate the world, lighting and enemy spawn markers. This path had not been tried end to end as of 2026-12-07.
 - **World changes** are made in `studio/build_map.luau` and re-run, never by hand-moving parts, so the world stays reproducible from the repo.
-- **Asset changes** are made in `assets/kit/kit.py`, then: run `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py` (rewrites the previews and `KitData.luau`), look at the sheet, import `src/` into Studio, re-run `studio/build_map.luau`. Never edit `KitData.luau` by hand, and never treat hand edits in the `.blend` as saved: the script is the source.
+- **Asset changes** are made in `assets/kit/kit.py`, then: run `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py` (on Windows, in PowerShell: `& "C:\Program Files\Blender Foundation\Blender <version>\blender.exe" -b --factory-startup --python assets/kit/kit.py`, or `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe` for a Steam install; add `-- --only <category>` to render one sheet), which rewrites the previews and the `KitData/` folder; look at the sheet, import `src/` into Studio, re-run `studio/build_map.luau` (and `studio/build_kit_libraries.luau` if a gate or training ground piece changed). Never edit `KitData/` by hand, and never treat hand edits in the `.blend` as saved: the script is the source.
 
 ## Working conventions
 
@@ -93,6 +95,7 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 
 - Commit code and wiki together, in one commit per change, with a message that says what changed in the game.
 - Never commit place files, binary assets, or asset libraries made in Studio (such as Lantern Court in `ServerStorage.Spellsmith.LanternCourt`). Those live in the Roblox place, which is the only copy; `.gitignore` blocks their files and the Rojo project ignores them.
+- Never commit bought assets or anything made from them: the map pack in `ServerStorage.Spellsmith.StuddedPack` is licensed for use, not redistribution, and keeps its creator credit (`wiki/entities/studded-map-pack.md`). No piece, part list, import script or screenshot of it goes into the repo.
 - To work on another PC, the place must come with you: save or publish it to Roblox (or copy the `.rbxl`). The repo alone rebuilds the scripts, the original kit and the world, but not Studio-made assets.
 - The remote is public. Do not commit secrets, API keys or personal data.
 - Push only when the owner has asked for it.

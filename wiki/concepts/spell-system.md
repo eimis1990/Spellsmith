@@ -57,6 +57,18 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 `SpellFactory.selfCheck()` runs when the server starts in Studio and fails loudly if any combination does not build.
 
+**Wands** (decided by the owner on 2026-12-07, not built; [[feedback-2026-12-07-lobby-decisions]])
+
+| Rule | Value |
+|---|---|
+| Wands at the start | 2; more later (from the Wands Market in the [[lobby]]) |
+| Spell slots per wand | 4, holding forged spells and only those |
+| Changing a wand's spells | Forge again: the forge writes a spell into a wand slot |
+| Cost of forging | One charge of the spell; charges are bought ([[progression]]) |
+| Role | Wands are presets: a player keeps two sets of four spells and switches between them instead of re-forging |
+
+Today a player has one cosmetic wand (a part welded to the hand, its tip tinted by the equipped spell) and three saved spells, which are the hotbar slots ([[hud-and-spellbook]]).
+
 ## Decisions
 
 - **2026-12-07 — Three independent rune kinds, data-driven.** *Why:* the brief's core requirement; adding a rune must not mean rewriting others. *Instead of:* a list of predefined spells.
@@ -65,10 +77,13 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 - **2026-12-07 — Secondary flag plus a per-cast budget of 12.** *Why:* the brief requires no recursive chains or echoes and a cap on generated impacts.
 - **2026-12-07 — Modifiers on area spells.** Chain jumps only to enemies the impact did not already hit, so it extends reach. Echo on a Projectile repeats as a small burst (radius 6) at the impact point, so it still matters if the target died. On a Vortex both modifiers trigger on every tick, within the budget. *Instead of:* triggering once per cast.
 - **2026-12-07 — Projectiles fly horizontally and hits are tested in 2D.** *Why:* the map is flat and it makes aiming forgiving. *Known ceiling:* this breaks if the map gains height; see [[mission-1-forest-path]].
+- **2026-12-07 — Wands hold the forged spells.** Every player starts with 2 wands of 4 spell slots; more wands come later. To use other spells a player forges again, and each forge uses one charge of that spell, so forging is not infinite and wands act as presets. *Why:* the owner's design: "wands will help and act as a pre-set of different spells" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* three saved spells that can be re-forged freely. Not built.
 
 ## Open questions
 
 - All balance numbers are first guesses. See [[open-questions]].
+- Wands: how a player switches the active wand in play, whether switching has a cooldown, and whether cooldowns belong to the spell or the slot.
+- What one "spell" is for charges: the owner's examples, fireball and lightning, are an element's spells, so a charge could belong to the element rune (one Fire charge forges any fire spell) or to one exact combination (27 kinds to buy). Suggested: the element rune, with behaviors and modifiers unlocked for good.
 
 ## Related
 

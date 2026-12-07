@@ -1,62 +1,89 @@
 ---
 type: concept
 tags: [ui]
-aliases: [HUD, Spellbook, Spell Forge window, Hotbar, Unlock notification]
-updated: 2026-12-07
+aliases: [HUD, Spellbook, Spell Forge window, Forge window, Hotbar, Unlock notification, GUI, Toast, Tutorial banner]
+updated: 2026-12-08
 reviewed: true
 ---
 # HUD and spellbook
 
-A compact HUD that keeps the screen center clear, and one forging window where spells are made.
+The HUD and the Spell Forge window are built to match the owner's two GUI concepts ([[gui-concepts-2026-12-07]]). Both use dark purple panels with gold frames, glossy icons and a chunky serif for titles. The HUD keeps the screen centre clear. The Spell Forge is one centred window where spells are made. The art was generated with fal.ai from the concepts and uploaded to Roblox ([[gui-art]]). Layout, text and bars are built in code.
 
 ## Current design
 
-Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau`. All UI is built in code.
+Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and helpers), `UIAssets.luau` (the uploaded images, generated: never edit by hand). Fonts: Merriweather Heavy for titles, with a gold gradient and dark outline; Nunito Heavy and ExtraBold for everything else.
 
 **HUD**
 
 | Area | Contents |
 |---|---|
-| Top center | Level and XP bar. Below it, the boss health bar when within 80 studs of the [[crystal-guardian]], and rune-unlock notifications |
-| Left | Spellbook button; rune panel ("Runes X / 9" and the next rune with defeats remaining) |
-| Bottom center | A hint line, three spell slots with cooldown overlays, health bar, mana bar |
-| Bottom right (touch only) | Cast button showing the equipped element's icon, and dash button, placed up-left of Roblox's jump button |
+| Top left | Player panel: the player's Roblox headshot in a gold ring with a "Lv. N" badge, their display name, HP bar (heart icon) and MP bar (mana crystal icon) with "current / max", a slim XP bar under them, and "Chilled" while slowed |
+| Left, under the panel | Spellbook, Runes and Quests buttons. Runes opens a popover: "Runes X / 9", a bar, and "Next: <rune> in N defeats" |
+| Top centre | Tutorial banner until the first cast or the first forged spell: "Cast your spell!", then "Click [mouse] to throw a <spell> and defeat the slimes!" (touch: "Hold the round button to throw a …"). It steps out of sight while the player stands where spells are off (the lobby outside the training ground) and comes back where they work. Below the top bar: the boss bar (within 80 studs of the [[crystal-guardian]]) and "NEW RUNE DISCOVERED" notifications with an Open Spellbook button |
+| Bottom centre | Hotbar: a gold-framed tray with a gem, three slots with number badges; the selected slot glows orange; cooldowns darken the slot and count down. An empty slot shows "+" |
+| Bottom right | Desktop: a round Dash button (118 px at scale 1). Touch: a Cast button (96) showing the equipped spell, and Dash (70), up-left of Roblox's jump button |
+| Toasts | Short messages ("Not enough mana", "Spells work only in the training ground", "Quests are coming soon", "Stand near the training dummy to test spells"). Above the hotbar; while the forge is open, at the bottom edge under its window. They have their own layer above the forge |
 
-- The HUD scales with screen height: height ÷ 720, limited to 0.6–1.7, with a floor of 0.75 on touch screens so slots stay tappable.
-- The hint line shows "Cast your spell!" until the first cast, then short messages such as "Not enough mana".
+- The HUD scales with screen height: height ÷ 720, limited to 0.6–1.7, with a floor of 0.62 on touch screens.
+- Areas are placed relative to Roblox's top bar (`GuiService:GetGuiInset`), so nothing hides under it.
+- Quests is a placeholder: it only shows "Quests are coming soon".
 - Roblox's own health bar and backpack are turned off.
-- Style: dark translucent panels, purple and gold accents, each element in its own color.
 
-**Spellbook** (opened with B, the Spellbook button, the forge prompt, or an unlock notification)
+**Spell Forge window** (opened with B, the Spellbook button, E at the forge, an unlock notification, or by pressing an empty slot)
 
-- Three rows of rune buttons (Element, Behavior, Modifier) generated from the rune data.
-- Locked runes stay visible with a lock and "N more defeats".
-- A preview shows the icon, name, damage, cooldown, mana and description, and updates the moment a rune is clicked.
-- "Save to slot" picks one of the three slots; "Create & Equip" saves there and selects it.
-- "Test Spell" casts the unsaved spell at the [[training-dummy]] for free when within 45 studs of it.
-- The window is docked left of center so the world stays visible.
+| Part | What it shows |
+|---|---|
+| Title | "Spell Forge" on a gold-framed plaque with a crest; close X top right |
+| Rune rows | Element, Behavior and Modifier, each with its icon and three rune buttons generated from the rune data. The chosen rune has a gold frame, a glow and a check badge. Locked runes show a lock and "N more defeats" |
+| Formula | The three chosen runes as octagons joined by gold "+" signs |
+| Runes Unlocked | A strip of all nine runes: chosen runes framed in gold, locked ones with a lock |
+| Preview | A painted illustration of the exact combination (27 pictures, one per Element × Behavior × Modifier), the spell name between sparkles, its description, and a gold damage line |
+| Stats | Mana Cost and Cooldown boxes |
+| Buttons | Create & Equip (gold) with the target slot on its badge; Test Spell (purple, with a play icon) |
+
+- The window is centred at 956 × 534 at scale 1. Scale = the smaller of (screen height − 80) ÷ 604 and (screen width − 24) ÷ 976, at most 1.6. On a phone in landscape that is about 0.52.
+- While it is open, the screen dims (black at 0.55 transparency), the world is blurred (`BlurEffect` size 10), and the HUD steps back to a compact "Lv. N" and XP bar in the top left.
+- Create & Equip saves into the slot on its badge and selects it. Clicking the badge cycles the slot, and keys 1–3 set it while the forge is open.
+- Test Spell casts the unsaved spell at the [[training-dummy]] for free within 80 studs of it (`Config.TestRange`; it was 45, then 60, then 75 on 2026-12-07, and became 80 on 2026-12-08 when the training ground grew: [[training-dummy]]). The window and blur step away for 2.4 s so the cast can be watched. Away from the dummy the button is dimmed and explains why when clicked.
+- "DEV: unlock all runes" appears only in Studio; the server refuses it elsewhere.
 
 **Rules**
 
 - A player has three saved spells, and they are the three hotbar slots.
 - Opening from an unlock notification preselects the new rune.
 - The default save target is the first empty slot, so nothing is overwritten by accident.
-- Pressing an empty slot opens the spellbook for that slot.
-- Icons are emoji placeholders: an element-colored disc with the behavior glyph, plus element and modifier badges.
+- Pressing an empty slot opens the forge for that slot.
+- A spell's icon is the picture for its element and behavior, with the modifier's rune in a badge.
+
+**Decided, not built** (the owner, 2026-12-07, [[feedback-2026-12-07-lobby-decisions]])
+
+- **Mission map**: stepping into the lobby portal opens a progression map. The lobby sits in the centre and the missions spiral outward from it in a circular web. Each mission is a square picture of its map with its number above it. A locked mission has a dark overlay on its picture and a lock icon in the centre. Picking an unlocked mission teleports the player there ([[level-structure]]). The mission pictures will be generated later.
+- **Wands**: the forge writes spells into a wand. A player starts with 2 wands of 4 slots each, so the hotbar's three slots become the active wand's four ([[spell-system]]). How a player switches wands is open.
 
 ## Decisions
 
 - **2026-12-07 — Saved spells and hotbar slots are the same three things.** *Why:* simplest reading of "save up to three spells and equip them in the hotbar". *Instead of:* a separate spell library.
-- **2026-12-07 — Spellbook docked left, not centered.** *Why:* the player can watch a test cast and keep an eye on enemies.
+- **2026-12-07 — Spellbook docked left, not centered.** *Why:* the player can watch a test cast and keep an eye on enemies. Superseded on 2026-12-07 by "The Spell Forge is a centred window" below.
 - **2026-12-07 — Locked runes are shown with their unlock distance.** *Why:* the brief wants curiosity about future combinations.
 - **2026-12-07 — Notification preselects the new rune.** *Why:* gets a new player to their first custom spell in two clicks.
-- **2026-12-07 — HUD scale raised and tied to screen height.** At a fixed size it was too small on high-resolution screens, and boss bar and notification overlapped the XP bar. They now sit in one scaled stack.
-- **2026-12-07 — Emoji as placeholder icons.** *Why:* no art assets needed. One glyph without font support rendered as an empty box on the cast button, which is why that button shows the element icon.
+- **2026-12-07 — HUD scale raised and tied to screen height.** At a fixed size it was too small on high-resolution screens, and boss bar and notification overlapped the XP bar. They now sit in one scaled stack. The touch floor of 0.75 was superseded on 2026-12-07 by "The GUI follows the owner's concepts" below.
+- **2026-12-07 — Emoji as placeholder icons.** *Why:* no art assets needed. One glyph without font support rendered as an empty box on the cast button, which is why that button shows the element icon. Superseded on 2026-12-07 by "The GUI follows the owner's concepts" below.
+- **2026-12-07 — The GUI follows the owner's concepts.** The HUD and spellbook were rebuilt to match two concept images: player panel with portrait top left, Spellbook/Runes/Quests buttons, a tutorial banner, a framed hotbar, a round Dash button, and the Spell Forge window. Icons, frames, buttons and the 27 preview pictures are generated images ([[gui-art]]). The touch floor of the HUD scale dropped from 0.75 to 0.62 because the new panels are larger at scale 1. *Why:* the owner asked for the GUI "exactly like in these images". *Instead of:* the emoji icons and plain translucent panels.
+- **2026-12-07 — The Spell Forge is a centred window.** It dims and blurs the world and the HUD shrinks to a level bar, as in the concept. Test Spell hides the window for 2.4 s instead, so test casts can still be watched. *Instead of:* the window docked left of centre.
+- **2026-12-07 — Concept details not taken over.** The concept's level locks on slots 2 and 3 ("Lv. 3", "Lv. 5") would contradict "three saved spells"; levels grant nothing yet ([[progression]]). Its mana cost of 47 for Infernal Storm is a mock-up: the game shows the code's value, 56. Enemy plates show no level because enemies have none. These stay open in [[open-questions]].
+- **2026-12-07 — The target slot sits on the Create & Equip button.** A numbered badge on the button, cycled by clicking it or by keys 1–3. *Why:* the concept has no slot picker, and the default (first empty slot) is right most of the time. *Instead of:* the old "Save to slot" row.
+- **2026-12-07 — Toasts have their own layer above the forge.** *Why:* in playtest, messages raised inside the forge (such as clicking a locked rune) were hidden with the hotbar.
+- **2026-12-07 — The mission list is a spiral progression map.** The lobby in the centre, missions spiralling out as square pictures with their numbers above, locked ones dark with a lock icon. *Why:* the owner's design ([[feedback-2026-12-07-lobby-decisions]]); it shows how far a player has come and what lies ahead. *Instead of:* a plain list of unlocked missions. Not built.
+- **2026-12-07 — Saved spells will live in wands of four slots.** Two wands to start. When built, this supersedes "Saved spells and hotbar slots are the same three things" above ([[spell-system]]). *Why:* the owner's wand design. Not built.
+- **2026-12-07 — The tutorial banner steps away where spells are off.** While the player stands in the lobby outside the training ground, the banner moves out of sight; it comes back on the lawn or in Mission 1, until the first cast as before. *Why:* it says "Cast your spell!" and "defeat the slimes", which the lobby no longer allows there ([[lobby]], [[feedback-2026-12-07-lobby-wall-and-casting]]). *Instead of:* leaving it up, telling players to do what is refused; or a lobby text of its own, which the owner has not asked for.
 
 ## Open questions
 
-- On a phone the spellbook covers the hotbar and its rune buttons are small. See [[open-questions]].
+- Quests has no content yet, and levels unlock nothing ([[open-questions]]).
+- Mission map: whether locked missions show their picture under the overlay or a blank, how far ahead the spiral shows, and how it fits a phone screen.
+- Wands on the HUD: how the active wand is shown and switched (a key, a button by the hotbar), and how the forge shows which wand and slot a spell goes into.
+- On a phone the forge window is scaled to about 0.52 and its rune buttons are small. Not tried on a real device.
 
 ## Related
 
-[[combat-and-controls]] · [[progression]] · [[spell-system]]
+[[gui-art]] · [[gui-concepts-2026-12-07]] · [[combat-and-controls]] · [[progression]] · [[spell-system]] · [[art-style]]

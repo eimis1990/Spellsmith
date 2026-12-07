@@ -1,0 +1,3 @@
+<!-- Raw source. Do not edit. Owner's feedback on the lobby's spawn area, received 2026-12-07 with a screenshot of the spawn circle, its curb and lanterns, the fences beside it and the practice ring (the screenshot was attached in chat and is not stored). Summarised in wiki/sources/feedback-2026-12-07-lobby-spawn-area.md. -->
+
+this part of lobby feels random... can you redesign to be nicer and without random details, like border is placed in random positions for no reason... concrete mixes with dirt path unnaturally... we don't need there concrete we can have a bit larger circle of dirt there and on right side use our new training ground we added to assets.

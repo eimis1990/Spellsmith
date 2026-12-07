@@ -1,58 +1,105 @@
 ---
 type: concept
 tags: [map, workflow, architecture]
-aliases: [Asset kit, Kit, Blender kit, Modular assets, KitData]
-updated: 2026-12-07
+aliases: [Asset kit, Kit, Blender kit, Box kit, Modular assets, KitData, Lantern Court, Kit.tree, Tree composer, Kit.build]
+updated: 2026-12-08
 reviewed: true
 ---
 # Asset kit
 
-The reusable stud-style pieces every map is built from: ground tiles, modular trees, a wooden border, props and structures. They are defined once in a Blender script, reviewed as rendered sheets, and built in Roblox from Parts.
+The reusable pieces every map is built from. The world is built mainly from the Lantern Court library, which lives in the Studio place; its forest trees are composed from its tree parts by `Kit.tree`. The box kit, defined in a Blender script, holds the [[mission-gate]], the lobby's new pieces (market stall and goods, spawn sigil, curb) and the [[training-ground]], and its props, fences, crystals and cliffs dress the [[lobby]]. Since 2026-12-07 `Kit` puts the stud texture on every piece of both. A third source, the owner's bought map pack, supplies the lobby's water, bridge, paths, gate stairs and three trees; its licence keeps it out of the repo ([[studded-map-pack]]).
 
 ## Current design
 
 **Lantern Court library**
 
-In Studio, open `ServerStorage.Spellsmith.LanternCourt`. Copy a model from `Parts` or `Assemblies` into `Workspace.Map` to place it by hand. The same models are available to map scripts through `Kit.build`. Each template has a `KitId` attribute. For example, `Kit.build("lc_round_oak", CFrame.new(12, 0, 4))` returns the complete oak with its pivot at the base. The optional `scale` multiplies all dimensions. The Blender palette is baked into the solid geometry.
+In Studio, open `ServerStorage.Spellsmith.LanternCourt`. Copy a model from `Parts` or `Assemblies` into `Workspace.Map` to place it by hand. Map scripts build the same models with `Kit.build`. Each template has a `KitId` attribute and a `SnapGuide` attribute giving its pivot and sockets in Roblox coordinates. For example, `Kit.build("lc_tile_meadow", CFrame.new(4, 0, 4))` returns a meadow tile with its top at y = 0. Options: `scale` multiplies all dimensions; `tint` sets one flat colour on the whole model (it turns on `UsePartColor`, so the baked colours are lost). The Blender palette is baked into the solid geometry. With `Kit.studs` on (the default since 2026-12-07), `Kit.build` makes every part of the copy that is not Neon SmoothPlastic with the "Studs" MaterialVariant ([[art-style]]), except for three greenery templates listed in `NO_STUDS` in `init.luau`: `lc_grass_meadow_tuft`, `lc_bloom_fallen_petals` and `lc_ivy_coping_spill`.
 
 | Lantern Court contents | Count |
 |---|---:|
 | Individual modules across seven families | 55 |
 | Architectural and paving examples | 6 |
-| Assembled trees | 8 |
+| Assembled trees (broken in the place, see below) | 8 |
 | Complete courtyard | 1 |
 
-Tile pivots sit at walking height. Centers are 8 studs apart, with the original 1.28-stud plate depth. Walls and railings share posts at 32-stud intervals. Bays run along local +X. Each stair lane spans 8 studs and climbs 8 studs over 16 studs along local −Z. Its five treads rise 1.6 studs each. Set the landing's front-left bottom pivot at the far end of the lane. Each individual model has a `SnapGuide` attribute in Roblox coordinates.
+Tile pivots sit at walking height. Centers are 8 studs apart, with the original 1.28-stud plate depth. Walls and railings share posts at 32-stud intervals. Bays run along local +X. Each stair lane spans 8 studs and climbs 8 studs over 16 studs along local −Z. Its five treads rise 1.6 studs each. Set the landing's front-left bottom pivot at the far end of the lane.
 
-**Where it lives**: in the Studio place only (`ServerStorage.Spellsmith.LanternCourt`, 70 templates, 857 parts, no scripts). The place file is the copy that moves between machines, so it must be saved to Roblox (or copied) to reach another PC. The library is not in git. Its Rojo source folder, `assets/kit/lantern_court/` (`default.project.json` plus `solids/`), exists only on the machine it was made on and is ignored by git. The repo's Rojo project marks `ServerStorage.Spellsmith` with `$ignoreUnknownInstances`, so a Rojo sync leaves the library alone; `studio/import_scripts.luau` only touches scripts, so it does too.
+**Ground tiles and transitions**
 
-**Original stud-style kit pipeline**
+Three materials: meadow, loam and paver (plus variants: meadow verge, gravelly loam, fractured paver). Every pair has four transition tiles: `lc_<first>_<second>_corner`, `_edge`, `_diagonal` and `_inset` (pairs meadow–loam, loam–paver, meadow–paver). A transition tile's mask has one bit per corner that holds the second material: SW = 1, SE = 2, NE = 4, NW = 8, with north at -Z. Unturned, corner is mask 1, edge 3, diagonal 5 and inset 14. Turning a tile +90 degrees of yaw moves each corner one step, SW to SE to NE to NW. So a map gives each tile corner a material and picks the tile and turn from the mask; `studio/build_map.luau` does this. A tile with all three materials cannot be drawn; the map draws its meadow as loam. Checked on a top-down capture on 2026-12-07.
 
-1. `assets/kit/kit.py` defines each original stud-style asset as a list of boxes (size, position, rotation, palette colour, flags), in Roblox units and axes. Assets can reuse other assets (`use(...)`), so composed trees are made of the trunk, branch and leaf modules.
+**Trees: `Kit.tree(kind, cframe, opts)`**
+
+The library's eight assembled trees (`lc_round_oak`, `lc_tiered_evergreen`, `lc_trailing_willow`, `lc_blossom_tree`, `lc_columnar_tree`, `lc_split_crown`, `lc_spreading_crown`, `lc_three_crown_topiary`) and `lc_path_and_plaza` are broken in the place: every piece sits at the origin. `Kit.tree` in `src/ServerStorage/Spellsmith/Kit/init.luau` composes trees from the tree parts instead, using the sockets in their SnapGuides.
+
+| Kind | Built from | Height at scale 1 |
+|---|---|---|
+| `oak` | rooted base, 2 trunk extensions, broad fork, 8 oak lobes (main, both fork tips, a top lobe, a ring of 4), one long arm with a leaf bough | about 40 |
+| `tall_oak` | as the oak with 3 extensions and a second long arm lower on the other side | about 44 |
+| `spruce` | rooted base, 4 extensions, 7 stacked leaf skirts from y = 9 (scale 2.1 down to 0.66), a bud | about 38 |
+| `young` | rooted base, fork, a leaf crown, two leaf offsets, a bud | about 24 |
+| `blossom` | rooted base, 1 extension, broad fork, bloom crowns (1.35 times the oak lobe layout), a bloom bough | about 37 |
+
+- Options: `scale` (uniform), `seed` (picks the quarter-turns of the leaf masses and ring offsets, so the same seed gives the same tree), `leafColor` (a flat tint on every leaf mass, used for frost).
+- Leaf masses are turned only in quarter-turns relative to the trunk, which keeps the canopy grain aligned; the whole tree can turn freely.
+- Leaves never collide and are ignored by raycasts; trunk and branches keep the library's collision.
+- Sockets used: next trunk piece at y 9.44 on the rooted base, +4.8 per extension; fork centre at y 5.12, fork leaf sockets (5.20, 5.44, 0.096) and (-4.48, 5.04, -0.096), broad fork (7.04, 5.44, 0.096) and (-6, 5.04, -0.096); long arm's outer socket (6.8, 6, 0.096) from its inner elbow.
+- The willow's hanging fronds looked like sticks when composed, so there is no willow kind.
+- With `Kit.studs` on, every part of a composed tree, leaves included, gets the stud texture.
+
+**Box kit libraries in the place**: two folders beside Lantern Court hold box-kit assets as Models to copy by hand, each with a `Parts` and an `Assemblies` subfolder:
+
+| Folder | Parts | Assemblies | Parts in all |
+|---|---|---|---:|
+| `ServerStorage.Spellsmith.MissionGate` ([[mission-gate]]) | the eight gate pieces | `mission_gate` | 919 |
+| `ServerStorage.Spellsmith.TrainingGround` ([[training-ground]]) | `training_floor`, `training_post`, `training_rails`, `training_dummy`, `training_flower`, `training_flower_lilac` (the daisy recoloured), `training_tuft` | `training_ground`, `training_ring` | 940 |
+
+Unlike Lantern Court they are generated: `studio/build_kit_libraries.luau` rebuilds both from Kit and KitData, replacing the folders, so they can be recreated from the repo. Each model's `KitAsset` attribute names its asset and its pivot is the ground point under it.
+
+**Map pack library**: `ServerStorage.Spellsmith.StuddedPack` holds 14 pieces of the owner's "1000+ Studded Map Pack" by @EmperorDrJack, each with its creator credit. It is not generated from the repo and must never be put in it: the pack's licence forbids redistribution. `studio/build_map.luau` places its pieces with `packAt`, not `Kit.build`, and changes them only in the built copy ([[studded-map-pack]]).
+
+**Where Lantern Court lives**: in the Studio place only (`ServerStorage.Spellsmith.LanternCourt`, 70 templates, 857 parts, no scripts). The place is the copy that moves between machines: it has been published to Roblox, and the Windows PC opened it from the cloud on 2026-12-07. The library is not in git. Its Rojo source folder, `assets/kit/lantern_court/` (`default.project.json` plus `solids/`), exists only on the machine it was made on and is ignored by git. The repo's Rojo project marks `ServerStorage.Spellsmith` with `$ignoreUnknownInstances`, so a Rojo sync leaves the library alone; `studio/import_scripts.luau` only touches scripts, so it does too.
+
+**Box kit pipeline** (the original kit, the mission gate, the lobby pieces and the training ground)
+
+1. `assets/kit/kit.py` defines each asset as a list of parts (size, position, rotation, palette colour, flags), in Roblox units and axes. Assets can reuse other assets (`use(...)`), so composed trees are made of the trunk, branch and leaf modules. A part is a block, a cylinder (along local X), a ball, a wedge or a corner wedge, matching Roblox's part shapes: a wedge's slope rises towards its local +Z, and a corner wedge's apex is over its +X −Z corner (both measured in Studio by raycasting on 2026-12-07). Helpers build common forms from them: `tri` (a wedge from a right triangle), `star` (a four-point star from eight wedges), `pyramid` (four corner wedges), `crystal`, `bricks` (staggered blocks filling a box) and `ring` (arch voussoirs). A part can carry text for its front face (`text`), drawn in Roblox as a SurfaceGui. For the training ground's lawn, `disc_cell` cuts a square along a circle (blocks and one flat wedge) and `octagon_prism` makes the dummy's head; `star` takes a second radius for taller upper and lower tips.
 2. Running it in headless Blender writes three things:
    - `assets/kit/spellsmith_kit.blend`: one scene per category, one collection per asset, for looking around in 3D. Regenerated, not committed.
-   - `assets/kit/previews/*.jpg`: labelled review sheets (tiles, trees, fences, props, structures). Committed.
-   - `src/ServerStorage/Spellsmith/Kit/KitData.luau`: the same boxes as JSON for Roblox. Committed, never edited by hand.
-3. In Studio, `Kit.build(name, cframe, { scale, colors })` (in `src/ServerStorage/Spellsmith/Kit/init.luau`) turns an asset into a Model of anchored Parts ([[art-style]]).
-4. Map scripts such as `studio/build_map.luau` place assets with `Kit.build`.
+   - `assets/kit/previews/*.jpg`: labelled review sheets (tiles, trees, fences, props, structures, `gate.jpg`, laid out like the owner's asset sheet: hero, front, side and top views, then the pieces, `lobby.jpg`, and `training.jpg`, laid out like the gate's: a hero view as on the owner's image, top and front views, then the pieces). Committed.
+   - `src/ServerStorage/Spellsmith/Kit/KitData/`: the same boxes for Roblox: `init.luau` holds the palette and merges one child module per category (`tiles.luau`, `trees.luau`, `gate.luau`, `training.luau` and so on), each as JSON. Studio refuses a script source of 200,000 characters or more, so the script checks every file against that limit. Committed, never edited by hand.
+3. In Studio, `Kit.build(name, cframe, { scale, colors, text })` (in `src/ServerStorage/Spellsmith/Kit/init.luau`) turns an asset into a Model of anchored Parts ([[art-style]]). `text` replaces the text of every part that has one, such as the mission gate's plate and the market stall's sign. Parts are SmoothPlastic, or Neon where the kit marks them glowing; with `Kit.studs = true` (since 2026-12-07) every part marked `st` that does not glow gets the "Studs" MaterialVariant, which `studio/build_map.luau` creates. Since 2026-12-07 that includes the gate's stone.
+4. Map scripts place them with `Kit.build`. Since 2026-12-07 the lobby does ([[lobby]]).
 
-Command:
+**Stud texture images**: the world's studs use the Resurface plugin's classic Studs maps, set in `studio/build_map.luau` ([[art-style]]). `assets/kit/stud_texture.py` (Python with Pillow), which drew the first, round stud images into the git-ignored `assets/kit/studs/`, is kept as the fallback and is not in use. To use drawn images again: edit the script, run `python assets/kit/stud_texture.py`, upload the three images through Studio, and put the new ids and `StudsPerTile` 2 in `studio/build_map.luau`.
+
+Command, run from the repo root. On macOS:
 
 ```
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py
 ```
 
-Add `-- --no-render` to skip the sheets.
+On Windows, in PowerShell, with the installed version number in the path:
 
-**Original stud-style asset list** (version 2, 80 assets, 742 parts)
+```
+& "C:\Program Files\Blender Foundation\Blender <version>\blender.exe" -b --factory-startup --python assets/kit/kit.py
+```
+
+The Windows PC has Blender 5.3 from Steam, at `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe`; the script ran there on 2026-12-07 (about 10 s for the gate sheet).
+
+Add `-- --no-render` to skip the sheets, or `-- --only gate` (a comma-separated list of categories) to render only those sheets. KitData is always written in full.
+
+**Box kit asset list** (version 7, 107 assets, 3,000 parts)
 
 | Category | Assets |
 |---|---|
-| Tiles (20) | tile_grass, tile_dirt, tile_stone, tile_snow; variants tile_grass_tufts, tile_grass_pebbles, tile_stone_cracked, tile_stone_pebbles, tile_stone_rune, tile_dirt_pebbles, tile_dirt_worn; edges tile_edge_grass_stone, _grass_dirt, _dirt_stone, _grass_snow, _snow_stone, _snow_dirt; corners tile_corner_grass_stone, _grass_dirt, _dirt_stone; tile_mixed_grass_dirt, tile_mixed_grass_stone |
-| Trees (29) | modules: trunk_short, trunk_tall, trunk_thick, base_stone, base_grass, base_moss, branch_left, branch_right, branch_fork, leaf_small, leaf_medium, leaf_large, leaf_slab, leaf_cluster_a, leaf_cluster_b; composed: tree_oak, tree_tall, tree_wide, tree_pine, tree_twin, tree_willow, tree_bushy, tree_blossom (about 11 studs; scaled up as younger forest trees); forest giants: tree_giant_oak (38, canopy from 22), tree_giant_pine (40), tree_ancient (34, trunk 8 wide, canopy 34 wide); tree_backdrop (4 parts, for far away); sapling (about 7) |
+| Tiles (22) | tile_grass, tile_dirt, tile_stone, tile_snow; variants tile_grass_tufts, tile_grass_pebbles, tile_stone_cracked, tile_stone_pebbles, tile_stone_rune, tile_dirt_pebbles, tile_dirt_worn; edges tile_edge_grass_stone, _grass_dirt, _dirt_stone, _grass_snow, _snow_stone, _snow_dirt; corners tile_corner_grass_stone, _grass_dirt, _dirt_stone; tile_mixed_grass_dirt, tile_mixed_grass_stone |
+| Trees (28) | modules: trunk_short, trunk_tall, trunk_thick, base_stone, base_grass, base_moss, branch_left, branch_right, branch_fork, leaf_small, leaf_medium, leaf_large, leaf_slab, leaf_cluster_a, leaf_cluster_b; composed: tree_oak, tree_tall, tree_wide, tree_pine, tree_twin, tree_willow, tree_bushy, tree_blossom (10 to 16 studs; scaled up as younger forest trees); forest giants: tree_giant_oak (40, canopy from 22), tree_giant_pine (40), tree_ancient (34, trunk 8 wide, canopy 34 wide); tree_backdrop (4 parts, for far away); sapling (about 7) |
 | Fences (4) | fence_post, fence_post_lantern, fence_post_banner, fence_segment (8 studs between post centres) |
 | Props (19) | lantern_post, crystal_cluster, crystal_cluster_large, rock_small, rock_large, mushroom, mushroom_cluster, crate, crate_stack, grass_tuft, flower, flower_patch, bush, log; forest floor: fern, stump, log_large (16 long), boulder, forest_floor_patch |
 | Structures (7) | gate_arch (with a part named Portal), forge_altar (parts named Anvil and Gem), cliff_low, cliff_mid, cliff_high, ruin_pillar, ruin_wall |
+| Mission gate (9) | pieces: gate_stairs, gate_stringer, gate_pillar, gate_portal (parts named Portal and Swirl), gate_sign_arch (plate part named Sign, with text), gate_banner, gate_crystals, gate_platform; assembled: mission_gate (500 parts). Sizes and layout on [[mission-gate]] |
+| Lobby (10) | market_stall (18.2 × 13.0 × 9.1, 100 parts: a counter 14.1 long that fills the space between the front posts, its top at 3.6, with three dark panels; shelves on a back board; front posts 12.6 tall with caps, rising through the awning to the sign, and back posts 10.4 tall, carrying a sloped purple and white striped awning whose valance ends in a point under each stripe; a purple sign board in a gold frame hung on the front posts' faces (part named Sign, with text, 9.9 to 12.5 up); two hanging lanterns); stall_goods_spells (76 parts: books on the shelves, a stack, an open book, three potions); stall_goods_wands (39 parts: a rack of six wands, wand boxes); spawn_sigil (12 across, 72 parts: a gold ring of radius 5.65, an inner ring, a four-point star and four dots, flat on the ground); curb (8 long, 1.2 high, 1.6 deep); curb_diagonal (11.3 long, across a tile corner to corner); lobby_wall (16 × 9.8 × 2.8, 28 parts: a dark plinth 1.2 high and 2.8 deep, a body 1.8 thick of bricks about 4 long in the gate's three stone shades, a light coping); lobby_wall_pier (4 × 12.9 × 4, 12 parts: a dark base, four stone courses, a gold band, a light cap, a stone pyramid with a gold ball); lobby_wall_high (16 × 19.8 × 2.8, 58 parts: the same wall with bricks up to 19, for behind the gate); lobby_wall_pier_high (4 × 22.9 × 4, 18 parts: the same pier with more courses and a second gold band at 8.9, level with the low pier's). Their front is −Z. The curbs are no longer placed: the spawn circle became loam without one ([[lobby]]) |
+| Training ground (8) | pieces: training_floor (the checkered lawn, 34.6 across, 164 parts), training_post, training_rails, training_dummy (5.3 tall), training_flower, training_tuft; assembled: training_ring (no dummy, 349 parts) and training_ground (371 parts). Sizes and layout on [[training-ground]]. The lobby places training_ring, and `EnemyService` builds training_dummy as the game's dummy |
 
 The sheets also show preview-only examples (a tiled path, a fence run and corner, tree sizes) and a 5.5-stud player figure on every sheet for scale; none of them is exported. Sizes are listed on [[art-style]].
 
@@ -68,7 +115,7 @@ The sheets also show preview-only examples (a tiled path, a fence run and corner
 
 1. Edit or add its definition in `assets/kit/kit.py`; reuse existing parts where possible.
 2. Re-run the command above and look at the sheet it lands on.
-3. Load `src/` into Studio (`studio/import_scripts.luau` with `tools/studio_bridge.py`), then re-run the map script.
+3. Load `src/` into Studio (`studio/import_scripts.luau` with `tools/studio_bridge.py`), then re-run the map script, and `studio/build_kit_libraries.luau` if a gate or training ground piece changed.
 4. Update this page's asset list and log the change.
 
 ## Decisions
@@ -84,11 +131,25 @@ The sheets also show preview-only examples (a tiled path, a fence run and corner
 
 - **2026-12-07 — Studio-made asset libraries live in the place, not in git.** Owner's instruction: "Don't push assets, those are stored inside roblox studio." Lantern Court's Rojo files were removed from the commit before it was pushed and are now ignored. *Consequence:* the repo cannot rebuild Lantern Court; the place must be saved to Roblox to move between PCs.
 - **2026-12-07 — Add Lantern Court beside the original kit.** Templates share the existing tile grid and build API. Native solids preserve the approved Blender bevels, canopy colors, and eleven-lobe oak. Keeping stored templates in ServerStorage makes examples available for map construction.
+- **2026-12-07 — Forest trees are composed from Lantern Court parts by `Kit.tree`.** *Why:* the library's assembled trees are broken in the place (every piece at the origin), and a composer gives every tree its own variation from a seed. *Instead of:* repairing the eight assemblies by hand in Studio, which is still possible.
+- **2026-12-07 — Studs off for the box kit (`Kit.studs = false`).** *Why:* the owner paused the stud style ([[feedback-2026-12-07-explorable-forest]]). The flag keeps the way back open. Superseded on 2026-12-07 by "Studs on every piece through a MaterialVariant" below.
+- **2026-12-07 — Version 3: the mission gate, wedges, corner wedges and text.** The owner's gate sheet needed sloped and pointed forms (stair side walls, plate ends, stars, crystal tips, leaves, banner tails) and a name on the plate. Wedges and corner wedges are Roblox's own part shapes, so the kit stays Parts; text is a SurfaceGui set per placement. *Why:* the owner asked for the exact gate, built from its parts ([[art-reference-mission-gate-2026-12-07]], [[mission-gate]]). *Instead of:* uploading meshes, or approximating slopes with stepped blocks.
+- **2026-12-07 — Render only some sheets with `--only`.** *Why:* rendering one sheet while iterating on one asset takes seconds instead of all six.
+- **2026-12-07 — Transition tiles are picked from corner masks.** *Why:* the library's tiles are made for it (SnapGuide: "second color corner mask … in SW, SE, NE, NW bit order"), and a corner grid gives smooth trail and plaza edges with no hand placement.
+- **2026-12-07 — Version 4: the lobby pieces, in the box kit.** The market stall and both sets of goods, the spawn sigil and the curb, on a new `lobby` sheet. *Why:* the lobby needed them ([[lobby-layout-plan]]), and the box kit is the kit this PC can author; Lantern Court's Blender source is not here. *Instead of:* new Lantern Court pieces, as the plan first proposed.
+- **2026-12-07 — Version 5: the training ground, in the box kit.** Six pieces and two assemblies on a new `training` sheet drawn like the gate's. *Why:* the owner asked for the training ground from their image, in headless Blender ([[art-reference-training-ground-2026-12-07]], [[training-ground]]). *Instead of:* the existing fence pieces, which look different, or Lantern Court pieces, whose Blender source is not on this PC.
+- **2026-12-07 — KitData is one module per category.** `kit.py` writes `KitData/` (an `init.luau` with the palette that merges a module per category) instead of one `KitData.luau`. *Why:* with the training ground KitData was 293,631 characters, and Studio refuses to set a script source of 200,000 or more (the old file was already 198,201); the largest module is now the gate's, about 101,000. `Kit` still reads `KitData` as one table, so nothing else changed. *Instead of:* shortening the JSON (it would soon pass the limit again) or storing the data outside scripts.
+- **2026-12-07 — One script builds every box-kit library.** `studio/build_kit_libraries.luau` replaces `build_gate_library.luau` and builds `MissionGate` and `TrainingGround` from one list. *Why:* the owner asked for the training ground in the place's assets as with the gate; one list keeps the folders alike. *Instead of:* a second script per library.
+- **2026-12-07 — Studs on every piece through a MaterialVariant.** `Kit.studs = true`; `Kit.build` and `Kit.tree` put the "Studs" variant on every non-Neon part of Lantern Court copies, composed trees and box-kit parts, except three thin greenery templates (`NO_STUDS`). The gate's stone, which had been kept smooth, gets it too. *Why:* the owner asked for a stud texture as in the reference ([[feedback-2026-12-07-lobby-decisions]], [[art-style]]). Doing it in `Kit` reaches every map from one place and leaves the library's templates untouched. *Instead of:* changing the templates in the place by hand, which only the place would hold.
+- **2026-12-07 — A third source: the owner's bought map pack, kept only in the place.** 14 pieces are in `ServerStorage.Spellsmith.StuddedPack`, placed by `studio/build_map.luau` ([[studded-map-pack]]). *Why:* the owner bought the pack and asked for its pieces in the lobby ([[feedback-2026-12-07-map-pack-lobby]]); its licence forbids sharing them, so unlike the box kit they cannot be rebuilt from the repo. *Instead of:* modelling water, a bridge and stairs in `kit.py`.
+- **2026-12-07 — Version 6: the lobby wall and a tidier market stall.** Two new pieces on the `lobby` sheet, `lobby_wall` and `lobby_wall_pier`, and a reworked `market_stall`: its counter fills the space between the front posts, the front posts rise through the awning and carry the sign (which had stood on posts of its own), and the valance ends in points. *Why:* the owner asked for a "nice and clean" wall round the lobby that players cannot jump over, and found parts of the stalls out of line ([[feedback-2026-12-07-lobby-wall-and-casting]], [[lobby]]). The wall uses the gate's stone and gold so the lobby's stonework reads as one set. *Instead of:* Lantern Court's garden parapet, lower than a jump.
+- **2026-12-08 — Version 7: a high wall for behind the gate.** Two new pieces on the `lobby` sheet, `lobby_wall_high` (19.8 high) and `lobby_wall_pier_high` (22.9), made by the same functions as the low wall with a higher top (`WALL_TOP_HIGH`). *Why:* the owner could see Mission 1 from behind the gate ([[feedback-2026-12-08-training-ground-portal-wall]], [[lobby]]). The same bricks, bands and caps keep it one set with the low wall, and the high pier's extra band at 8.9 lines up with the low pier's. *Instead of:* the low wall scaled up, which would make its bricks and studs twice the size of the rest.
 
-## Open questions
-
-- No waterfall, water, bridge or cliff-top pieces yet (the scene reference has waterfalls). See [[open-questions]].
+- The box kit and Lantern Court have no waterfall, water, bridge or cliff-top pieces; the lobby uses the map pack's, and Mission 1 has no water yet (the scene reference has waterfalls). See [[open-questions]].
+- No snow or ice tiles: the frost glade has meadow underfoot ([[mission-1-forest-path]]).
+- The eight assembled trees and `lc_path_and_plaza` are broken in the place; repair or delete them. See [[open-questions]].
+- Lantern Court lives in one place's ServerStorage, but the lobby and each mission are to be separate places ([[level-structure]]). Publishing the library as a Roblox package would let every place share one copy and its updates.
 
 ## Related
 
-[[art-style]] · [[mission-1-forest-path]] · [[lobby]] · [[architecture]]
+[[art-style]] · [[mission-gate]] · [[training-ground]] · [[mission-1-forest-path]] · [[lobby]] · [[architecture]]

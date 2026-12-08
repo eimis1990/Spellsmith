@@ -13,6 +13,8 @@ Spellsmith's world uses the Lantern Court look: chunky, smooth, bevelled pieces 
 
 The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled purple leather and polished gold. The violet stones have luminous facets, with enamel and pennants on the upper tiers. The models follow the owner's wand sheet ([[art-reference-wand-upgrades-2026-12-08]]).
 
+The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, and violet lacquered shafts on II–V. Polished gold catches the light on the fittings. Free and mounted violet diamonds have cut facets and a transmissive material.
+
 **Lantern Court (the world's look)**
 
 - Mission 1 and most of the lobby's ground, stonework and trees come from the Lantern Court library ([[asset-kit]]): smooth surfaces with modelled bevels, colours baked into the meshes. The lobby's gate, market stalls, sigil, lanterns, fences, crystals and props are box-kit pieces. Its stream, pond, waterfall, bridge, paths, gate stairs, two maples and a willow come from the owner's bought map pack ([[studded-map-pack]]): Plastic parts with Roblox's Studs surfaces, which look like the classic studs of the texture.
@@ -117,6 +119,8 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 
 - **2026-12-08 — Use material-specific finishes for the wands.** Walnut shows its grain, purple leather winds around the grip, and the gold has cut reflective edges. *Why:* the owner wants each material to read clearly on a hand-held prop. *Instead of:* the uniform stud treatment used on map pieces.
 - **2026-12-08 — Crystals are glass round a glowing core.** A Neon part is lit evenly, so a Neon crystal reads as a flat shape. Glass shows its faces, and the core glows through it. The owner: "Those crystals should look more like crystals and not just glow max should glow but also be visible that they're crystals" ([[feedback-2026-12-08-clean-gate-wall-crystals]]). *Why:* the owner's call; Glass at 15% transparency was clearest of the variants tried in Studio. *Instead of:* all-Neon crystals; or half-transparent SmoothPlastic, which hid the core.
+
+- **2026-12-08 — Model the staff diamonds as cut gemstones.** Give the violet stones refraction and thickness, and distinguish mounted stones from free ones through their settings and motion. *Why:* the owner identified the violet parts as diamonds in [[art-reference-wizard-staffs-2026-12-08]]. *Instead of:* using opaque violet enamel for both the stones and the crown.
 
 ## Related
 

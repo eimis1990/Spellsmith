@@ -13,6 +13,8 @@ The reusable pieces every map is built from. The world is built mainly from the 
 
 **Wand models**. The five [[wand-upgrades]] are a separate mesh library built through `kit.py -- --only wands`. Their shafts, wraps, fittings and crystals are editable meshes. The output is a Blender scene and five individually assembled GLBs with packed textures. In Studio, `studio/build_wands.luau` rebuilds the rigged templates in `ServerStorage.Spellsmith.Wands` from five approved model IDs. The map builder places these on the Wands Market rack when the library is present. This target writes its own files and leaves map KitData alone.
 
+The five [[wizard-staffs]] build with `kit.py -- --only staffs`. Their scene, per-staff animated GLBs and packed material maps have their own output paths. The review sheet is `previews/staffs.jpg`.
+
 **Lantern Court library**
 
 In Studio, open `ServerStorage.Spellsmith.LanternCourt`. Copy a model from `Parts` or `Assemblies` into `Workspace.Map` to place it by hand. Map scripts build the same models with `Kit.build`. Each template has a `KitId` attribute and a `SnapGuide` attribute giving its pivot and sockets in Roblox coordinates. For example, `Kit.build("lc_tile_meadow", CFrame.new(4, 0, 4))` returns a meadow tile with its top at y = 0. Options: `scale` multiplies all dimensions; `tint` sets one flat colour on the whole model (it turns on `UsePartColor`, so the baked colours are lost). The Blender palette is baked into the solid geometry. With `Kit.studs` on (the default since 2026-12-07), `Kit.build` makes every part of the copy that is not Neon SmoothPlastic with the "Studs" MaterialVariant ([[art-style]]), except for three greenery templates listed in `NO_STUDS` in `init.luau`: `lc_grass_meadow_tuft`, `lc_bloom_fallen_petals` and `lc_ivy_coping_spill`.
@@ -88,7 +90,7 @@ On Windows, in PowerShell, with the installed version number in the path:
 
 The Windows PC has Blender 5.3 from Steam, at `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe`; the script ran there on 2026-12-07 (about 10 s for the gate sheet).
 
-Add `-- --no-render` to skip the sheets, or `-- --only gate` (a comma-separated list of categories) to render only those sheets. A box-kit build writes KitData in full. The wands-only build skips KitData.
+Add `-- --no-render` to skip the sheets, or `-- --only gate` (a comma-separated list of categories) to render only those sheets. A box-kit build writes KitData in full. Selecting only the wands, staffs or both mesh libraries skips KitData.
 
 **Box kit asset list** (version 7, 107 assets, 3,000 parts)
 
@@ -155,6 +157,8 @@ The sheets also show preview-only examples (a tiled path, a fence run and corner
 
 - **2026-12-08 — Generate the five wand meshes as their own library.** The kit entry point builds named assemblies with UVs, per-piece pivots and idle tracks ([[wand-upgrades]]). *Why:* the leather wrap, tapered prongs and independently floating stones need mesh geometry and animation. *Instead of:* adding these held props to the map's box-part data.
 - **2026-12-08 — Glass crystals round a glowing core, and a Glass material.** `crystal()` in `kit.py` now makes a glass prism and a pyramid tip in two shades (`crystal_shell`, `crystal_shell_dark`; `pyramid()` takes a second colour) round a Neon core 0.45 as wide, which reaches into the tip; `light=` puts a PointLight in the core. `gate_crystals` uses it, and `crystal_cluster` (and `crystal_cluster_large`, 1.8 times as big) is rebuilt from it: four crystals on a rock, pink, a light in the tallest (37 → 41 and 6 → 26 parts). Parts can now name a material (`mat="Glass"`, `"m"` in KitData); `Kit.build` sets it and gives such parts no studs and no shadow. The review sheet renders glass 55% transparent, closer to how Roblox shows it. The owner: "Those crystals should look more like crystals and not just glow max" ([[feedback-2026-12-08-clean-gate-wall-crystals]]). *Why:* Neon shows no shading, so the old crystals read as flat shapes. *Instead of:* half-transparent SmoothPlastic, which hid the core, tried in Studio side by side with Glass.
+
+- **2026-12-08 — Give the staffs their own build target.** Keep the staff assemblies, grip pivots and texture maps together under the staffs target. *Why:* the new sheet depicts a distinct set of full-length props. *Instead of:* replacing the wand library.
 
 ## Related
 

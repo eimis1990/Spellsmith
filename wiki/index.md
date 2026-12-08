@@ -29,6 +29,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Entities: things in the game
 
+- [[wizard-staffs]] — Five full-length Blender staffs, their materials, floating diamonds and individual exports.
+
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
 - [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands Market, the training ground.
@@ -48,6 +50,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[art-reference-wizard-staffs-2026-12-08]] — The owner’s five-staff lineup and directions for wood, leather, gold and suspended violet diamonds.
 
 - [[feedback-2026-12-08-market-view]] — Three shopping views for the Wands Market, covering both wands and staffs.
 - [[feedback-2026-12-08-wand-studio-import]] — The owner’s request to bring the five wands into Studio with their idle motion and particles on IV and V.

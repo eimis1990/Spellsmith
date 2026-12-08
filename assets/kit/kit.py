@@ -8,7 +8,7 @@ Run from the repo root with headless Blender:
       (Blender from Steam: "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe")
     add  -- --no-render   to skip the preview renders (fast; still writes the .blend and the Roblox data)
     add  -- --only gate   to render only the named sheets (comma-separated: tiles,trees,fences,props,structures,gate,lobby,
-                          training). Use -- --only wands for the separate animated mesh library.
+                          training). Use -- --only wands or -- --only staffs for the animated mesh libraries.
 
 Every asset is a list of boxes in Roblox units and axes: 1 unit = 1 stud, Y is up, -Z is forward, and the
 origin is the ground point under the asset (for tiles: the centre of the top face). The script writes:
@@ -2062,12 +2062,17 @@ def build_box_kit():
 
 
 def main():
-    if ONLY != {"wands"}:
+    if not ONLY or ONLY - {"wands", "staffs"}:
         build_box_kit()
     if not ONLY or "wands" in ONLY:
         sys.path.insert(0, os.path.join(HERE, "wands"))
         from wand_library import build_wands
         build_wands(HERE, RENDER)
+    if not ONLY or "staffs" in ONLY:
+        sys.path.insert(0, os.path.join(HERE, "wands"))
+        sys.path.insert(0, os.path.join(HERE, "staffs"))
+        from wizard_staffs import build_staffs
+        build_staffs(HERE, RENDER)
 
 
 main()

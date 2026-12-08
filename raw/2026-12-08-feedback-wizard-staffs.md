@@ -1,0 +1,1 @@
+Use headless blender to build these wizard staffs please. Make sure all materials and textures are correct, golden parts are gold, first staff is mainly wooden with leather straps, diamons are diamonds (those purple ones). Diamonds are floating as you can see in most places they should kinda float and maybe slowly spind around vertical axes.

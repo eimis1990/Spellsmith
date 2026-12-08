@@ -363,3 +363,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - The owner requested three shopping views for the [[lobby|Wands Market]]. The merchant’s counter, illustrated catalog and rotating showcase are recorded in [[feedback-2026-12-08-market-view]] and listed in [[index]].
 - [[progression]] records the two item families. The [[open-questions|layout choice]] and prices are pending.
+
+## [2026-12-08] build | Five wizard staffs with floating violet diamonds
+
+- Preserved the drawing and brief in `raw/` and added [[art-reference-wizard-staffs-2026-12-08]] and [[wizard-staffs]] to [[index]].
+- Built five staff assemblies in headless Blender, including an oiled walnut crook with saddle leather, reflective gold fittings, and ten independently turning diamonds. The materials and rebuild command are on [[art-style]] and [[asset-kit]].
+- Rendered the lineup, inspected side and rear views, and reopened all five animated GLBs in Blender. The free stones clear the surrounding geometry throughout the eight-second loop.

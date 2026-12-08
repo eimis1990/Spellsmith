@@ -306,3 +306,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - With the owner's OK, the Studio place was saved to Roblox as version 45 (Team Create), after the place had been closed and reopened. Checked before saving: its 30 scripts equal `src/`, and the world has the high wall (17 pieces), 188 Neon parts, the training ground at (−39.9, 56.2) and 44.1 across, the cast radius 21.73, the dummy marker at (−39.8, 56.2) and `TestRange` 80 ([[architecture]]).
 - The code and wiki up to that point were committed and pushed to GitHub's `main` the same day, so the repo and the place can be picked up on another PC.
+
+## [2026-12-08] change | Checksum check for when Studio blocks the bridge
+
+- On the Mac, the Team Create place refused the bridge (`127.0.0.1:34873` is not in its Assistant HTTP allowlist), so `export_scripts.luau` could not run through the MCP.
+- Added `studio/script_checksums.luau` and `tools/compare_scripts.py`; the place's 30 scripts matched the pulled `src/` exactly. `AGENTS.md` says how to fix the allowlist and what to do until then ([[architecture]]).

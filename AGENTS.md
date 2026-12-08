@@ -90,6 +90,9 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 - Studio caches a module's first `require` result for the whole edit session. Edit-time scripts that need fresh module data must require a `:Clone()` of the module, as `build_map.luau` does with Kit.
 - Moving a player's character with `Humanoid:Move` from the server does not work (the client's controls override it). To test walking, set the camera on the client and send keyboard input.
 - Studio throttles an unfocused playtest window (about 15 fps), so frame rate measured through the MCP is not meaningful.
+- **The bridge can be blocked.** Code run through the MCP (`execute_luau`) may only reach domains in that place's Studio Assistant HTTP allowlist. If a bridge step fails with `HttpService request denied: domain 127.0.0.1:34873 is not in the Assistant HTTP allowlist` (seen in the Team Create place on 2026-12-08), ask the owner to add `127.0.0.1:34873` in Studio under Assistant Settings → MCP Permissions → Connect to the internet → HTTP domain allow list. The setting is per place. Do not work around the block by running the game or other execution contexts. Until it is added:
+  - to check that the place and `src/` match, run `studio/script_checksums.luau` (no HTTP), save its output to a file, and run `python3 tools/compare_scripts.py <file>`;
+  - to change a script, edit it in Studio with the MCP's script tools, then copy the same change into `src/` by hand and confirm with the checksum check.
 
 ## Git
 

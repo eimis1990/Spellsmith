@@ -374,3 +374,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - The owner chose the third [[feedback-2026-12-08-market-view|shopping view]]. The revised [[lobby|Wands Market]] mockup pairs a named inventory with a large model and a stat comparison. The selection, sample screen values and original feedback are recorded in [[feedback-2026-12-08-market-equipment]], [[hud-and-spellbook]] and [[index]].
 - [[progression]], [[spell-system]] and [[mana-and-cooldowns]] describe the proposed equipment bonuses separately from the live rune formulas. Prices and bonus values remain [[open-questions|open balance questions]].
+
+## [2026-12-08] change | Fit two staff pommel diamonds and reshape the compass crown
+
+- Preserved the owner’s note and three review crops under `raw/` and added [[feedback-2026-12-08-staff-pommels-and-crown]] to [[index]].
+- Rebuilt the Silver Horns and Jeweled Crescent pommels with fitted diamond seats. Recut the Astral Compass lower crown with notched purple shoulders, paired gold crescents and a forward-set throat diamond. Construction and clearances are on [[wizard-staffs]].
+- Checked the three seated diamonds in the Blender scene and after GLB reimport. The shafts and ferrules clear the two pommel stones, and all ten floating diamonds complete the eight-second turn without striking their fittings.

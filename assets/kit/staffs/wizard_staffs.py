@@ -7,6 +7,7 @@ from mathutils import Vector
 
 from staff_finishes import staff_materials
 from staff_shapes import FRAMES, Staff
+from staff_mounts import compass_clasp, compass_shoulders, pommel
 from staff_studio import showcase
 
 
@@ -71,9 +72,10 @@ def twin_horns(w):
     w.lozenge("Gold keystone",x,324,33,42,44,19,"gold",24)
     w.cuff("Throat ferrule",x,404,32,28)
     w.cuff("Ferrule foot",x,425,24,17)
-    w.spindle("Pommel socket",x,[(759,25),(741,24),(707,21)],"plum",8)
     w.cuff("Pommel ferrule",x,697,30,31)
-    w.bezel("Pommel",x,770,38,33,60,21,opening=.50,opening_vertical=(.54,.73))
+    pommel(w, crest=736, joint=(18,750), shoulder=(23,748), waist=(38,770),
+           lower=(28,792), heel=(7,829), gem_top=753, gem_waist=773,
+           gem_bottom=813, gem_width=18, neck_top=709)
     w.crystal("Suspended diamond",x,224,74,108,spin=True)
 
 
@@ -127,11 +129,10 @@ def lunar(w):
     w.cuff("Throat ferrule",x,448,31,30)
     w.cuff("Ferrule foot",x,465,24,15)
     w.cuff("Shaft band",x,593,26,30)
-    w.cuff("Pommel ferrule",x,708,30,28)
-    w.bezel("Pommel",x,752,50,41,82,22,material="plum",opening=.59,opening_vertical=(.99,.66))
-    for sign,side in [(-1,"L"),(1,"R")]:
-        w.plate("Pommel gold wing "+side,[(x+sign*31,732),(x+sign*45,734),(x+sign*53,751),
-                (x+sign*39,770),(x+sign*18,765)],(x+sign*36,752),12,"gold",6)
+    w.cuff("Pommel ferrule",x,705,30,24)
+    pommel(w, crest=720, joint=(20,735), shoulder=(37,730), waist=(52,751),
+           lower=(43,770), heel=(8,833), gem_top=727, gem_waist=756,
+           gem_bottom=806, gem_width=27, neck_top=715, two_tone=True)
     w.crystal("Suspended rose diamond",1090,226,101,101,"rose",spin=True)
     for label,px,py,ww,hh,lean in [
         ("west",977,202,39,55,-78),("northwest",1011,120,54,78,-44),
@@ -162,27 +163,22 @@ def equatorial_ring(w):
 def astral(w):
     x=1523
     shaft(w,x,460,705,23)
-    w.spindle("Fluted plum neck",x,[(457,23),(411,27),(378,41),(345,63),(323,52)],"plum",8,depth_scale=.34)
+    w.spindle("Fluted plum neck",x,[(457,23),(412,24),(380,30),(357,41),(330,45)],"plum",8,depth_scale=.34)
     # The upper ray, side rays and downturned gold claws sit proud of the circular frame.
     w.annulus("Plum undergallery",x,222,140,105,19,"plum",offset=-6)
-    w.annulus("Gold astrolabe rim",x,222,137,112,19,"gold",offset=3)
+    w.annulus("Gold astrolabe rim",x,222,137,112,19,"gold",300,600,offset=3)
     rim_tiles = [(13,35),(38,70),(75,103),(106,127),(130,150),(153,166),(195,250),(290,345)]
     for start, end in rim_tiles:
         w.annulus(f"Violet rim tile {start}",x,222,157,133,14,"violet",start,end,-5)
-    outer=[(1336,303),(1334,282),(1371,243),(1394,270),(1437,305),(1482,323),(1511,354),(1518,382)]
-    inner=[(1337,303),(1353,292),(1371,362),(1406,359),(1444,373),(1474,402),(1503,429),(1519,384)]
-    pair_strips(w,"Pierced violet shoulder",outer,inner,18,"violet",-2)
-    outer=curve([(1387,326),(1435,286),(1478,328),(1482,382),
-                 (1485,406),(1467,432),(1458,445)])
-    inner=curve([(1388,327),(1429,329),(1456,348),(1460,384),
-                 (1462,405),(1459,430),(1457,444)])
-    pair_strips(w,"Gold talon",outer,inner,11,"gold",15)
+    compass_shoulders(w, curve)
+    w.strip("Gold throat fillet", [(1516,380),(1517,448)], [(1530,380),(1529,448)],
+            2, "gold", 8)
     for sign,label in [(-1,"west"),(1,"east")]:
         w.crystal("Set shoulder diamond • "+label,x+sign*136,102,58,98,"shard",sign*44,-8)
         w.plate("Gold compass ray • "+label,[(x+sign*79,219),(x+sign*119,182),
                 (x+sign*218,219),(x+sign*120,256)],(x+sign*123,219),28,"gold",14)
     w.lozenge("Gold north ray",x,101,38,82,50,27,"gold",12)
-    w.bezel("Throat",x,351,46,57,65,24,26,opening=.56)
+    compass_clasp(w)
     w.cuff("Throat ferrule",x,461,35,31)
     w.lozenge("Collar gold drop",x,478,26,20,24,17,"gold",6)
     for d in (-21,21):

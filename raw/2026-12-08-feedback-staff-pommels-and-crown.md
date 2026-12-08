@@ -1,0 +1,1 @@
+Second and fourth needs fixing the bottom parts, diamond parts there shouldn't be merging with the staff like this... also last one needs improvements for that purple part with those half moon like golden elements, they look bad and not matching reference at all.

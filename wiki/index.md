@@ -51,6 +51,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-staff-pommels-and-crown]] — The owner’s close-ups of the bottom diamonds on staffs II and IV and the lower compass crown on V.
+
 - [[art-reference-wizard-staffs-2026-12-08]] — The owner’s five-staff lineup and directions for wood, leather, gold and suspended violet diamonds.
 
 - [[feedback-2026-12-08-market-equipment]] — Chosen celestial shop with a named inventory and an equipped-versus-selected stat comparison.

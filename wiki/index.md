@@ -51,6 +51,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-wands-market-awning]] — The taller Wands Market awning, matching striped wall and raised staff display.
+
 - [[feedback-2026-12-08-staff-wall-display]] — Staffs replace the shelves behind the seller, with only the moon-arc diamond turning on IV.
 
 - [[feedback-2026-12-08-staff-market]] — The first Studio installation of the five full-length staffs and their rotating shop previews.

@@ -868,12 +868,13 @@ def define_gate():
 STALL_SLOPE = 2 / 7.2  # the awning rises 2 studs from the front posts to the back posts
 
 
-def market_stall():
+def market_stall(wands=False):
     """A wooden market stall 16 wide and 8 deep: a counter at the front with a kickboard, a gold band and three framed
     panels (plank panels with gold rivets, and in the middle the sign's motif: a gold diamond with a star),
     shelves at the back, four posts, a purple and white striped awning that slopes down to the front and ends in a
     pointed valance, two hanging lanterns, and a gold-framed purple sign board hung on the front posts above the
-    awning. The sign's text is set per placement. Counter and counter top fill the space between the front posts."""
+    awning. The Wands Market has taller posts and a striped back wall. The sign text is set per placement."""
+    rise = 3.0 if wands else 0.0
     out = [B((14.1, 3.2, 1.8), (0, 1.6, -2.7), "wood"),                 # counter
            B((14.1, 0.4, 2.4), (0, 3.4, -2.8), "wood_light")]           # counter top, 3.6 up
     fz = -3.6  # the counter's front face
@@ -901,31 +902,38 @@ def market_stall():
     tilt = -math.degrees(math.atan(STALL_SLOPE))  # turns a part's +Z end up the awning's slope
     for sx in (-1, 1):
         out += [B((0.6, 6.4, 1.8), (sx * 6.8, 3.2, 2.4), "wood"),        # shelf ends
-                B((0.9, 12.6, 0.9), (sx * 7.5, 6.3, -3.6), "wood"),      # front post, up through the awning to the sign
-                B((1.2, 0.4, 1.2), (sx * 7.5, 12.8, -3.6), "wood_light"),  # its cap
-                B((0.9, 10.4, 0.9), (sx * 7.5, 5.2, 3.6), "wood"),       # back post, to 10.4
-                B((0.6, 0.6, 7.5), (sx * 7.5, 9.4, 0), "wood_dark", (tilt, 0, 0)),  # beam under the awning
-                D((1.4, 0.3, 0.3), (sx * 8.05, 7.9, -3.6), "metal"),     # lantern bracket and chain
-                D((0.12, 0.5, 0.12), (sx * 8.6, 7.55, -3.6), "metal")]
-        out += lantern(sx * 8.6, 6.75, -3.6, (12, 1.2), 0.75)
+                B((0.9, 12.6 + rise, 0.9), (sx * 7.5, 6.3 + rise / 2, -3.6), "wood"),      # front post, up through the awning to the sign
+                B((1.2, 0.4, 1.2), (sx * 7.5, 12.8 + rise, -3.6), "wood_light"),  # its cap
+                B((0.9, 10.4 + rise, 0.9), (sx * 7.5, 5.2 + rise / 2, 3.6), "wood"),       # back post
+                B((0.6, 0.6, 7.5), (sx * 7.5, 9.4 + rise, 0), "wood_dark", (tilt, 0, 0)),  # beam under the awning
+                D((1.4, 0.3, 0.3), (sx * 8.05, 7.9 + rise, -3.6), "metal"),     # lantern bracket and chain
+                D((0.12, 0.5, 0.12), (sx * 8.6, 7.55 + rise, -3.6), "metal")]
+        out += lantern(sx * 8.6, 6.75 + rise, -3.6, (12, 1.2), 0.75)
     # awning: eight stripes, 2 wide, from z -4.8 to 4.0 on a line 0.3 above the beams
     z0, z1 = -4.8, 4.0
     zc = (z0 + z1) / 2
-    yc = 8.7 + (zc + 3.6) * STALL_SLOPE
+    yc = 8.7 + rise + (zc + 3.6) * STALL_SLOPE
     length = (z1 - z0) * math.sqrt(1 + STALL_SLOPE ** 2)
-    y_front = 8.7 + (z0 + 3.6) * STALL_SLOPE
+    y_front = 8.7 + rise + (z0 + 3.6) * STALL_SLOPE
     for i in range(8):
         x, color = -7 + 2 * i, ("gate_purple", "white")[i % 2]
         out += [B((2, 0.3, length), (x, yc, zc), color, (tilt, 0, 0), studs=False),
                 D((2, 0.7, 0.2), (x, y_front - 0.45, z0 - 0.05), color)]             # valance
+        if wands:
+            # Continue each awning stripe down the inside of the stall, clipping the end strips to the board.
+            left, right = max(-7, x - 1), min(7, x + 1)
+            wall_z = 2.765
+            wall_top = yc + (wall_z - zc) * STALL_SLOPE - 0.15 / math.cos(math.radians(tilt))
+            out.append(D((right - left, wall_top, 0.06), ((left + right) / 2, wall_top / 2, wall_z),
+                         color, name=f"Back stripe {i + 1}"))
         tip = y_front - 0.8  # each stripe's valance ends in a point, 0.7 deep
         out += [tri((x, tip, z0 - 0.05), (x + s, tip, z0 - 0.05), (x, tip - 0.7, z0 - 0.05), 0.2, color, **DECO) for s in (-1, 1)]
     out.append(D((16.4, 0.25, 0.3), (0, y_front - 0.05, z0 - 0.1), "gate_gold"))
     # sign board hung on the front of the front posts (their front face is at z -4.05), above the awning: a purple
     # panel in a gold frame with pointed ends and two stars
-    sy, sz = 11.2, -4.25
+    sy, sz = 11.2 + rise, -4.25
     out += [B((12.4, 2.6, 0.4), (0, sy, sz), "gate_purple", studs=False, name="Sign",
-              text={"v": "Spells Market", "c": "sign_text", "s": "sign_stroke", "w": 0.76, "h": 0.72}),
+              text={"v": "Wands Market" if wands else "Spells Market", "c": "sign_text", "s": "sign_stroke", "w": 0.76, "h": 0.72}),
             B((13.0, 0.35, 0.6), (0, sy + 1.45, sz + 0.05), "gate_gold", studs=False),
             B((13.0, 0.35, 0.6), (0, sy - 1.45, sz + 0.05), "gate_gold", studs=False)]
     for sx in (-1, 1):
@@ -1064,6 +1072,7 @@ def lobby_wall_pier(top=WALL_TOP):
 
 def define_lobby():
     asset("market_stall", "lobby", market_stall())
+    asset("wand_market_stall", "lobby", market_stall(wands=True))
     asset("stall_goods_spells", "lobby", stall_goods_spells())
     asset("stall_goods_wands", "lobby", stall_goods_wands())
     asset("spawn_sigil", "lobby", spawn_sigil())

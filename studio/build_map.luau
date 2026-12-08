@@ -574,7 +574,8 @@ end
 for _, m in ipairs(MARKETS) do
 	local stall = Instance.new("Model")
 	stall.Name = m.name
-	Kit.build("market_stall", m.cf, { text = m.text }).Parent = stall
+	local shell = Kit.build(if m.name == "WandsMarket" then "wand_market_stall" else "market_stall", m.cf, { text = m.text })
+	shell.Name, shell.Parent = "market_stall", stall
 	local goods = Kit.build(m.goods, m.cf)
 	goods.Parent = stall
 	if m.name == "WandsMarket" then

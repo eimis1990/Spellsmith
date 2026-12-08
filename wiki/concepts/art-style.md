@@ -62,7 +62,8 @@ The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, an
 | Low pier | 7.7 | above the head |
 | Lobby wall | 9.8, piers 12.9 | above a jump (about 7.2) |
 | High wall behind the gate | 19.8, piers 22.9 | above the eyes of a player on the gate's landing (about 13) |
-| Market stall (the Spells Market is the Spell Forge) | 13.0 to the front posts' caps, counter top 3.6, sign 9.9 to 12.5 | twice the player |
+| Spells Market (the Spell Forge) | 13.0 to the front posts' caps, counter top 3.6, sign 9.9 to 12.5 | twice the player |
+| Wands Market | 16.0 to the front post caps, counter top 3.6, sign 12.9 to 15.5 | Eight alternating white and purple wall stripes continue the awning pattern behind the staffs |
 | Crenellated wall | 13.3 | more than twice |
 | Tall pier | 16.2 (banner rail at 13.3) | three times |
 | Boulders (scale 2.2 to 4.6) | 4.4 to 9 | chest to twice |
@@ -70,7 +71,7 @@ The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, an
 | Spruces | 50 to 63, branches from 12 to 15 | the forest |
 | Oaks and tall oaks | 58 to 78, leaves from about 30 | the canopy high overhead |
 
-Sizes of the box kit's assets: grass tuft and flower about 1, mushroom 1.25, fern 1.4 to 2, crate 2.4, bush 2 to 4, fence post 5.5, sapling 6 to 10, lantern post 11.6, composed trees 10 to 16 (placed at 14 to 34), forest giants 32 to 53, gate arch 21; lobby pieces: market stall 18.2 × 13.0 × 9.1, spawn sigil 12 across, curb 1.2 high; the [[training-ground]]: a lawn 34.6 across in 3-stud checks, fence 3.7 tall (rails at 1.1 to 1.7 and 2.2 to 2.9), training dummy 5.3 tall, daisies 1.1, tufts 1.4.
+Sizes of the box kit's assets: grass tuft and flower about 1, mushroom 1.25, fern 1.4 to 2, crate 2.4, bush 2 to 4, fence post 5.5, sapling 6 to 10, lantern post 11.6, composed trees 10 to 16 (placed at 14 to 34), forest giants 32 to 53, gate arch 21; lobby pieces: Spells Market stall 18.25 × 13.0 × 9.1 and Wands Market stall 18.25 × 16.0 × 9.1, spawn sigil 12 across, curb 1.2 high; the [[training-ground]]: a lawn 34.6 across in 3-stud checks, fence 3.7 tall (rails at 1.1 to 1.7 and 2.2 to 2.9), training dummy 5.3 tall, daisies 1.1, tufts 1.4.
 
 The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footprint, the landing 6.5 up, the portal opening 12 × 14.5 (2.6 times the player), lanterns 4.1 on 1.8 pedestals. In the lobby it stands at scale 1.25: 37.4 tall, landing 8.1, opening 15 × 18.1 ([[lobby]]). Its stone has the stud texture. On the owner's sheet its portal, swirl, trim, lantern glass and crystals glow; in the lobby all but the lantern glass do.
 

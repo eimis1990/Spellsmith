@@ -11,7 +11,7 @@ The owner revised the placement and motion of the [[wizard-staffs]]. The origina
 
 ## Current design
 
-All five staffs hang from the backboard inside the Wands Market, behind the seller. The wall mounts occupy the space formerly used by the shelves and their boxed stock. On the Jeweled Crescent the central diamond turns inside the moon arc while five outer shards hang suspended at fixed angles.
+All five staffs hang from the backboard inside the Wands Market, behind the seller. The wall mounts occupy the space formerly used by the shelves and their boxed stock. The [[feedback-2026-12-08-wands-market-awning|awning revision]] raised them and added white and purple stripes behind them. On the Jeweled Crescent the central diamond turns inside the moon arc while five outer shards hang suspended at fixed angles.
 
 ## Decisions
 

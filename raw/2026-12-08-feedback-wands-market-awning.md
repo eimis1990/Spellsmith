@@ -1,0 +1,1 @@
+You can make the roof to be a bit higher up so we would have more visibility into the market and make that wall white and purple like market's roof, so when this roof will be higher we could move staffs also a bit higher up

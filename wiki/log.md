@@ -398,3 +398,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Moved the five [[wizard-staffs]] inside the [[lobby|Wands Market]]. Individual brass forks replace the rear shelves and boxed stock behind the seller. The [[asset-kit]] and [[architecture]] pages describe the rebuild.
 - Applied the [[feedback-2026-12-08-staff-wall-display|owner’s revision]] to the [[feedback-2026-12-08-staff-market|original import]]. The central stone turns inside the moon arc while five outer shards keep their poses. The [[hud-and-spellbook|shop inspector]] uses the same [[effects-and-audio|motion]].
 - Checked all five Blender exports and measured one eight-second rotation per staff in Studio. The ten outer-shard facets on IV held their poses on the wall, in the selected model and in its thumbnail.
+
+## [2026-12-08] change | Raise the Wands Market awning and staff display
+
+- The [[lobby|Wands Market]] has a three-stud roof lift and eight purple and white stripes that continue onto the display wall. The [[asset-kit]] includes the Wands Market variant and [[art-style]] records its dimensions.
+- The five [[wizard-staffs]] hang 1.25 studs higher behind the merchant. The [[feedback-2026-12-08-wands-market-awning|owner’s sightline request]] revises the [[feedback-2026-12-08-staff-wall-display|wall display]].
+- At the same approach viewpoint, all five crowns now clear the valance. All five models opened at the merchant in a Studio playtest, with one turning diamond per staff.

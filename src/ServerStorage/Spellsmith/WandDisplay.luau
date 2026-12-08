@@ -78,13 +78,6 @@ function Display.populateStaffs(goods, library)
 	display:SetAttribute("SpellsmithStaffDisplay", true)
 	local mounts = Instance.new("Model")
 	mounts.Name, mounts.Parent = "WallMounts", display
-	-- Back the crowns above the original low board so they read against the stall from the aisle.
-	local backing = Instance.new("Part")
-	backing.Name, backing.Size = "Linen backing", Vector3.new(13.9,7.65,.06)
-	backing.CFrame = board.CFrame * CFrame.new(0,2.4,-.431)
-	backing.Material, backing.Color = Enum.Material.Fabric, Color3.fromHex("D2B696")
-	backing.Anchored, backing.CanCollide, backing.CanTouch, backing.CanQuery = true, false, false, false
-	backing.Parent = mounts
 	local function brass(name, size, offset)
 		local part = Instance.new("Part")
 		part.Name, part.Size, part.CFrame = name, size, board.CFrame * CFrame.new(offset)
@@ -96,7 +89,7 @@ function Display.populateStaffs(goods, library)
 	for tier, x in {5.95, 3.92, 1.44, -1.36, -4.95} do
 		local staff = assert(library:FindFirstChild(string.format("Staff%02d", tier)), "Missing staff"):Clone()
 		local z = -1.23
-		local y = 5.94 - staff:GetExtentsSize().Y + staff:GetAttribute("GripAboveBase")
+		local y = 10.39 - board.Size.Y / 2 - staff:GetExtentsSize().Y + staff:GetAttribute("GripAboveBase")
 		staff:PivotTo(board.CFrame * CFrame.new(x, y, z))
 		staff.Parent = display
 		brass("Backplate", Vector3.new(.45,.44,.10), Vector3.new(x,y,-.44))

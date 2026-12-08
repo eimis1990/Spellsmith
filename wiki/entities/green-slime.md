@@ -13,6 +13,8 @@ The weakest enemy and the first thing a new player fights. Two Fireballs kill it
 
 Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
+`buildSlime` makes a smooth, slightly transparent green oval, 3.2 studs wide, 2.4 tall and 3.2 deep. Two round, near-black eyes sit on the front and a small translucent white sphere supplies a highlight. The whole body hops as one piece.
+
 | Stat | Value |
 |---|---|
 | Health | 35 |

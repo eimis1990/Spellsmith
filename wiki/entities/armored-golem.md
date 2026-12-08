@@ -13,6 +13,8 @@ A slow, heavy enemy whose one attack hurts. It teaches players to move and to tr
 
 Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
+`buildGolem` assembles a humanoid from rectangular blocks. A gray slate torso carries a silver diamond-plate chest panel. Matching metal shoulder caps sit over long, dark slate arms. Two small orange eyes glow in a square head above the block legs. The pieces are welded together, including during the slam.
+
 | Stat | Value |
 |---|---|
 | Health | 260 |

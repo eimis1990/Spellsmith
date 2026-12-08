@@ -452,3 +452,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Playtested in Studio, one player on desktop, with the Guardian's health lowered to 60 for the runs and restored after: the trip in with its timing, both loading screens and the completion view by eye, the cinematic's captions and skipping, the objective panel, dying and returning with the boss healed, completing twice (150 then 50 coins), the automatic return and the Leave button, three runs each with 14 enemies, no errors from the game's scripts. `src/` equals the place (42 scripts). The test save was reset to a new player.
 - Not verified: any real teleport, the cinematic at full length, a fight with the real Guardian, phones, two players in one run ([[open-questions]]). [[mission-1-forest-path]] notes a pier found in the mouth of the Guardian's court.
 - Not committed; the place is not saved to Roblox with these changes.
+
+## [2026-12-08] change | Document the four Forest Path enemy models
+
+- Checked the spawn markers in the open Studio place against [[mission-1-forest-path]]. A run starts with seven [[green-slime|Green Slimes]], four [[frost-slime|Frost Slimes]], two [[armored-golem|Armored Golems]] and one [[crystal-guardian|Crystal Guardian]]. Added the current shape, colours and materials from the model builders to each enemy page.
+- Recorded the proposed Blender silhouettes in [[open-questions]] for review. The in-game models still use the existing builders.

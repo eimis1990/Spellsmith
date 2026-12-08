@@ -13,6 +13,8 @@ The mini boss. A large crystal in the Guardian clearing at the end of [[mission-
 
 Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
+`buildGuardian` stacks a rectangular violet glass core on a dark purple slate cube. A glowing pink sphere sits inside the core, with a cyan block crown above it. Four long cyan bars tilt away from the core, one on each side. All the pieces move together. The Guardian has no face or limbs.
+
 | Stat | Value |
 |---|---|
 | Health | 1500 |
@@ -33,7 +35,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 | 2. Crystal rain | For each player in the clearing: a circle of radius 7 on the player (1.0 s, 22 damage) and two circles of radius 6 scattered up to 14 studs away (1.3 s, 22 damage) |
 | 3. Summon | Two [[green-slime]] minions 11 studs away. With 4 minions already alive it slams instead |
 
-Between attacks it walks toward the nearest player and stops within 9 studs. A boss health bar appears on the HUD within 80 studs ([[hud-and-spellbook]]). Its death shows a large blast and plays the unlock sound. It gives no reward beyond XP.
+Between attacks it walks toward the nearest player and stops within 9 studs. A boss health bar appears on the HUD within 80 studs ([[hud-and-spellbook]]). Its death shows a large blast and plays the unlock sound.
 
 - **The mission's goal.** Defeating the Guardian completes [[mission-1-forest-path]]: 2.5 s later the completion view opens, with a bonus of 150 coins the first time and 50 after, on top of the Guardian's own 100 coins and 200 XP ([[missions]], [[progression]]).
 - If a player on the run dies while it still stands, it is back at full health when they return.
@@ -47,7 +49,7 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 
 ## Open questions
 
-- The boss kill has no reward. See [[open-questions]].
+- A possible reward beyond the coins, XP and mission completion bonus is still open. See [[open-questions]].
 
 ## Related
 

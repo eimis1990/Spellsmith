@@ -13,6 +13,8 @@ A tougher slime that punishes relying on Frost and slows players who stand near 
 
 Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
+It shares the [[green-slime]] model builder and hop. Its pale blue oval is 4 studs wide, 3 tall and 4 deep, with the same bead eyes and white highlight. Three pale rectangular ice spikes rise from its back. A faint blue disc under it shows the full 12-stud radius of its slowing aura.
+
 | Stat | Value |
 |---|---|
 | Health | 90 |

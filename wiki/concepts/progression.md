@@ -2,7 +2,7 @@
 type: concept
 tags: [progression]
 aliases: [Progression, Rune unlocks, Levels, XP]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Progression
@@ -57,7 +57,7 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 - Mission progress widens what it stocks: clearing a mission adds new spells to its shelves, the way rune milestones work today.
 - A currency is earned in missions, for defeats and for completing a mission, and pays for charges.
 - The forge stays at the market's counter: there the player spends a charge to write a spell into a wand slot.
-- The Wands Market sells more wands later.
+- The planned Wands Market sells wands and staffs. Its shopping view and item prices are pending ([[feedback-2026-12-08-market-view]]).
 
 ## Decisions
 

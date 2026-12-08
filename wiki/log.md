@@ -358,3 +358,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - The suspended crystals turn, IV’s two satellites shed lilac wakes, and V’s upright star hovers above a separate pair of circling wisps ([[effects-and-audio]]). The display and animation scripts are listed in [[architecture]]. The equipped prop is documented in [[spell-system]].
 - A Studio playtest measured one full crystal rotation, the satellite radius of 0.585 studs and the star’s 0.09-stud vertical travel with no rotation. All 14 imported texture images loaded. Populating a copy of the rack twice produced one display with five wands.
 - Updated the as-built market on [[lobby-layout-plan]] and catalogued [[feedback-2026-12-08-wand-studio-import]] in [[index]].
+
+## [2026-12-08] decision | Wands and staffs share a market
+
+- The owner requested three shopping views for the [[lobby|Wands Market]]. The merchant’s counter, illustrated catalog and rotating showcase are recorded in [[feedback-2026-12-08-market-view]] and listed in [[index]].
+- [[progression]] records the two item families. The [[open-questions|layout choice]] and prices are pending.

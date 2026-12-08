@@ -49,6 +49,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-market-view]] — Three shopping views for the Wands Market, covering both wands and staffs.
 - [[feedback-2026-12-08-wand-studio-import]] — The owner’s request to bring the five wands into Studio with their idle motion and particles on IV and V.
 
 - [[feedback-2026-12-08-wand-mounts]] — The owner’s close-ups of the gold shaft mounts and direction to leave the surrounding trails for Studio particles.

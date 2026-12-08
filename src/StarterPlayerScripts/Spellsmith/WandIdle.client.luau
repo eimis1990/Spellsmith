@@ -3,12 +3,12 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local TAG = "SpellsmithWandIdle"
-local PERIOD = 6
+local WAND_PERIOD = 6
 local motors = {}
 
 local function track(motor)
 	if motor:IsA("Motor6D") then
-		motors[motor] = true
+		motors[motor] = motor:GetAttribute("LoopSeconds") or WAND_PERIOD
 	end
 end
 
@@ -21,9 +21,10 @@ for _, motor in CollectionService:GetTagged(TAG) do
 end
 
 RunService.PreSimulation:Connect(function()
-	local phase = (workspace:GetServerTimeNow() % (2 * PERIOD)) * (2 * math.pi / PERIOD)
-	for motor in motors do
+	local now = workspace:GetServerTimeNow()
+	for motor, period in motors do
 		if motor:IsDescendantOf(workspace) then
+			local phase = (now % (2 * period)) * (2 * math.pi / period)
 			local turns = motor:GetAttribute("TurnsPerLoop")
 			if turns then
 				motor.Transform = CFrame.Angles(0, phase * turns, 0)

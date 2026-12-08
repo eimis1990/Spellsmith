@@ -6,6 +6,7 @@ import bpy
 from mathutils import Vector
 
 from staff_finishes import staff_materials
+from staff_import_data import write_import_data
 from staff_shapes import FRAMES, Staff
 from staff_mounts import compass_clasp, compass_shoulders, pommel
 from staff_studio import showcase
@@ -232,6 +233,7 @@ def build_staffs(here, render=True):
         w=Staff(number,title,x,finishes)
         model(w)
         export_staff(w,directory)
+    write_import_data(here)
     scene.frame_set(1)
     bpy.ops.object.select_all(action="DESELECT")
     showcase(scene)

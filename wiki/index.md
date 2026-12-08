@@ -29,7 +29,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Entities: things in the game
 
-- [[wizard-staffs]] — Five full-length Blender staffs, their materials, floating diamonds and individual exports.
+- [[wizard-staffs]] — Five full-length staffs, their Blender construction, Studio model IDs, materials and diamond motion at the Wands Market.
 
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
@@ -50,6 +50,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[feedback-2026-12-08-staff-market]] — The five full-length staffs on the Wands Market stand and in the shop inspector, with the original diamond rotations.
 
 - [[feedback-2026-12-08-staff-pommels-and-crown]] — The owner’s close-ups of the bottom diamonds on staffs II and IV and the lower compass crown on V.
 

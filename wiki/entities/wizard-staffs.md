@@ -27,13 +27,27 @@ On V the gold rim ends on either side of the lower plum arc. The notched violet 
 
 The gold has metallic 1.0 and roughness 0.265. The violet diamond is a dielectric with IOR 2.417 and transmission 0.92. Walnut and saddle leather each use a packed colour map and tangent-space normal map. The wood grain follows the bend of the crook. These finishes are defined in `assets/kit/staffs/staff_finishes.py`.
 
-Build with the [[asset-kit]] command and `-- --only staffs`. Open `assets/kit/spellsmith_staffs.blend`, select one of the five named collections, and play frames 1–192 at 24 fps. Each `assets/kit/staffs/build/Staff-01.glb` through `Staff-05.glb` has the complete closing pose at frame 193. The lineup render is `assets/kit/previews/staffs.jpg`. The staff library has been checked in Blender. In-hand scale and material appearance in Roblox have yet to be verified.
+Build with the [[asset-kit]] command and `-- --only staffs`. Open `assets/kit/spellsmith_staffs.blend`, select one of the five named collections, and play frames 1–192 at 24 fps. Each `assets/kit/staffs/build/Staff-01.glb` through `Staff-05.glb` has the complete closing pose at frame 193. The lineup render is `assets/kit/previews/staffs.jpg`. The same kit target generates `StaffImportData.luau` from the GLBs’ material slots and animated node origins.
+
+In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores the finishes, rigs the floating pieces and places models on the stand beside the wand counter. The templates are `ServerStorage.Spellsmith.Staffs.Staff01` through `Staff05`. The two sets of wood and leather colour and normal maps are retained. The fittings use gold- or silver-coloured Metal. Purple Glass and separately coloured facets approximate the Blender diamond shader in Roblox. The rack, Staffs thumbnails and selected model share the same running pose.
+
+| Staff | Roblox source model ID | Rendered MeshParts |
+|---|---:|---:|
+| Walnut Crook | 132159275009921 | 10 |
+| Silver Horns | 94530651145674 | 13 |
+| Sunwheel | 125077043807923 | 24 |
+| Jeweled Crescent | 88728739833183 | 34 |
+| Astral Compass | 125588164849385 | 43 |
+
+The Staffs tab supports inspecting each model. Staff equipment, in-hand scale and combat values remain open.
 
 ## Decisions
 
 - **2026-12-08 — Suspend the free diamonds.** Leave an air gap between the moving diamonds and their fittings. Give each free diamond a centred eight-second turn and keep mounted stones seated. *Why:* the drawing distinguishes levitating stones from inset jewelry, and a slow turn shows the changing facets. *Instead of:* rotating each complete crown.
 
 - **2026-12-08 — Fit the pommel diamonds and open up the compass shoulders.** Seat II and IV at their girdles beneath the ferrules. Shape V’s purple shoulders, paired gold crescents and central clasp from the lower crown in the original drawing. *Why:* the owner's [[feedback-2026-12-08-staff-pommels-and-crown|close-ups]] showed the shaft cutting into the ornaments and the wrong profile on V. *Instead of:* intersecting the gems with the shaft hardware and carrying broad purple plates down to the neck.
+
+- **2026-12-08 — Use the same spin centres in Studio.** Import each corrected staff at its authored height and weld each free stone’s facets to one animated pivot. *Why:* the owner requested the [[feedback-2026-12-08-staff-market|Blender motion at the Wands Market]]. *Instead of:* estimating the pivot from the bounds of each separate facet.
 
 ## Related
 

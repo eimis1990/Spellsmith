@@ -13,7 +13,7 @@ The reusable pieces every map is built from. The world is built mainly from the 
 
 **Wand models**. The five [[wand-upgrades]] are a separate mesh library built through `kit.py -- --only wands`. Their shafts, wraps, fittings and crystals are editable meshes. The output is a Blender scene and five individually assembled GLBs with packed textures. In Studio, `studio/build_wands.luau` rebuilds the rigged templates in `ServerStorage.Spellsmith.Wands` from five approved model IDs. The map builder places these on the Wands Market rack when the library is present. This target writes its own files and leaves map KitData alone.
 
-The five [[wizard-staffs]] build with `kit.py -- --only staffs`. Their scene, per-staff animated GLBs and packed material maps have their own output paths. The review sheet is `previews/staffs.jpg`.
+The five [[wizard-staffs]] build with `kit.py -- --only staffs`. Their scene, per-staff animated GLBs and packed material maps have their own output paths. The review sheet is `previews/staffs.jpg`. The target also writes the Studio material and pivot manifest at `src/ServerStorage/Spellsmith/StaffImportData.luau`. Sync the scripts, then run `studio/build_staffs.luau` in Edit mode to rebuild the templates and the existing market stand.
 
 **Lantern Court library**
 

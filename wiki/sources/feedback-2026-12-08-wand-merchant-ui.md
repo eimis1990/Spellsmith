@@ -11,7 +11,7 @@ The owner asked to build the chosen [[feedback-2026-12-08-market-equipment|astra
 
 ## Current design
 
-At the [[lobby|Wand Merchant]], players open the full-screen shop, select one of the five [[wand-upgrades]], and drag its model to inspect it. Arrow controls turn it by 30 degrees. The same imported meshes appear in the inventory thumbnails and the central preview. The Staffs tab opens an empty collection while the [[wizard-staffs]] are in development.
+At the [[lobby|Wand Merchant]], players open the full-screen shop, select one of the five [[wand-upgrades]], and drag its model to inspect it. Arrow controls turn it by 30 degrees. The same imported meshes appear in the inventory thumbnails and the central preview. The first release opened an empty Staffs collection. The [[feedback-2026-12-08-staff-market|staff import]] filled it with the five [[wizard-staffs]] for inspection.
 
 Buy spends local preview coins and marks the wand Owned. A separate Equip action changes the shop's comparison baseline. Reopening the shop in the same visit preserves both actions. A fresh client starts with 1,200 preview coins and the first two wands owned. Set Spark is equipped and Twin Satellites is initially highlighted. Live combat, the in-hand prop and player progression use their existing systems.
 

@@ -162,8 +162,9 @@ function View.new(catalog)
 	self.itemName=label(self.detail,"ItemName","",0,.105,1,.16,T.Title,48,cream)
 	local divider=frame(self.detail,"DetailRule",0,.30,1,.003,gold)
 	divider.BackgroundTransparency=.36
-	label(self.detail,"Bonuses","Equipment bonuses",0,.342,1,.09,T.Title,27,cream)
+	self.bonuses=label(self.detail,"Bonuses","Equipment bonuses",0,.342,1,.09,T.Title,27,cream)
 	local stats=frame(self.detail,"Comparison",0,.458,1,.335,ink)
+	self.comparison=stats
 	UI.corner(stats,10)
 	UI.stroke(stats,violet,1.2,.18)
 	label(stats,"Stat","Stat",.045,.025,.42,.19,T.Bold,16,muted)
@@ -182,10 +183,9 @@ function View.new(catalog)
 	self.buy,self.actionText=artButton(self.detail,"Action","Buy","frame_button_gold",T.Title,T.ButtonInk,32)
 	self.buy.Position,self.buy.Size=unit(0,.842),unit(1,.15)
 
-	self.empty=frame(shell,"StaffsEmpty",.18,.34,.64,.34)
-	UI.image("orn_crest",{Position=unit(.40,0),Size=unit(.20,.42),ScaleType=Enum.ScaleType.Fit},self.empty)
-	label(self.empty,"Title","Staffs",0,.45,1,.26,T.Title,40,cream,center)
-	label(self.empty,"Message","The merchant is preparing the staff collection.",0,.76,1,.22,T.Regular,22,muted,center)
+	self.description=label(self.detail,"Description","",0,.36,1,.29,T.Regular,25,cream)
+	self.description.TextYAlignment=Enum.TextYAlignment.Top
+	self.description.Visible=false
 
 	-- TextScaled clamps in physical pixels, so scale its cap along with the design canvas.
 	local textCaps = {}

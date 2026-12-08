@@ -23,6 +23,7 @@ function Preview.new(host, source, thumbnail)
 	local grip = source.PrimaryPart
 	local origin = grip.CFrame
 	local moving = {}
+	local animateGems = not thumbnail or source:GetAttribute("StaffTier") ~= nil
 	for _, part in source.Pieces:GetDescendants() do
 		if part:IsA("MeshPart") then
 			local mesh = part:Clone()
@@ -33,7 +34,7 @@ function Preview.new(host, source, thumbnail)
 			mesh.CFrame = origin:ToObjectSpace(part.CFrame)
 			mesh.Parent = model
 			local mount = part:FindFirstChild("Mount")
-			if not thumbnail and mount and mount.Part0 ~= grip then
+			if animateGems and mount and mount.Part0 ~= grip then
 				table.insert(moving, {part, mesh})
 			end
 		end

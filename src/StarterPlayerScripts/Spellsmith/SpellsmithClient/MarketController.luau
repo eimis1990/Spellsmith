@@ -18,10 +18,18 @@ local catalog = {
 	{name="Twin Satellites", tier="IV",  price=450, damage=1.20, defense=8,  cooldown=6},
 	{name="Crowned Star",    tier="V",   price=650, damage=1.30, defense=10, cooldown=8},
 }
+local staffs = {
+	{name="Walnut Crook", tier="I", description="A violet diamond turns inside a carved walnut crook. Saddle leather wraps the wooden grip."},
+	{name="Silver Horns", tier="II", description="Two smoked-silver horns frame the turning diamond. A second stone sits in the gold pommel."},
+	{name="Sunwheel", tier="III", description="A violet diamond turns inside a gold sunwheel. A gold ribbon winds around the lacquered shaft."},
+	{name="Jeweled Crescent", tier="IV", description="Five floating shards and the round central diamond turn independently above the crescent. Two diamond drops hang from its arms."},
+	{name="Astral Compass", tier="V", description="A round violet diamond turns inside a tilted gold ring. Paired gold crescents frame the notched violet shoulders."},
+}
 local owned = {[1]=true, [2]=true}
 local coins, equipped, selected = 1200, 1, 4
 local view, hero, controls, onOpen, previousFocus, promptsEnabled
 local tab = "Wands"
+local lastSelection = {Wands=4, Staffs=1}
 local thumbnails, connections = {}, {}
 local dragInput, lastPoint
 local mint = Color3.fromRGB(153,233,193)
@@ -31,9 +39,10 @@ local function balance(amount)
 	return (tostring(amount):reverse():gsub("(%d%d%d)(%d)", "%1,%2"):reverse())
 end
 
-local function rackModel(i)
+local function rackModel(i, category)
+	local prefix = if (category or tab) == "Wands" then "Wand" else "Staff"
 	local market = workspace:FindFirstChild("Map")
-	for _, name in {"Lobby","WandsMarket","stall_goods_wands","WandDisplay",string.format("Wand%02d",i)} do
+	for _, name in {"Lobby","WandsMarket","stall_goods_wands",prefix.."Display",string.format("%s%02d",prefix,i)} do
 		market = market and market:FindFirstChild(name)
 	end
 	return market
@@ -58,23 +67,29 @@ end
 
 local function draw()
 	local wands = tab=="Wands"
-	view.list.Visible,view.stage.Visible,view.detail.Visible=wands,wands,wands
-	view.empty.Visible=not wands
+	local items = if wands then catalog else staffs
+	view.bonuses.Visible,view.comparison.Visible,view.buy.Visible=wands,wands,wands
+	view.description.Visible=not wands
 	UI.setImage(view.wands, if wands then "frame_button_gold" else "frame_button_purple",12)
 	UI.setImage(view.staffs, if wands then "frame_button_purple" else "frame_button_gold",12)
 	view.wands.Caption.TextColor3=if wands then UI.Theme.ButtonInk else UI.Theme.Text
 	view.staffs.Caption.TextColor3=if wands then UI.Theme.Text else UI.Theme.ButtonInk
 	view.wallet.Text=balance(coins)
-	if not wands then return end
-	local item, current=catalog[selected],catalog[equipped]
+	local item, current=items[selected],catalog[equipped]
 	for i,row in view.rows do
+		row.button.Name=(if wands then "Wand" else "Staff")..i
+		row.words.Text=items[i].name
 		row.button.BackgroundTransparency=if i==selected then .20 else 1
 		row.mark.Visible=i==selected
-		row.status.Text=if i==equipped then "Equipped" elseif owned[i] then "Owned" else catalog[i].price.." coins"
-		row.status.TextColor3=if i==equipped then mint elseif owned[i] then UI.Theme.Lilac else UI.Theme.Gold
+		row.status.Text=if not wands then "Staff "..items[i].tier elseif i==equipped then "Equipped" elseif owned[i] then "Owned" else catalog[i].price.." coins"
+		row.status.TextColor3=if not wands then UI.Theme.Lilac elseif i==equipped then mint elseif owned[i] then UI.Theme.Lilac else UI.Theme.Gold
 	end
-	view.tier.Text="Wand "..item.tier
+	view.tier.Text=(if wands then "Wand " else "Staff ")..item.tier
 	view.itemName.Text=item.name
+	if not wands then
+		view.description.Text=item.description
+		return
+	end
 	for i,field in {"damage","defense","cooldown"} do
 		local a,b=current[field],item[field]
 		local before,after=view.stats[i][1],view.stats[i][2]
@@ -90,11 +105,26 @@ local function draw()
 		elseif coins<item.price then "Need "..(item.price-coins).." more coins" else "Buy  ·  "..item.price.." coins"
 end
 
+local function clearThumbnails()
+	for _, thumb in thumbnails do thumb:destroy() end
+	table.clear(thumbnails)
+end
+
+local function showCollection()
+	clearThumbnails()
+	for i,row in view.rows do
+		local source=rackModel(i)
+		if source and source.PrimaryPart then thumbnails[i]=Preview.new(row.thumbnail,source,true) end
+	end
+	showHero()
+	draw()
+end
+
 local function selectTab(nextTab)
 	if tab==nextTab then return end
-	tab=nextTab
-	if tab=="Wands" then showHero() else clearHero() end
-	draw()
+	lastSelection[tab]=selected
+	tab,selected=nextTab,lastSelection[nextTab]
+	showCollection()
 end
 
 local function act()
@@ -113,8 +143,8 @@ end
 local function close()
 	if not view then return end
 	clearHero()
-	for _, thumb in thumbnails do thumb:destroy() end
-	table.clear(thumbnails)
+	lastSelection[tab]=selected
+	clearThumbnails()
 	for _, connection in connections do connection:Disconnect() end
 	table.clear(connections)
 	View.destroy(view)
@@ -128,21 +158,18 @@ end
 local function open()
 	if view then return end
 	onOpen()
-	tab="Wands"
+	tab,selected="Wands",lastSelection.Wands
 	previousFocus=GuiService.SelectedObject
 	view=View.new(catalog)
 	promptsEnabled=Prompts.Enabled
 	Prompts.Enabled=false
 	if controls then controls:Disable() end
 	for i,row in view.rows do
-		local source=rackModel(i)
-		if source and source.PrimaryPart then thumbnails[i]=Preview.new(row.thumbnail,source,true) end
 		row.button.Activated:Connect(function()
 			if selected~=i then selected=i; showHero(); draw() end
 		end)
 	end
-	showHero()
-	draw()
+	showCollection()
 	view.wands.Activated:Connect(function() selectTab("Wands") end)
 	view.staffs.Activated:Connect(function() selectTab("Staffs") end)
 	view.buy.Activated:Connect(act)
@@ -172,6 +199,9 @@ local function open()
 	end))
 	table.insert(connections, RunService.RenderStepped:Connect(function()
 		if hero then hero:updatePose() end
+		if tab=="Staffs" then
+			for _, thumb in thumbnails do thumb:updatePose() end
+		end
 	end))
 	if Input:GetLastInputType()==Enum.UserInputType.Gamepad1 then GuiService.SelectedObject=view.rows[selected].button end
 end
@@ -192,7 +222,7 @@ function Market.init(enter)
 	local warmed = false
 	Prompts.PromptShown:Connect(function(prompt)
 		if warmed or prompt.Name~="WandMarketPrompt" then return end
-		local first = rackModel(1)
+		local first = rackModel(1, "Wands")
 		if first then
 			warmed = true
 			task.spawn(function() ContentProvider:PreloadAsync(first.Parent:GetChildren()) end)

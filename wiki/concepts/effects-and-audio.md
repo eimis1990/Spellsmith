@@ -45,6 +45,8 @@ Code: `SpellEffectsController.luau` (client only). The server sends one `Fx` eve
 
 **Wand idle effects**
 
+The [[wizard-staffs]] have ten independent diamond turns at 45 degrees per second, driven by `WandIdle.client.luau` on the market stand. The shop copies the current pose of each moving facet into its viewports. Mounted diamonds, crescent fittings and the compass equator hold their rest pose.
+
 The [[wand-upgrades]] have client-side idle motion. `WandIdle.client.luau` turns each suspended focus once every 6 seconds. The diamonds on I and II stay seated. `studio/build_wands.luau` attaches the following emitters to the moving parts.
 
 | Wand | Particles and motion |

@@ -13,7 +13,7 @@ Spellsmith's world uses the Lantern Court look: chunky, smooth, bevelled pieces 
 
 The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled purple leather and polished gold. The violet stones have luminous facets, with enamel and pennants on the upper tiers. The models follow the owner's wand sheet ([[art-reference-wand-upgrades-2026-12-08]]).
 
-The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, and violet lacquered shafts on II–V. Polished gold catches the light on the fittings. Free and mounted violet diamonds have cut facets and a transmissive material.
+The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, and violet lacquered shafts on II–V. Polished gold catches the light on the fittings. Free and mounted violet diamonds have cut facets and a transmissive Blender material. The Studio models use lightly transparent violet Glass with separately coloured facets, gold-coloured Metal fittings, and the original walnut and leather colour and normal maps.
 
 **Lantern Court (the world's look)**
 

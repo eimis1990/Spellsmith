@@ -60,7 +60,7 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 
 **Wands Market equipment preview**
 
-In Studio, the Wand Merchant offers five wands in a local shopping preview. The player starts with 1,200 preview coins, Set Spark equipped and Bound Amethyst owned. Buy spends those coins and Equip changes the baseline in the comparison. A new play session resets the preview. The Staffs tab is empty. The catalog and display-only bonus values are on [[feedback-2026-12-08-wand-merchant-ui]]. Permanent ownership, currency earnings and combat balance are pending.
+In Studio, the Wand Merchant offers five wands in a local shopping preview. The player starts with 1,200 preview coins, Set Spark equipped and Bound Amethyst owned. Buy spends those coins and Equip changes the baseline in the comparison. A new play session resets the preview. All five [[wizard-staffs]] can be inspected on the Staffs tab. Staff purchases, equipment and bonus values are still pending. The catalog and display-only bonus values are on [[feedback-2026-12-08-wand-merchant-ui]]. Permanent ownership, currency earnings and combat balance are pending.
 
 ## Decisions
 

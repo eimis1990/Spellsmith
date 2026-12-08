@@ -60,7 +60,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and 
 - **Mission map**: stepping into the lobby portal opens a progression map. The lobby sits in the centre and the missions spiral outward from it in a circular web. Each mission is a square picture of its map with its number above it. A locked mission has a dark overlay on its picture and a lock icon in the centre. Picking an unlocked mission teleports the player there ([[level-structure]]). The mission pictures will be generated later.
 - **Wands**: the forge writes spells into a wand. A player starts with 2 wands of 4 slots each, so the hotbar's three slots become the active wand's four ([[spell-system]]). How a player switches wands is open.
 
-**Wands Market.** Use Browse shop at the Wand Merchant to open the full-screen view. Five named wand rows show their prices or ownership status. Drag the central 3D model or use its turn buttons. Equipped and Selected columns compare spell damage, incoming damage and spell cooldown. Buy and Equip act on local preview inventory. The Staffs tab shows an empty collection. The close button returns control to the player. See [[feedback-2026-12-08-wand-merchant-ui]] for the catalog.
+**Wands Market.** Use Browse shop at the Wand Merchant to open the full-screen view. Five named wand rows show their prices or ownership status. Drag the central 3D model or use its turn buttons. Equipped and Selected columns compare spell damage, incoming damage and spell cooldown. Buy and Equip act on local preview inventory. The Staffs tab shows the five full-length [[wizard-staffs]], their descriptions and a rotatable preview. All five thumbnails and the selected staff follow the diamond poses on the floor stand. The close button returns control to the player. See [[feedback-2026-12-08-wand-merchant-ui]] for the catalog.
 
 ## Decisions
 
@@ -80,6 +80,8 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and 
 - **2026-12-07 — The tutorial banner steps away where spells are off.** While the player stands in the lobby outside the training ground, the banner moves out of sight; it comes back on the lawn or in Mission 1, until the first cast as before. *Why:* it says "Cast your spell!" and "defeat the slimes", which the lobby no longer allows there ([[lobby]], [[feedback-2026-12-07-lobby-wall-and-casting]]). *Instead of:* leaving it up, telling players to do what is refused; or a lobby text of its own, which the owner has not asked for.
 
 - **2026-12-08 — Build the full-screen wand inspector first.** The player can browse, rotate, compare, buy and equip in the preview. *Why:* the owner wants to try the interaction in the game before connecting combat. *Instead of:* activating staff sales or combat modifiers with the first UI build.
+
+- **2026-12-08 — Open the staff collection for inspection.** Staff rows select the same models as the physical display. *Why:* players can inspect the imported crowns and moving diamonds in the existing showcase. *Instead of:* the empty Staffs collection from the first UI build. See [[feedback-2026-12-08-staff-market]].
 
 ## Open questions
 

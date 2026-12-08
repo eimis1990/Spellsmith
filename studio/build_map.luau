@@ -579,7 +579,9 @@ for _, m in ipairs(MARKETS) do
 	goods.Parent = stall
 	if m.name == "WandsMarket" then
 		local storage = game:GetService("ServerStorage").Spellsmith
-		require(storage.WandDisplay:Clone()).populate(goods, storage:FindFirstChild("Wands"))
+		local display = require(storage.WandDisplay:Clone())
+		display.populate(goods, storage:FindFirstChild("Wands"))
+		display.populateStaffs(goods, storage:FindFirstChild("Staffs"))
 	end
 	local south = m.cf:VectorToObjectSpace(Vector3.new(0, 0, 1)).X > 0 and 1 or -1 -- the stall's local x side to the south
 	-- crate_stack reaches from 1.2 left of its origin to 3.9 right of it: turned to reach away from the stall

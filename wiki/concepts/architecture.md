@@ -27,8 +27,8 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `ProgressionService` | Unlocks, XP, saved spells, mana, cooldowns |
 | | | `PortalService` | Moves a player who steps into the lobby portal to the arrival point it names, tells that player's client to play the portal sound, and tells every client to flash the portal (`portalFlash`); a teleport once the places split |
 | ServerStorage.Spellsmith | `src/ServerStorage/Spellsmith` | `Kit` | Builds the original kit from `KitData` and clones Lantern Court templates for map scripts ([[asset-kit]]); at run time `EnemyService` builds the training dummy's look with it |
-| | | `WandDisplay` | Populates the Wands Market rack from the five templates in `ServerStorage.Spellsmith.Wands` ([[wand-upgrades]]) |
-| StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `WandIdle` (LocalScript) | Drives tagged wand joints from server time for crystal turns, orbits and the star hover |
+| | | `WandDisplay` | Populates the separate market racks from `ServerStorage.Spellsmith.Wands` ([[wand-upgrades]]) and `ServerStorage.Spellsmith.Staffs` ([[wizard-staffs]]). The Edit-mode staff installer reads the GLB material and pivot manifest in `StaffImportData` |
+| StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `WandIdle` (LocalScript) | Drives tagged joints from server time. Wands use a six-second cycle for turns, orbits and hover. Staff diamonds use the joint’s eight-second `LoopSeconds` value |
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith/SpellsmithClient` | `init.client` | Input, prediction, wiring |
 | | | `SpellEffectsController` | All visuals and sound effects |
 | | | `PortalEffects` | The lobby portal's turning swirl, light and particles, and its flash when someone steps through; runs only near the portal ([[mission-gate]]) |

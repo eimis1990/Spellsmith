@@ -461,3 +461,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-08] ingest | Simpler golem and a Guardian that reads as an enemy
 
 - Saved the owner’s feedback in [[feedback-2026-12-08-forest-enemy-silhouettes]] and listed it in [[index]]. The revised [[armored-golem]] concept uses broad block fists. The [[crystal-guardian]] concept shows a crouching four-legged creature. Final model selection is tracked in [[open-questions]].
+
+## [2026-12-08] change | Explore crab and owl forms for the Crystal Guardian
+
+- Added two alternatives to the crouching beast for the [[crystal-guardian]]. The crab raises a heavy claw before its slam. The owl spreads its crystal-tipped wings before crystal rain. The choice remains in [[open-questions]].

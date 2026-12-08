@@ -52,6 +52,8 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 
 ## Open questions
 
+- Three creature forms are under consideration for the Blender model. The crouching beast raises a forepaw before a slam. A broad crystal crab could lift one oversized claw high before striking. A horned owl could fan the cyan crystals in its wings before crystal rain and land talons first for its slam.
+
 - A possible reward beyond the coins, XP and mission completion bonus is still open. See [[open-questions]].
 
 ## Related

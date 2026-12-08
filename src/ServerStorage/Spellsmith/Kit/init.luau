@@ -147,7 +147,7 @@ function Kit.build(name, cframe, opts)
 		p.CFrame = cframe * (r and CFrame.new(x, y, z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]) or CFrame.new(x, y, z))
 		local color = recolor and recolor[d.c] or d.c
 		p.Color = typeof(color) == "Color3" and color or palette[color]
-		p.Material = d.g and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		p.Material = d.g and Enum.Material.Neon or d.m and Enum.Material[d.m] or Enum.Material.SmoothPlastic
 		if Kit.studs and d.st and not d.g then
 			p.MaterialVariant = Kit.STUDS
 		end
@@ -157,7 +157,7 @@ function Kit.build(name, cframe, opts)
 		p.CanCollide = not d.nc
 		p.CanQuery = not d.nq
 		p.CanTouch = false
-		p.CastShadow = not d.g
+		p.CastShadow = not (d.g or d.m) -- glowing and glass parts cast no shadow
 		if d.n then
 			p.Name = d.n
 		end

@@ -390,7 +390,6 @@ end
 -- a stream to its stairs, the Spells Market (the Spell Forge) on the left, the Wands Market on the right, the
 -- training ground beside the spawn circle, a pond in the east corner. Only the pink crystals glow (the owner,
 -- 2026-12-07).
-local PINK = { crystal = "crystal_pink" } -- box-kit crystals in the gate's pink
 local lobbyBusy = {} -- {x, z, r}: spots lobby pieces stand on, kept free of flowers and bushes
 local function busy(x, z, r)
 	table.insert(lobbyBusy, { x, z, r })
@@ -508,8 +507,10 @@ for _, s in ipairs({ -1, 1 }) do
 	busy(s * 10.5, 2.5, 3)
 end
 
--- The mission gate faces the spawn. Its own landing, 8.1 up at this scale, continues into Lantern Court blocks on
--- each side (top at 8), so the gate stands on a dais 80 wide; bannered tall piers end it.
+-- The mission gate faces the spawn and stands against the high wall (below): the wall, the gate with its stairs, and a
+-- bannered tall pier on each side with a crystal cluster on top are the whole back of the lobby. Until 2026-12-08 the
+-- gate's landing ran on into Lantern Court blocks, a dais 80 wide, with corner cliffs beside it; the owner found that
+-- "many different walls and blocks just thrown into one place".
 local gateCf = at(0, GATE_CENTRE_Z, 180)
 local gate = kitAt("mission_gate", gateCf, { scale = GATE_SCALE, text = "Mission 1" })
 gate.Name = "MissionPortal"
@@ -558,21 +559,13 @@ trigger.CFrame = gateCf * CFrame.new(0, (6.5 + 7.25) * GATE_SCALE, 0)
 trigger:SetAttribute("Mission", 1)
 trigger:SetAttribute("Arrival", ARRIVAL)
 trigger.Parent = gate
-for _, x in ipairs({ -32, -24, 24, 32 }) do
-	for _, z in ipairs({ -36, -28 }) do
-		-- a landing block's pivot is 4 west and 4 south of its centre: these centre the blocks on (x, z), so they fill
-		-- x +-20 to +-36 and z -40 to -24 beside the gate (until 2026-12-07 they sat 4 studs east and 4 north of that)
-		place("lc_landing_full_block", "Lobby", x - 4, z + 4, 0)
-	end
-end
 for _, s in ipairs({ -1, 1 }) do
-	pier(true, "Lobby", s * 40, -36, 0, true) -- the banner faces the spawn
-	kitAt("crystal_cluster_large", at(s * 30, -30, lobbyRng:NextNumber(0, 360), 8), { colors = PINK })
-	kitAt("crystal_cluster", at(s * 23, -19, lobbyRng:NextNumber(0, 360)), { colors = PINK })
-	kitAt("gate_pillar", at(s * 11.5, -16.5, 180), { scale = 1.2 }) -- lanterns on stone pedestals at the stair foot
-	busy(s * 32, -30, 12)
-	busy(s * 23, -19, 3)
-	busy(s * 11.5, -16.5, 3)
+	pier(true, "Lobby", s * 40, -36, 0, true) -- against the high wall, the banner facing the spawn
+	kitAt("crystal_cluster_large", at(s * 40, -36, s * 12, 16.24)) -- on the pier's cap
+	-- lanterns on stone pedestals either side of the stair foot (the owner moved them out from x +-11.5, 2026-12-08)
+	kitAt("gate_pillar", at(s * 17.5, -16.5, 180), { scale = 1.2 })
+	busy(s * 40, -36, 6)
+	busy(s * 17.5, -16.5, 3)
 end
 
 -- The markets: a stall, its goods, a crate stack on its south side and a crate on its north side, both clear of the
@@ -635,19 +628,14 @@ for _, p in ipairs(yard:GetDescendants()) do
 end
 busy(RING_X, RING_Z, 19 * RING_SCALE)
 
--- Edges: stone cliffs with grass on top in the north corners, beside the dais; the lobby wall round the other three
--- sides, in front of the invisible walls (bounds, below); the waterfall stands against it on the west side.
-for _, s in ipairs({ -1, 1 }) do
-	for k, x in ipairs({ 50, 61 }) do
-		kitAt(k == 1 and "cliff_low" or "cliff_mid", at(s * x, -36, 180), { scale = 0.7 })
-		edge(s * x, -36, 8)
-	end
-end
+-- Edges: the lobby wall down both sides and along the south edge, in front of the invisible walls (bounds, below), and
+-- the high wall behind the gate; the waterfall stands against the west wall. (The corner cliffs went on 2026-12-08.)
 -- The lobby wall (kit.py's lobby_wall and lobby_wall_pier, in the gate's stone): 9.8 high, piers 12.9, so a player
--- cannot jump onto it (a jump is 7.2); the invisible walls behind it are 60 high. It runs from the corner cliffs
--- (z = -32) down both sides and along the south edge, a pier every 16 studs; the cliffs, the tall piers, the dais and
--- the gate close the north side. Every other section is turned round, so the blocks' pattern does not repeat.
-local WALL_N = -32 -- where the side walls meet the corner cliffs
+-- cannot jump onto it (a jump is 7.2); the invisible walls behind it are 60 high. It runs from z = -32 down both
+-- sides and along the south edge, a pier every 16 studs; one more section in each north corner
+-- runs on to the high wall, so the stone is unbroken all round. Every other section is turned round, so the blocks'
+-- pattern does not repeat.
+local WALL_N = -32 -- the side walls' last pier before the corner section
 local wallSections = 0
 local function wallRun(x1, z1, x2, z2, nx, nz, endPiers) -- (nx, nz): towards the lobby
 	local n = math.round(dist(x1, z1, x2, z2) / 16)
@@ -667,6 +655,10 @@ end
 wallRun(-HALF_WIDTH, WALL_N, -HALF_WIDTH, LOBBY_Z1, 1, 0, true)
 wallRun(HALF_WIDTH, WALL_N, HALF_WIDTH, LOBBY_Z1, -1, 0, true)
 wallRun(-HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1, 0, -1, false) -- its corner piers belong to the side walls
+for _, s in ipairs({ -1, 1 }) do
+	-- z -48 to -32: inside the high wall's end pier at -41, its last 5 studs stand in Mission 1's side forest
+	kitAt("lobby_wall", at(s * HALF_WIDTH, WALL_N - 8, -s * 90))
+end
 -- The high wall (kit.py's lobby_wall_high, 19.8, piers 22.9) right behind the dais and the gate, on the invisible
 -- wall's line: from the dais (top 8) a player looked over the invisible wall into Mission 1 and saw its slimes. It
 -- runs the whole width, since the gate's arch is narrower than its platform; the arch and sign rise above it. From
@@ -1002,15 +994,15 @@ end
 
 -- Glow: in the lobby only the pink crystals and the mission gate's portal glow: its surface, swirl and gold trim
 -- (the owner asked for a glowing portal on 2026-12-08). Every other Neon part (lantern glass, the map pack's lamps) is
--- matt, and the lobby has no lights: the portal's light comes with its animation, made by the client
--- (PortalEffects.luau).
+-- matt. The only lights are the crystals' own, one in the tallest crystal of each cluster and planter (glass round a
+-- glowing core since 2026-12-08); the portal's light comes with its animation, made by the client (PortalEffects.luau).
 local GLOW = Kit.palette.crystal_pink
 local PORTAL_GLOW = {}
 for _, name in ipairs({ "portal_violet", "swirl_outer", "swirl_mid", "swirl", "swirl_light", "trim_glow" }) do
 	PORTAL_GLOW[Kit.palette[name]:ToHex()] = true
 end
 for _, d in ipairs(group("Lobby"):GetDescendants()) do
-	if d:IsA("Light") then
+	if d:IsA("Light") and not (d.Parent:IsA("BasePart") and d.Parent.Color == GLOW) then -- crystals keep their light
 		d:Destroy()
 	elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon and d.Color ~= GLOW
 		and not (d:IsDescendantOf(gate) and PORTAL_GLOW[d.Color:ToHex()]) then

@@ -19,12 +19,12 @@ The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled 
 - Foliage (every leaf mass, blossom, grass tuft, ivy and fallen petal) has no collision and is ignored by raycasts: players and the camera pass through leaves, and canopies never catch spells or the cursor. Trunks, branches, stonework and boulders are solid; stones smaller than scale 1.6 are walk-through.
 - Flat tints are used only on leaves (the frosted spruces). Tinted ground tiles were tried and rejected.
 - No neon and no lights in the forest. The magic comes from colour: pink blossom trees, frosted spruces, purple and gold banners, and a lilac haze.
-- In the lobby only the pink crystals (56 Neon parts in `crystal_pink`) and the portal glow. The portal is its surface, swirl and gold trim: 132 Neon parts in the gate's portal colours. The gate's lantern glass is matt, and so are the map pack's lamp globes, recoloured to the kit's lantern glass. The world has no lights of its own; the only light is the portal's, which each client adds with the portal's motion and sparkles ([[mission-gate]]).
+- In the lobby only the pink crystals and the portal glow. A crystal is a glass prism and tip (Glass, 15% transparent, in `crystal_shell` and `crystal_shell_dark`) round a Neon core in `crystal_pink`: the facets show and the core glows through. The lobby has 16 crystals (16 Neon cores, 80 Glass parts) and a pink PointLight in the tallest of each group (4). The portal is its surface, swirl and gold trim: 132 Neon parts in the gate's portal colours. The gate's lantern glass is matt, and so are the map pack's lamp globes, recoloured to the kit's lantern glass. Apart from the crystals' lights the world has no lights of its own; the portal's light is added by each client with the portal's motion and sparkles ([[mission-gate]]).
 
 **Studs**
 
 - One MaterialVariant named "Studs", created in `MaterialService` by `studio/build_map.luau`: base material SmoothPlastic, a colour map and a normal map, no roughness map, `StudsPerTile` 1 (each image holds one stud), pattern Regular. It draws one small classic Roblox stud per stud of surface on every face, shaded by its normal map, and the part's own colour (or a union's baked colours) shows through.
-- `Kit.build` gives it to every Lantern Court and box-kit part that is not Neon, and `Kit.tree` to every tree. Left without studs: Lantern Court's grass tufts, fallen petals, ivy spills and north-star banners (`NO_STUDS` in `Kit`), and box-kit parts marked without studs, such as the gate's name plate and the stall's kickboard. The map pack's 1,158 parts in the lobby keep their own Studs surfaces instead. 8,754 of the world's 12,299 parts carry it (counted on 2026-12-08).
+- `Kit.build` gives it to every Lantern Court and box-kit part that is not Neon, and `Kit.tree` to every tree. Left without studs: Lantern Court's grass tufts, fallen petals, ivy spills and north-star banners (`NO_STUDS` in `Kit`), and box-kit parts marked without studs, such as the gate's name plate and the stall's kickboard. The map pack's 1,158 parts in the lobby keep their own Studs surfaces instead. 8,754 of the world's 12,299 parts carried it on 2026-12-08, before the back wall behind the gate was cleaned up.
 - The images are the classic Studs surface maps that the Studio plugin Resurface (by cxmeel) uses for its own Studs MaterialVariant: colour `rbxassetid://10509831729`, normal `rbxassetid://10509831753`. They belong to the plugin's author, not to the owner. If they were ever taken down, the studs would vanish.
 - The fallback is the first stud texture, drawn by `assets/kit/stud_texture.py` (round studs, 2 × 2 per image, `StudsPerTile` 2) and uploaded to Roblox on 2026-12-07: colour `rbxassetid://124381467372321`, normal `rbxassetid://87888372857697`, roughness `rbxassetid://130252195971063`. It is no longer used.
 
@@ -38,7 +38,7 @@ The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled 
 **Box kit**
 
 - Box assets are `SmoothPlastic` with the Studs variant (`Kit.studs = true`). Until 2026-12-07 they used `Plastic` with `TopSurface = Studs`, which Roblox draws only on Plastic Parts (tested: SmoothPlastic and Slate show no studs) and not on unions such as Lantern Court's pieces.
-- Glowing parts (crystals, lanterns, runes, portals) are `Neon` in the kit; in the lobby only the pink crystals and the portal stay Neon.
+- Glowing parts (lanterns, runes, portals, crystals' cores) are `Neon` in the kit; in the lobby only the crystals' cores and the portal stay Neon. Crystals are glass round their core (`crystal()` in `kit.py`).
 - Foliage colours and small decoration have no collision and are ignored by raycasts.
 
 **Scale and grid**
@@ -59,7 +59,7 @@ The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled 
 | Garden parapet | 5.6 | head |
 | Low pier | 7.7 | above the head |
 | Lobby wall | 9.8, piers 12.9 | above a jump (about 7.2) |
-| High wall behind the gate | 19.8, piers 22.9 | above the eyes of a player on the dais (about 13) |
+| High wall behind the gate | 19.8, piers 22.9 | above the eyes of a player on the gate's landing (about 13) |
 | Market stall (the Spells Market is the Spell Forge) | 13.0 to the front posts' caps, counter top 3.6, sign 9.9 to 12.5 | twice the player |
 | Crenellated wall | 13.3 | more than twice |
 | Tall pier | 16.2 (banner rail at 13.3) | three times |
@@ -80,7 +80,7 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 | Wood | wood 196,138,80 · wood_dark 146,96,56 · wood_light 224,170,112 · trunk 160,104,58 |
 | Foliage | leaf 138,204,44 · leaf_light 186,226,40 · leaf_dark 100,168,28 · pine 84,152,56 · blossom 250,112,202 · moss 122,188,40 |
 | Stone | rock 166,160,182 · cliff 150,132,176 · cliff_dark 116,100,146 · metal 110,108,124 |
-| Accents | banner 126,58,172 · gold 244,190,52 · lantern_glow 255,206,96 · crystal 146,70,238 · ice 120,196,255 · portal 160,76,244 |
+| Accents | banner 126,58,172 · gold 244,190,52 · lantern_glow 255,206,96 · crystal 146,70,238 · crystal_pink 214,84,240 · crystal_shell 240,140,255 · crystal_shell_dark 205,96,236 · ice 120,196,255 · portal 160,76,244 |
 | Other | mushroom_red 226,62,58 · white 246,242,236 · flower_yellow 255,214,60 |
 | Mission gate stone and heraldry | gate_stone 162,140,194 · gate_stone_light 184,164,214 · gate_stone_dark 138,116,170 · gate_gold 246,178,44 · gate_purple 118,38,166 · gate_purple_light 152,70,200 · gear_dark 86,60,92 · lantern_dark 74,44,50 · sign_text 255,247,234 · sign_stroke 62,22,92 |
 | Training ground (`tg_`, sampled from its image, then darkened a little so the sheet matches it) | tg_grass_light 128,168,36 · tg_grass_dark 100,145,30 · tg_wood 198,112,58 · tg_wood_dark 160,90,42 · tg_wood_deep 118,64,28 · tg_base 170,104,70 · tg_star 246,230,200 · tg_lilac 222,168,238 · tg_peach 247,200,148 · tg_stem 108,150,36 · tg_leaf 122,164,42 · tg_tuft 156,196,60 · tg_tuft_dark 120,162,44 |
@@ -116,6 +116,7 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 - **2026-12-08 — Signs and cloth stay smooth.** The gate's name plate and the north-star banners have no studs. The owner: "Remove stud texture from mission 1 table and from all flags" ([[feedback-2026-12-08-smooth-plates-markets-salesmen]]). *Why:* the owner's call; studs make a plate or a cloth read as bricks. *Instead of:* studs on every piece without exception.
 
 - **2026-12-08 — Use material-specific finishes for the wands.** Walnut shows its grain, purple leather winds around the grip, and the gold has cut reflective edges. *Why:* the owner wants each material to read clearly on a hand-held prop. *Instead of:* the uniform stud treatment used on map pieces.
+- **2026-12-08 — Crystals are glass round a glowing core.** A Neon part is lit evenly, so a Neon crystal reads as a flat shape. Glass shows its faces, and the core glows through it. The owner: "Those crystals should look more like crystals and not just glow max should glow but also be visible that they're crystals" ([[feedback-2026-12-08-clean-gate-wall-crystals]]). *Why:* the owner's call; Glass at 15% transparency was clearest of the variants tried in Studio. *Instead of:* all-Neon crystals; or half-transparent SmoothPlastic, which hid the core.
 
 ## Related
 

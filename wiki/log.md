@@ -339,3 +339,15 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Removed IV’s two trail meshes and V’s split halo. The existing crystal spins, satellite orbit and star hover are preserved. Future surrounding particles belong in Roblox Studio ([[effects-and-audio]]).
 - Preserved the owner’s feedback and four close-ups in `raw/` and added [[feedback-2026-12-08-wand-mounts]] to [[index]].
 - Checked ring contact and wood clearance in Blender, checked the full idle loop and reopened all five GLBs. A read-only checksum comparison matched all 31 scripts in the Studio place to `src/`.
+
+## [2026-12-08] ingest | A clean wall behind the gate, crystals that read as crystals
+
+- Saved the owner's request as `raw/2026-12-08-feedback-clean-gate-wall-crystals.md`; summary at [[feedback-2026-12-08-clean-gate-wall-crystals]].
+
+## [2026-12-08] change | One clean wall behind the gate; glass crystals with glowing cores
+
+- `studio/build_map.luau`: the dais wings (8 `lc_landing_full_block`) and the 4 corner cliffs are no longer placed. The gate stands against the high wall; the bannered piers at (±40, −36) carry a `crystal_cluster_large` on their caps (16.24 up). One more `lobby_wall` section per side runs on to the high wall (z −48 to −32). The stair-foot lanterns stand at x ±17.5 and the small clusters at (±23, −19) are gone, as the owner had made them by hand. Lights on crystals survive the glow pass ([[lobby]], [[lobby-layout-plan]]).
+- `kit.py`: `crystal()` makes a glass prism and two-shade tip round a Neon core, with an optional light; `pyramid()` takes a second colour; parts can name a material (`mat`, KitData `m`); new palette colours `crystal_shell` and `crystal_shell_dark`. `gate_crystals` 37 → 41 parts, `crystal_cluster` rebuilt (6 → 26 at large size), `mission_gate` 500 → 508. KitData `gate`, `props` and `init` and the `gate` and `props` sheets regenerated. `Kit` sets the material and gives glass no shadow ([[asset-kit]], [[mission-gate]], [[art-style]]).
+- Applied in Studio in place, without running the map script, so the owner's hand edits stay: the blocks, cliffs and old clusters removed, two corner sections and two clusters added, the gate's 40 crystal parts replaced by 48. Kit scripts in the place equal `src/` (checksums).
+- Checked by screenshots from the crossroads, from above and up close. Not checked: a playtest after the change (Studio was in a playtest started elsewhere), phones, a rebuild with the map script.
+- The place is not saved yet with these changes.

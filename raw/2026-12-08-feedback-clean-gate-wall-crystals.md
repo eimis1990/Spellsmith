@@ -1,0 +1,3 @@
+<!-- Raw source. Do not edit. Owner's request with a screenshot of the gate and the wall round it, received 2026-12-08. Summarised in wiki/sources/feedback-2026-12-08-clean-gate-wall-crystals.md. -->
+
+this wall that's connected with gates feels very random and it's like many different walls and blocks just thrown into one place, make it more clean and intentional, gates with stairs stays, but the wall should be cleaned. Those crystals should look more like crystals and not just glow max should glow but also be visible that they're crystals and top two could be placed on those nice wall segments with those flags.

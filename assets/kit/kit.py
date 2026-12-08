@@ -68,7 +68,9 @@ PALETTE = {
     "gate_stone": (162, 140, 194), "gate_stone_light": (184, 164, 214), "gate_stone_dark": (138, 116, 170),
     "gate_gold": (246, 178, 44), "gate_purple": (118, 38, 166), "gate_purple_light": (152, 70, 200),
     "sign_text": (255, 247, 234), "sign_stroke": (62, 22, 92), "gear_dark": (86, 60, 92),
-    "lantern_dark": (74, 44, 50), "crystal_pink": (214, 84, 240), "trim_glow": (255, 172, 52),
+    "lantern_dark": (74, 44, 50), "crystal_pink": (214, 84, 240),
+    "crystal_shell": (240, 140, 255), "crystal_shell_dark": (205, 96, 236),  # the glass round a crystal's glowing core
+    "trim_glow": (255, 172, 52),
     "portal_violet": (140, 44, 214), "swirl_outer": (178, 56, 236), "swirl_mid": (218, 78, 248), "swirl": (240, 124, 252), "swirl_light": (255, 214, 255),
     # training ground, sampled from raw/2026-12-07-art-training-ground.webp (tg = training ground)
     "tg_grass_light": (128, 168, 36), "tg_grass_dark": (100, 145, 30),
@@ -103,9 +105,10 @@ FOLIAGE = {"leaf", "leaf_light", "leaf_dark", "pine", "pine_dark", "blossom", "b
 
 
 def B(size, pos=(0, 0, 0), color="stone", r=(0, 0, 0), studs=True, shape="B", glow=False, light=None,
-      collide=True, query=True, alpha=0.0, name=None, text=None):
+      collide=True, query=True, alpha=0.0, name=None, text=None, mat=None):
     """One box (or shape="C" cylinder along local X, "S" ball, "W" wedge, "K" corner wedge).
     r is (rx, ry, rz) in degrees or a rotation Matrix. light = (range, brightness) adds a PointLight.
+    mat names a Roblox material other than SmoothPlastic (only "Glass" so far); glow makes it Neon.
     text = {"v": text, "c": colour, "s": outline colour, "w": width, "h": height (fractions of the front face)}
     puts a label on the part's front (-Z) face; Kit.build can replace the text per placement.
     Foliage never collides and is ignored by raycasts: players walk through leaves, and canopies never catch
@@ -113,8 +116,8 @@ def B(size, pos=(0, 0, 0), color="stone", r=(0, 0, 0), studs=True, shape="B", gl
     if color in FOLIAGE:
         collide, query = False, False
     return {"s": Vector(size), "p": Vector(pos), "R": r.copy() if isinstance(r, Matrix) else rot(*r), "c": color,
-            "st": studs and shape == "B" and not glow, "sh": shape, "g": glow, "l": light,
-            "nc": not collide, "nq": not query, "a": alpha, "n": name, "t": text}
+            "st": studs and shape == "B" and not glow and not mat, "sh": shape, "g": glow, "l": light,
+            "nc": not collide, "nq": not query, "a": alpha, "n": name, "t": text, "m": mat}
 
 
 def D(size, pos=(0, 0, 0), color="leaf", r=(0, 0, 0), **kw):
@@ -434,11 +437,12 @@ def define_props():
                                     B((1.8, 0.6, 1.8), (0, 11.3, 0), "wood_light"), B((3.8, 0.7, 0.8), (1.7, 10.2, 0), "wood"),
                                     B((0.5, 2, 0.5), (1.0, 9.2, 0), "wood_dark", (0, 0, 45)), D((0.15, 0.8, 0.15), (3.1, 9.5, 0), "metal")]
           + lantern(3.1, 8.4, 0) + banner(0, 6.6, -0.8, -1, 1.6, 3.0))
-    asset("crystal_cluster", "props", [B((3, 1, 3), (0, 0.5, 0), "rock"), B((2, 0.8, 1.6), (0.7, 0.4, 1.3), "rock_dark"),
-                                       D((1.0, 4.2, 1.0), (0, 3, 0), "crystal", (0, 45, 0), glow=True, alpha=0.1),
-                                       D((0.8, 3, 0.8), (-0.9, 2.2, 0.3), "crystal", (10, 20, 22), glow=True, alpha=0.1),
-                                       D((0.7, 2.6, 0.7), (0.8, 2, -0.5), "crystal", (-15, 10, -20), glow=True, alpha=0.1),
-                                       D((0.6, 1.8, 0.6), (0.3, 1.6, 0.9), "crystal", (25, 0, -8), glow=True, alpha=0.1)])
+    # four glass crystals round glowing cores on a rock; the tallest carries a light (crystal(), owner 2026-12-08)
+    asset("crystal_cluster", "props", [B((3, 1, 3), (0, 0.5, 0), "rock"), B((2, 0.8, 1.6), (0.7, 0.4, 1.3), "rock_dark")]
+          + move(crystal(1.05, 3.1, 1.2, light=(8, 1), **DECO), (0, 0.65, 0))
+          + move(crystal(0.78, 2.0, 0.9, **DECO), (-0.85, 0.6, 0.3), (0, 0, 24))
+          + move(crystal(0.72, 1.65, 0.8, **DECO), (0.8, 0.6, -0.4), (-16, 0, -22))
+          + move(crystal(0.56, 1.05, 0.6, **DECO), (0.35, 0.6, 0.9), (30, 0, -8)))
     asset("crystal_cluster_large", "props", use("crystal_cluster", scale=1.8))
     asset("rock_small", "props", [B((2, 1.4, 1.8), (0, 0.7, 0), "rock", (0, 15, 0)), B((1.2, 0.9, 1.2), (1.3, 0.45, 0.7), "rock_dark")])
     asset("rock_large", "props", [B((4, 3, 3.4), (0, 1.5, 0), "rock"), B((2.6, 2, 2.4), (2, 1, 1), "rock_dark", (0, 20, 0)),
@@ -595,20 +599,28 @@ def star(r, waist, t, color, ry=None, **kw):
     return out
 
 
-def pyramid(half, h, color, **kw):
-    """Square pyramid on the origin, base 2 * half across, apex h up: four corner wedges, apexes at the centre."""
+def pyramid(half, h, color, color2=None, **kw):
+    """Square pyramid on the origin, base 2 * half across, apex h up: four corner wedges, apexes at the centre.
+    With color2, neighbouring wedges alternate colours, so each face shows as two facets."""
     out = []
     for qx in (-1, 1):
         for qz in (-1, 1):
             inward = Vector((-qx, 0, -qz))  # a corner wedge's apex is over its local +X -Z corner
             yaw = max((0, 90, 180, 270), key=lambda y: (rot(0, y, 0) @ Vector((1, 0, -1))).dot(inward))
-            out.append(B((half, h, half), (qx * half / 2, h / 2, qz * half / 2), color, (0, yaw, 0), shape="K", **kw))
+            c = color2 if color2 and qx != qz else color
+            out.append(B((half, h, half), (qx * half / 2, h / 2, qz * half / 2), c, (0, yaw, 0), shape="K", **kw))
     return out
 
 
-def crystal(w, h, tip, color="crystal_pink", **kw):
-    """Crystal standing on the origin: a square prism w across and h tall, turned 45 degrees, with a pyramid tip."""
-    return move([B((w, h, w), (0, h / 2, 0), color, **kw)] + move(pyramid(w / 2, tip, color, **kw), (0, h, 0)), r=(0, 45, 0))
+def crystal(w, h, tip, core="crystal_pink", light=None, **kw):
+    """Crystal standing on the origin, turned 45 degrees: a glass prism w across and h tall with a pyramid tip in two
+    shades, round a Neon core that glows through the glass, so it reads as a crystal and still glows (owner,
+    2026-12-08). light = (range, brightness) puts a PointLight in the core. kw: flags for every part (DECO)."""
+    glass = {**kw, "studs": False, "mat": "Glass", "alpha": 0.15}
+    ch = h + tip * 0.45  # the core reaches into the tip, where the glass is still wider than it
+    return move([B((w, h, w), (0, h / 2, 0), "crystal_shell", **glass),
+                 B((w * 0.45, ch, w * 0.45), (0, ch / 2, 0), core, **{**kw, "studs": False}, glow=True, light=light)]
+                + move(pyramid(w / 2, tip, "crystal_shell", "crystal_shell_dark", **glass), (0, h, 0)), r=(0, 45, 0))
 
 
 def blade(length, width, color):
@@ -797,10 +809,9 @@ def gate_crystals(m=1):
     """Crystal planter for a front corner: a low stone box with four glowing crystals and leaves at its ends.
     Origin under its centre; m = -1 gives the mirror image for the other side."""
     out = [B((4.4, 1.1, 3.0), (0, 0.55, 0), "gate_stone_light")]
-    kw = dict(glow=True, alpha=0.05, **DECO)
-    for x, z, w, h, tip, tx, tz, yaw in ((0.1, 0.1, 1.3, 2.9, 1.1, 0, 4, 10), (-1.2, 0.25, 0.95, 1.9, 0.85, 0, 24, 30),
-                                       (1.25, -0.1, 0.9, 1.6, 0.75, -6, -26, 15), (-0.4, -0.9, 0.65, 0.9, 0.55, -28, 6, 40)):
-        out += move(crystal(w, h, tip, **kw), (m * x, 1.1, z), rot(tx, 0, m * tz) @ rot(0, m * yaw, 0))
+    for i, (x, z, w, h, tip, tx, tz, yaw) in enumerate(((0.1, 0.1, 1.3, 2.9, 1.1, 0, 4, 10), (-1.2, 0.25, 0.95, 1.9, 0.85, 0, 24, 30),
+                                                      (1.25, -0.1, 0.9, 1.6, 0.75, -6, -26, 15), (-0.4, -0.9, 0.65, 0.9, 0.55, -28, 6, 40))):
+        out += move(crystal(w, h, tip, light=(8, 1) if i == 0 else None, **DECO), (m * x, 1.1, z), rot(tx, 0, m * tz) @ rot(0, m * yaw, 0))
     for x, z, yaw, tilt, length, color in ((2.3, 0.5, 90, 40, 2.8, "leaf"), (2.4, -0.7, 65, 50, 2.3, "leaf_light"),
                                            (2.0, 1.3, 125, 36, 2.4, "leaf_dark"), (2.6, 0.0, 100, 62, 1.8, "leaf_light"),
                                            (-2.3, 0.5, -90, 42, 2.2, "leaf"), (-2.3, -0.7, -112, 52, 1.8, "leaf_light"),
@@ -1325,6 +1336,8 @@ def export_part(q):
         d["n"] = q["n"]
     if q["t"]:
         d["t"] = q["t"]
+    if q.get("m"):
+        d["m"] = q["m"]
     return json.dumps(d, separators=(",", ":"))
 
 
@@ -1363,7 +1376,8 @@ def export_luau(folder):
         "-- Each part: s = size, p = position, r = rotation matrix (row-major), c = palette colour,",
         "-- st = studs on top, g = glow (Neon), nc = no collision, nq = ignored by raycasts,",
         "-- sh = shape (B block, C cylinder, S ball, W wedge, K corner wedge), a = transparency,",
-        "-- l = PointLight {range, brightness}, n = part name, t = text on the front face {v text, c colour, s outline, w, h}.",
+        "-- l = PointLight {range, brightness}, n = part name, t = text on the front face {v text, c colour, s outline, w, h},",
+        "-- m = a material other than SmoothPlastic (Glass).",
         'local data = game:GetService("HttpService"):JSONDecode([==[' + palette + "]==])",
         "data.assets = {}",
         "for _, module in script:GetChildren() do",
@@ -1515,7 +1529,7 @@ def build_object(q, collection, base):
     """Creates one part. `base` is the Roblox-space placement of its asset in the sheet."""
     s = q["s"]
     mesh = {"B": box_mesh, "C": cylinder_mesh, "S": ball_mesh, "W": wedge_mesh, "K": corner_wedge_mesh}[q["sh"]]("part", s)
-    mesh.materials.append(material(q["c"], q["g"], q["a"]))
+    mesh.materials.append(material(q["c"], q["g"], 0.55 if q.get("m") == "Glass" else q["a"]))  # Roblox glass shows more through
     obj = bpy.data.objects.new(q["n"] or q["c"], mesh)
     local = Matrix.Translation(q["p"]) @ q["R"].to_4x4()
     obj.matrix_world = TO_BLENDER @ base @ local

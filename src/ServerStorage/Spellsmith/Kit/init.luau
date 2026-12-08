@@ -11,7 +11,8 @@ Kit.assets = table.clone(data.assets)
 -- pieces get it on every part except NO_STUDS; box assets on the parts kit.py marks st. Set false for smooth surfaces.
 Kit.studs = true
 Kit.STUDS = "Studs"
-local NO_STUDS = { lc_bloom_fallen_petals = true, lc_grass_meadow_tuft = true, lc_ivy_coping_spill = true }
+-- banners and flags stay smooth cloth (owner, 2026-12-08)
+local NO_STUDS = { lc_bloom_fallen_petals = true, lc_grass_meadow_tuft = true, lc_ivy_coping_spill = true, lc_banner_north_star = true }
 local function studify(parts)
 	for _, p in parts do
 		if p:IsA("BasePart") and p.Material ~= Enum.Material.Neon then

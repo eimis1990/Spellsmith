@@ -749,14 +749,16 @@ def gate_sign_arch():
     zf, zb, zp = -1.9, -0.5, -1.7         # frame front, back, panel front
     top, bot, mid, xe, xt = 8.3, 3.7, 6.0, 7.2, 8.6
     depth, zc = zb - zf, (zf + zb) / 2
-    out += [B((2 * xe, 0.55, depth), (0, top - 0.275, zc), "gate_gold"), B((2 * xe, 0.55, depth), (0, bot + 0.275, zc), "gate_gold")]
+    # the plate is smooth: no stud texture on its frame or panel (owner, 2026-12-08)
+    out += [B((2 * xe, 0.55, depth), (0, top - 0.275, zc), "gate_gold", studs=False),
+            B((2 * xe, 0.55, depth), (0, bot + 0.275, zc), "gate_gold", studs=False)]
     for sx in (-1, 1):
         for (x0, y0), (x1, y1) in (((xe, top), (xt, mid)), ((xt, mid), (xe, bot))):
             p, q = Vector((sx * x0, y0)), Vector((sx * x1, y1))
             n = Vector((-(q - p).y, (q - p).x)).normalized()
             n = n if n.dot(Vector((0, mid)) - p) > 0 else -n
-            out.append(bar(p + n * 0.275, q + n * 0.275, 0.55, depth, "gate_gold", z=zc, extra=0.2))
-    out.append(B((2 * xe, top - bot - 0.8, zb - zp), (0, mid, (zp + zb) / 2), "gate_purple", name="Sign",
+            out.append(bar(p + n * 0.275, q + n * 0.275, 0.55, depth, "gate_gold", z=zc, extra=0.2, studs=False))
+    out.append(B((2 * xe, top - bot - 0.8, zb - zp), (0, mid, (zp + zb) / 2), "gate_purple", name="Sign", studs=False,
                  text={"v": "Mission 1", "c": "sign_text", "s": "sign_stroke", "w": 0.66, "h": 0.74}))
     out += [tri((0, bot, -0.7), (sx * 0.75, bot, -0.7), (0, bot - 0.9, -0.7), 0.4, "trim_glow", glow=True, **DECO) for sx in (-1, 1)]
     for sx in (-1, 1):
@@ -856,14 +858,32 @@ STALL_SLOPE = 2 / 7.2  # the awning rises 2 studs from the front posts to the ba
 
 
 def market_stall():
-    """A wooden market stall 16 wide and 8 deep: a counter at the front with three dark panels and a gold star,
+    """A wooden market stall 16 wide and 8 deep: a counter at the front with a kickboard, a gold band and three framed
+    panels (plank panels with gold rivets, and in the middle the sign's motif: a gold diamond with a star),
     shelves at the back, four posts, a purple and white striped awning that slopes down to the front and ends in a
     pointed valance, two hanging lanterns, and a gold-framed purple sign board hung on the front posts above the
     awning. The sign's text is set per placement. Counter and counter top fill the space between the front posts."""
     out = [B((14.1, 3.2, 1.8), (0, 1.6, -2.7), "wood"),                 # counter
            B((14.1, 0.4, 2.4), (0, 3.4, -2.8), "wood_light")]           # counter top, 3.6 up
-    out += [D((3.8, 2.2, 0.12), (x, 1.6, -3.66), "wood_dark") for x in (-4.6, 0, 4.6)]
-    out += move(star(0.9, 0.26, 0.1, "gate_gold", **DECO), (0, 1.6, -3.8))
+    fz = -3.6  # the counter's front face
+    out += [B((14.3, 0.5, 0.36), (0, 0.25, fz - 0.06), "wood_dark", studs=False),     # kickboard
+            D((14.3, 0.22, 0.16), (0, 3.08, fz - 0.08), "gate_gold")]                   # gold band under the top
+    h, y = 2.15, 1.72
+    for x, w in ((-4.75, 4.2), (0, 4.0), (4.75, 4.2)):
+        out += [D((w, 0.26, 0.2), (x, y + h / 2 - 0.13, fz - 0.1), "wood_light"),      # frame
+                D((w, 0.26, 0.2), (x, y - h / 2 + 0.13, fz - 0.1), "wood_light"),
+                D((0.26, h, 0.2), (x - w / 2 + 0.13, y, fz - 0.1), "wood_light"),
+                D((0.26, h, 0.2), (x + w / 2 - 0.13, y, fz - 0.1), "wood_light")]
+        if x == 0:  # the middle panel repeats the sign's motif
+            out += [D((w - 0.52, h - 0.52, 0.08), (x, y, fz - 0.04), "gate_purple"),
+                    D((1.75, 1.75, 0.16), (x, y, fz - 0.12), "gate_gold", (0, 0, 45)),
+                    D((1.3, 1.3, 0.12), (x, y, fz - 0.2), "gate_purple_light", (0, 0, 45))]
+            out += move(star(0.62, 0.19, 0.08, "gate_gold", **DECO), (x, y, fz - 0.28))
+        else:       # plank panels with a gold rivet in each corner of the frame
+            out += [D((w - 0.52, h - 0.52, 0.06), (x, y, fz - 0.03), "wood_dark")]
+            out += [D((0.1, h - 0.52, 0.04), (x + dx, y, fz - 0.07), "trunk_dark") for dx in (-0.75, 0, 0.75)]
+            out += [D((0.22, 0.22, 0.1), (x + sx * (w / 2 - 0.13), y + sy * (h / 2 - 0.13), fz - 0.24), "gate_gold")
+                    for sx in (-1, 1) for sy in (-1, 1)]
     out += [B((14, 6.4, 0.8), (0, 3.2, 3.2), "wood_dark"),               # back board and two shelves
             B((13, 0.3, 1.6), (0, 2.6, 2.4), "wood_light", studs=False),
             B((13, 0.3, 1.6), (0, 5.0, 2.4), "wood_light", studs=False)]
@@ -900,7 +920,7 @@ def market_stall():
     for sx in (-1, 1):
         out += [B((2.05, 2.05, 0.6), (sx * 6.25, sy, sz + 0.05), "gate_gold", (0, 0, 45), studs=False),
                 B((1.5, 1.5, 0.5), (sx * 6.25, sy, sz - 0.02), "gate_purple", (0, 0, 45), studs=False)]
-        out += move(star(0.55, 0.17, 0.1, "gate_gold", **DECO), (sx * 5.55, sy, sz - 0.28))
+        out += move(star(0.6, 0.18, 0.1, "gate_gold", **DECO), (sx * 6.25, sy, sz - 0.28))  # centred in the diamond
     return out
 
 

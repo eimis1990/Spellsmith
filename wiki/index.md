@@ -61,6 +61,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[feedback-2026-12-07-classic-studs]] — The owner's request for small, real-looking studs with the Resurface plugin instead of the round stud texture.
 - [[feedback-2026-12-07-lobby-wall-and-casting]] — The owner's requests to tidy the markets and face them to the path, wall the lobby, allow casting there only on the training ground, and double the map pack's trees.
 - [[feedback-2026-12-08-training-ground-portal-wall]] — The owner's requests to follow the training ground they scaled up, make the portal glow and animate, and wall off the view behind the gate.
+- [[feedback-2026-12-08-smooth-plates-markets-salesmen]] — The owner's requests to take the studs off the gate plate and the banners, fix the market signs and counter fronts, and add a salesman to each market, keeping their hand edits.
 - [[feedback-2026-12-07-map-pack-lobby]] — The owner's request to use the bought map pack in the lobby: a path, a water corner, a bridge over the water, nicer stairs for the portal.
 - [[feedback-2026-12-07-lobby-spawn-area]] — The owner's feedback on the lobby's spawn area: no random borders, a larger dirt circle instead of paving, the training ground beside it.
 

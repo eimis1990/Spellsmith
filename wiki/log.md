@@ -2,7 +2,7 @@
 type: log
 tags: [log]
 aliases: [Log, Change log, History]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Log
@@ -311,3 +311,17 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - On the Mac, the Team Create place refused the bridge (`127.0.0.1:34873` is not in its Assistant HTTP allowlist), so `export_scripts.luau` could not run through the MCP.
 - Added `studio/script_checksums.luau` and `tools/compare_scripts.py`; the place's 30 scripts matched the pulled `src/` exactly. `AGENTS.md` says how to fix the allowlist and what to do until then ([[architecture]]).
+
+## [2026-12-08] ingest | Smooth plate and banners, tidier markets, salesmen
+
+- Saved the owner's request as `raw/2026-12-08-feedback-smooth-plates-markets-salesmen.md`; summary at [[feedback-2026-12-08-smooth-plates-markets-salesmen]].
+
+## [2026-12-08] change | Smooth gate plate and banners, new stall fronts, a salesman in each market
+
+- `kit.py`: `gate_sign_arch` builds the plate's frame, ends and panel without studs; `market_stall` has its sign's stars at x ±6.25, in the end diamonds, and a new counter front (kickboard, gold band, three framed panels, a medallion in the middle), 100 → 130 parts. KitData `gate` and `lobby` and their preview sheets regenerated ([[asset-kit]], [[mission-gate]]).
+- `Kit`: `lc_banner_north_star` added to `NO_STUDS`, so the 14 banners are smooth ([[art-style]]).
+- New server script `Salesmen.server.luau`: loops the standard R15 idle on every NPC tagged `Salesman` ([[architecture]]). Two avatars made with Roblox's avatar generator, the Spell Merchant and the Wand Merchant, stand behind the counters on hidden steps in `workspace.Salesmen`, held only in the place ([[lobby]]).
+- Applied in Studio without running the map script, to keep the owner's hand edits: 7 plate parts and the 14 banners lost their studs; on both placed stalls 27 parts were replaced by 57. World: 12,299 parts, 8,754 with studs.
+- Checked in Studio: the plate, banners, signs and counter fronts by screenshot; both salesmen idle in a playtest. `src/` equals Studio (31 scripts). Not verified: phones, a second player.
+- New open questions: the owner's hand edits are not in the map script; what the salesmen do ([[open-questions]]).
+- The place is not saved yet with these changes.

@@ -21,6 +21,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `CastZones` | Whether a character may cast where it stands: in the lobby only on the training ground, from attributes on `Map.Lobby`; used by the client and `SpellService` ([[combat-and-controls]]) |
 | | | `Remotes` (folder) | The RemoteEvents listed below |
 | ServerScriptService.Spellsmith | `src/ServerScriptService/Spellsmith` | `Main` | Wires remotes, spawns enemies, gives the wand, starts the portal |
+| | | `Salesmen` (Script) | Loops the standard R15 idle on every NPC tagged `Salesman`, the market salesmen ([[lobby]]) |
 | | | `SpellService` | Validates casts, runs behaviors and modifiers |
 | | | `EnemyService` | Enemy types, AI, damage, statuses, respawn |
 | | | `ProgressionService` | Unlocks, XP, saved spells, mana, cooldowns |

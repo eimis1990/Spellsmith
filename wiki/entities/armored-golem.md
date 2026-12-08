@@ -15,6 +15,8 @@ Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
 `buildGolem` assembles a humanoid from rectangular blocks. A gray slate torso carries a silver diamond-plate chest panel. Matching metal shoulder caps sit over long, dark slate arms. Two small orange eyes glow in a square head above the block legs. The pieces are welded together, including during the slam.
 
+The art direction for the next Blender model is a simpler silhouette. The revised concept uses block fists, short legs and a single broad chest plate. See [[feedback-2026-12-08-forest-enemy-silhouettes]].
+
 | Stat | Value |
 |---|---|
 | Health | 260 |
@@ -34,6 +36,7 @@ Two live in the ruins of [[mission-1-forest-path]], one on each side of the keep
 - **2026-12-07 — Slow with one powerful, telegraphed attack, from the brief.** *Why:* encourages movement; the dash exists for this ([[combat-and-controls]]).
 - **2026-12-07 — Cannot be pulled, half crowd-control duration.** *Why:* a heavy enemy should not be trivialised by Vortex or Lightning ([[status-effects]]).
 - **2026-12-07 — One golem on each side of the keep wall.** Moved from (-14, -316) and (14, -324). *Why:* the wall splits the ruins into two paths ([[mission-1-forest-path]]).
+- **2026-12-08 — Simplify the golem silhouette.** Give the slam its weight through the size of the forearms. *Why:* The owner found the first concept too detailed. *Instead of:* Layered armor, chipped battlements and moss on the shoulders. [[feedback-2026-12-08-forest-enemy-silhouettes]]
 
 ## Related
 

@@ -15,6 +15,8 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 
 `buildGuardian` stacks a rectangular violet glass core on a dark purple slate cube. A glowing pink sphere sits inside the core, with a cyan block crown above it. Four long cyan bars tilt away from the core, one on each side. All the pieces move together. The Guardian has no face or limbs.
 
+The next Blender concept must read as a hostile creature at first glance. The revised sheet explores a four-legged crystal beast with a low head, a raised forepaw and a pink chest core. See [[feedback-2026-12-08-forest-enemy-silhouettes]].
+
 | Stat | Value |
 |---|---|
 | Health | 1500 |
@@ -46,6 +48,7 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 - **2026-12-07 — Health 1500.** Raised from an initial 1200 so the fight lasts roughly half a minute against a rotation of spells. First guess.
 - **2026-12-07 — Quarter crowd-control duration, cannot be pulled.** *Why:* prevents stun-locking ([[status-effects]]).
 - **2026-12-07 — At most four minions alive.** *Why:* keeps the fight readable and the enemy count bounded.
+- **2026-12-08 — Give the Guardian a creature silhouette.** Make its attention and ability to strike visible in its resting pose. The exact creature form is still open. *Why:* The first upright crystal concept looked like a standing rock to the owner. *Instead of:* A central gemstone on a pedestal with a floating crown and four orbiting shards. [[feedback-2026-12-08-forest-enemy-silhouettes]]
 
 ## Open questions
 

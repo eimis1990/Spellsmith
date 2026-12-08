@@ -457,3 +457,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Checked the spawn markers in the open Studio place against [[mission-1-forest-path]]. A run starts with seven [[green-slime|Green Slimes]], four [[frost-slime|Frost Slimes]], two [[armored-golem|Armored Golems]] and one [[crystal-guardian|Crystal Guardian]]. Added the current shape, colours and materials from the model builders to each enemy page.
 - Recorded the proposed Blender silhouettes in [[open-questions]] for review. The in-game models still use the existing builders.
+
+## [2026-12-08] ingest | Simpler golem and a Guardian that reads as an enemy
+
+- Saved the owner’s feedback in [[feedback-2026-12-08-forest-enemy-silhouettes]] and listed it in [[index]]. The revised [[armored-golem]] concept uses broad block fists. The [[crystal-guardian]] concept shows a crouching four-legged creature. Final model selection is tracked in [[open-questions]].

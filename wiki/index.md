@@ -54,6 +54,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-forest-enemy-silhouettes]] — Feedback on the first enemy sheet and revised Blender concepts for the golem and Guardian.
+
 - [[feedback-2026-12-08-mission-run-loading-cutscene]] — The owner's request to separate Mission 1 from the lobby, with loading screens, a cinematic, a goal and a completion view, and their two choices.
 
 - [[feedback-2026-12-08-equipment-economy-tutorial]] — The owner's request to connect wands and staffs to the game: the rename to Wands & Staffs, coins, the first-wand tutorial, spells stored in the item, carrying more with level.

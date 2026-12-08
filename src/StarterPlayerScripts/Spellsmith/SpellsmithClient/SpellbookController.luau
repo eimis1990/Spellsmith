@@ -1,6 +1,7 @@
 -- The Spell Forge window, laid out after the owner's concept (raw/2026-12-07-gui-concept-forge.webp):
 -- rows of Element, Behavior and Modifier runes, the chosen formula, the runes unlocked so far, and a preview of the
--- resulting spell (art, name, description, mana and cooldown) with Create & Equip and Test Spell.
+-- resulting spell (art, name, description, mana and cooldown) with Create & Equip and Test Spell. Create & Equip
+-- writes the spell into a slot of the wand or staff in hand (three slots on a wand, four on a staff).
 -- The rune buttons are generated from SpellDefinitions, so new runes show up here automatically.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -95,9 +96,12 @@ function Book.refresh()
 	local spell = Factory.build(selection)
 	refs.art.Image = UI.Previews[spell.key] or ""
 	refs.name.Text = spell.name
-	refs.desc.Text = string.format('%s\n<font color="#FFD27A">Damage %s</font>', spell.description, (spell.damageText:gsub("%s+", " ")))
+	-- the runes give the base numbers; the wand or staff in hand multiplies the damage and shortens the cooldown
+	local item = state.item
+	local bonus = (item and item.damage ~= 1) and string.format("  (×%.2f with %s)", item.damage, item.name) or ""
+	refs.desc.Text = string.format('%s\n<font color="#FFD27A">Damage %s%s</font>', spell.description, (spell.damageText:gsub("%s+", " ")), bonus)
 	refs.mana.Text = tostring(spell.mana)
-	refs.cooldown.Text = string.format("%gs", spell.cooldown)
+	refs.cooldown.Text = string.format("%gs", math.floor(Config.cooldown(spell, item) * 100 + 0.5) / 100)
 	refs.slotNumber.Text = tostring(targetSlot)
 end
 
@@ -128,6 +132,10 @@ local function setBlur(on)
 end
 
 function Book.open(slot, runeId)
+	if not state.item then -- spells are forged into a wand or staff
+		ctx.toast("Buy your first wand at Wands & Staffs", T.Gold)
+		return
+	end
 	if not isOpen then
 		-- start from the equipped spell so one click makes a variation of it
 		local current = state.spells[state.slot]
@@ -139,7 +147,7 @@ function Book.open(slot, runeId)
 		targetSlot = slot
 	elseif not isOpen then
 		targetSlot = state.slot
-		for i = 1, 3 do
+		for i = 1, #state.spells do
 			if not state.built[i] then
 				targetSlot = i -- prefer an empty slot so nothing is overwritten by accident
 				break
@@ -184,6 +192,9 @@ end
 
 -- Which slot Create & Equip saves to (the number keys pick it while the forge is open).
 function Book.setTarget(slot)
+	if slot > #state.spells then
+		return -- a wand has no fourth slot
+	end
 	targetSlot = slot
 	ctx.click()
 	Book.refresh()
@@ -306,7 +317,7 @@ function Book.init(context)
 	local slotBadge = UI.imageButton("frame_badge", { Name = "TargetSlot", AnchorPoint = CENTER, Position = UDim2.fromOffset(550, 468), Size = UDim2.fromOffset(32, 32), ZIndex = 6 }, window)
 	refs.slotNumber = UI.label({ Size = UDim2.fromScale(1, 1), FontFace = T.Heavy, TextSize = 17, ZIndex = 7 }, slotBadge)
 	slotBadge.Activated:Connect(function()
-		Book.setTarget(targetSlot % 3 + 1)
+		Book.setTarget(targetSlot % #state.spells + 1)
 	end)
 
 	local test = UI.imageButton("frame_button_purple", { Name = "Test", Position = UDim2.fromOffset(794, 470), Size = UDim2.fromOffset(146, 46), ZIndex = 3 }, window, 18)

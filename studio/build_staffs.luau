@@ -106,5 +106,5 @@ local market = lobby and lobby:FindFirstChild("WandsMarket")
 if market then display.populateStaffs(market.stall_goods_wands, library) end
 if previous then previous:Destroy() end
 library.Parent = storage
-game:GetService("ChangeHistoryService"):SetWaypoint("Install the five Wands Market staffs")
+game:GetService("ChangeHistoryService"):SetWaypoint("Install the five Wands & Staffs staffs")
 return "Installed five staff templates and mounted the staffs behind the merchant when present."

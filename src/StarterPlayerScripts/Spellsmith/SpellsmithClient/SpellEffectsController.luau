@@ -25,6 +25,7 @@ local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- lays a cylinder flat on the gro
 -- Sound effects: stretches of one generated sound sheet (AudioAssets, wiki/concepts/audio.md). Spell sounds come
 -- in one version per element (cast_Frost); an element without its own borrows Fire's, re-pitched by its STYLE.
 local Audio = require(script.Parent:WaitForChild("AudioAssets"))
+local Images = require(script.Parent:WaitForChild("UIAssets")).Images
 local Portal = require(script.Parent:WaitForChild("PortalEffects"))
 
 -- Per-element particle look. An element without an entry still works using DEFAULT_STYLE and its colors. pitch is
@@ -92,6 +93,10 @@ end
 -- Plays a sound from the sheet: at a position (3D), on an instance, or flat (nil). elementId picks name_<element>.
 local function sfx(name, where, pitch, volume, elementId)
 	local span = elementId and Audio.regions[name .. "_" .. elementId] or Audio.regions[name]
+	local sheet = Audio.sheet
+	if not span and Audio.regions2 and Audio.regions2[name] then -- the second sheet: coins, the shop, swaps, levels
+		span, sheet = Audio.regions2[name], Audio.sheet2
+	end
 	pitch = pitch or 1
 	if not span and elementId then
 		span = Audio.regions[name .. "_Fire"]
@@ -101,7 +106,7 @@ local function sfx(name, where, pitch, volume, elementId)
 		return nil
 	end
 	local sound = Instance.new("Sound")
-	sound.SoundId = Audio.sheet
+	sound.SoundId = sheet
 	sound.PlaybackRegionsEnabled = true
 	sound.PlaybackRegion = NumberRange.new(span[1], span[2])
 	sound.Volume = volume or 0.5
@@ -119,13 +124,17 @@ local function sfx(name, where, pitch, volume, elementId)
 	return sound
 end
 
-do -- load the sheet once at start, so the first sound of each kind plays on time
-	local sheet = Instance.new("Sound")
-	sheet.Name = "SpellsmithSoundSheet"
-	sheet.SoundId = Audio.sheet
-	sheet.Parent = SoundService
+do -- load the sheets once at start, so the first sound of each kind plays on time
+	local sheets = {}
+	for _, id in ipairs({ Audio.sheet, Audio.sheet2 }) do
+		local sheet = Instance.new("Sound")
+		sheet.Name = "SpellsmithSoundSheet"
+		sheet.SoundId = id
+		sheet.Parent = SoundService
+		table.insert(sheets, sheet)
+	end
 	task.spawn(function()
-		game:GetService("ContentProvider"):PreloadAsync({ sheet })
+		game:GetService("ContentProvider"):PreloadAsync(sheets)
 	end)
 end
 
@@ -320,9 +329,6 @@ function Effects.castFeedback(char, elementId, behaviorId)
 	local wand = char:FindFirstChild("Wand")
 	local tip = wand and wand:FindFirstChild("Tip")
 	local pos = tip and tip.Position or (char:GetPivot().Position + UP)
-	if tip then
-		tip.Color = element.color
-	end
 
 	local flare = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = element.color2, Position = pos, Transparency = 0.1 })
 	tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
@@ -568,6 +574,41 @@ handlers.portalFlash = function(d)
 	if where and d.player ~= Players.LocalPlayer then
 		sfx("portal", where, 1, 0.5)
 	end
+end
+
+-- Coins for a defeat, sent only to the player who earned them: "+4" and a coin rising where the enemy fell.
+handlers.coins = function(d)
+	local a = at(d.pos + Vector3.new(0, 2.2, 0), 1.4)
+	local scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 720, 0.8, 1.8)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120 * scale, 34 * scale)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	local coin = Instance.new("ImageLabel")
+	coin.BackgroundTransparency = 1
+	coin.Image = Images.icon_coin.id
+	coin.Size = UDim2.fromScale(0.28, 1)
+	coin.Position = UDim2.fromScale(0.14, 0)
+	coin.Parent = gui
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromScale(0.46, 0)
+	label.Size = UDim2.fromScale(0.54, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = "+" .. tostring(d.amount)
+	label.TextColor3 = Color3.fromRGB(255, 214, 96)
+	label.TextStrokeColor3 = Color3.new(0, 0, 0)
+	label.TextStrokeTransparency = 0.25
+	label.Parent = gui
+	gui.Parent = a
+	tween(gui, 1.2, { StudsOffset = Vector3.new(0, 3.5, 0) })
+	task.delay(0.7, function()
+		tween(label, 0.5, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		tween(coin, 0.5, { ImageTransparency = 1 })
+	end)
+	sfx("coin", nil, vary(), 0.4)
 end
 
 function Effects.handle(kind, data)

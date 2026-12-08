@@ -11,7 +11,7 @@ local function prepare(npc)
 		if root and not root:FindFirstChild("WandMarketPrompt") then
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = "WandMarketPrompt"
-			prompt.ObjectText = "Wand Merchant"
+			prompt.ObjectText = "Wands & Staffs"
 			prompt.ActionText = "Browse shop"
 			prompt.MaxActivationDistance = 13
 			prompt.RequiresLineOfSight = false

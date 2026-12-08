@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Frost Slime]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Frost Slime
@@ -20,6 +20,7 @@ Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]
 | Attack | 8 damage, melee, every 1.2 s, range 6 |
 | Aggro radius | 30 |
 | XP | 20 |
+| Coins | 8 ([[progression]]) |
 | Respawn | 8 s |
 | Body radius | 2.2 |
 | Frost damage taken | 25% |

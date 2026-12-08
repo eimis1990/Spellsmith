@@ -17,19 +17,21 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 |---|---|---|
 | Move / jump | WASD / Space | Joystick / jump button |
 | Cast | Left mouse | Gold cast button |
-| Switch spell | 1–3, or click a slot (in the Spell Forge, 1–3 pick the slot Create & Equip saves to) | Tap a slot |
+| Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spell Forge, the keys pick the slot Create & Equip saves to) | Tap a slot |
+| Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
 | Dash | Q | Dash button |
 | Spellbook | B, the Spellbook button, or E at the forge | Spellbook button or forge prompt |
 
 **Casting**
 
 - Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
+- Casting needs a wand or staff in hand. A new player has none until they buy one ([[onboarding]]): a click on the training ground then only says "Buy your first wand at Wands & Staffs".
 - Holding the cast input re-casts as soon as the cooldown ends.
 - Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
 - The character turns to face the aim direction on each cast.
 - Feedback is instant and local: the casting gesture, a flare at the wand tip, the cast sound, the hotbar cooldown. The spell itself appears when the server confirms.
-- The wand is a cosmetic part welded to the right hand. Its tip takes the color of the equipped element.
+- The wand or staff in hand is the model of the item the player equipped, welded to the right hand: a wand points out of the fist, a staff stands upright ([[equipment]]). The cast's flare and sound come from its crown.
 
 **Casting gestures**
 

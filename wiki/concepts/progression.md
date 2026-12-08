@@ -1,17 +1,17 @@
 ---
 type: concept
 tags: [progression]
-aliases: [Progression, Rune unlocks, Levels, XP]
+aliases: [Progression, Rune unlocks, Levels, XP, Coins, Currency, Economy, Saving, DataStore]
 updated: 2026-12-08
 reviewed: true
 ---
 # Progression
 
-In the proof of concept, progression means discovering runes. Defeating enemies unlocks them at fixed milestones. Levels and XP exist on screen but do nothing yet. Decided on 2026-12-07, not built: forging spends spell charges, which are bought, and a proposal for the Spells Market waits on the owner.
+Progression is discovering runes, earning coins and buying better [[equipment]]. Defeating enemies unlocks runes at fixed milestones and pays coins and XP. Coins buy wands and staffs at Wands & Staffs; levels unlock carrying a second one. Runes, XP, coins and equipment are saved between visits. Decided on 2026-12-07, not built: forging spends spell charges, which are bought, and a proposal for the Spells Market waits on the owner.
 
 ## Current design
 
-Code: `ProgressionService.luau`, milestones in `Config.luau`.
+Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `Config.luau`, each enemy's `xp` and `coins` in `Types` in `EnemyService.luau`.
 
 **Rune milestones** (total enemy defeats)
 
@@ -25,25 +25,36 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 | 12 | Lightning |
 | 15 | Echo |
 
-**XP and levels**
+**XP, coins and levels**
 
-| Enemy | XP |
-|---|---|
-| [[green-slime]] | 10 |
-| [[frost-slime]] | 20 |
-| [[armored-golem]] | 45 |
-| [[crystal-guardian]] | 200 |
+| Enemy | XP | Coins |
+|---|---:|---:|
+| [[green-slime]] | 10 | 4 |
+| [[frost-slime]] | 20 | 8 |
+| [[armored-golem]] | 45 | 20 |
+| [[crystal-guardian]] | 200 | 100 |
 
+- One clear of [[mission-1-forest-path]] (7 slimes, 4 frost slimes, 2 golems, the Guardian) pays 440 XP and 200 coins. Enemies respawn, so both can be farmed.
+- A new player starts with 100 coins (`Config.StartCoins`), the price of the first wand ([[onboarding]]). Coins are spent only at Wands & Staffs ([[equipment]]).
+- Each coin reward shows as "+N" with a coin where the enemy fell, with a coin sound, for the player who earned it. The purse is on the HUD ([[hud-and-spellbook]]).
 - XP needed for the next level: 40 + 20 × current level.
-- A level grants nothing: no stats, no unlocks, no level-up message.
+- Level 8 (840 XP in all, about two clears) lets a player carry two wands or staffs instead of one (`Config.CarrySlots`). Other levels grant nothing yet.
+- Every level gained shows a "LEVEL UP" notification with a sound; level 8's says what it unlocked.
 
 **Rules**
 
 - A defeat counts once for every player who damaged the enemy.
 - Each unlock shows a notification with the rune's icon, name, explanation and an "Open Spellbook" button ([[hud-and-spellbook]]).
 - The HUD always shows "Runes X / 9" and the next rune with how many defeats remain.
-- Progress lasts for the session only. Nothing is saved.
-- In Studio only, the spellbook has "DEV: unlock all runes". The server refuses it outside Studio.
+- In Studio only, the spellbook has "DEV: unlock all runes", and the shop "DEV: reset progress" (back to a new player) and "DEV: +1,000 coins". The server refuses all three outside Studio.
+
+**Saving**
+
+- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: unlocked runes, defeats, level, XP, coins, every owned item with its stored spells, which items are carried and which is in hand, and the tutorial step. Mana and cooldowns last for the session.
+- Loaded when the player joins; saved when they leave, when the server closes, and every 120 s if something changed.
+- What is loaded is checked against the game: a rune, item or spell that no longer exists is dropped, and a player who owns items but carries none gets their best one in hand.
+- If loading fails (the DataStore is down, or Studio has no access to it), the player plays as a new player and nothing is saved for them that session, so a failed load can never overwrite real progress.
+- In Studio, saving needs Game Settings → Security → Enable Studio Access to API Services, which the place has on. A Studio playtest reads and writes the same save as the live game.
 
 **Spell charges** (decided by the owner on 2026-12-07, not built; [[feedback-2026-12-07-lobby-decisions]])
 
@@ -58,28 +69,29 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 - A currency is earned in missions, for defeats and for completing a mission, and pays for charges.
 - The forge stays at the market's counter: there the player spends a charge to write a spell into a wand slot.
 
-**Wands Market equipment preview**
-
-In Studio, the Wand Merchant offers five wands in a local shopping preview. The player starts with 1,200 preview coins, Set Spark equipped and Bound Amethyst owned. Buy spends those coins and Equip changes the baseline in the comparison. A new play session resets the preview. All five [[wizard-staffs]] can be inspected on the Staffs tab. Staff purchases, equipment and bonus values are still pending. The catalog and display-only bonus values are on [[feedback-2026-12-08-wand-merchant-ui]]. Permanent ownership, currency earnings and combat balance are pending.
+**Checked in a Studio playtest on 2026-12-08** (one player): nine slimes paying 4 coins each, with the purse rising from 1,000 to 1,036; the level-up event at level 2; progress loaded on the next join (coins, items, spells, tutorial step); DEV reset giving a new player, and that surviving a rejoin. Not checked: a failed load, two servers at once, the autosave, the look of the coin popup and the level notification (Studio's capture did not show them), the sounds by ear.
 
 ## Decisions
 
 - **2026-12-07 — Guaranteed milestones by defeats.** *Why:* the brief wants every rune within 3–5 minutes with no grinding. *Instead of:* random drops.
 - **2026-12-07 — Credit every contributing player once.** *Why:* the brief; shared enemies in multiplayer.
-- **2026-12-07 — Session-only progress.** *Why:* the brief allows it for the POC; saving comes later.
-- **2026-12-07 — Levels are display-only for now.** They were built because the brief's HUD lists them, but given no effect.
+- **2026-12-07 — Session-only progress.** *Why:* the brief allows it for the POC; saving comes later. Superseded on 2026-12-08 by "Progress is saved" below.
+- **2026-12-07 — Levels are display-only for now.** They were built because the brief's HUD lists them, but given no effect. Superseded on 2026-12-08 by "Level 8 unlocks a second carried item" below.
 - **2026-12-07 — Forging spends spell charges.** Each spell has a count; forging it into a wand uses one; more are bought. *Why:* the owner: "forging isn't infinity you need to buy spells to re-forge spells" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* forging as often as the player likes, as today. Not built.
 
 - **2026-12-08 — Give equipment upgrades combat value.** The shop will explain the gain over the equipped wand or staff before purchase. *Why:* the owner wants players to have a gameplay reason to save for an upgrade. *Instead of:* cosmetic-only purchases.
+- **2026-12-08 — The currency is coins, earned from defeats.** 4, 8, 20 and 100 by enemy; 100 to start. The server owns the purse; the client never sends an amount. *Why:* the owner: "we should introduce monetary system, maybe coins and give user just enough to buy first wand" ([[feedback-2026-12-08-equipment-economy-tutorial]]). The rewards follow the XP, at 40 to 50% of it. *Instead of:* a reward only for finishing a mission, which does not exist yet.
+- **2026-12-08 — Progress is saved.** A DataStore holds runes, XP, coins, equipment and the tutorial step. *Why:* bought items that vanish on leaving are not worth saving coins for; the owner approved saving with the proposal. It also answers what the split into places will need ([[level-structure]]). *Instead of:* session-only progress.
+- **2026-12-08 — A failed load never saves.** *Why:* otherwise one DataStore outage would replace a player's progress with a new player's. *Instead of:* retrying forever, or saving regardless.
+- **2026-12-08 — Level 8 unlocks a second carried item.** *Why:* the owner wants carrying more to come with level ([[equipment]]). It is the first thing a level gives. *Instead of:* buying the second place.
 
 ## Open questions
 
-- The Spells Market proposal above waits on the owner. With it: the currency (its name, how much a defeat and a mission give), prices, how many charges a player starts with, and whether rune milestones stay as they are.
-- Wands and charges are long-lived progress, which makes saving necessary even before the places split.
-
-- Progress is session-only, but the decided split into a lobby place and mission places ([[level-structure]]) needs it saved: a teleport starts a new server, so unlocks, XP and saved spells would be lost on the way to a mission. A DataStore, which every place of the experience shares, is the usual answer; teleport data passes through the client and cannot be trusted with progress.
-- Levels do nothing, the boss gives no reward, and nothing follows the 15th defeat, so the POC does not yet show long-term progression. A proposal exists but is not decided. See [[open-questions]].
+- The Spells Market proposal above waits on the owner. With it: what a charge costs in coins, how many charges a player starts with, what a mission's completion pays, and whether rune milestones stay as they are.
+- Saves have no session lock: one place and one server per player make it safe today. Once missions are places of their own ([[level-structure]]), a teleport can start the next server before the last one has saved, so the save needs a lock or a handover then.
+- Levels other than 8 give nothing, the boss gives no reward beyond its 100 coins and 200 XP, and nothing follows the 15th defeat. See [[open-questions]].
+- The Guardian's summoned slimes pay coins and XP like any slime, so the boss fight can be farmed. Not decided whether that should be so.
 
 ## Related
 
-[[spell-system]] · [[hud-and-spellbook]] · [[open-questions]]
+[[equipment]] · [[onboarding]] · [[spell-system]] · [[hud-and-spellbook]] · [[open-questions]]

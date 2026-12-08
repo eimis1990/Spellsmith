@@ -9,6 +9,9 @@ local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):
 
 local Portal = {}
 
+Portal.allowed = nil -- function(player): false keeps the portal shut for them (no wand yet); set by Main
+Portal.onUse = nil -- function(player), after the portal moved them; set by Main
+
 local COOLDOWN = 2 -- seconds before the same player can be moved again
 
 function Portal.start()
@@ -28,9 +31,16 @@ function Portal.start()
 			return
 		end
 		last[player] = now
+		if Portal.allowed and not Portal.allowed(player) then
+			Fx:FireClient(player, "notice", { text = "Buy your first wand at Wands & Staffs" })
+			return
+		end
 		character:PivotTo(arrival)
 		Fx:FireClient(player, "portal", {}) -- the portal sound, for the player who went through
 		Fx:FireAllClients("portalFlash", { player = player }) -- the portal flares for everyone; the others hear it there
+		if Portal.onUse then
+			Portal.onUse(player)
+		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		last[player] = nil

@@ -1,4 +1,4 @@
-"""Minimal stdio MCP client for Roblox's StudioMCP.exe, for calling one tool from the shell.
+"""Minimal stdio MCP client for Roblox's StudioMCP program, for calling one tool from the shell.
 
     python studio_mcp.py <tool> '<json arguments>'
     python studio_mcp.py execute_luau --code-file build.luau --studio <id> [--dm Edit]
@@ -14,8 +14,10 @@ import sys
 import time
 from pathlib import Path
 
-# the newest StudioMCP.exe that Roblox Studio installed (Windows)
-EXE = str(max(Path(os.environ.get("LOCALAPPDATA", "")).glob("Roblox/Versions/*/StudioMCP.exe"), key=lambda p: p.stat().st_mtime))
+# the StudioMCP that Roblox Studio installed: inside the app on macOS, the newest version's on Windows
+MAC = Path("/Applications/RobloxStudio.app/Contents/MacOS/StudioMCP")
+EXE = str(MAC if MAC.exists() else max(Path(os.environ.get("LOCALAPPDATA", "")).glob("Roblox/Versions/*/StudioMCP.exe"),
+                                       key=lambda p: p.stat().st_mtime))
 HERE = Path.cwd()
 
 

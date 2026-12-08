@@ -16,8 +16,10 @@ local ROOTS = {
 
 local function child(parent, name, className)
 	local found = parent:FindFirstChild(name)
-	if found and found.ClassName ~= className and (found:IsA("LuaSourceContainer") or className ~= "Folder") then
-		-- wrong kind of instance: replace it, keeping its children
+	-- A script is wanted and something else stands there (a folder made for its children, or the wrong kind of
+	-- script): replace it, keeping its children. Where a folder is wanted, a script with children already serves
+	-- (Kit and its KitData): replacing it would throw its source away.
+	if found and found.ClassName ~= className and className ~= "Folder" then
 		local replacement = Instance.new(className)
 		replacement.Name = name
 		for _, c in ipairs(found:GetChildren()) do
@@ -65,7 +67,7 @@ for _, file in ipairs(files) do
 		end
 		local className, name = classOf(isInit and (segments[#segments - 1] .. fileName:sub(5)) or fileName)
 		local script = child(parent, name, className)
-		if script.Source ~= file.source then
+		if file.source and script.Source ~= file.source then -- tools/push_src.py lists unchanged files without a source
 			script.Source = file.source
 		end
 		wanted[script] = true

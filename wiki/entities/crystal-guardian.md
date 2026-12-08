@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Crystal Guardian, Boss, Mini boss]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Crystal Guardian
@@ -20,6 +20,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 | Aggro radius | 44 (the clearing, home at (0, -452)) |
 | Time between attacks | 3.2 s |
 | XP | 200 |
+| Coins | 100 ([[progression]]) |
 | Respawn | 30 s |
 | Body radius | 5 |
 | Crowd control | Durations × 0.25; cannot be pulled |

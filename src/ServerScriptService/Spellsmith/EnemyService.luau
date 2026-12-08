@@ -10,6 +10,10 @@ local EnemyService = {}
 local enemies = {} -- alive enemy records
 EnemyService.list = enemies
 EnemyService.onDefeat = nil -- function(player, enemy), set by Main
+-- The share of a hit that reaches a player (their wand or staff's defense); Main points it at Progression.
+EnemyService.defense = function(_player)
+	return 1
+end
 EnemyService.dummy = nil -- the training dummy record
 
 local folder = Instance.new("Folder")
@@ -149,26 +153,26 @@ local Types = {
 	GreenSlime = {
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
-		aggro = 26, xp = 10, respawn = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
+		aggro = 26, xp = 10, coins = 4, respawn = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
 		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildSlime,
 	},
 	FrostSlime = {
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
-		aggro = 30, xp = 20, respawn = 8, radius = 2.2, hop = true,
+		aggro = 30, xp = 20, coins = 8, respawn = 8, radius = 2.2, hop = true,
 		aura = 12, -- players inside this radius are slowed
 		resist = { Frost = 0.25 }, immune = { slow = true },
 		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildSlime,
 	},
 	Golem = {
 		name = "Armored Golem", hp = 260, speed = 6.5, attackRange = 8, attackCd = 2.8,
-		aggro = 32, xp = 45, respawn = 12, radius = 3.2,
+		aggro = 32, xp = 45, coins = 20, respawn = 12, radius = 3.2,
 		pullable = false, ccMult = 0.5,
 		slam = { radius = 10, windup = 0.9, damage = 28 },
 		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildGolem,
 	},
 	Guardian = {
 		name = "Crystal Guardian", boss = true, hp = 1500, speed = 5, attackRange = 9, attackCd = 3.2,
-		aggro = 44, xp = 200, respawn = 30, radius = 5,
+		aggro = 44, xp = 200, coins = 100, respawn = 30, radius = 5,
 		pullable = false, ccMult = 0.25,
 		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildGuardian,
 	},
@@ -481,7 +485,7 @@ function EnemyService.telegraph(pos, radius, delay, damage, source)
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			if hum and root and hum.Health > 0 and flat(root.Position - pos).Magnitude <= radius then
-				hum:TakeDamage(damage)
+				hum:TakeDamage(damage * EnemyService.defense(player))
 			end
 		end
 	end)
@@ -639,7 +643,7 @@ local function step()
 					EnemyService.telegraph(e.root.Position, def.slam.radius, def.slam.windup, def.slam.damage, e)
 					e.busyUntil = now + def.slam.windup + 0.4
 				else
-					target.hum:TakeDamage(def.damage)
+					target.hum:TakeDamage(def.damage * EnemyService.defense(target.player))
 				end
 			end
 		else

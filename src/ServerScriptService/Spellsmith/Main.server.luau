@@ -1,12 +1,10 @@
--- Spellsmith server entry point: wires remotes to services, spawns enemies, equips wands.
+-- Spellsmith server entry point: wires remotes to services, spawns enemies, puts the wand or staff in hand.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Remotes = Shared:WaitForChild("Remotes")
-local Defs = require(Shared.SpellDefinitions)
-local Config = require(Shared.Config)
 local Factory = require(Shared.SpellFactory)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
@@ -17,53 +15,101 @@ if RunService:IsStudio() then
 	print(string.format("[Spellsmith] spell self-check passed: %d combinations", Factory.selfCheck()))
 end
 
--- Cosmetic wand welded to the hand. Not a Tool: tools would steal the 1-3 hotkeys and add an animation lock.
-local function giveWand(char)
-	local hand = char:WaitForChild("RightHand", 5) or char:FindFirstChild("Right Arm")
-	if not hand or char:FindFirstChild("Wand") then
+local library = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
+
+local function loose(part)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+end
+
+-- The plain wooden wand of the first build: the stand-in where the place has no wand models (a fresh rebuild).
+local function stick()
+	local wand = Instance.new("Part")
+	wand.Size = Vector3.new(0.22, 2.2, 0.22)
+	wand.Color = Color3.fromRGB(110, 75, 45)
+	wand.Material = Enum.Material.Wood
+	loose(wand)
+	return wand, 1.2, 0.9
+end
+
+-- Puts the wand or staff in hand into the character's right hand: a copy of its model from ServerStorage, welded
+-- on (wiki/concepts/equipment.md). Not a Tool: tools would steal the 1-4 hotkeys and add an animation lock.
+-- It is named Wand either way, and its invisible Tip marks the crown, where casts flare.
+local function hold(player, char)
+	local hand = char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
+	if not hand then
 		return
 	end
-	local function piece(name, size, color, material)
-		local p = Instance.new("Part")
-		p.Name = name
-		p.Size = size
-		p.Color = color
-		p.Material = material
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Massless = true
-		return p
+	local old = char:FindFirstChild("Wand")
+	if old then
+		old:Destroy()
 	end
-	local wand = piece("Wand", Vector3.new(0.22, 0.22, 2.2), Color3.fromRGB(110, 75, 45), Enum.Material.Wood)
-	local tip = piece("Tip", Vector3.one * 0.55, Defs.Elements[Config.Starting[1]].color, Enum.Material.Neon)
-	tip.Shape = Enum.PartType.Ball
-	tip.CFrame = wand.CFrame * CFrame.new(0, 0, -1.2)
+	local data = Progression.get(player)
+	local item = data and Progression.item(data)
+	if not item then
+		return -- a new player has no wand until they buy one
+	end
+
+	local folder = library:FindFirstChild(item.kind == "Staff" and "Staffs" or "Wands")
+	local template = folder and folder:FindFirstChild(item.id)
+	local held, handle, top, back -- top: the crown above the grip point; back: how far the grip sits from the hand
+	if template then
+		held = template:Clone()
+		handle = held.PrimaryPart
+		for _, part in held:GetDescendants() do
+			if part:IsA("BasePart") then
+				loose(part)
+			end
+		end
+		top, back = held:GetExtentsSize().Y - held:GetAttribute("GripAboveBase"), 0
+	else
+		held, top, back = stick()
+		handle = held
+	end
+	held.Name = "Wand"
+
+	-- the models stand along +Y from the grip point: a wand points out of the fist, a staff stands upright in it.
+	-- The whole item is moved to the hand before it is welded on: its pieces hang on WeldConstraints, which keep
+	-- whatever offset they find when they wake up, so a grip that snapped to the hand alone would leave them behind.
+	local c0 = CFrame.new(0, hand.Name == "RightHand" and -0.15 or -1, -back)
+		* (item.kind == "Staff" and CFrame.identity or CFrame.Angles(-math.pi / 2, 0, 0))
+	if held:IsA("Model") then
+		held:PivotTo(hand.CFrame * c0)
+	else
+		held.CFrame = hand.CFrame * c0
+	end
+
+	local tip = Instance.new("Part")
+	tip.Name = "Tip"
+	tip.Size = Vector3.one * 0.2
+	tip.Transparency = 1
+	loose(tip)
+	tip.CFrame = handle.CFrame * CFrame.new(0, top, 0)
 	local tipWeld = Instance.new("WeldConstraint")
-	tipWeld.Part0 = wand
+	tipWeld.Part0 = handle
 	tipWeld.Part1 = tip
 	tipWeld.Parent = tip
-	local light = Instance.new("PointLight")
-	light.Range = 8
-	light.Brightness = 1.5
-	light.Color = tip.Color
-	light.Parent = tip
-	tip.Parent = wand
+	tip.Parent = held
 
 	local grip = Instance.new("Weld")
+	grip.Name = "Grip"
 	grip.Part0 = hand
-	grip.Part1 = wand
-	grip.C0 = hand.Name == "RightHand" and CFrame.new(0, -0.15, -0.9) or CFrame.new(0, -1, -0.9)
-	grip.Parent = wand
-	wand.Parent = char
+	grip.Part1 = handle
+	grip.C0 = c0
+	grip.Parent = handle
+	held.Parent = char
 end
 
 local function onPlayer(player)
-	Progression.add(player)
-	player.CharacterAdded:Connect(giveWand)
-	if player.Character then
-		giveWand(player.Character)
-	end
+	player.CharacterAdded:Connect(function(char)
+		char:WaitForChild("RightHand", 5)
+		hold(player, char)
+	end)
+	Progression.add(player) -- yields while the saved progress loads
+	hold(player, player.Character)
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -92,10 +138,26 @@ Remotes.DevUnlockAll.OnServerEvent:Connect(function(player)
 		Progression.unlockAll(player)
 	end
 end)
+-- Buying and equipping at the merchant, swapping the item in hand; in Studio also the shop's DEV buttons.
+Remotes.Gear.OnServerEvent:Connect(function(player, action, id)
+	if action == "devReset" or action == "devCoins" then
+		if RunService:IsStudio() then
+			Progression[action](player)
+		end
+	else
+		Progression.gear(player, action, id)
+	end
+end)
 
 -- Enemies spawn at the marker parts placed in the world; each marker names its enemy type.
 -- A marker may carry an "Aggro" attribute for its first spawn only (the greeter slime that walks up to new players).
 Enemy.onDefeat = Progression.onDefeat
+Enemy.defense = Progression.defense
+Progression.onGear = function(player)
+	hold(player, player.Character)
+end
+Portal.allowed = Progression.hasGear -- no wand, no missions
+Portal.onUse = Progression.portalUsed
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	Enemy.spawn(marker:GetAttribute("EnemyType"), marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro") })
 end

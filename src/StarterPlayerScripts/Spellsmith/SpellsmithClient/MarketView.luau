@@ -1,5 +1,6 @@
 -- Full-screen celestial shop. Layout is in design pixels, then fitted inside the device's safe area.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UI = require(script.Parent.UIKit)
 local T = UI.Theme
 local View = {}
@@ -90,7 +91,8 @@ local function backdrop(root)
 	end
 end
 
-function View.new(catalog)
+-- rows: how many items a collection lists; stats: the names of the compared numbers, top to bottom.
+function View.new(rows, stats)
 	local self = {}
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
 	self.gui = UI.new("ScreenGui", {Name="WandMarket", DisplayOrder=35, ResetOnSpawn=false,
@@ -107,7 +109,7 @@ function View.new(catalog)
 	shell.AnchorPoint = Vector2.new(.5,.5)
 	local scale = UI.new("UIScale", {}, shell)
 	local header = frame(shell, "Header", 0,0,1,.1)
-	local title = label(header,"Title","Wands Market",0,0,.32,1,T.Title,40,cream)
+	local title = label(header,"Title","Wands & Staffs",0,0,.32,1,T.Title,40,cream)
 	UI.image("orn_sparkle", {Position=unit(0,.27),Size=unit(.042,.46),ScaleType=Enum.ScaleType.Fit}, header)
 	title.Position=unit(.049,0)
 	self.wands = artButton(header, "Wands", "Wands", "frame_button_gold", T.Title,T.ButtonInk,26)
@@ -115,14 +117,9 @@ function View.new(catalog)
 	local purse = frame(header, "Purse", .79,.17,.13,.66, ink)
 	UI.corner(purse,UDim.new(.5,0))
 	UI.stroke(purse,gold,1.5,.20)
-	local coin = frame(purse,"Coin",.065,.18,.23,.64,Color3.fromRGB(248,186,69))
+	local coin = UI.image("icon_coin", {Name="Coin", Position=unit(.045,.08), Size=unit(.27,.84)}, purse)
 	UI.new("UIAspectRatioConstraint", {AspectRatio=1}, coin)
-	UI.corner(coin, UDim.new(.5,0))
-	UI.stroke(coin,cream,1.3,.15)
-	UI.gradient(coin,Color3.fromRGB(255,235,144),Color3.fromRGB(198,123,54))
-	local stamp = frame(coin,"MintMark",.5,.5,.36,.36,Color3.fromRGB(137,77,32))
-	stamp.AnchorPoint,stamp.Rotation=Vector2.new(.5,.5),45
-	label(purse,"Currency","Preview coins",.31,.04,.62,.34,T.Regular,12,muted,center)
+	label(purse,"Currency","Coins",.31,.04,.62,.34,T.Regular,12,muted,center)
 	self.wallet = label(purse,"Balance","",.30,.38,.64,.56,T.Bold,24,cream,center)
 	self.close = UI.imageButton("frame_close",{Name="Close",Position=unit(.95,.12),Size=unit(.05,.76),ScaleType=Enum.ScaleType.Fit},header)
 	self.close.ScaleType=Enum.ScaleType.Fit
@@ -132,18 +129,18 @@ function View.new(catalog)
 	UI.corner(self.list,12)
 	UI.stroke(self.list,violet,1.6,.15)
 	self.rows={}
-	for i,item in catalog do
-		local row=UI.button({Name="Wand"..i, Position=unit(.018,.014+(i-1)*.195),Size=unit(.964,.186),
+	for i=1,rows do
+		local row=UI.button({Name="Item"..i, Position=unit(.018,.014+(i-1)*.195),Size=unit(.964,.186),
 			BackgroundColor3=Color3.fromRGB(94,57,127), ClipsDescendants=true}, self.list)
 		UI.corner(row,8)
-		if i< #catalog then
+		if i< rows then
 			local line=frame(self.list,"Divider",.055,.199+(i-1)*.195,.89,.002,violet)
 			line.BackgroundTransparency=.47
 		end
 		local mark=frame(row,"Selection",0,.08,.012,.84,T.Gold)
 		UI.corner(mark,3)
 		local thumbnail=frame(row,"Icon",.019,.06,.22,.88)
-		local words=label(row,"Name",item.name,.265,.10,.70,.48,T.Title,25,cream)
+		local words=label(row,"Name","",.265,.10,.70,.48,T.Title,25,cream)
 		local status=label(row,"Status","",.27,.59,.70,.30,T.Bold,17,muted)
 		self.rows[i]={button=row,thumbnail=thumbnail,status=status,mark=mark,words=words}
 	end
@@ -158,34 +155,39 @@ function View.new(catalog)
 	label(self.stage,"Hint","Drag to rotate",.29,.91,.42,.07,T.Regular,18,muted,center)
 
 	self.detail=frame(shell,"ItemDetails",0,0,.33,.8)
-	self.tier=label(self.detail,"Tier","",0,.025,1,.064,T.Bold,20,gold)
-	self.itemName=label(self.detail,"ItemName","",0,.105,1,.16,T.Title,48,cream)
-	local divider=frame(self.detail,"DetailRule",0,.30,1,.003,gold)
+	self.tier=label(self.detail,"Tier","",0,.015,1,.058,T.Bold,20,gold)
+	self.itemName=label(self.detail,"ItemName","",0,.078,1,.14,T.Title,48,cream)
+	local divider=frame(self.detail,"DetailRule",0,.245,1,.003,gold)
 	divider.BackgroundTransparency=.36
-	self.bonuses=label(self.detail,"Bonuses","Equipment bonuses",0,.342,1,.09,T.Title,27,cream)
-	local stats=frame(self.detail,"Comparison",0,.458,1,.335,ink)
-	self.comparison=stats
-	UI.corner(stats,10)
-	UI.stroke(stats,violet,1.2,.18)
-	label(stats,"Stat","Stat",.045,.025,.42,.19,T.Bold,16,muted)
-	label(stats,"Equipped","Equipped",.475,.025,.245,.19,T.Bold,16,muted,center)
-	label(stats,"Selected","Selected",.73,.025,.245,.19,T.Bold,16,muted,center)
+	-- the item in hand against the selected one, a row per number
+	local box=frame(self.detail,"Comparison",0,.272,1,.50,ink)
+	UI.corner(box,10)
+	UI.stroke(box,violet,1.2,.18)
+	local rowH=1/(#stats+1)
+	label(box,"Stat","Bonus",.045,.02,.42,rowH*.8,T.Bold,16,muted)
+	label(box,"Equipped","In hand",.475,.02,.245,rowH*.8,T.Bold,16,muted,center)
+	label(box,"Selected","Selected",.73,.02,.245,rowH*.8,T.Bold,16,muted,center)
 	self.stats={}
-	for i,stat in {"Spell damage","Damage taken","Spell cooldown"} do
-		local y=.245+(i-1)*.242
-		local line=frame(stats,"Divider",.04,y-.019,.92,.006,violet)
+	for i,stat in stats do
+		local y=rowH*i
+		local line=frame(box,"Divider",.04,y-.012,.92,.005,violet)
 		line.BackgroundTransparency=.60
-		label(stats,"Stat"..i,stat,.045,y,.43,.21,T.Regular,21,cream)
-		local current=label(stats,"Current"..i,"",.475,y,.245,.21,T.Bold,22,muted,center)
-		local nextValue=label(stats,"Candidate"..i,"",.73,y,.245,.21,T.Bold,22,cream,center)
+		label(box,"Stat"..i,stat,.045,y+rowH*.08,.43,rowH*.8,T.Regular,21,cream)
+		local current=label(box,"Current"..i,"",.475,y+rowH*.08,.245,rowH*.8,T.Bold,22,muted,center)
+		local nextValue=label(box,"Candidate"..i,"",.73,y+rowH*.08,.245,rowH*.8,T.Bold,22,cream,center)
 		self.stats[i]={current,nextValue}
 	end
+	self.note=label(self.detail,"Carrying","",0,.782,1,.05,T.Regular,16,muted,center)
 	self.buy,self.actionText=artButton(self.detail,"Action","Buy","frame_button_gold",T.Title,T.ButtonInk,32)
 	self.buy.Position,self.buy.Size=unit(0,.842),unit(1,.15)
 
-	self.description=label(self.detail,"Description","",0,.36,1,.29,T.Regular,25,cream)
-	self.description.TextYAlignment=Enum.TextYAlignment.Top
-	self.description.Visible=false
+	if RunService:IsStudio() then -- development only; the server refuses these outside Studio
+		self.dev=frame(header,"Dev",.64,.06,.16,.88)
+		self.devReset=UI.button({Name="Reset",Size=unit(1,.48)},self.dev)
+		label(self.devReset,"Text","DEV: reset progress",0,0,1,1,T.Regular,13,muted,center)
+		self.devCoins=UI.button({Name="Coins",Position=unit(0,.52),Size=unit(1,.48)},self.dev)
+		label(self.devCoins,"Text","DEV: +1,000 coins",0,0,1,1,T.Regular,13,muted,center)
+	end
 
 	-- TextScaled clamps in physical pixels, so scale its cap along with the design canvas.
 	local textCaps = {}
@@ -204,6 +206,7 @@ function View.new(catalog)
 		for constraint, cap in textCaps do
 			constraint.MaxTextSize = math.clamp(math.round(cap * scale.Scale), 8, 100)
 		end
+		if self.dev then self.dev.Visible=not portrait end
 		local hh=if portrait then 72 elseif compact then 41 else 66
 		position(header,0,0,w,hh)
 		position(rule,0,hh+7,w,1)

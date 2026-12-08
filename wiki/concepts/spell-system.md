@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Spell system
 
-A spell is three independent runes: one of the [[elements]], one of the [[behaviors]] and one of the [[modifiers]]. Nine runes give 27 spells, and none of the 27 is coded individually. This is the game's core idea.
+A spell is three independent runes: one of the [[elements]], one of the [[behaviors]] and one of the [[modifiers]]. Nine runes give 27 spells, and none of the 27 is coded individually. This is the game's core idea. Forged spells are stored in the player's wand or staff, which also makes them stronger ([[equipment]]).
 
 ## Current design
 
@@ -17,8 +17,8 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 | Stat | Formula |
 |---|---|
-| Damage (per hit, or per tick for Vortex) | behavior damage × element damage multiplier, rounded |
-| Cooldown | behavior cooldown × modifier cooldown multiplier |
+| Damage (per hit, or per tick for Vortex) | behavior damage × element damage multiplier, rounded. In a cast, × the damage multiplier of the item in hand ([[equipment]]) |
+| Cooldown | behavior cooldown × modifier cooldown multiplier. In a cast, × (1 − the cooldown reduction of the item in hand) |
 | Mana | behavior mana × element mana multiplier × modifier mana multiplier, rounded |
 | Name | signature name if listed, otherwise modifier prefix + element adjective + behavior noun (for example "Echoing Thunder Nova") |
 | Description | behavior text + element text + modifier text |
@@ -38,9 +38,9 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 **Execution** (`SpellService.luau`, server only):
 
-1. The client sends only "slot N, aimed here". The server checks ownership, cooldown and mana ([[mana-and-cooldowns]]).
+1. The client sends only "slot N, aimed here". The server takes the spell from that slot of the item in hand and checks ownership, cooldown and mana ([[mana-and-cooldowns]]). Without an item nothing is cast.
 2. The behavior's executor decides where and when impacts happen.
-3. Every impact goes through one `impact()` function: damage each target, apply the element's status ([[status-effects]]), send one batched hit event to clients.
+3. Every impact goes through one `impact()` function: damage each target (the spell's damage × the cast's power × the item's multiplier), apply the element's status ([[status-effects]]), send one batched hit event to clients.
 4. After a primary impact, the modifier's executor runs.
 
 **Safety limits**
@@ -57,19 +57,17 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 `SpellFactory.selfCheck()` runs when the server starts in Studio and fails loudly if any combination does not build.
 
-**Wand inventory and forging** (decided by the owner on 2026-12-07, not built; [[feedback-2026-12-07-lobby-decisions]])
+**Wands, staffs and forging** (built on 2026-12-08; the rules and numbers are on [[equipment]])
 
 | Rule | Value |
 |---|---|
-| Wands at the start | 2; more later (from the Wands Market in the [[lobby]]) |
-| Spell slots per wand | 4, holding forged spells and only those |
-| Changing a wand's spells | Forge again: the forge writes a spell into a wand slot |
-| Cost of forging | One charge of the spell; charges are bought ([[progression]]) |
-| Role | Wands are presets: a player keeps two sets of four spells and switches between them instead of re-forging |
+| Items at the start | None: a new player buys the first wand ([[onboarding]]) |
+| Spell slots | 3 in a wand, 4 in a staff, holding forged spells and only those |
+| Changing an item's spells | Forge again: the forge writes a spell into a slot of the item in hand |
+| Cost of forging | Free. Decided on 2026-12-07 and not built: one charge of the spell, bought ([[progression]]) |
+| Role | Items are presets: from level 8 a player carries two and swaps between them instead of re-forging |
 
-Today a player has one cosmetic wand (a part welded to the hand, its tip tinted by the equipped spell) and three saved spells, which are the hotbar slots ([[hud-and-spellbook]]).
-
-The five [[wand-upgrades]] are rigged Studio models on the Wands Market rack. The models are ready to clone from ServerStorage. The Wand Merchant’s UI tracks a session-local equipment selection for comparison ([[feedback-2026-12-08-wand-merchant-ui]]). Wiring that choice into the held prop, progression and combat is still pending. Under the proposed equipment rules, runes determine a spell’s base damage and cooldown, then the active wand or staff modifies those values. Its defense bonus applies when the wielder is hit ([[feedback-2026-12-08-market-equipment]]).
+The runes give a spell's base damage and cooldown; the item in hand multiplies the damage and shortens the cooldown, and its defense applies when the wielder is hit. The Spell Forge shows the base damage with the item's multiplier beside it, and the cooldown as it will be with that item.
 
 ## Decisions
 
@@ -79,14 +77,14 @@ The five [[wand-upgrades]] are rigged Studio models on the Wands Market rack. Th
 - **2026-12-07 — Secondary flag plus a per-cast budget of 12.** *Why:* the brief requires no recursive chains or echoes and a cap on generated impacts.
 - **2026-12-07 — Modifiers on area spells.** Chain jumps only to enemies the impact did not already hit, so it extends reach. Echo on a Projectile repeats as a small burst (radius 6) at the impact point, so it still matters if the target died. On a Vortex both modifiers trigger on every tick, within the budget. *Instead of:* triggering once per cast.
 - **2026-12-07 — Projectiles fly horizontally and hits are tested in 2D.** *Why:* the map is flat and it makes aiming forgiving. *Known ceiling:* this breaks if the map gains height; see [[mission-1-forest-path]].
-- **2026-12-07 — Wands hold the forged spells.** Every player starts with 2 wands of 4 spell slots; more wands come later. To use other spells a player forges again, and each forge uses one charge of that spell, so forging is not infinite and wands act as presets. *Why:* the owner's design: "wands will help and act as a pre-set of different spells" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* three saved spells that can be re-forged freely. Not built.
+- **2026-12-07 — Wands hold the forged spells.** Every player starts with 2 wands of 4 spell slots; more wands come later. To use other spells a player forges again, and each forge uses one charge of that spell, so forging is not infinite and wands act as presets. *Why:* the owner's design: "wands will help and act as a pre-set of different spells" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* three saved spells that can be re-forged freely. Not built. The counts were superseded on 2026-12-08 by "Spells are stored in the item: three in a wand, four in a staff" and "Carry one; two from level 8" on [[equipment]]; that items hold the spells and act as presets stands, and so does the charge, still not built.
+- **2026-12-08 — The item's bonuses are applied in the cast, not in the spell.** `SpellFactory` still derives a spell from its runes alone; `SpellService` multiplies damage and cooldown by the item in hand. *Why:* a spell's numbers stay a pure function of its three runes, shared and cached by server and client, and the same spell in a wand and a staff is one spell. *Instead of:* building a different spell for every item.
 
 ## Open questions
 
 - All balance numbers are first guesses. See [[open-questions]].
-- Wands: how a player switches the active wand in play, whether switching has a cooldown, and whether cooldowns belong to the spell or the slot.
 - What one "spell" is for charges: the owner's examples, fireball and lightning, are an element's spells, so a charge could belong to the element rune (one Fire charge forges any fire spell) or to one exact combination (27 kinds to buy). Suggested: the element rune, with behaviors and modifiers unlocked for good.
 
 ## Related
 
-[[elements]] · [[behaviors]] · [[modifiers]] · [[mana-and-cooldowns]] · [[status-effects]] · [[architecture]]
+[[elements]] · [[behaviors]] · [[modifiers]] · [[equipment]] · [[mana-and-cooldowns]] · [[status-effects]] · [[architecture]]

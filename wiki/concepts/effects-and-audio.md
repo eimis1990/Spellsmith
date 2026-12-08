@@ -54,6 +54,16 @@ The [[wand-upgrades]] have client-side idle motion. `WandIdle.client.luau` turns
 | IV | Each of the two opposite satellites emits 18 lilac motes and 5 sparkles per second. Their trails follow a tilted orbit of radius 0.585 studs, once every 6 seconds. |
 | V | Two wisps emit 16 motes per second each on opposite sides of the crown, circling once every 12 seconds. The upright star emits 5 twinkles per second and travels 0.09 studs up and back every 3 seconds. |
 
+A wand or staff in a player's hand is the same model, so its crystals turn and its particles trail there too ([[equipment]]).
+
+**Coins, purchases and levels**
+
+A defeat's coins rise from where the enemy fell as a coin and "+N" in gold, with a coin sound, for the player who earned them. Buying plays a purchase sound, taking another item in hand a swap sound, and a level gained a short fanfare ([[audio]], [[progression]]).
+
+**Tutorial arrows**
+
+A trail of gold chevrons flows along the lobby's paths to the place a new player should go, under a wave of light, and a gold arrow bobs over that place. They are beams and a billboard on the player's own client ([[onboarding]]).
+
 **Lobby portal**
 
 The [[mission-gate]]'s portal in the [[lobby]] glows, its swirl turns and sparkles drift in from the rim and out towards the stairs, under a breathing violet light. When someone steps through, it flashes for everyone, and the others hear the portal sound at the portal. Code: `PortalEffects.luau`, which runs only while the camera is within 220 studs of the portal; its layers and numbers are on [[mission-gate]].

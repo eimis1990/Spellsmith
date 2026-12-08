@@ -1,0 +1,92 @@
+---
+type: concept
+tags: [progression, combat, balance, spells]
+aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
+updated: 2026-12-08
+reviewed: true
+---
+# Equipment
+
+A player's wand or staff is their equipment. It is bought with coins at Wands & Staffs in the [[lobby]], held in the right hand, makes every spell stronger, and stores the player's forged spells: three in a wand, four in a staff. Wands are the starting tier and staffs the next one, so the first staff is a little better than the last wand. A new player has none and buys the first wand in the tutorial ([[onboarding]]).
+
+## Current design
+
+Code: `Config.Equipment`, `Config.CarrySlots`, `Config.SwapCooldown`, `Config.ShopRange` and `Config.cooldown` in `src/ReplicatedStorage/Spellsmith/Config.luau`; `ProgressionService.luau` (the inventory, buying, equipping, swapping); `SpellService.luau` and `EnemyService.luau` (the bonuses in combat); `hold` in `Main.server.luau` (the model in hand); `MarketController.luau` (the shop).
+
+**The ten items**
+
+| Item | Price (coins) | Spell damage | Damage taken | Spell cooldown | Max mana | Spell slots |
+|---|---:|---:|---:|---:|---:|---:|
+| Wand I · Set Spark | 100 | ×1.00 | 0% | 0% | 100 | 3 |
+| Wand II · Bound Amethyst | 200 | ×1.08 | −3% | −2% | 100 | 3 |
+| Wand III · Suspended Focus | 450 | ×1.16 | −6% | −4% | 100 | 3 |
+| Wand IV · Twin Satellites | 800 | ×1.25 | −9% | −6% | 100 | 3 |
+| Wand V · Crowned Star | 1,300 | ×1.35 | −12% | −8% | 100 | 3 |
+| Staff I · Walnut Crook | 2,000 | ×1.42 | −14% | −9% | 110 | 4 |
+| Staff II · Silver Horns | 3,000 | ×1.55 | −17% | −11% | 120 | 4 |
+| Staff III · Sunwheel | 4,500 | ×1.70 | −20% | −13% | 130 | 4 |
+| Staff IV · Jeweled Crescent | 6,500 | ×1.85 | −23% | −15% | 140 | 4 |
+| Staff V · Astral Compass | 9,000 | ×2.00 | −26% | −18% | 150 | 4 |
+
+The models are the [[wand-upgrades]] and the [[wizard-staffs]]. A full clear of [[mission-1-forest-path]] pays about 200 coins ([[progression]]).
+
+**What the item in hand does**
+
+| Bonus | Rule |
+|---|---|
+| Spell damage | Every hit's damage is the spell's damage × the item's multiplier, rounded by the enemy ([[spell-system]]). A Fireball of 22 hits for 31 with Walnut Crook. Test Spell uses it too |
+| Damage taken | An enemy's hit is reduced by the item's percentage: a slime's bite of 3 becomes 2.58 with Walnut Crook |
+| Spell cooldown | A spell's cooldown × (1 − the percentage): Fireball's 0.65 s becomes 0.59 s with Walnut Crook. Server and client both use `Config.cooldown` ([[mana-and-cooldowns]]) |
+| Max mana | Staffs raise the maximum of 100 by 10 to 50. Taking a smaller item in hand clamps the mana to its maximum |
+| Spell slots | The hotbar shows the item's slots: three or four ([[hud-and-spellbook]]) |
+
+Only the item in hand counts. A carried item that is not in hand gives nothing.
+
+**Spells live in the item**
+
+- Each owned item keeps its own spells. The Spell Forge writes into a slot of the item in hand; it does not open without one.
+- The first item a player buys comes with Fireball in slot 1. Every later item starts as a copy of the spells in hand at the moment it is bought, so an upgrade never empties the hotbar; a staff's fourth slot starts empty.
+- Each item's slots keep their own cooldowns for the session.
+
+**Owning, carrying and swapping**
+
+- A player owns every item they bought, for good. Owned items and their spells are saved ([[progression]]).
+- They carry one item. From level 8 they carry two (`Config.CarrySlots`).
+- Buying puts the new item in hand. Equip, in the shop, does the same for an owned one: an item already carried is switched to; a free carry place is filled; otherwise it takes the place of the item in hand.
+- Buying and equipping work only within 24 studs of the Wand Merchant (the shop's prompt reaches 13).
+- With two carried, R or the Swap button beside the hotbar takes the other one in hand, at most once a second. The hotbar, the bonuses and the model change with it. Swapping does not work while the forge or the shop is open.
+
+**The shop** (Browse shop at the Wand Merchant; [[lobby]])
+
+The full-screen shop lists five wands and five staffs on two tabs. A row says "In hand", "Carried", "Owned" or the price. The detail panel compares the item in hand with the selected one over the five numbers above, green where the selected one is better. Below it a line says how many items are carried, and the button reads "Buy · N coins", "Need N more coins", "Equip" or "In hand". The purse shows the player's coins. It opens on the first wand not owned yet. In Studio it also has "DEV: reset progress" and "DEV: +1,000 coins"; the server refuses both elsewhere.
+
+**In the hand**
+
+The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Staffs`, moves it to the right hand and welds its grip on: a wand points out of the fist, a staff stands upright in it. It is named `Wand` either way, cannot be touched or hit, and carries an invisible `Tip` at its crown where casts flare. Its crystals keep turning ([[effects-and-audio]]). A place without the models gets a plain wooden stick instead.
+
+**Checked in a Studio playtest on 2026-12-08** (one player, desktop): buying Set Spark with the starting 100 coins and Walnut Crook with DEV coins, by clicking the shop's button; the staff and the wand in the hand; four slots and 110 mana with the staff, three and 100 with the wand; Fireball hitting the dummy for 31 with the staff; a cast 0.35 s after the last refused; a slime's bite taking 2.58; equipping a second item and swapping with R, with a second R 0.3 s later refused (carrying two was tried with the level temporarily set to 1); the forge saving into slot 4; leaving and joining again with the same items, coins and spells. Not checked: phones, a second player, the shop's layout on small screens after its new rows, reaching level 8 by play.
+
+## Decisions
+
+- **2026-12-08 — Wands first, staffs next.** Five wands and five staffs form one ladder of ten; Walnut Crook, the first staff, is a little better than Crowned Star, the last wand. *Why:* the owner: "wands are the starting equipment and staffs like next level, so basically first staff should be a bit more powerful than last wand" ([[feedback-2026-12-08-equipment-economy-tutorial]]). *Instead of:* two parallel families.
+- **2026-12-08 — Spells are stored in the item: three in a wand, four in a staff.** *Why:* the owner's design: an item is a preset of spells, and a staff shows a fourth slot. *Instead of:* three slots that belong to the player, or the earlier "two wands of four slots from the start" ([[spell-system]]).
+- **2026-12-08 — Carry one; two from level 8.** *Why:* the owner: one wand at the beginning, more "with level once progress enough … maybe two at first". Level 8 is about two clears of Mission 1 (840 XP). It also gives levels a first purpose ([[progression]]). *Instead of:* carrying everything owned.
+- **2026-12-08 — Three bonuses on every item, and max mana on staffs.** Damage, damage taken and cooldown rise with each tier; staffs add 10 mana a tier. *Why:* the owner asked for damage and defense, perhaps cooldown, and "maybe smth else would make sense": a fourth spell needs a bigger pool, and it gives staffs a reason beyond bigger numbers. *Instead of:* mana regeneration, which would change how long Fireball can be held ([[mana-and-cooldowns]]).
+- **2026-12-08 — First prices and values.** The table above; every number is a first guess in `Config.Equipment`. *Why:* the owner asked that upgrades be "worth upgrading"; they approved the table. To be tuned by playtest ([[open-questions]]).
+- **2026-12-08 — A new item copies the spells in hand.** *Why:* buying an upgrade should not leave the player with an empty hotbar in the middle of the lobby; forging is free, so nothing is lost by it. Claude's call. *Instead of:* empty slots on every new item.
+- **2026-12-08 — Buying equips.** *Why:* a player who pays for an item wants to hold it; it also makes the tutorial one click. Claude's call. *Instead of:* Buy and then Equip, as in the shop's first preview ([[feedback-2026-12-08-wand-merchant-ui]]).
+- **2026-12-08 — Items are changed at the merchant, swapped anywhere.** *Why:* it keeps the market the place for equipment, and the server can check the distance. *Instead of:* an inventory screen that works everywhere.
+- **2026-12-08 — Swap is R, with a one-second cooldown; each item keeps its own cooldowns.** *Why:* Q is Dash. Two items are two sets of spells; mana still limits how much can be cast, and the cooldown stops rapid flipping. Claude's call. *Instead of:* cooldowns shared between items.
+- **2026-12-08 — The real model in the hand, without the coloured tip.** The item's own crystals stay as made; the old stick's tip took the element's colour. *Why:* a glowing ball on the crown would cover the owner's art. *Instead of:* tinting the crystals.
+- **2026-12-08 — The shop lists numbers, not descriptions.** The staff descriptions of the inspection build are gone: both tabs show the comparison. *Why:* staffs now have numbers, and five rows fill the panel.
+
+## Open questions
+
+- Every price and bonus is a first guess. Mission 1 alone pays for the wands (about 14 clears for all five); the staffs are meant for later missions that pay more ([[open-questions]]).
+- A staff swings with the walking arm, and its foot can dip into the ground. Not looked at in motion.
+- A third carry place, and what else levels should give ([[progression]]).
+- Whether a carried item that is not in hand should show on the character, for example on the back.
+
+## Related
+
+[[progression]] · [[onboarding]] · [[spell-system]] · [[mana-and-cooldowns]] · [[hud-and-spellbook]] · [[wand-upgrades]] · [[wizard-staffs]] · [[lobby]]

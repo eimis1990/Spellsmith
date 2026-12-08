@@ -1,5 +1,8 @@
--- Session-only player state: unlocked runes, defeats, XP, saved spells, mana and cooldowns.
--- The server owns all of it; clients only ever receive snapshots.
+-- Player state: unlocked runes, defeats, XP, coins, the wands and staffs owned and the spells stored in each, mana
+-- and cooldowns (wiki/concepts/progression.md, wiki/concepts/equipment.md). Runes, XP, coins and equipment are saved
+-- in a DataStore; mana and cooldowns last for the session. The server owns all of it; clients only ever receive
+-- snapshots.
+local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
@@ -11,6 +14,46 @@ local Factory = require(Shared.SpellFactory)
 local Progression = {}
 local store = {}
 
+Progression.onGear = nil -- set by Main: called with the player when the item in hand changes
+
+-- ponytail: plain GetAsync/SetAsync with no session lock. Fine while the game is one place; add a lock (or
+-- UpdateAsync with a session id) when missions become places of their own and a teleport can race a save.
+local SAVE_EVERY = 120
+local saves
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore("SpellsmithPlayer_v1")
+	end)
+	if ok then
+		saves = result
+	else
+		warn("[Spellsmith] no DataStore, progress will not be saved: " .. tostring(result))
+	end
+end
+
+local function starterSpell()
+	return { ElementId = Config.Starting[1], BehaviorId = Config.Starting[2], ModifierId = Config.Starting[3] }
+end
+
+-- What a new player has: the starting runes, a purse for the first wand, and no wand yet.
+local function fresh()
+	local unlocked = {}
+	for _, id in ipairs(Config.Starting) do
+		unlocked[id] = true
+	end
+	return {
+		unlocked = unlocked,
+		defeats = 0,
+		level = 1,
+		xp = 0,
+		coins = Config.StartCoins,
+		owned = {}, -- [item id] = { spells = { config or false, ... } }: the spells live in the wand or staff
+		carried = {}, -- ids of the items taken along, at most Config.carryLimit(level)
+		active = 1, -- index in carried of the item in hand
+		tutorial = "wand", -- "wand" (buy the first one), then "portal" (step into it), then "done"
+	}
+end
+
 function Progression.get(player)
 	return store[player]
 end
@@ -21,14 +64,47 @@ function Progression.owns(data, config)
 		and data.unlocked[config.ModifierId] == true
 end
 
+-- The item in hand: its Config.Equipment entry and its record with the stored spells. nil, nil without one.
+function Progression.item(data)
+	local id = data.carried[data.active]
+	return Config.item(id), data.owned[id]
+end
+
+function Progression.hasGear(player)
+	local data = store[player]
+	return data ~= nil and #data.carried > 0
+end
+
+-- The session's cooldown ends for an item's slots: each carried item keeps its own.
+function Progression.cooldowns(data, id)
+	local list = data.cooldowns[id]
+	if not list then
+		list = {}
+		data.cooldowns[id] = list
+	end
+	return list
+end
+
+function Progression.maxMana(data)
+	local item = Progression.item(data)
+	return Config.MaxMana + (item and item.mana or 0)
+end
+
 -- Mana regenerates lazily: computed from the last change instead of ticking every frame.
 function Progression.mana(data, now)
-	return math.min(Config.MaxMana, data.mana + Config.ManaRegen * (now - data.manaT))
+	return math.min(Progression.maxMana(data), data.mana + Config.ManaRegen * (now - data.manaT))
 end
 
 function Progression.syncMana(player, data, now)
 	player:SetAttribute("Mana", Progression.mana(data, now))
 	player:SetAttribute("ManaT", workspace:GetServerTimeNow())
+end
+
+-- The share of an enemy's hit that reaches this player: the item in hand takes its defense off.
+function Progression.defense(player)
+	local data = store[player]
+	local item = data and Progression.item(data)
+	return 1 - (item and item.defense or 0) / 100
 end
 
 function Progression.push(player)
@@ -42,36 +118,159 @@ function Progression.push(player)
 		level = data.level,
 		xp = data.xp,
 		xpNeed = Config.xpNeeded(data.level),
-		spells = data.spells,
+		coins = data.coins,
+		owned = data.owned,
+		carried = data.carried,
+		active = data.active,
+		carry = Config.carryLimit(data.level),
+		tutorial = data.tutorial,
 	})
 end
 
-function Progression.add(player)
+---------------------------------------------------------------- saving
+
+local function key(player)
+	return "u_" .. player.UserId
+end
+
+local function pack(data)
 	local unlocked = {}
-	for _, id in ipairs(Config.Starting) do
-		unlocked[id] = true
+	for id in pairs(data.unlocked) do
+		table.insert(unlocked, id)
+	end
+	return {
+		v = 1, unlocked = unlocked, defeats = data.defeats, level = data.level, xp = data.xp, coins = data.coins,
+		owned = data.owned, carried = data.carried, active = data.active, tutorial = data.tutorial,
+	}
+end
+
+-- Copies a saved table into fresh data, keeping only what the game still knows: a rune, item or spell that no
+-- longer exists is dropped instead of breaking the player.
+local function restore(data, saved)
+	if type(saved) ~= "table" then
+		return -- a new player
+	end
+	for _, id in ipairs(type(saved.unlocked) == "table" and saved.unlocked or {}) do
+		if Defs.find(id) then
+			data.unlocked[id] = true
+		end
+	end
+	data.defeats = math.max(0, tonumber(saved.defeats) or 0)
+	data.level = math.max(1, math.floor(tonumber(saved.level) or 1))
+	data.xp = math.max(0, tonumber(saved.xp) or 0)
+	data.coins = math.max(0, math.floor(tonumber(saved.coins) or 0))
+	for id, record in pairs(type(saved.owned) == "table" and saved.owned or {}) do
+		local item = Config.item(id)
+		if item and type(record) == "table" then
+			local spells = table.create(item.slots, false)
+			for i = 1, item.slots do
+				local config = type(record.spells) == "table" and record.spells[i]
+				if Factory.isValid(config) then
+					spells[i] = { ElementId = config.ElementId, BehaviorId = config.BehaviorId, ModifierId = config.ModifierId }
+				end
+			end
+			data.owned[id] = { spells = spells }
+		end
+	end
+	for _, id in ipairs(type(saved.carried) == "table" and saved.carried or {}) do
+		if data.owned[id] and not table.find(data.carried, id) and #data.carried < Config.carryLimit(data.level) then
+			table.insert(data.carried, id)
+		end
+	end
+	if #data.carried == 0 then -- owns something but carries nothing: take the best one along
+		for _, item in ipairs(Config.Equipment) do
+			if data.owned[item.id] then
+				data.carried[1] = item.id
+			end
+		end
+	end
+	data.active = math.clamp(math.floor(tonumber(saved.active) or 1), 1, math.max(1, #data.carried))
+	if #data.carried == 0 then -- nothing to hold: back to the first step, with a purse that can pay for it
+		data.tutorial = "wand"
+		data.coins = math.max(data.coins, Config.StartCoins)
+	else
+		data.tutorial = (saved.tutorial == "portal" or saved.tutorial == "done") and saved.tutorial or "portal"
+	end
+end
+
+local function save(player)
+	local data = store[player]
+	-- never write data that was not read first: a failed load must not overwrite real progress with a new player's
+	if not (data and data.loaded and data.dirty and saves) then
+		return
+	end
+	data.dirty = false
+	local ok, err = pcall(saves.SetAsync, saves, key(player), pack(data))
+	if not ok then
+		data.dirty = true
+		warn("[Spellsmith] save failed for " .. player.Name .. ": " .. tostring(err))
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(SAVE_EVERY)
+		local players = {}
+		for player in pairs(store) do
+			table.insert(players, player)
+		end
+		for _, player in ipairs(players) do
+			save(player)
+		end
+	end
+end)
+
+game:BindToClose(function()
+	local pending = 0
+	for player in pairs(store) do
+		pending += 1
+		task.spawn(function()
+			save(player)
+			pending -= 1
+		end)
+	end
+	while pending > 0 do
+		task.wait()
+	end
+end)
+
+---------------------------------------------------------------- players
+
+local function changed(player, data)
+	data.dirty = true
+	Progression.push(player)
+end
+
+-- Yields while the saved progress loads.
+function Progression.add(player)
+	local data = fresh()
+	local loaded = false
+	if saves then
+		local ok, saved = pcall(saves.GetAsync, saves, key(player))
+		if ok then
+			loaded = true
+			restore(data, saved)
+		else
+			warn("[Spellsmith] load failed for " .. player.Name .. ", playing without saving: " .. tostring(saved))
+		end
+	end
+	if not player.Parent then
+		return -- left while loading
 	end
 	local now = os.clock()
-	local data = {
-		unlocked = unlocked,
-		defeats = 0,
-		level = 1,
-		xp = 0,
-		-- three saved spells = the three hotbar slots; false marks an empty slot
-		spells = {
-			{ ElementId = Config.Starting[1], BehaviorId = Config.Starting[2], ModifierId = Config.Starting[3] },
-			false,
-			false,
-		},
-		cooldowns = { 0, 0, 0 },
-		mana = Config.MaxMana,
-		manaT = now,
-	}
+	data.loaded = loaded
+	data.dirty = false
+	data.cooldowns = {}
+	data.swapT = 0
+	data.mana = Progression.maxMana(data)
+	data.manaT = now
 	store[player] = data
 	Progression.syncMana(player, data, now)
+	Progression.push(player) -- the client's Ready may have come before the load finished
 end
 
 function Progression.remove(player)
+	save(player)
 	store[player] = nil
 end
 
@@ -82,10 +281,21 @@ function Progression.onDefeat(player, enemy)
 		return
 	end
 	data.defeats += 1
+	local coins = enemy.def.coins or 0
+	if coins > 0 then
+		data.coins += coins
+		Remotes.Fx:FireClient(player, "coins", { amount = coins, pos = enemy.root.Position })
+	end
+	local carry = Config.carryLimit(data.level)
+	local level = data.level
 	data.xp += enemy.def.xp or 0
 	while data.xp >= Config.xpNeeded(data.level) do
 		data.xp -= Config.xpNeeded(data.level)
 		data.level += 1
+	end
+	if data.level > level then
+		local now = Config.carryLimit(data.level)
+		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, carry = now > carry and now or nil })
 	end
 
 	local gained = {}
@@ -96,7 +306,7 @@ function Progression.onDefeat(player, enemy)
 		end
 	end
 
-	Progression.push(player)
+	changed(player, data)
 	for _, rune in ipairs(gained) do
 		Remotes.Unlock:FireClient(player, rune)
 	end
@@ -112,23 +322,144 @@ function Progression.unlockAll(player)
 			data.unlocked[id] = true
 		end
 	end
-	Progression.push(player)
+	changed(player, data)
 end
 
+-- The forge writes a spell into a slot of the item in hand.
 function Progression.saveSpell(player, slot, config)
 	local data = store[player]
-	if not data or (slot ~= 1 and slot ~= 2 and slot ~= 3) then
+	if not data then
 		return
 	end
-	if Factory.isValid(config) and Progression.owns(data, config) then
+	local item, record = Progression.item(data)
+	if item and type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= item.slots
+		and Factory.isValid(config) and Progression.owns(data, config) then
 		-- copy only the three ids; never keep a client-built table
-		data.spells[slot] = {
+		record.spells[slot] = {
 			ElementId = config.ElementId,
 			BehaviorId = config.BehaviorId,
 			ModifierId = config.ModifierId,
 		}
+		data.dirty = true
 	end
 	Progression.push(player) -- also corrects a client that predicted a rejected save
+end
+
+---------------------------------------------------------------- wands and staffs
+
+local function atShop(player)
+	local salesmen = workspace:FindFirstChild("Salesmen")
+	local merchant = salesmen and salesmen:FindFirstChild("Wand Merchant")
+	if not merchant then
+		return true -- a place without the merchant (a fresh rebuild) still lets the shop be tried
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and (root.Position - merchant:GetPivot().Position).Magnitude <= Config.ShopRange
+end
+
+-- Puts an owned item in hand: one already carried is switched to, a free carry slot is filled, otherwise it
+-- takes the place of the item in hand.
+local function equip(data, id)
+	local index = table.find(data.carried, id)
+	if index then
+		data.active = index
+	elseif #data.carried < Config.carryLimit(data.level) then
+		table.insert(data.carried, id)
+		data.active = #data.carried
+	else
+		data.carried[data.active] = id
+	end
+end
+
+local function gearChanged(player, data)
+	local now = os.clock()
+	data.mana = Progression.mana(data, now) -- clamps to the new item's max mana
+	data.manaT = now
+	Progression.syncMana(player, data, now)
+	changed(player, data)
+	if Progression.onGear then
+		Progression.onGear(player)
+	end
+end
+
+-- The client only names what it wants: "buy" or "equip" an item id at the merchant, or "swap" the item in hand.
+function Progression.gear(player, action, id)
+	local data = store[player]
+	if not data then
+		return
+	end
+	if action == "swap" then
+		local now = os.clock()
+		if #data.carried >= 2 and now >= data.swapT - 0.1 then
+			data.swapT = now + Config.SwapCooldown
+			data.active = data.active % #data.carried + 1
+			gearChanged(player, data)
+		else
+			Progression.push(player) -- corrects a client that predicted a refused swap
+		end
+		return
+	end
+	local item = type(id) == "string" and Config.item(id) or nil
+	if not item or not atShop(player) then
+		return
+	end
+	if action == "buy" and not data.owned[id] and data.coins >= item.price then
+		data.coins -= item.price
+		-- the first item comes with the starter spell; later ones start as a copy of the spells in hand
+		local spells = table.create(item.slots, false)
+		local _, held = Progression.item(data)
+		if held then
+			for i = 1, math.min(item.slots, #held.spells) do
+				spells[i] = held.spells[i] and table.clone(held.spells[i])
+			end
+		else
+			spells[1] = starterSpell()
+		end
+		data.owned[id] = { spells = spells }
+		equip(data, id)
+		if data.tutorial == "wand" then
+			data.tutorial = "portal"
+		end
+		Remotes.Fx:FireClient(player, "bought", { id = id })
+		gearChanged(player, data)
+	elseif action == "equip" and data.owned[id] and data.carried[data.active] ~= id then
+		equip(data, id)
+		gearChanged(player, data)
+	else
+		Progression.push(player)
+	end
+end
+
+-- The first trip through the portal ends the tutorial.
+function Progression.portalUsed(player)
+	local data = store[player]
+	if data and data.tutorial ~= "done" then
+		data.tutorial = "done"
+		changed(player, data)
+	end
+end
+
+---------------------------------------------------------------- development (Main refuses these outside Studio)
+
+function Progression.devReset(player)
+	local data = store[player]
+	if not data then
+		return
+	end
+	for field, value in pairs(fresh()) do
+		data[field] = value
+	end
+	data.cooldowns = {}
+	gearChanged(player, data)
+end
+
+function Progression.devCoins(player)
+	local data = store[player]
+	if data then
+		data.coins += 1000
+		changed(player, data)
+	end
 end
 
 return Progression

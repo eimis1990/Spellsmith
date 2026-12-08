@@ -7,6 +7,8 @@ Run from the git-ignored working folder assets/audio/ (FAL_KEY must be set in th
     python ../../tools/audio/make_audio.py sfx --redo cast_Fire,pop   # generate those again
     python ../../tools/audio/make_audio.py music          # generate the missing music tracks into music/raw/
     python ../../tools/audio/make_audio.py sheet          # trim, level and pack the effects into sfx_sheet.wav + sheet.json
+    python ../../tools/audio/make_audio.py sfx2           # the same for the second sheet's effects (SFX2)
+    python ../../tools/audio/make_audio.py sheet2         # pack them into sfx_sheet2.wav + sheet2.json
 
 Then loop the music in Blender (tools/audio/music_loop.py), upload with tools/audio/upload_audio.py and write the
 Luau module with tools/audio/build_audio_module.py.
@@ -56,6 +58,15 @@ SFX = {
     "portal": (2.0, "stepping into a magic portal: a swirling whoosh rising into a shimmering teleport chime"),
 }
 
+# The second sheet (2026-12-08): coins, the shop, swapping wands and levelling up. It is a sheet of its own because
+# the first sheet's source files exist only on the PC that made them, and a sheet can only be rebuilt whole.
+SFX2 = {
+    "coin": (0.6, "picking up a gold coin: one bright short metallic coin clink with a tiny sparkle"),
+    "purchase": (1.4, "buying an item in a magic shop: a few coins dropping into a pouch, then a warm rewarding bell chime"),
+    "swap": (0.8, "swapping to another magic wand: a quick airy whoosh with a soft crystalline shimmer"),
+    "levelup": (2.4, "level up: a bright rising magical harp arpeggio ending in a triumphant sparkling chime, a short fanfare"),
+}
+
 MUSIC = {
     "lobby": (90, "Cozy whimsical fantasy village theme for the hub of a cartoon magic adventure game: warm plucked harp "
                   "and pizzicato strings, soft flute melody, light hand percussion and glockenspiel sparkles, playful and "
@@ -75,10 +86,10 @@ def first_audio(result):
     return audio["url"] if isinstance(audio, dict) else audio
 
 
-def gen_sfx(redo=()):
+def gen_sfx(table, redo=()):
     out = Path("sfx/raw")
     out.mkdir(parents=True, exist_ok=True)
-    for name, (secs, prompt) in SFX.items():
+    for name, (secs, prompt) in table.items():
         path = out / f"{name}.wav"
         if path.exists() and name not in redo:
             continue
@@ -147,11 +158,11 @@ def tidy(data, name):
     return data
 
 
-def build_sheet():
+def build_sheet(table, wav, book):
     clips, regions, t = [], {}, GAP
     silence = np.zeros(int(GAP * RATE), dtype=np.float32)
     clips.append(silence)
-    for name in SFX:
+    for name in table:
         data = tidy(read_wav(Path("sfx/raw") / f"{name}.wav"), name)
         start = t
         t += len(data) / RATE
@@ -161,24 +172,28 @@ def build_sheet():
         print(f"{name:18s} {start:7.3f} - {regions[name][1]:7.3f}  ({len(data) / RATE:.2f} s)")
     sheet = np.concatenate(clips)
     pcm = (np.clip(sheet, -1, 1) * 32767).astype("<i2")
-    with wave.open("sfx_sheet.wav", "wb") as w:
+    with wave.open(wav, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(pcm.tobytes())
-    Path("sheet.json").write_text(json.dumps({"length": round(len(sheet) / RATE, 4), "regions": regions}, indent=1),
+    Path(book).write_text(json.dumps({"length": round(len(sheet) / RATE, 4), "regions": regions}, indent=1),
                                   encoding="utf-8")
-    print(f"sfx_sheet.wav: {len(sheet) / RATE:.1f} s, {len(regions)} sounds")
+    print(f"{wav}: {len(sheet) / RATE:.1f} s, {len(regions)} sounds")
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     redo = set(sys.argv[sys.argv.index("--redo") + 1].split(",")) if "--redo" in sys.argv else set()
     if cmd == "sfx":
-        gen_sfx(redo)
+        gen_sfx(SFX, redo)
+    elif cmd == "sfx2":
+        gen_sfx(SFX2, redo)
     elif cmd == "music":
         gen_music(redo)
     elif cmd == "sheet":
-        build_sheet()
+        build_sheet(SFX, "sfx_sheet.wav", "sheet.json")
+    elif cmd == "sheet2":
+        build_sheet(SFX2, "sfx_sheet2.wav", "sheet2.json")
     else:
         print(__doc__)

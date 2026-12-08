@@ -23,6 +23,9 @@
           "DevUnlockAll": {
             "$className": "RemoteEvent"
           },
+          "Gear": {
+            "$className": "RemoteEvent"
+          },
           "State": {
             "$className": "RemoteEvent"
           },

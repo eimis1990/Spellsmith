@@ -1,7 +1,9 @@
 -- Gameplay HUD, laid out after the owner's concept (raw/2026-12-07-gui-concept-hud.webp):
--- portrait, name, HP and MP (top left); Spellbook, Runes and Quests (left); the "Cast your spell!" banner (top);
--- the hotbar (bottom centre); Dash (bottom right; on touch, Cast and Dash beside the jump button);
--- boss bar and rune notifications (top, when needed). While the Spell Forge is open only a compact level bar stays.
+-- portrait, name, HP and MP with the coin purse beside them (top left); Spellbook, Runes and Quests (left); the
+-- banner (top): the tutorial's next step, then "Cast your spell!"; the hotbar with the slots of the wand or staff in
+-- hand and the swap button (bottom centre); Dash (bottom right; on touch, Cast and Dash beside the jump button);
+-- boss bar and rune and level notifications (top, when needed). While the Spell Forge is open only a compact level
+-- bar stays.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -21,17 +23,21 @@ local ctx, state
 local refs = { slots = {} }
 local scaled = {}
 local touch = UserInputService.TouchEnabled
-local bannerShown = true -- until the first cast
-local bannerAway = false -- out of sight while spells are off where the player stands
+local castHint = true -- "Cast your spell!" is still owed: until the first cast
+local bannerMode = nil -- what the banner says: "wand", "portal" (the tutorial's steps), "cast", or nil when out of sight
 local bannerY = 10
 local function bannerPosition()
-	return UDim2.new(0.5, 0, 0, (bannerShown and not bannerAway) and bannerY or -200)
+	return UDim2.new(0.5, 0, 0, bannerMode and bannerY or -200)
 end
+local BANNER = {
+	wand = { "Get your first wand!", "Follow the arrows to Wands & Staffs" },
+	portal = { "Adventure awaits!", "Follow the arrows and step into the portal" },
+}
 local forgeOpen = false
 local toastStamp = 0
 local slowTimer = 0
 local lastHealth, lastMana = -1, -1
-local notifyQueue, notifying, notifyRune = {}, false, nil
+local notifyQueue, notifying, notifyEntry = {}, false, nil
 
 local NOTIFY_SHOWN = UDim2.new(0.5, 0, 0, 84)
 local NOTIFY_HIDDEN = UDim2.new(0.5, 0, 0, -240)
@@ -108,6 +114,13 @@ local function buildPlayer(gui)
 	refs.xpFill = UI.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(190, 130, 255), ZIndex = 3 }, xp)
 	UI.corner(refs.xpFill, UDim.new(1, 0))
 
+	-- the coin purse, beside the bars
+	local purse = UI.new("Frame", { Name = "Purse", Position = UDim2.fromOffset(348, 41), Size = UDim2.fromOffset(132, 40), BackgroundColor3 = T.Panel, BackgroundTransparency = 0.25, ZIndex = 2 }, panel)
+	UI.corner(purse, UDim.new(0.5, 0))
+	UI.stroke(purse, T.GoldDeep, 1.5, 0.25)
+	UI.image("icon_coin", { Position = UDim2.fromOffset(2, 1), Size = UDim2.fromOffset(38, 38), ZIndex = 3 }, purse)
+	refs.coins = UI.label({ Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -52, 1, 0), FontFace = T.Heavy, TextSize = 21, TextColor3 = T.GoldLight, TextXAlignment = LEFT, ZIndex = 3 }, purse, 2)
+
 	local chilled = row({ Name = "Chilled", Position = UDim2.fromOffset(152, 122), Size = UDim2.fromOffset(110, 18), Visible = false }, panel, 3)
 	UI.image("rune_frost", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, chilled)
 	autoText({ Text = "Chilled", TextSize = 13, TextColor3 = Defs.Elements.Frost.color, LayoutOrder = 2 }, chilled)
@@ -174,15 +187,29 @@ local function buildBanner(gui)
 
 	local top = row({ Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 46) }, banner, 8)
 	UI.image("icon_wand", { Size = UDim2.fromOffset(44, 44), LayoutOrder = 1 }, top)
-	autoText({ Text = "Cast your spell!", TextSize = 32, LayoutOrder = 2 }, top, true)
+	refs.bannerTitle = autoText({ Text = "Cast your spell!", TextSize = 32, LayoutOrder = 2 }, top, true)
 
 	local sub = row({ Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 24) }, banner, 6)
-	if touch then
-		refs.bannerText = autoText({ TextSize = 16, FontFace = T.Heavy, LayoutOrder = 1 }, sub)
+	refs.bannerClick = {} -- "Click" and the mouse: only part of the cast hint on desktop
+	if not touch then
+		refs.bannerClick[1] = autoText({ Text = "Click", TextSize = 16, FontFace = T.Heavy, LayoutOrder = 1 }, sub)
+		refs.bannerClick[2] = UI.image("icon_mouse", { Size = UDim2.fromOffset(18, 22), LayoutOrder = 2 }, sub)
+	end
+	refs.bannerText = autoText({ TextSize = 16, FontFace = T.Heavy, LayoutOrder = 3 }, sub)
+end
+
+-- Fills the banner for its mode: a tutorial step, or the cast hint with the equipped spell's name.
+local function bannerTexts()
+	local step = BANNER[bannerMode]
+	for _, piece in ipairs(refs.bannerClick) do
+		piece.Visible = step == nil
+	end
+	if step then
+		refs.bannerTitle.Text, refs.bannerText.Text = step[1], step[2]
 	else
-		autoText({ Text = "Click", TextSize = 16, FontFace = T.Heavy, LayoutOrder = 1 }, sub)
-		UI.image("icon_mouse", { Size = UDim2.fromOffset(18, 22), LayoutOrder = 2 }, sub)
-		refs.bannerText = autoText({ TextSize = 16, FontFace = T.Heavy, LayoutOrder = 3 }, sub)
+		local spell = state.built[state.slot]
+		refs.bannerTitle.Text = "Cast your spell!"
+		refs.bannerText.Text = (touch and "Hold the round button to throw a " or "to throw a ") .. (spell and spell.name or "spell") .. " and defeat the slimes!"
 	end
 end
 
@@ -209,11 +236,24 @@ end
 local function buildHotbar(gui)
 	local bottom = container({ Name = "Hotbar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(334, 134) }, gui)
 	refs.hotbar = bottom
-	UI.image("frame_hotbar", { Name = "Panel", Position = UDim2.fromOffset(0, 16), Size = UDim2.fromOffset(334, 118), ZIndex = 1 }, bottom, 22)
-	UI.image("orn_gem", { Name = "Gem", AnchorPoint = CENTER, Position = UDim2.fromOffset(167, 15), Size = UDim2.fromOffset(34, 34), ZIndex = 3 }, bottom)
-	for i = 1, 3 do
+	refs.tray = UI.image("frame_hotbar", { Name = "Panel", Position = UDim2.fromOffset(0, 16), Size = UDim2.fromOffset(334, 118), ZIndex = 1 }, bottom, 22)
+	refs.gem = UI.image("orn_gem", { Name = "Gem", AnchorPoint = CENTER, Position = UDim2.fromOffset(167, 15), Size = UDim2.fromOffset(34, 34), ZIndex = 3 }, bottom)
+	for i = 1, 4 do -- a wand shows three slots, a staff four (HUD.refresh)
 		refs.slots[i] = buildSlot(bottom, i, 17 + (i - 1) * 104)
 	end
+
+	-- swap to the other carried wand or staff: left of the tray, shown once two are carried
+	local swap = UI.imageButton("frame_button_square", { Name = "Swap", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -8, 1, -6), Size = UDim2.fromOffset(74, 72), Visible = false, ZIndex = 2 }, bottom, 20)
+	UI.image("icon_wand", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromOffset(40, 40) }, swap)
+	UI.label({ Position = UDim2.fromOffset(0, 45), Size = UDim2.new(1, 0, 0, 20), Text = "Swap", FontFace = T.Heavy, TextSize = 15 }, swap)
+	if not touch then
+		local key = UI.image("frame_badge", { Name = "Key", Position = UDim2.fromOffset(-9, -9), Size = UDim2.fromOffset(30, 30), ZIndex = 8 }, swap)
+		UI.label({ Size = UDim2.fromScale(1, 1), Text = "R", FontFace = T.Heavy, TextSize = 17, ZIndex = 9 }, key)
+	end
+	swap.Activated:Connect(function()
+		ctx.swap()
+	end)
+	refs.swap = swap
 end
 
 ---------------------------------------------------------------- dash (bottom right) and touch buttons
@@ -281,16 +321,17 @@ local function buildNotify()
 	local panel = UI.image("frame_hotbar", { Name = "Panel", Size = UDim2.fromScale(1, 1), Active = true }, box, 20)
 	local tile = UI.image("frame_octagon", { Position = UDim2.fromOffset(16, 24), Size = UDim2.fromOffset(80, 80) }, panel)
 	refs.notifyIcon = UI.image("rune_fire", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.68) }, tile)
-	UI.label({ Position = UDim2.fromOffset(108, 12), Size = UDim2.fromOffset(260, 16), Text = "NEW RUNE DISCOVERED", FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
+	refs.notifyHeader = UI.label({ Position = UDim2.fromOffset(108, 12), Size = UDim2.fromOffset(260, 16), Text = "NEW RUNE DISCOVERED", FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
 	refs.notifyName = UI.title({ Position = UDim2.fromOffset(108, 28), Size = UDim2.fromOffset(264, 30), TextSize = 24, TextXAlignment = LEFT }, panel)
 	refs.notifyBlurb = UI.label({ Position = UDim2.fromOffset(108, 58), Size = UDim2.fromOffset(264, 34), TextSize = 13, FontFace = T.Regular, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top }, panel, 1)
 	local open = UI.imageButton("frame_button_gold", { Name = "Open", Position = UDim2.fromOffset(108, 92), Size = UDim2.fromOffset(160, 30) }, panel, 12)
 	UI.label({ Size = UDim2.fromScale(1, 1), Text = "Open Spellbook", FontFace = T.Title, TextSize = 14, TextColor3 = T.ButtonInk }, open, false)
 	open.Activated:Connect(function()
-		local rune = notifyRune
+		local rune = notifyEntry and notifyEntry.rune
 		HUD.hideNotify()
 		ctx.openSpellbook(rune)
 	end)
+	refs.notifyOpen = open
 	refs.notify = box
 end
 
@@ -370,19 +411,28 @@ function HUD.refresh()
 	end
 	refs.runeNext.Text = nextText
 
+	refs.coins.Text = UI.number(state.coins)
+
+	-- the hotbar is the item in hand: three slots on a wand, four on a staff, none before the first wand
+	local count = #state.spells
+	local width = 22 + math.max(count, 3) * 104
+	refs.hotbar.Visible = state.item ~= nil and not forgeOpen
+	refs.hotbar.Size = UDim2.fromOffset(width, 134)
+	refs.tray.Size = UDim2.fromOffset(width, 118)
+	refs.gem.Position = UDim2.fromOffset(width / 2, 15)
+	refs.swap.Visible = #state.carried >= 2
 	for i, slot in ipairs(refs.slots) do
+		slot.button.Parent.Visible = i <= math.max(count, 3)
 		slot.icon.set(state.built[i])
 		local selected = i == state.slot and state.built[i] ~= nil
 		UI.setImage(slot.button, selected and "frame_slot_selected" or "frame_slot")
 		slot.glow.Visible = selected
 	end
 
-	local spell = state.built[state.slot]
 	if refs.castIcon then
-		refs.castIcon.set(spell)
+		refs.castIcon.set(state.built[state.slot])
 	end
-	local verb = touch and "Hold the round button to throw a " or "to throw a "
-	refs.bannerText.Text = verb .. (spell and spell.name or "spell") .. " and defeat the slimes!"
+	bannerTexts()
 end
 
 local function slowUpdate(char)
@@ -400,13 +450,20 @@ local function slowUpdate(char)
 	end
 	refs.boss.Visible = show and not forgeOpen
 
-	-- the "Cast your spell!" banner steps away where spells are off (the lobby outside the training ground)
-	local away = not ctx.canCast()
-	if away ~= bannerAway then
-		bannerAway = away
-		if bannerShown then
-			TweenService:Create(refs.banner, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = bannerPosition() }):Play()
+	-- The banner: where spells work and a wand is in hand, "Cast your spell!" until the first cast. Elsewhere (the
+	-- lobby outside the training ground, or without a wand) the tutorial's step, until it is done.
+	local mode = nil
+	if state.item and ctx.canCast() then
+		mode = castHint and "cast" or nil
+	elseif BANNER[state.tutorial] then
+		mode = state.tutorial
+	end
+	if mode ~= bannerMode then
+		bannerMode = mode
+		if mode then
+			bannerTexts()
 		end
+		TweenService:Create(refs.banner, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = bannerPosition() }):Play()
 	end
 end
 
@@ -421,16 +478,16 @@ function HUD.update(dt)
 		refs.healthText.Text = math.ceil(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
 	end
 
-	local mana = ctx.mana()
-	refs.manaFill.Size = UDim2.fromScale(mana / Config.MaxMana, 1)
-	local whole = math.floor(mana)
+	local mana, maxMana = ctx.mana(), ctx.maxMana()
+	refs.manaFill.Size = UDim2.fromScale(mana / maxMana, 1)
+	local whole = math.floor(mana) + maxMana * 1000 -- redraws when either number changes
 	if whole ~= lastMana then
 		lastMana = whole
-		refs.manaText.Text = whole .. " / " .. Config.MaxMana
+		refs.manaText.Text = math.floor(mana) .. " / " .. maxMana
 	end
 
 	for i, slot in ipairs(refs.slots) do
-		local left = state.cooldownEnd[i] - now
+		local left = (state.cooldownEnd[i] or 0) - now
 		if left > 0 then
 			slot.cooldown.Size = UDim2.new(1, -10, math.clamp(left / state.cooldownLen[i], 0, 1), -10 * math.clamp(left / state.cooldownLen[i], 0, 1))
 			slot.cooldownText.Text = left >= 1 and string.format("%d", math.ceil(left)) or string.format("%.1f", left)
@@ -460,22 +517,20 @@ function HUD.toast(text, color)
 	end)
 end
 
--- The tutorial banner leaves after the first cast (or the first forged spell).
+-- "Cast your spell!" leaves after the first cast (or the first forged spell); the banner follows within 0.2 s.
 function HUD.clearHint()
-	if bannerShown then
-		bannerShown = false
-		TweenService:Create(refs.banner, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -200) }):Play()
-	end
+	castHint = false
 end
 
 -- While the Spell Forge is open the HUD steps back to a compact level bar.
 function HUD.setForgeMode(open)
 	forgeOpen = open
-	for _, key in ipairs({ "player", "menu", "hotbar", "dashBox", "castBox", "top" }) do
+	for _, key in ipairs({ "player", "menu", "dashBox", "castBox", "top" }) do
 		if refs[key] then
 			refs[key].Visible = not open
 		end
 	end
+	refs.hotbar.Visible = not open and state.item ~= nil
 	refs.banner.Visible = not open
 	refs.compact.Visible = open
 	refs.rescale()
@@ -494,38 +549,58 @@ function HUD.dashUsed(cooldown)
 	end
 end
 
+-- One panel, one queue: a rune discovered ({ rune = id }) or a level gained ({ level = n, carry = slots or nil }).
 local function showNextNotify()
-	local runeId = table.remove(notifyQueue, 1)
-	if not runeId then
+	local entry = table.remove(notifyQueue, 1)
+	if not entry then
 		notifying = false
-		notifyRune = nil
+		notifyEntry = nil
 		return
 	end
 	notifying = true
-	notifyRune = runeId
-	local def = Defs.find(runeId)
-	UI.setImage(refs.notifyIcon, "rune_" .. string.lower(runeId))
-	refs.notifyName.Text = def.name .. " Rune"
-	refs.notifyBlurb.Text = def.category .. ". " .. (def.blurb ~= "" and def.blurb or (def.unlockBlurb or ""))
+	notifyEntry = entry
+	if entry.rune then
+		local def = Defs.find(entry.rune)
+		UI.setImage(refs.notifyIcon, "rune_" .. string.lower(entry.rune))
+		refs.notifyHeader.Text = "NEW RUNE DISCOVERED"
+		refs.notifyName.Text = def.name .. " Rune"
+		refs.notifyBlurb.Text = def.category .. ". " .. (def.blurb ~= "" and def.blurb or (def.unlockBlurb or ""))
+	else
+		UI.setImage(refs.notifyIcon, "orn_crest")
+		refs.notifyHeader.Text = "LEVEL UP"
+		refs.notifyName.Text = "Level " .. entry.level
+		refs.notifyBlurb.Text = entry.carry
+			and string.format("You can now carry %d wands or staffs. Equip another at Wands & Staffs.", entry.carry)
+			or "Your magic grows stronger."
+	end
+	refs.notifyOpen.Visible = entry.rune ~= nil
 	TweenService:Create(refs.notify, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = NOTIFY_SHOWN }):Play()
-	task.delay(8, function()
-		if notifyRune == runeId then
+	task.delay(entry.rune and 8 or (entry.carry and 6 or 3.5), function()
+		if notifyEntry == entry then
 			HUD.hideNotify()
 		end
 	end)
 end
 
 function HUD.hideNotify()
-	notifyRune = nil
+	notifyEntry = nil
 	TweenService:Create(refs.notify, TweenInfo.new(0.25), { Position = NOTIFY_HIDDEN }):Play()
 	task.delay(0.3, showNextNotify)
 end
 
-function HUD.notifyUnlock(runeId)
-	table.insert(notifyQueue, runeId)
+local function notify(entry)
+	table.insert(notifyQueue, entry)
 	if not notifying then
 		showNextNotify()
 	end
+end
+
+function HUD.notifyUnlock(runeId)
+	notify({ rune = runeId })
+end
+
+function HUD.notifyLevel(level, carry)
+	notify({ level = level, carry = carry })
 end
 
 return HUD

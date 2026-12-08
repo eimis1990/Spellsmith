@@ -11,29 +11,31 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Concepts: systems and rules
 
-- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; wand inventory design and the currently equipped prop.
-- [[mana-and-cooldowns]] — 100 mana, 12 per second; how cost and cooldown are checked.
+- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; how the wand or staff in hand stores the spells and scales them.
+- [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
+- [[onboarding]] — A new player's first minutes: no wand, 100 coins, the arrows to Wands & Staffs, then to the portal.
+- [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun and Vortex pull; which enemies resist them.
-- [[progression]] — Rune unlocks by defeats, XP and levels, what is saved; spell charges and the Spells Market proposal.
-- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, dash, the casting gestures, the aim circle and crosshair.
+- [[progression]] — Rune unlocks by defeats, XP and levels, coins, what is saved and how; spell charges and the Spells Market proposal.
+- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, dash, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks, respawn.
-- [[hud-and-spellbook]] — The HUD and the Spell Forge window as in the owner's concepts: layout, scaling, slots, toasts, notifications; the mission map (decided, not built).
-- [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews), the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
-- [[effects-and-audio]] — How visuals mirror the runes, the casting gestures and aim markers in brief, element sounds.
-- [[audio]] — The fal.ai sound effects and music (model links for next time), the sound sheet, the music loops and switch, `tools/audio/`, `AudioAssets`.
+- [[hud-and-spellbook]] — The HUD, the Spell Forge window and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, toasts, notifications; the mission map (decided, not built).
+- [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin and the tutorial's arrows), the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
+- [[effects-and-audio]] — How visuals mirror the runes, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
+- [[audio]] — The fal.ai sound effects and music (model links for next time), the two sound sheets, the music loops and switch, `tools/audio/`, `AudioAssets`.
 - [[level-structure]] — Lobby hub with one portal, straight missions, a gate at the end of each; separate places and solo runs decided.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
 - [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture.
-- [[architecture]] — Modules, server and client roles, remotes, where code, map and wiki live.
+- [[architecture]] — Modules, server and client roles, remotes, saving, where code, map and wiki live, getting `src/` into Studio.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
 ## Entities: things in the game
 
-- [[wizard-staffs]] — Five full-length staffs, their Blender construction, Studio model IDs, materials and diamond motion at the Wands Market.
+- [[wizard-staffs]] — Five full-length staffs, their Blender construction, Studio model IDs, materials and diamond motion at Wands & Staffs.
 
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
-- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands Market, the training ground.
+- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands & Staffs, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
 - [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
 - [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
@@ -50,6 +52,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[feedback-2026-12-08-equipment-economy-tutorial]] — The owner's request to connect wands and staffs to the game: the rename to Wands & Staffs, coins, the first-wand tutorial, spells stored in the item, carrying more with level.
 
 - [[feedback-2026-12-08-wands-market-awning]] — The taller Wands Market awning, matching striped wall and raised staff display.
 

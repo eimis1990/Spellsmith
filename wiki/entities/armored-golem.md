@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Armored Golem, Golem]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Armored Golem
@@ -20,6 +20,7 @@ Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 | Attack | Slam: warning circle of radius 10 for 0.9 s, then 28 damage to players inside. Starts when a player is within 8 studs, every 2.8 s |
 | Aggro radius | 32 |
 | XP | 45 |
+| Coins | 20 ([[progression]]) |
 | Respawn | 12 s |
 | Body radius | 3.2 |
 | Crowd control | Durations × 0.5; cannot be pulled by a Vortex |

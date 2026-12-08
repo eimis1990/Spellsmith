@@ -1,0 +1,11 @@
+Owner, 2026-12-08 (chat with Claude Code):
+
+Ok, now check the latest status of our wiki. We have added 5 wands and 5 staffs to our market (it's called wand market, but we need to rename it smth else cuz now it has staffs too).
+Idea is that wands are the starting equipment and staffs like next level, so basically first staff should be a bit more powerful than last wand.
+For now nothing is fully connected, but all new players gets first wand (we will have them to buy first one, so they would see the market during the tutorial, so on spawn I need nice and dynamic moving arrows guiding player to the market to buy its first wand, we should introduce monetary system, maybe coins and give user just enough to buy first wand).
+Also, each wand (and staff) has not only spell increase abilities (like adds to spell dmg and def and maybe reducing cool down idk, maybe smth else would make sense) but also can store specific spells as pre-sets. So wands can store up to three slots (so during the forge player stores spells into available slots inside a wand he/she carries) and staffs will have ability to store up to four slots (so bottom middle will appear fourth slot once player caries a staff). Player can have just one wand at the beginning and with level once progress enough it will unlock ability to carrie multiple wands (maybe two at first).
+So create and connect all of this, make sure all the stats for wands and staffs makes sense and worth upgrading. IF smth not clear ask if smth can be better or improved let me know and give your suggestions before starting a work. For coin and other images use fal.ai to generate (maybe nano banana 2.1 or openai's image generation). Sounds you already know what we use (we have info inside wiki) all our decisions after we will start doing this should of course be also stored into our wiki.
+
+After Claude's proposal (coins owned by the server, 100 to start and Set Spark for 100; enemies pay 4 / 8 / 20 / 100; no wand at spawn, arrows to the market, then to the portal; the first wand comes with Fireball; spells stored in the item, 3 slots on a wand and 4 on a staff; carry one, two from level 8; staffs add max mana; the stat and price table; saving with a DataStore and a Studio-only reset; spell charges and the Spells Market left out; a name for the market):
+
+Yes do as proposed, I choose "Wands & Staffs".

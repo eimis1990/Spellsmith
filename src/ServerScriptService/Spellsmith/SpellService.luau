@@ -62,7 +62,7 @@ local function impact(cast, pos, targets, power, secondary)
 	local hits = {}
 	for _, e in ipairs(targets) do
 		local at = e.root.Position
-		local dmg, resisted = Enemy.damage(e, spell.damage * power, spell.ElementId, cast.player)
+		local dmg, resisted = Enemy.damage(e, spell.damage * power * cast.mult, spell.ElementId, cast.player)
 		Enemy.applyStatus(e, spell.element, dmg, cast.player)
 		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted })
 	end
@@ -245,31 +245,27 @@ local function validAim(aim)
 	return typeof(aim) == "Vector3" and aim.X == aim.X and aim.Y == aim.Y and aim.Z == aim.Z and aim.Magnitude < 1e5
 end
 
-local function execute(player, spell, char, root, aim)
+-- mult is the damage multiplier of the wand or staff in hand.
+local function execute(player, spell, char, root, aim, mult)
 	local dir = flat(aim - root.Position)
 	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
 	local origin = root.Position + dir * 2 - Vector3.new(0, 1, 0)
 
-	local wand = char:FindFirstChild("Wand")
-	local tip = wand and wand:FindFirstChild("Tip")
-	if tip then
-		tip.Color = spell.element.color
-	end
-
 	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId })
 	-- budget caps how many chain jumps / echoes this single cast may generate
-	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts }
+	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts, mult = mult }
 	BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
 end
 
 -- The client only says "slot N, aimed here". Ownership, mana, cooldown and damage are all decided here.
 function SpellService.cast(player, slot, aim)
 	local data = Progression.get(player)
-	if not data or (slot ~= 1 and slot ~= 2 and slot ~= 3) or not validAim(aim) then
+	if not data or type(slot) ~= "number" or not validAim(aim) then
 		return
 	end
 	local char, root = caster(player)
-	local config = data.spells[slot]
+	local item, record = Progression.item(data) -- the wand or staff in hand holds the spells
+	local config = item and record.spells[slot]
 	if not char or not config or not Progression.owns(data, config) then
 		return
 	end
@@ -280,7 +276,8 @@ function SpellService.cast(player, slot, aim)
 	end
 
 	local spell = Factory.build(config)
-	if now < data.cooldowns[slot] - 0.1 then -- small leeway for network jitter
+	local cooldowns = Progression.cooldowns(data, item.id)
+	if now < (cooldowns[slot] or 0) - 0.1 then -- small leeway for network jitter
 		return
 	end
 	local mana = Progression.mana(data, now)
@@ -291,9 +288,9 @@ function SpellService.cast(player, slot, aim)
 
 	data.mana = math.max(0, mana - spell.mana)
 	data.manaT = now
-	data.cooldowns[slot] = now + spell.cooldown
+	cooldowns[slot] = now + Config.cooldown(spell, item)
 	Progression.syncMana(player, data, now)
-	execute(player, spell, char, root, aim)
+	execute(player, spell, char, root, aim, item.damage)
 end
 
 -- Free cast of an unsaved configuration at the training dummy (spellbook "Test Spell").
@@ -304,15 +301,16 @@ function SpellService.test(player, config)
 		return
 	end
 	local char, root = caster(player)
+	local item = Progression.item(data)
 	local now = os.clock()
-	if not char or now < (data.nextTest or 0) then
+	if not char or not item or now < (data.nextTest or 0) then
 		return
 	end
 	if (root.Position - dummy.root.Position).Magnitude > Config.TestRange then
 		return
 	end
 	data.nextTest = now + 0.6
-	execute(player, Factory.build(config), char, root, dummy.root.Position)
+	execute(player, Factory.build(config), char, root, dummy.root.Position, item.damage)
 end
 
 function SpellService.removePlayer(player)

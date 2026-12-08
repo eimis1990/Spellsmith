@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Green Slime, Slime]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Green Slime
@@ -20,6 +20,7 @@ Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.lua
 | Attack | 3 damage, melee, every 1.5 s, range 5.5 |
 | Aggro radius | 26 |
 | XP | 10 |
+| Coins | 4 ([[progression]]) |
 | Respawn | 4 s |
 | Body radius | 1.8 |
 

@@ -7,7 +7,7 @@ reviewed: true
 ---
 # First five wand upgrades
 
-The five wands on the [[lobby|Wands Market]] rack follow the owner's [[art-reference-wand-upgrades-2026-12-08|wand sheet]]. A forked twig grows into a gold crescent crown. Walnut grain, a spiralling purple leather grip and gold fittings carry through the five designs. The existing hand-held wand in the Roblox place is documented in [[spell-system]].
+The five wands on the [[lobby|Wands & Staffs]] rack follow the owner's [[art-reference-wand-upgrades-2026-12-08|wand sheet]]. A forked twig grows into a gold crescent crown. Walnut grain, a spiralling purple leather grip and gold fittings carry through the five designs. The existing hand-held wand in the Roblox place is documented in [[spell-system]].
 
 ## Current design
 
@@ -48,7 +48,9 @@ Clone `Wand01` through `Wand05` from `ServerStorage.Spellsmith.Wands` to reuse a
 | Tier I facets | `106130567108464`, `111513545453398`, `120641495279910`, `121295737524295`, `129538081447716`, `86376927134216` |
 | Tier II–V facets | `108027882541857`, `110434463887598`, `122545110426482`, `138347945268133`, `72435517057207`, `85415587894849` |
 
-The Wand Merchant’s full-screen shop uses the same five meshes in its inventory and its interactive model viewer. Buy and Equip manage the shop’s preview inventory ([[feedback-2026-12-08-wand-merchant-ui]]). A solo playtest checked the market display at rest and over a full crystal rotation. Equipping the new models and checking their scale in a player's hand are separate from the display.
+The Wand Merchant’s full-screen shop uses the same five meshes in its inventory and its interactive model viewer. A solo playtest checked the market display at rest and over a full crystal rotation.
+
+**In the game.** The five wands are the first five items of [[equipment]]: Set Spark is every player's first wand, and each next one costs more and adds spell damage, defense and cooldown reduction. Each stores three spells. The wand a player equips is cloned from `ServerStorage.Spellsmith.Wands` into their right hand, pointing out of the fist. Set Spark was looked at in the hand in a playtest on 2026-12-08; the other four were not.
 
 ## Decisions
 

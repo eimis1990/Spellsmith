@@ -13,7 +13,7 @@ Spellsmith is a Roblox magic action RPG where players combine runes (Element + B
 | `src/` | The game's Luau scripts, laid out for Rojo. Must always equal the scripts in the Studio place. |
 | `assets/kit/` | The stud-style asset kit: `kit.py` (the definitions, run in headless Blender) and `previews/` (rendered review sheets). See `wiki/concepts/asset-kit.md`. |
 | `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio, `build_kit_libraries.luau` builds the box kit's mission gate and training ground into the place's asset library. |
-| `tools/` | `studio_bridge.py` (serves the repo to Studio for the scripts above) and `wiki_lint.py` (checks the wiki). |
+| `tools/` | `studio_bridge.py` (serves the repo to Studio for the scripts above), `push_src.py` (imports `src/` through the Studio MCP where the bridge is blocked, and checks the place against `src/`), `wiki_lint.py` (checks the wiki), and the art and audio pipelines (`ui_art/`, `audio/`, `vfx/`). |
 | `default.project.json` | Rojo project mapping `src/` into the place. |
 
 Commands in this file are written for macOS. On Windows, run Python as `python` instead of `python3` (there `python3` is only a Microsoft Store shortcut), and use the Windows Blender command given under "Keeping Studio and src in sync".
@@ -70,7 +70,8 @@ The game runs from a Roblox Studio place. `src/` is the code of record and must 
 Start the bridge first for any of the Studio steps below: `python3 tools/studio_bridge.py`. Studio scripts can then be run from the Roblox Studio MCP `execute_luau` tool with `loadstring(game:GetService("HttpService"):GetAsync("http://127.0.0.1:34873/studio/<file>"))()`, or pasted into the command bar (which needs Allow HTTP Requests).
 
 - **You edited scripts in Studio** (for example through the Roblox Studio MCP): run `studio/export_scripts.luau` in Edit mode. It rewrites `src/` to match Studio exactly.
-- **You edited files in `src/`**: run `studio/import_scripts.luau` in Edit mode before playtesting (or use Rojo: `rojo serve`, then Connect in the Studio Rojo plugin; untested live as of 2026-12-07).
+- **You edited files in `src/`**: run `studio/import_scripts.luau` in Edit mode before playtesting (or use Rojo: `rojo serve`, then Connect in the Studio Rojo plugin; untested live as of 2026-12-07). Where the bridge is blocked, `python3 tools/push_src.py <studio id>` does the same without it (see the notes below).
+- **You added a RemoteEvent**: add it to `default.project.json` and create it in the place's `ReplicatedStorage.Spellsmith.Remotes` folder; the import scripts only handle scripts.
 - **New machine or new place**: open an empty Baseplate, import `src/`, then run `studio/build_map.luau` once to generate the world, lighting and enemy spawn markers. This path had not been tried end to end as of 2026-12-07.
 - **World changes** are made in `studio/build_map.luau` and re-run, never by hand-moving parts, so the world stays reproducible from the repo.
 - **Asset changes** are made in `assets/kit/kit.py`, then: run `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python assets/kit/kit.py` (on Windows, in PowerShell: `& "C:\Program Files\Blender Foundation\Blender <version>\blender.exe" -b --factory-startup --python assets/kit/kit.py`, or `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe` for a Steam install; add `-- --only <category>` to render one sheet), which rewrites the previews and the `KitData/` folder; look at the sheet, import `src/` into Studio, re-run `studio/build_map.luau` (and `studio/build_kit_libraries.luau` if a gate or training ground piece changed). Never edit `KitData/` by hand, and never treat hand edits in the `.blend` as saved: the script is the source.
@@ -81,6 +82,7 @@ Start the bridge first for any of the Studio steps below: `python3 tools/studio_
 - The server decides damage, unlocks, mana and cooldowns. The client only predicts them for feel. Never trust a value sent by a client.
 - No spell combination is implemented individually. A new element is data; a new behavior or modifier is data plus one executor. See `wiki/concepts/spell-system.md`.
 - Playtest after gameplay changes and say what was and was not verified.
+- Players' progress is saved in a DataStore, and a Studio playtest uses the same saves as the live game. When a test changed the owner's save (bought items, coins, levels), finish with "DEV: reset progress" in the Wands & Staffs shop, or the `Gear` remote's `devReset`, unless the owner wants to keep it.
 
 Notes for agents driving Studio through the Roblox Studio MCP:
 
@@ -91,8 +93,11 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 - Moving a player's character with `Humanoid:Move` from the server does not work (the client's controls override it). To test walking, set the camera on the client and send keyboard input.
 - Studio throttles an unfocused playtest window (about 15 fps), so frame rate measured through the MCP is not meaningful.
 - **The bridge can be blocked.** Code run through the MCP (`execute_luau`) may only reach domains in that place's Studio Assistant HTTP allowlist. If a bridge step fails with `HttpService request denied: domain 127.0.0.1:34873 is not in the Assistant HTTP allowlist` (seen in the Team Create place on 2026-12-08), ask the owner to add `127.0.0.1:34873` in Studio under Assistant Settings → MCP Permissions → Connect to the internet → HTTP domain allow list. The setting is per place. Do not work around the block by running the game or other execution contexts. Until it is added:
-  - to check that the place and `src/` match, run `studio/script_checksums.luau` (no HTTP), save its output to a file, and run `python3 tools/compare_scripts.py <file>`;
-  - to change a script, edit it in Studio with the MCP's script tools, then copy the same change into `src/` by hand and confirm with the checksum check.
+  - to check that the place and `src/` match, run `python3 tools/push_src.py <studio id> --check` (the id comes from the MCP's `list_roblox_studios`). It runs `studio/script_checksums.luau` through the MCP and compares, with no HTTP. By hand: run that script, save its output to a file, and run `python3 tools/compare_scripts.py <file>`;
+  - to get `src/` into the place, edit the files in `src/` and run `python3 tools/push_src.py <studio id>` in Edit mode. It hands the changed scripts to Studio through the MCP's `execute_luau` and checks the result. It needs Studio's MCP program, which it finds on macOS and Windows;
+  - a script edited in Studio with the MCP's script tools must still be copied into `src/` by hand and confirmed with the check.
+- `get_console_output` returns the whole output log, which one repeating error can make enormous. To look for errors, run a few lines through `execute_luau` that read `LogService:GetLogHistory()` and return only the distinct messages that mention Spellsmith.
+- Studio's `screen_capture` leaves out BillboardGuis that have `AlwaysOnTop` set. To look at one, turn `AlwaysOnTop` off for the capture.
 
 ## Git
 

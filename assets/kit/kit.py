@@ -873,7 +873,7 @@ def market_stall(wands=False):
     panels (plank panels with gold rivets, and in the middle the sign's motif: a gold diamond with a star),
     shelves at the back, four posts, a purple and white striped awning that slopes down to the front and ends in a
     pointed valance, two hanging lanterns, and a gold-framed purple sign board hung on the front posts above the
-    awning. The Wands Market has taller posts and a striped back wall. The sign text is set per placement."""
+    awning. Wands & Staffs (the wands stall) has taller posts and a striped back wall. The sign text is set per placement."""
     rise = 3.0 if wands else 0.0
     out = [B((14.1, 3.2, 1.8), (0, 1.6, -2.7), "wood"),                 # counter
            B((14.1, 0.4, 2.4), (0, 3.4, -2.8), "wood_light")]           # counter top, 3.6 up
@@ -933,7 +933,7 @@ def market_stall(wands=False):
     # panel in a gold frame with pointed ends and two stars
     sy, sz = 11.2 + rise, -4.25
     out += [B((12.4, 2.6, 0.4), (0, sy, sz), "gate_purple", studs=False, name="Sign",
-              text={"v": "Wands Market" if wands else "Spells Market", "c": "sign_text", "s": "sign_stroke", "w": 0.76, "h": 0.72}),
+              text={"v": "Wands & Staffs" if wands else "Spells Market", "c": "sign_text", "s": "sign_stroke", "w": 0.76, "h": 0.72}),
             B((13.0, 0.35, 0.6), (0, sy + 1.45, sz + 0.05), "gate_gold", studs=False),
             B((13.0, 0.35, 0.6), (0, sy - 1.45, sz + 0.05), "gate_gold", studs=False)]
     for sx in (-1, 1):
@@ -994,7 +994,7 @@ def stall_goods_spells():
 
 
 def stall_goods_wands():
-    """The Wands Market's goods: a rack of six wands with coloured tips and two wand boxes on the counter, and wand
+    """The goods of Wands & Staffs: a rack of six wands with coloured tips and two wand boxes on the counter, and wand
     boxes on the shelves. Same frame as market_stall."""
     out = [B((7, 0.5, 1.2), (1.8, COUNTER + 0.25, -2.7), "wood_dark", studs=False)]
     for i, tip in enumerate(("crystal_pink", "ice", "gold", "flower_yellow", "crystal", "mushroom_red")):

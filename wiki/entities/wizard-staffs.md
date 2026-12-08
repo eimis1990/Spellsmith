@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Wizard staffs
 
-The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library.
+The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. In the game they are the five upper items of [[equipment]]: each stores four spells, adds max mana, and is stronger than every wand. The staff a player equips is cloned from `ServerStorage.Spellsmith.Staffs` and stands upright in their right hand; Walnut Crook was looked at there in a playtest on 2026-12-08, the other four were not. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library.
 
 ## Current design
 

@@ -182,4 +182,4 @@ if market then Display.populate(market.stall_goods_wands, library) end
 if current then current:Destroy() end
 library.Parent = storage
 game:GetService("ChangeHistoryService"):SetWaypoint("Install the five Spellsmith wands")
-return "Built five wand templates and updated the Wands Market rack when present."
+return "Built five wand templates and updated the Wands & Staffs rack when present."

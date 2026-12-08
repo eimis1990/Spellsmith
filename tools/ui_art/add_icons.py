@@ -1,0 +1,116 @@
+"""Adds single icons to the GUI art without the original sheets (wiki/concepts/gui-art.md).
+
+    cd assets/ui
+    python ../../tools/ui_art/add_icons.py            # generate the missing icons in ICONS, cut them out, list them
+    python ../../tools/ui_art/add_icons.py icon_coin  # generate that one again
+
+Each icon is one fal.ai image on flat green, in the style of the owner's GUI concepts, keyed and fitted to 256 px
+like the first icons. Images in DRAWN are drawn here instead (the tutorial trail's chevron, which must tile). out/manifest.json and out/ids.json exist only on the PC that made the first art, so on any
+other machine they are first rebuilt from UIAssets.luau. Then upload the new out/<name>.png files to Roblox, add
+their ids to out/ids.json and run build_assets_module.py. Needs the FAL_KEY environment variable.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter
+
+sys.path.insert(0, str(Path(__file__).parent))
+from fal import data_uri, download, run  # noqa: E402
+from process import fit, key_green, trim  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = ROOT / "src/StarterPlayerScripts/Spellsmith/SpellsmithClient/UIAssets.luau"
+MODEL = "fal-ai/nano-banana-2.1/edit"
+STYLE = ("Using the game UI in the reference images as the exact style reference (glossy cartoon fantasy game icons, "
+         "warm gold with dark purple outlines), create ONE icon: {what} Centered, with generous empty space around "
+         "it, on a perfectly flat solid pure green (#00FF00) background. No text, no numbers, no letters, no drop "
+         "shadow on the background, crisp and readable at small size.")
+ICONS = {
+    "icon_coin": "a single thick gold coin seen from the front, with a raised rim and an embossed four-point star "
+                 "in its centre, bright highlights on the upper left and a darker gold edge.",
+    "icon_arrow": "a chunky glossy gold arrow pointing straight DOWN, like a quest marker that hovers over a place "
+                  "to go to: a short thick shaft and a wide arrow head, bevelled, with a dark purple outline.",
+}
+
+
+def chevron(size=256, ss=4):
+    """The tutorial trail's tile (GuideArrows): one gold chevron pointing up, drawn here so it tiles cleanly.
+    A Beam runs its texture's vertical axis along its length, so up in the image is along the trail."""
+    n = size * ss
+    shape = [(56, 36), (112, 36), (204, 128), (112, 220), (56, 220), (148, 128)]
+    pts = [(x * ss, y * ss) for x, y in shape]
+    mask = Image.new("L", (n, n), 0)
+    ImageDraw.Draw(mask).polygon(pts, fill=255)
+    fill = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    for y in range(n):  # light gold at the top edge to deep gold at the bottom
+        t = y / n
+        ImageDraw.Draw(fill).line([(0, y), (n, y)], fill=(255, int(236 - 70 * t), int(150 - 100 * t), 255))
+    fill.putalpha(mask)
+    edge = mask.filter(ImageFilter.MaxFilter(6 * ss + 1))
+    outline = Image.new("RGBA", (n, n), (58, 28, 84, 0))
+    outline.putalpha(edge)
+    halo = Image.new("RGBA", (n, n), (255, 214, 110, 0))
+    halo.putalpha(edge.filter(ImageFilter.GaussianBlur(9 * ss)).point(lambda v: int(v * 0.55)))
+    halo.alpha_composite(outline)
+    halo.alpha_composite(fill)
+    return halo.resize((size, size), Image.LANCZOS).rotate(90)
+
+
+DRAWN = {"guide_chevron": chevron}
+
+
+def recover():
+    """out/manifest.json and out/ids.json from the generated module, when this machine never had them."""
+    Path("out").mkdir(exist_ok=True)
+    if Path("out/manifest.json").exists() and Path("out/ids.json").exists():
+        return
+    manifest, ids = {}, {}
+    text = MODULE.read_text(encoding="utf-8")
+    for name, asset, w, h, cut in re.findall(r'(\w+) = \{ id = "([^"]+)", w = (\d+), h = (\d+)(?:, slice = \{ ([\d, ]+) \})? \}', text):
+        manifest[name] = {"w": int(w), "h": int(h)}
+        if cut:
+            manifest[name]["slice"] = [int(v) for v in cut.split(",")]
+        ids[name] = asset
+    for key, asset in re.findall(r'\["([^"]+)"\] = "([^"]+)"', text):
+        name = "preview_" + key.lower().replace("|", "_")
+        manifest[name] = {"w": 768, "h": 429}
+        ids[name] = asset
+    assert len(manifest) > 80, "could not read UIAssets.luau"
+    Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
+    Path("out/ids.json").write_text(json.dumps(ids, indent=1))
+    print("recovered", len(manifest), "images from", MODULE.name)
+
+
+def references():
+    hud = Image.open(ROOT / "raw/2026-12-07-gui-concept-hud.webp").convert("RGB")
+    Path("crops").mkdir(exist_ok=True)
+    paths = []
+    for name, box in {"hud_left": (20, 10, 520, 580), "hud_bottom": (610, 730, 1660, 925)}.items():
+        path = f"crops/ref_{name}.png"
+        hud.crop(box).save(path)
+        paths.append(path)
+    return paths
+
+
+if __name__ == "__main__":
+    recover()
+    manifest = json.loads(Path("out/manifest.json").read_text())
+    for name, draw in DRAWN.items():
+        if name not in manifest or name in sys.argv[1:]:
+            draw().save(f"out/{name}.png", optimize=True)
+            manifest[name] = {"w": 256, "h": 256}
+            Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
+            print("drew", name)
+    refs = None
+    for name in [n for n in sys.argv[1:] if n in ICONS] or [n for n in ICONS if n not in manifest]:
+        refs = refs or [data_uri(p) for p in references()]
+        result = run(MODEL, {"prompt": STYLE.format(what=ICONS[name]), "image_urls": refs, "aspect_ratio": "1:1",
+                             "output_format": "png"})
+        download(result["images"][0]["url"], f"gen/{name}.png")
+        icon = fit(trim(key_green(Image.open(f"gen/{name}.png"))), 256, 0.06)
+        icon.save(f"out/{name}.png", optimize=True)
+        manifest[name] = {"w": 256, "h": 256}
+        Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
+        print("made", name)

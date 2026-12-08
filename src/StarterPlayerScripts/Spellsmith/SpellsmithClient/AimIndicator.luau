@@ -110,7 +110,7 @@ function Aim.update(dt)
 		return
 	end
 	local point, enemy = ctx.aim(root)
-	local cooling = os.clock() < state.cooldownEnd[state.slot]
+	local cooling = os.clock() < (state.cooldownEnd[state.slot] or 0) -- a slot that was never cast has no entry
 
 	if mode == "circle" then
 		showCross(false)

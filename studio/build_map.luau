@@ -1,5 +1,5 @@
 -- Generates the Spellsmith world from Lantern Court and box-kit assets: the lobby (spawn circle, the mission
--- gate on its dais, the Spells and Wands Markets) and Mission 1, "Forest Path", up to its sealed end gate. Also
+-- gate on its dais, the Spells Market and Wands & Staffs) and Mission 1, "Forest Path", up to its sealed end gate. Also
 -- places the player spawn, the enemy spawn markers, the stud material and the lighting. The world is NOT stored
 -- as an asset; this script is the world. Change it here, re-run it, and record the change in the wiki
 -- (wiki/entities/lobby.md, wiki/entities/lobby-layout-plan.md, wiki/entities/mission-1-forest-path.md).
@@ -87,7 +87,7 @@ local ARRIVAL = CFrame.new(0, 3.5, -48) -- where the portal puts players: Missio
 local MARKET_X, MARKET_Z = 43.4, -8
 local MARKETS = {
 	{ name = "SpellForge", text = "Spells Market", goods = "stall_goods_spells", x = -MARKET_X, z = MARKET_Z },
-	{ name = "WandsMarket", text = "Wands Market", goods = "stall_goods_wands", x = MARKET_X, z = MARKET_Z },
+	{ name = "WandsMarket", text = "Wands & Staffs", goods = "stall_goods_wands", x = MARKET_X, z = MARKET_Z }, -- renamed from Wands Market on 2026-12-08: it sells staffs too
 }
 local function frontYaw(x, z, tx, tz) -- yaw (degrees) that turns a box-kit model's front (-Z) towards (tx, tz)
 	return math.deg(math.atan2(-(tx - x), -(tz - z)))
@@ -387,7 +387,7 @@ end
 
 ---------------------------------------------------------------- lobby
 -- After the owner's lobby reference: the mission gate on a stair dais at the back, a path from the spawn circle over
--- a stream to its stairs, the Spells Market (the Spell Forge) on the left, the Wands Market on the right, the
+-- a stream to its stairs, the Spells Market (the Spell Forge) on the left, Wands & Staffs on the right, the
 -- training ground beside the spawn circle, a pond in the east corner. Only the pink crystals glow (the owner,
 -- 2026-12-07).
 local lobbyBusy = {} -- {x, z, r}: spots lobby pieces stand on, kept free of flowers and bushes

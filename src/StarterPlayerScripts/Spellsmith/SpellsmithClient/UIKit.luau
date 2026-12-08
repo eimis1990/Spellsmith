@@ -34,6 +34,11 @@ local T = UIKit.Theme
 UIKit.Images = Assets.Images
 UIKit.Previews = Assets.Previews
 
+-- 1234567 -> "1,234,567"
+function UIKit.number(amount)
+	return (tostring(amount):reverse():gsub("(%d%d%d)(%d)", "%1,%2"):reverse())
+end
+
 function UIKit.new(class, props, parent)
 	local inst = Instance.new(class)
 	if inst:IsA("GuiObject") then

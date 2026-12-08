@@ -21,6 +21,7 @@ local Market = require(script:WaitForChild("MarketController"))
 local Aim = require(script:WaitForChild("AimIndicator"))
 local Music = require(script:WaitForChild("MusicController"))
 local Portal = require(script:WaitForChild("PortalEffects"))
+local Guide = require(script:WaitForChild("GuideArrows"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -31,26 +32,54 @@ local state = {
 	level = 1,
 	xp = 0,
 	xpNeed = Config.xpNeeded(1),
-	spells = { false, false, false }, -- saved configs, false = empty slot
+	coins = 0,
+	owned = {}, -- [item id] = { spells = { config or false, ... } }: every wand and staff bought
+	carried = {}, -- ids of the items taken along
+	active = 1, -- index in carried of the item in hand
+	carry = 1, -- how many items may be carried at this level
+	tutorial = "wand", -- "wand", "portal" or "done" (GuideArrows)
+	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
+	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
 	built = {}, -- SpellFactory results per slot
 	slot = 1,
-	cooldownEnd = { 0, 0, 0 },
-	cooldownLen = { 1, 1, 1 },
+	cooldownEnd = {}, -- per slot of the item in hand; each carried item keeps its own
+	cooldownLen = {},
 	manaBase = Config.MaxMana,
 	manaT = os.clock(),
 }
+local timers = {} -- [item id] = { ends = {}, lens = {} }
 
 local holding, assist = false, false
-local lastWarn, dashReady = 0, 0
+local lastWarn, dashReady, swapReady = 0, 0, 0
+local NO_WAND = "Buy your first wand at Wands & Staffs"
+
+local function maxMana()
+	return Config.MaxMana + (state.item and state.item.mana or 0)
+end
 
 local function mana()
-	return math.min(Config.MaxMana, state.manaBase + Config.ManaRegen * (os.clock() - state.manaT))
+	return math.min(maxMana(), state.manaBase + Config.ManaRegen * (os.clock() - state.manaT))
 end
 
 local function rebuild()
-	for i = 1, 3 do
-		local config = state.spells[i]
+	table.clear(state.built)
+	for i, config in ipairs(state.spells) do
 		state.built[i] = (config and Factory.isValid(config)) and Factory.build(config) or nil
+	end
+end
+
+-- Points the state at the item in hand: its spells, its slots' cooldowns.
+local function applyGear()
+	local id = state.carried[state.active]
+	local record = id and state.owned[id]
+	state.item = record and Config.item(id) or nil
+	state.spells = state.item and record.spells or {}
+	local t = timers[id or ""] or { ends = {}, lens = {} }
+	timers[id or ""] = t
+	state.cooldownEnd, state.cooldownLen = t.ends, t.lens
+	rebuild()
+	if not state.built[state.slot] then
+		state.slot = 1
 	end
 end
 
@@ -62,15 +91,6 @@ local function parts()
 		return char, hum, root
 	end
 	return nil, nil, nil
-end
-
-local function setWandColor()
-	local spell = state.built[state.slot]
-	local wand = player.Character and player.Character:FindFirstChild("Wand")
-	local tip = wand and wand:FindFirstChild("Tip")
-	if spell and tip then
-		tip.Color = spell.element.color
-	end
 end
 
 ---------------------------------------------------------------- aiming
@@ -131,11 +151,16 @@ local function tryCast()
 	local slot = state.slot
 	local spell = state.built[slot]
 	local now = os.clock()
-	if not spell or now < state.cooldownEnd[slot] then
+	local char, _, root = parts()
+	if not state.item then -- no wand yet: say so where a cast would otherwise work
+		if root and CastZones.canCast(root.Position) and now - lastWarn > 1.5 then
+			lastWarn = now
+			HUD.toast(NO_WAND, UI.Theme.Gold)
+			Effects.ui("deny")
+		end
 		return
 	end
-	local char, _, root = parts()
-	if not char then
+	if not char or not spell or now < (state.cooldownEnd[slot] or 0) then
 		return
 	end
 	if not CastZones.canCast(root.Position) then
@@ -159,8 +184,9 @@ local function tryCast()
 	local aim = if assist then assistAim(root) else mouseAim()
 	state.manaBase = current - spell.mana
 	state.manaT = now
-	state.cooldownEnd[slot] = now + spell.cooldown
-	state.cooldownLen[slot] = spell.cooldown
+	local cooldown = Config.cooldown(spell, state.item)
+	state.cooldownEnd[slot] = now + cooldown
+	state.cooldownLen[slot] = cooldown
 	Remotes.Cast:FireServer(slot, aim)
 
 	-- instant local feedback; the spell itself appears when the server confirms
@@ -174,14 +200,31 @@ local function tryCast()
 end
 
 local function selectSlot(index)
+	if index > #state.spells then
+		return -- a wand has no fourth slot
+	end
 	if not state.built[index] then
 		Book.open(index) -- empty slot: go forge something for it
 		return
 	end
 	state.slot = index
 	HUD.refresh()
-	setWandColor()
 	Effects.ui("click")
+end
+
+-- Takes the next carried wand or staff in hand. Predicted here; the server's next snapshot confirms it.
+local function swap()
+	local now = os.clock()
+	if #state.carried < 2 or now < swapReady or Book.isOpen() or Market.isOpen() then
+		return
+	end
+	swapReady = now + Config.SwapCooldown
+	state.active = state.active % #state.carried + 1
+	applyGear()
+	HUD.refresh()
+	Remotes.Gear:FireServer("swap")
+	HUD.toast(state.item.name .. " in hand", UI.Theme.Gold)
+	Effects.ui("swap")
 end
 
 local function dash()
@@ -225,7 +268,12 @@ local ctx = {
 	state = state,
 	enemies = enemies,
 	mana = mana,
+	maxMana = maxMana,
 	slotPressed = selectSlot,
+	swap = swap,
+	gear = function(action, id) -- "buy" or "equip" at the merchant; the DEV buttons in Studio
+		Remotes.Gear:FireServer(action, id)
+	end,
 	dash = dash,
 	nearDummy = nearDummy,
 	canCast = function() -- false in the lobby outside the training ground (CastZones)
@@ -259,7 +307,6 @@ local ctx = {
 		rebuild()
 		state.slot = slot
 		HUD.refresh()
-		setWandColor()
 		Remotes.SaveSpell:FireServer(slot, config)
 		HUD.toast(state.built[slot].name .. " equipped in slot " .. slot, UI.Theme.Gold)
 		HUD.clearHint()
@@ -279,7 +326,7 @@ local ctx = {
 
 HUD.init(ctx)
 Book.init(ctx)
-Market.init(function()
+Market.init(ctx, function()
 	holding, assist = false, false
 	if Book.isOpen() then Book.close() end
 end)
@@ -306,20 +353,21 @@ Aim.init({
 
 ---------------------------------------------------------------- server events
 
+local synced = false
 Remotes.State.OnClientEvent:Connect(function(snapshot)
-	state.unlocked = snapshot.unlocked
-	state.defeats = snapshot.defeats
-	state.level = snapshot.level
-	state.xp = snapshot.xp
-	state.xpNeed = snapshot.xpNeed
-	state.spells = snapshot.spells
-	rebuild()
-	if not state.built[state.slot] then
-		state.slot = 1
+	local before = state.carried[state.active]
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial" }) do
+		state[field] = snapshot[field]
 	end
+	applyGear()
+	if synced and state.item and state.carried[state.active] ~= before then
+		Effects.ui("swap") -- a new item in hand (a swap was already heard when it was predicted)
+	end
+	synced = true
 	HUD.refresh()
 	Book.refresh()
-	setWandColor()
+	Market.refresh()
+	Guide.set(state.tutorial)
 end)
 
 Remotes.Unlock.OnClientEvent:Connect(function(runeId)
@@ -327,7 +375,24 @@ Remotes.Unlock.OnClientEvent:Connect(function(runeId)
 	Effects.ui("unlock")
 end)
 
-Remotes.Fx.OnClientEvent:Connect(Effects.handle)
+Remotes.Fx.OnClientEvent:Connect(function(kind, data)
+	if type(data) ~= "table" then
+		return
+	end
+	if kind == "notice" then -- a short message from the server, such as the portal refusing a player without a wand
+		HUD.toast(tostring(data.text), UI.Theme.Gold)
+		Effects.ui("deny")
+	elseif kind == "levelUp" then
+		HUD.notifyLevel(data.level, data.carry)
+		Effects.ui("levelup")
+	elseif kind == "bought" then
+		local item = Config.item(data.id)
+		HUD.toast((item and item.name or "It") .. " is yours!", UI.Theme.Gold)
+		Effects.ui("purchase")
+	else
+		Effects.handle(kind, data)
+	end
+end)
 
 local function syncMana()
 	local value, stamp = player:GetAttribute("Mana"), player:GetAttribute("ManaT")
@@ -353,7 +418,6 @@ local function onCharacter(char)
 		end
 		last = health
 	end)
-	task.delay(0.5, setWandColor)
 end
 player.CharacterAdded:Connect(onCharacter)
 if player.Character then
@@ -362,7 +426,7 @@ end
 
 ---------------------------------------------------------------- input
 
-local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 }
+local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or Market.isOpen() then
@@ -379,6 +443,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		dash()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		swap()
 	elseif input.KeyCode == Enum.KeyCode.B then
 		Book.toggle()
 	end
@@ -401,6 +467,7 @@ RunService.RenderStepped:Connect(function(dt)
 	HUD.update(dt)
 	Aim.update(dt)
 	Music.update(dt)
+	Guide.update()
 end)
 
 task.spawn(function()

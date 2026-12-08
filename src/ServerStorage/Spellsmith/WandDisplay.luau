@@ -17,7 +17,7 @@ local function counterRack(goods)
 	for _, part in goods:GetChildren() do
 		if part:IsA("BasePart") and (part.Size - Vector3.new(7, .5, 1.2)).Magnitude < .025 then return part end
 	end
-	error("Wands Market rack base missing")
+	error("Wands & Staffs rack base missing")
 end
 
 function Display.populate(goods, library)
@@ -72,7 +72,7 @@ function Display.populateStaffs(goods, library)
 			break
 		end
 	end
-	assert(board, "Wands Market backboard missing")
+	assert(board, "Wands & Staffs backboard missing")
 	local display = Instance.new("Folder")
 	display.Name = "StaffDisplay"
 	display:SetAttribute("SpellsmithStaffDisplay", true)

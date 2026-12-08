@@ -2,7 +2,7 @@
 type: concept
 tags: [spells, enemies, combat]
 aliases: [Status effects, Burn, Slow, Stun, Crowd control]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Status effects
@@ -21,7 +21,8 @@ Code: `EnemyService.applyStatus` and the AI step in `EnemyService.luau`.
 
 - Burn does not stack. A stronger burn replaces a weaker one; a weaker one only refreshes the timer.
 - Burn ticks credit the caster for the kill and never trigger modifiers.
-- Each enemy type can shorten crowd control (`ccMult`) or be immune to a kind. See [[armored-golem]], [[crystal-guardian]], [[frost-slime]].
+- Each enemy type can shorten crowd control (`ccMult`): see [[armored-golem]], [[crystal-guardian]].
+- An enemy that resists an element is not touched by that element's status at all: the Frost Slime and the Guardian are never slowed, the golem never burns, the Green Slime is never stunned ([[enemy-behavior]]).
 - A Vortex pull is also crowd control: pulled enemies walk to its center at speed 15 and cannot attack. Golems and the boss cannot be pulled.
 - Each status shows as particles on the enemy (fire, frost sparkles, purple sparks), switched on and off by the server.
 
@@ -33,6 +34,7 @@ The Frost Slime's aura that slows players is separate from these; see [[frost-sl
 - **2026-12-07 — Burn scales with the hit and does not stack.** *Why:* keeps big single hits and many small ticks both meaningful without runaway damage.
 - **2026-12-07 — Tough enemies resist crowd control.** Golem × 0.5, boss × 0.25, neither can be pulled. *Why:* a mini boss that can be stun-locked or dragged around is not a fight.
 - **2026-12-07 — Pulled enemies cannot attack.** *Why:* gives Vortex a clear defensive use that other behaviors lack.
+- **2026-12-08 — Resisting an element means its status does not apply.** *Why:* one rule a player can learn, in place of a list of immunities for each enemy ([[enemy-behavior]]). *Instead of:* `immune = { slow = true }` on the Frost Slime alone.
 
 ## Related
 

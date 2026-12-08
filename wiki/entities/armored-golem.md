@@ -17,7 +17,7 @@ The golem has short stone legs, amber eyes, two oversized block fists and a broa
 
 | Stat | Value |
 |---|---|
-| Health | 260 |
+| Health | 200 |
 | Speed | 6.5 |
 | Attack | Slam: warning circle of radius 10 for 0.9 s, then 28 damage to players inside. Starts when a player is within 8 studs, every 2.8 s |
 | Aggro radius | 32 |
@@ -26,8 +26,9 @@ The golem has short stone legs, amber eyes, two oversized block fists and a broa
 | Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 3.2 |
 | Crowd control | Durations × 0.5; cannot be pulled by a Vortex |
+| Fire damage taken | 50%, and it never burns ([[enemy-behavior]]) |
 
-Two live in the ruins of [[mission-1-forest-path]], one on each side of the keep wall: (-20, -322), (20, -326). The golem stands still during the windup and for 0.4 s after the slam lands. Measured in playtest: the slam dealt 28.
+Two live in the ruins of [[mission-1-forest-path]], one on each side of the keep wall: (-20, -322), (20, -326). The golem stands still during the windup and for 0.4 s after the slam lands. Its plate says "Resists Fire". Measured in playtest: the slam dealt 28; a Fireball dealt 11, an Ice Bolt 20, a Lightning bolt 29.
 
 ## Decisions
 
@@ -37,6 +38,7 @@ Two live in the ruins of [[mission-1-forest-path]], one on each side of the keep
 - **2026-12-08 — Simplify the golem silhouette.** Give the slam its weight through the size of the forearms. *Why:* The owner found the first concept too detailed. *Instead of:* Layered armor, chipped battlements and moss on the shoulders. [[feedback-2026-12-08-forest-enemy-silhouettes]]
 
 - **2026-12-08 — Pose the fists to the slam timer.** *Why:* players can read the attack from the silhouette and the ground warning. *Instead of:* a welded block figure throughout the slam. [[animated-forest-path-enemies-2026-12-08]]
+- **2026-12-08 — Resists Fire, and health 260 → 200.** Half damage from Fire and no burn. *Why:* stone and plate do not burn; and it is where Fireball, which carried the player through the slimes, stops being the answer. Frost, which every player has by then, does full damage and its slow makes the slam easier to walk out of. At 200 it falls to Frost in about as long as it fell to Fireballs at 260. The owner asked for partial immunities and for health that suits a first mission ([[feedback-2026-12-08-enemy-health-and-resistances]]).
 
 ## Related
 

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
+local Defs = require(ReplicatedStorage.Spellsmith:WaitForChild("SpellDefinitions"))
 local storage = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 local Kit = require(storage:WaitForChild("Kit"))
 
@@ -141,31 +142,36 @@ end
 
 ---------------------------------------------------------------- types
 
+-- resist = { [element id] = share of that element's damage the enemy takes }. An enemy that resists an element is
+-- also untouched by its status effect (EnemyService.applyStatus), and its plate says what it resists.
 local Types = {
 	GreenSlime = {
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
 		aggro = 26, xp = 10, coins = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
+		resist = { Lightning = 0.5 }, -- wet jelly: the shock runs through it into the ground
 		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildEnemy,
 	},
 	FrostSlime = {
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
 		aggro = 30, xp = 20, coins = 8, radius = 2.2, hop = true,
 		aura = 12, -- players inside this radius are slowed
-		resist = { Frost = 0.25 }, immune = { slow = true },
+		resist = { Frost = 0.25 }, -- it is ice
 		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildEnemy,
 	},
 	Golem = {
-		name = "Armored Golem", hp = 260, speed = 6.5, attackRange = 8, attackCd = 2.8,
+		name = "Armored Golem", hp = 200, speed = 6.5, attackRange = 8, attackCd = 2.8,
 		aggro = 32, xp = 45, coins = 20, radius = 3.2,
 		pullable = false, ccMult = 0.5,
+		resist = { Fire = 0.5 }, -- stone and plate do not burn
 		slam = { radius = 10, windup = 0.9, damage = 28 },
 		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildEnemy,
 	},
 	Guardian = {
-		name = "Crystal Guardian", boss = true, hp = 1500, speed = 5, attackRange = 9, attackCd = 3.2,
+		name = "Crystal Guardian", boss = true, hp = 1000, speed = 5, attackRange = 9, attackCd = 3.2,
 		aggro = 44, xp = 200, coins = 100, radius = 5,
 		pullable = false, ccMult = 0.25,
+		resist = { Frost = 0.5 }, -- crystal is as cold and hard as ice already
 		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildEnemy,
 	},
 	Dummy = {
@@ -195,7 +201,8 @@ local function statusEmitter(root, name, texture, c1, c2, accelY)
 end
 
 -- Name plate and health bar over an enemy, styled like the HUD (raw/2026-12-07-gui-concept-hud.webp):
--- a dark name pill over a rounded bar with the hit points written on it.
+-- a dark name pill over a rounded bar with the hit points written on it, and under the bar what the enemy
+-- resists, in that element's colour.
 local HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Heavy)
 local INK = Color3.fromRGB(36, 18, 52)
 
@@ -208,17 +215,33 @@ local function ui(class, props, parent)
 	return inst
 end
 
+-- "Resists Frost" and that element's colour, or nil for an enemy that resists nothing.
+local function resistance(def)
+	local names, color = {}, nil
+	for _, element in ipairs(Defs.sorted(Defs.Elements)) do
+		if def.resist and def.resist[element.id] then
+			table.insert(names, element.name)
+			color = color or element.color
+		end
+	end
+	return color and "Resists " .. table.concat(names, " & "), color
+end
+
 local function healthBar(root, def)
+	local resists, resistColor = resistance(def)
+	local grow = resists and 1.36 or 1 -- the line under the bar makes the plate that much taller
+	local height = (def.boss and 2.4 or 1.7) * grow
 	local gui = ui("BillboardGui", {
 		Name = "HealthBar",
 		-- in studs: scales with the enemy and with distance, like the world
-		Size = UDim2.fromScale(def.boss and def.size.X * 1.1 or math.max(5, def.size.X * 1.6), def.boss and 2.4 or 1.7),
-		StudsOffset = Vector3.new(0, root.Parent:GetAttribute("ArtTop") + (def.boss and 2.2 or 1.6), 0),
+		Size = UDim2.fromScale(def.boss and def.size.X * 1.1 or math.max(5, def.size.X * 1.6), height),
+		-- the plate grows upwards: its lower edge stays where it was
+		StudsOffset = Vector3.new(0, root.Parent:GetAttribute("ArtTop") + (def.boss and 2.2 or 1.6) + (height - height / grow) / 2, 0),
 		MaxDistance = 110,
 		LightInfluence = 0,
 	}, nil)
 	local plate = ui("TextLabel", {
-		Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.8, 0.46),
+		Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.8, 0.46 / grow),
 		BackgroundColor3 = Color3.fromRGB(30, 22, 48), BackgroundTransparency = 0.08, BorderSizePixel = 0,
 		FontFace = HEAVY, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = def.name,
 	}, gui)
@@ -226,7 +249,7 @@ local function healthBar(root, def)
 	ui("UIPadding", { PaddingTop = UDim.new(0.14, 0), PaddingBottom = UDim.new(0.12, 0), PaddingLeft = UDim.new(0.08, 0), PaddingRight = UDim.new(0.08, 0) }, plate)
 	ui("UIStroke", { Color = Color3.fromRGB(150, 120, 210), Transparency = 0.55, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
 
-	local back = ui("Frame", { Name = "Bar", Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(1, 0.44), BackgroundColor3 = Color3.fromRGB(26, 14, 30), BorderSizePixel = 0 }, gui)
+	local back = ui("Frame", { Name = "Bar", Position = UDim2.fromScale(0, 0.54 / grow), Size = UDim2.fromScale(1, 0.44 / grow), BackgroundColor3 = Color3.fromRGB(26, 14, 30), BorderSizePixel = 0 }, gui)
 	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, back)
 	ui("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
 	local fill = ui("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, back)
@@ -244,6 +267,14 @@ local function healthBar(root, def)
 	}, back)
 	ui("UIPadding", { PaddingTop = UDim.new(0.1, 0), PaddingBottom = UDim.new(0.08, 0) }, text)
 	ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, text)
+	if resists then
+		local line = ui("TextLabel", {
+			Name = "Resists", Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(1, 0.24), BackgroundTransparency = 1,
+			FontFace = HEAVY, TextScaled = true, TextColor3 = resistColor, Text = resists,
+		}, gui)
+		ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, line)
+		root.Parent:SetAttribute("Resists", resists) -- the HUD's boss bar shows it too
+	end
 	gui.Parent = root
 	return fill, text
 end
@@ -431,8 +462,8 @@ function EnemyService.applyStatus(e, element, hitDamage, player)
 		return
 	end
 	local def = e.def
-	if def.immune and def.immune[status.kind] then
-		return
+	if def.resist and def.resist[element.id] then
+		return -- an enemy that resists an element is untouched by its burn, slow or stun
 	end
 	local now = os.clock()
 	local cc = def.ccMult or 1

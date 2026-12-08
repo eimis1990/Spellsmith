@@ -2,7 +2,7 @@
 type: entity
 tags: [spells, balance]
 aliases: [Elements, Fire, Frost, Lightning]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Elements
@@ -25,6 +25,12 @@ Code: `Elements` table in `src/ReplicatedStorage/Spellsmith/SpellDefinitions.lua
 | Frost | Blue (110, 200, 255) to white (230, 245, 255) | Frost |
 | Lightning | Purple (175, 100, 255) to pale (235, 215, 255) | Thunder |
 
+| Element | Resisted by ([[enemy-behavior]]) |
+|---|---|
+| Fire | [[armored-golem]] (takes 50%, never burns) |
+| Frost | [[frost-slime]] (25%, never slowed), [[crystal-guardian]] (50%, never slowed) |
+| Lightning | [[green-slime]] (50%, never stunned) |
+
 Roles: Fire deals the most total damage over time, Frost controls movement, Lightning hits hardest up front and almost instantly, and stuns.
 
 ## Decisions
@@ -32,7 +38,8 @@ Roles: Fire deals the most total damage over time, Frost controls movement, Ligh
 - **2026-12-07 — Three elements with one status each, from the brief.**
 - **2026-12-07 — Lightning is fast, not instant.** Its projectile flies 2.4 × faster. *Why:* "instant damage" while keeping one projectile mechanic for every element.
 - **2026-12-07 — Frost deals slightly less damage, Lightning more and costs 10% more mana.** *Why:* pays for Frost's control and Lightning's burst. First guesses.
+- **2026-12-08 — Every element is resisted by an enemy of Mission 1.** *Why:* the owner wants players to choose the spell by the enemy, not shoot at random ([[feedback-2026-12-08-enemy-health-and-resistances]]). Which enemy resists what, and why, is on [[enemy-behavior]].
 
 ## Related
 
-[[spell-system]] · [[behaviors]] · [[modifiers]] · [[effects-and-audio]] · [[frost-slime]]
+[[spell-system]] · [[behaviors]] · [[modifiers]] · [[effects-and-audio]] · [[enemy-behavior]] · [[frost-slime]]

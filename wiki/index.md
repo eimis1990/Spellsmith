@@ -55,6 +55,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-enemy-health-and-resistances]] — The owner's request to check the enemies' health for a first mission and to give every enemy a partial immunity that fits what it is.
 - [[feedback-2026-12-08-item-acquisition-animation]] — The owner's request for an item acquisition animation like a linked article's, with a title and two sounds.
 - [[feedback-2026-12-08-training-step-and-cast]] — The owner's request for a training step after the first wand, a one-handed Fireball cast, and the ball leaving the wand's tip.
 

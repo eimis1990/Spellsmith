@@ -512,3 +512,14 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - New image `fx_rays`, drawn by `add_icons.py` ([[gui-art]]). The second sound sheet was built again with `reveal` and `stash` in place of `purchase` and uploaded as a new asset ([[audio]]).
 - Playtested in Studio, one player on desktop, recorded and looked at frame by frame for a wand and for a staff over the open shop; no script errors; `src/` equals the place. The reveal was started by the server's event, not a purchase, so the owner's save (level 2, at the portal step) is untouched. Not verified: the sounds by ear, a purchase from the Buy button after the change, two reveals in a row, phones ([[open-questions]]). Not committed.
 - `AGENTS.md`: how to look at a short animation with the MCP's video capture, and how to try an `Fx`-driven effect without changing a save.
+
+## [2026-12-08] ingest | Enemy health for a first mission, and partial immunities
+
+- Saved the owner's request as `raw/2026-12-08-feedback-enemy-health-and-resistances.md`; summary at [[feedback-2026-12-08-enemy-health-and-resistances]], listed in [[index]].
+
+## [2026-12-08] change | Every enemy partly resists one element; the golem and the Guardian have less health
+
+- `Types` in `EnemyService`: [[green-slime]] takes half of Lightning, [[frost-slime]] a quarter of Frost (as before), [[armored-golem]] half of Fire, [[crystal-guardian]] half of Frost. A resisted element's status effect no longer applies, one rule in place of the per-enemy `immune` list ([[enemy-behavior]], [[status-effects]], [[elements]]).
+- Health: golem 260 → 200, Guardian 1500 → 1000; the slimes stay at 35 and 90. The reasons and a table of times to kill are on [[enemy-behavior]].
+- Each enemy's plate says what it resists under its health bar, in the element's colour, and the HUD's boss bar says it under the bar ([[hud-and-spellbook]]).
+- Playtested in Studio, one player on desktop, with real casts of a Fire, a Frost and a Lightning bolt at each enemy: resisted hits of 15, 5, 11 and 10 with no status effect, full damage and the status from the others; the plates and the boss bar read as designed; no script errors; `src/` equals the place. Saving was switched off in the Studio copy for the test and put back, so the owner's save is unchanged. Not verified: fight lengths with a human player, phones ([[open-questions]]). Not committed.

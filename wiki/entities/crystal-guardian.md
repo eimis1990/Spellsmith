@@ -15,7 +15,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 
 `buildGuardian` stacks a rectangular violet glass core on a dark purple slate cube. A glowing pink sphere sits inside the core, with a cyan block crown above it. Four long cyan bars tilt away from the core, one on each side. All the pieces move together. The Guardian has no face or limbs.
 
-The next Blender concept must read as a hostile creature at first glance. The revised sheet explores a four-legged crystal beast with a low head, a raised forepaw and a pink chest core. See [[feedback-2026-12-08-forest-enemy-silhouettes]].
+The owner selected the crystal crab for the Blender model. It has six walking legs, a pink heart and three broad blue spines rising from the amethyst shell. The centre spine extends 3.46 design studs from base to tip vertically. Pink gem eyes under carved brows have separate sockets, irises, pupils and catchlights. An oversized pincer is raised in the slam pose. Both pincer jaws and each leg segment have pivots. The Blender library and individual model export are recorded in [[forest-path-enemy-models-2026-12-08]].
 
 | Stat | Value |
 |---|---|
@@ -48,11 +48,11 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 - **2026-12-07 — Health 1500.** Raised from an initial 1200 so the fight lasts roughly half a minute against a rotation of spells. First guess.
 - **2026-12-07 — Quarter crowd-control duration, cannot be pulled.** *Why:* prevents stun-locking ([[status-effects]]).
 - **2026-12-07 — At most four minions alive.** *Why:* keeps the fight readable and the enemy count bounded.
-- **2026-12-08 — Give the Guardian a creature silhouette.** Make its attention and ability to strike visible in its resting pose. The exact creature form is still open. *Why:* The first upright crystal concept looked like a standing rock to the owner. *Instead of:* A central gemstone on a pedestal with a floating crown and four orbiting shards. [[feedback-2026-12-08-forest-enemy-silhouettes]]
+- **2026-12-08 — Give the Guardian a creature silhouette.** Make its attention and ability to strike visible in its resting pose. The exact creature form was left open. Superseded on 2026-12-08 by the crystal crab selection below. *Why:* The first upright crystal concept looked like a standing rock to the owner. *Instead of:* A central gemstone on a pedestal with a floating crown and four orbiting shards. [[feedback-2026-12-08-forest-enemy-silhouettes]]
+- **2026-12-08 — Build the crab Guardian.** Use the crab for the Forest Path Blender library. *Why:* the owner picked the crab after reviewing its raised pincer and the owl’s wing pose. *Instead of:* the crouching four-legged beast and the horned owl. [[forest-path-enemy-models-2026-12-08]]
+- **2026-12-08 — Strengthen the shell crystals and give the eyes a gaze.** Build thicker blue spines and cut pink lenses with visible pupils. *Why:* The owner wanted stronger back spikes and nicer eyes. *Instead of:* Small cyan crests and plain pink stones. [[feedback-2026-12-08-slime-and-crab-models]]
 
 ## Open questions
-
-- Three creature forms are under consideration for the Blender model. The crouching beast raises a forepaw before a slam. A broad crystal crab could lift one oversized claw high before striking. A horned owl could fan the cyan crystals in its wings before crystal rain and land talons first for its slam.
 
 - A possible reward beyond the coins, XP and mission completion bonus is still open. See [[open-questions]].
 

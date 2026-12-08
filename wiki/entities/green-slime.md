@@ -15,6 +15,8 @@ Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.lua
 
 `buildSlime` makes a smooth, slightly transparent green oval, 3.2 studs wide, 2.4 tall and 3.2 deep. Two round, near-black eyes sit on the front and a small translucent white sphere supplies a highlight. The whole body hops as one piece.
 
+The editable Blender version has a translucent lime-green dome over a denser centre, an uneven pooled foot and two arching fern fronds with overlapping leaflets on a clipped stem. The body, eyes and fern share a ground-level squash pivot, and the sprout can tilt independently. See [[forest-path-enemy-models-2026-12-08]].
+
 | Stat | Value |
 |---|---|
 | Health | 35 |
@@ -36,6 +38,7 @@ Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.lua
 - **2026-12-07 — Damage lowered from 6 to 3, attack interval raised from 1.2 s to 1.5 s, speed from 8 to 7.** In playtest an idle new player died too quickly.
 - **2026-12-07 — Aggro radius lowered from 45 to 26, with one greeter at 50.** *Why:* keeps the spawn pad and forge safe after the first fight. See [[enemy-behavior]]. The greeter was superseded on 2026-12-07 by the walled lobby.
 - **2026-12-07 — Two more in the fern hollow.** *Why:* the pocket on the west fork needs a reason to visit ([[mission-1-forest-path]]).
+- **2026-12-08 — Match the fern slime reference.** Build the pooled jelly foot, bent stem and two broad, layered fronds. *Why:* The owner asked for the original slime look. *Instead of:* A rigid dome and narrow sprout. [[feedback-2026-12-08-slime-and-crab-models]]
 
 ## Related
 

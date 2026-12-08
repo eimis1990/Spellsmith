@@ -15,7 +15,7 @@ Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
 `buildGolem` assembles a humanoid from rectangular blocks. A gray slate torso carries a silver diamond-plate chest panel. Matching metal shoulder caps sit over long, dark slate arms. Two small orange eyes glow in a square head above the block legs. The pieces are welded together, including during the slam.
 
-The art direction for the next Blender model is a simpler silhouette. The revised concept uses block fists, short legs and a single broad chest plate. See [[feedback-2026-12-08-forest-enemy-silhouettes]].
+The separate Blender model follows the simpler silhouette from [[feedback-2026-12-08-forest-enemy-silhouettes]]. It has two oversized block fists, short legs, amber eyes and one broad silver breastplate. Each arm has a shoulder and elbow pivot for posing the slam. See [[forest-path-enemy-models-2026-12-08]].
 
 | Stat | Value |
 |---|---|

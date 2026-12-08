@@ -36,3 +36,4 @@ assets/audio/
 # Local Blender wand library, packed textures and per-wand exports
 assets/kit/wands/build/
 assets/kit/staffs/build/
+assets/kit/enemies/build/

@@ -465,3 +465,12 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-08] change | Explore crab and owl forms for the Crystal Guardian
 
 - Added two alternatives to the crouching beast for the [[crystal-guardian]]. The crab raises a heavy claw before its slam. The owl spreads its crystal-tipped wings before crystal rain. The choice remains in [[open-questions]].
+
+## [2026-12-08] build | Model the four Forest Path enemies with the crab Guardian
+
+- Built the [[green-slime]], [[frost-slime]], [[armored-golem]] and selected [[crystal-guardian]] as four editable Blender collections with individual GLBs. Added an enemies build target to [[asset-kit]] and the selection and rebuild details in [[forest-path-enemy-models-2026-12-08]] to [[index]].
+- Checked the front and back renders, reopened the Blender library and reimported every GLB. The Studio import is tracked in [[open-questions]].
+
+## [2026-12-08] change | Refine the slime pair and crystal crab in Blender
+
+- Saved the owner’s feedback in [[feedback-2026-12-08-slime-and-crab-models]] and added it to [[index]]. Reworked the [[green-slime]] fern and jelly, the [[frost-slime]] ice crest and the [[crystal-guardian]] dorsal spines and eyes. Updated the Blender measurements in [[forest-path-enemy-models-2026-12-08]].

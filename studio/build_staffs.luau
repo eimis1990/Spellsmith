@@ -107,4 +107,4 @@ if market then display.populateStaffs(market.stall_goods_wands, library) end
 if previous then previous:Destroy() end
 library.Parent = storage
 game:GetService("ChangeHistoryService"):SetWaypoint("Install the five Wands Market staffs")
-return "Installed five staff templates and populated the staff stand when present."
+return "Installed five staff templates and mounted the staffs behind the merchant when present."

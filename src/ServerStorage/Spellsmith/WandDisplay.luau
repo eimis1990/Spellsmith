@@ -49,42 +49,64 @@ function Display.populate(goods, library)
 	display.Parent = goods
 end
 
--- A floor stand off the north end of the counter. The separate sockets accommodate the wider crowns.
+-- Only the wand merchant exchanges the two kit shelves and their boxed stock for wall mounts.
+local function removeShelfParts(parent, board, sizes)
+	for _, part in parent:GetChildren() do
+		if part:IsA("BasePart") and math.abs(board.CFrame:PointToObjectSpace(part.Position).Z + .8) < .03 then
+			for _, size in sizes do
+				if (part.Size - size).Magnitude < .03 then part:Destroy(); break end
+			end
+		end
+	end
+end
+
 function Display.populateStaffs(goods, library)
 	if not library then return end
 	local old = goods:FindFirstChild("StaffDisplay")
 	assert(not old or old:GetAttribute("SpellsmithStaffDisplay"), "StaffDisplay is already in use")
+	local stall = goods.Parent.market_stall
+	local board
+	for _, part in stall:GetChildren() do
+		if part:IsA("BasePart") and (part.Size - Vector3.new(14, 6.4, .8)).Magnitude < .03 then
+			board = part
+			break
+		end
+	end
+	assert(board, "Wands Market backboard missing")
 	local display = Instance.new("Folder")
 	display.Name = "StaffDisplay"
 	display:SetAttribute("SpellsmithStaffDisplay", true)
-	local stand = Instance.new("Model")
-	stand.Name, stand.Parent = "Stand", display
-	local floor = counterRack(goods).CFrame * CFrame.new(13.45, -3.85, -1.85)
-	local function timber(name, size, offset, material, color)
+	local mounts = Instance.new("Model")
+	mounts.Name, mounts.Parent = "WallMounts", display
+	-- Back the crowns above the original low board so they read against the stall from the aisle.
+	local backing = Instance.new("Part")
+	backing.Name, backing.Size = "Linen backing", Vector3.new(13.9,7.65,.06)
+	backing.CFrame = board.CFrame * CFrame.new(0,2.4,-.431)
+	backing.Material, backing.Color = Enum.Material.Fabric, Color3.fromHex("D2B696")
+	backing.Anchored, backing.CanCollide, backing.CanTouch, backing.CanQuery = true, false, false, false
+	backing.Parent = mounts
+	local function brass(name, size, offset)
 		local part = Instance.new("Part")
-		part.Name, part.Size, part.CFrame = name, size, floor * CFrame.new(offset)
-		part.Anchored, part.CanTouch = true, false
-		part.Material, part.Color = material, Color3.fromHex(color)
-		part.Parent = stand
-		return part
+		part.Name, part.Size, part.CFrame = name, size, board.CFrame * CFrame.new(offset)
+		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
+		part.Material, part.Color = Enum.Material.Metal, Color3.fromHex("B88A49")
+		part.Parent = mounts
 	end
-	local length = 13.7
-	local wood, metal = Enum.Material.Wood, Enum.Material.Metal
-	for _, x in {-6.30, 6.30} do
-		timber("Foot", Vector3.new(.64,.24,1.42), Vector3.new(x,.12,.13), wood, "563A35")
-		timber("Upright", Vector3.new(.30,1.63,.32), Vector3.new(x,1.045,.51), wood, "67483C")
-		timber("Post cap", Vector3.new(.39,.12,.41), Vector3.new(x,1.92,.51), metal, "CF9C4B")
-	end
-	timber("Lower rail", Vector3.new(length,.31,.98), Vector3.new(0,.40,.12), wood, "69483C")
-	timber("Brass edge", Vector3.new(length,.046,.054), Vector3.new(0,.44,-.38), metal, "CF9C4B")
-	timber("Back rail", Vector3.new(12.6,.19,.20), Vector3.new(0,1.64,.52), wood, "563A35")
-	-- Read left to right from the shopper's side; the spacing increases with the size of the head.
-	for tier, x in {5.62, 3.60, 1.14, -1.65, -4.95} do
+	-- Spacing follows the crown widths. The pommels hang clear and the shafts sit in individual brass forks.
+	for tier, x in {5.95, 3.92, 1.44, -1.36, -4.95} do
 		local staff = assert(library:FindFirstChild(string.format("Staff%02d", tier)), "Missing staff"):Clone()
-		timber("Socket", Vector3.new(.50,.10,.50), Vector3.new(x,.60,0), metal, "BF8C49")
-		staff:PivotTo(floor * CFrame.new(x, .64 + staff:GetAttribute("GripAboveBase"), 0))
+		local z = -1.23
+		local y = 5.94 - staff:GetExtentsSize().Y + staff:GetAttribute("GripAboveBase")
+		staff:PivotTo(board.CFrame * CFrame.new(x, y, z))
 		staff.Parent = display
+		brass("Backplate", Vector3.new(.45,.44,.10), Vector3.new(x,y,-.44))
+		brass("Fork base", Vector3.new(.46,.13,.61), Vector3.new(x,y,-.79))
+		for _, sign in {-1,1} do
+			brass("Prong", Vector3.new(.09,.13,.29), Vector3.new(x+sign*.185,y,-1.23))
+		end
 	end
+	removeShelfParts(stall, board, {Vector3.new(13,.3,1.6), Vector3.new(.6,6.4,1.8)})
+	removeShelfParts(goods, board, {Vector3.new(2.4,.4,.8), Vector3.new(.3,.42,.84)})
 	if old then old:Destroy() end
 	display.Parent = goods
 end

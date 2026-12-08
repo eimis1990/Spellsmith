@@ -392,3 +392,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Installed the corrected [[wizard-staffs]] on a separate stand in the [[lobby]] and added the five models to the [[hud-and-spellbook|Staffs tab]]. The [[feedback-2026-12-08-staff-market|owner request]] and [[feedback-2026-12-08-wand-merchant-ui|shop history]] record the change. Staffs are available for inspection. Staff prices and equipment bonuses are open under [[progression]].
 - The [[asset-kit]] exports the GLB material and pivot manifest for the Studio installer. [[art-style]] documents the Roblox finishes. [[architecture]] and [[effects-and-audio]] describe how the rack and viewports share the eight-second turns.
 - In a Studio client, all 124 MeshParts and four texture maps loaded. All ten free diamonds turned at 44.9 degrees per second, with less than 0.000001 stud of measured pivot drift. The 104 fixed MeshParts held their pose. Opening the merchant and selecting each staff showed the corresponding animated model and thumbnail.
+
+## [2026-12-08] change | Staff wall display and Jeweled Crescent motion
+
+- Moved the five [[wizard-staffs]] inside the [[lobby|Wands Market]]. Individual brass forks replace the rear shelves and boxed stock behind the seller. The [[asset-kit]] and [[architecture]] pages describe the rebuild.
+- Applied the [[feedback-2026-12-08-staff-wall-display|owner’s revision]] to the [[feedback-2026-12-08-staff-market|original import]]. The central stone turns inside the moon arc while five outer shards keep their poses. The [[hud-and-spellbook|shop inspector]] uses the same [[effects-and-audio|motion]].
+- Checked all five Blender exports and measured one eight-second rotation per staff in Studio. The ten outer-shard facets on IV held their poses on the wall, in the selected model and in its thumbnail.

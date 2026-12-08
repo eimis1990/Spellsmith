@@ -138,7 +138,7 @@ def lunar(w):
     for label,px,py,ww,hh,lean in [
         ("west",977,202,39,55,-78),("northwest",1011,120,54,78,-44),
         ("north",1111,70,65,91,0),("northeast",1216,110,54,80,43),("east",1258,202,38,55,79)]:
-        w.crystal("Floating shard • "+label,px,py,ww,hh,"shard",lean,spin=True)
+        w.crystal("Floating shard • "+label,px,py,ww,hh,"shard",lean)
 
 
 def equatorial_ring(w):

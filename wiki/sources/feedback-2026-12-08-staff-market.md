@@ -11,7 +11,7 @@ The owner requested all five [[wizard-staffs]] in Roblox Studio with their Blend
 
 ## Current design
 
-The [[lobby|Wand Merchant]] displays the full-length staffs on a floor stand beside the counter. The Staffs tab opens the same five models for inspection. Ten diamonds turn in place, each around its own vertical axis every eight seconds. Prices, equipment bonuses and ownership for staffs are still open under [[progression]].
+The [[lobby|Wand Merchant]] displays the full-length staffs on wall mounts behind the seller, following the [[feedback-2026-12-08-staff-wall-display|placement revision]]. The Staffs tab opens the same five models for inspection. Each staff’s central diamond turns around its own vertical axis once every eight seconds. Prices, equipment bonuses and ownership for staffs are still open under [[progression]].
 
 ## Decisions
 

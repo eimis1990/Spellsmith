@@ -51,7 +51,9 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
-- [[feedback-2026-12-08-staff-market]] — The five full-length staffs on the Wands Market stand and in the shop inspector, with the original diamond rotations.
+- [[feedback-2026-12-08-staff-wall-display]] — Staffs replace the shelves behind the seller, with only the moon-arc diamond turning on IV.
+
+- [[feedback-2026-12-08-staff-market]] — The first Studio installation of the five full-length staffs and their rotating shop previews.
 
 - [[feedback-2026-12-08-staff-pommels-and-crown]] — The owner’s close-ups of the bottom diamonds on staffs II and IV and the lower compass crown on V.
 

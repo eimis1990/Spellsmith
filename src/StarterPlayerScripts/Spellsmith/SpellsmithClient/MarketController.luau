@@ -22,7 +22,7 @@ local staffs = {
 	{name="Walnut Crook", tier="I", description="A violet diamond turns inside a carved walnut crook. Saddle leather wraps the wooden grip."},
 	{name="Silver Horns", tier="II", description="Two smoked-silver horns frame the turning diamond. A second stone sits in the gold pommel."},
 	{name="Sunwheel", tier="III", description="A violet diamond turns inside a gold sunwheel. A gold ribbon winds around the lacquered shaft."},
-	{name="Jeweled Crescent", tier="IV", description="Five floating shards and the round central diamond turn independently above the crescent. Two diamond drops hang from its arms."},
+	{name="Jeweled Crescent", tier="IV", description="A round diamond turns inside the gold-lined crescent. Five violet shards hover around it, and two diamond drops hang from its arms."},
 	{name="Astral Compass", tier="V", description="A round violet diamond turns inside a tilted gold ring. Paired gold crescents frame the notched violet shoulders."},
 }
 local owned = {[1]=true, [2]=true}

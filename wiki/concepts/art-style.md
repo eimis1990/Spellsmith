@@ -11,6 +11,8 @@ Spellsmith's world uses the Lantern Court look: chunky, smooth, bevelled pieces 
 
 ## Current design
 
+The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled purple leather and polished gold. The violet stones have luminous facets, with enamel and pennants on the upper tiers. The models follow the owner's wand sheet ([[art-reference-wand-upgrades-2026-12-08]]).
+
 **Lantern Court (the world's look)**
 
 - Mission 1 and most of the lobby's ground, stonework and trees come from the Lantern Court library ([[asset-kit]]): smooth surfaces with modelled bevels, colours baked into the meshes. The lobby's gate, market stalls, sigil, lanterns, fences, crystals and props are box-kit pieces. Its stream, pond, waterfall, bridge, paths, gate stairs, two maples and a willow come from the owner's bought map pack ([[studded-map-pack]]): Plastic parts with Roblox's Studs surfaces, which look like the classic studs of the texture.
@@ -112,6 +114,8 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 - **2026-12-07 — Small classic studs, with the Resurface plugin's maps.** The "Studs" variant takes the colour and normal maps of the classic Studs surface that the Resurface plugin uses, at one stud per stud, with no roughness map. The owner: "I don't like our circular stud textures, I want more like real small studs" ([[feedback-2026-12-07-classic-studs]]). *Why:* the owner's call. These maps give each stud a lit top and a shadowed side, as on a real brick, while the drawn texture read as large flat rings. Setting them in `studio/build_map.luau` keeps the world reproducible. Every part already uses the variant by name, so nothing else changed. *Instead of:* pressing the plugin's buttons on the parts, which the Studio MCP cannot do (the plugin offers it no actions) and which every map rebuild would undo; or redrawing our own images in the classic style, which is still possible and would end the dependence on another creator's images ([[open-questions]]).
 - **2026-12-07 — The map pack's pieces keep their own studs, with three colour changes.** They stay Plastic with the pack's Studs surfaces, without the "Studs" MaterialVariant. When the map is built, the water pieces' turf takes the lawn's green, the swamp paths' browns are 30% lighter, and glowing parts take the kit's lantern-glass colour and turn matt ([[studded-map-pack]]). *Why:* the pack's studs are already classic Roblox studs and sit well beside the texture. The pack's darker grass framed the pond in a dark square; the paths, made for brighter light, looked near black in the lobby's tree shade (a test with SmoothPlastic looked the same, so the material was not the cause); matt lime globes read as green balls. *Instead of:* putting the Studs variant on the pack's parts, or using its colours as bought.
 - **2026-12-08 — Signs and cloth stay smooth.** The gate's name plate and the north-star banners have no studs. The owner: "Remove stud texture from mission 1 table and from all flags" ([[feedback-2026-12-08-smooth-plates-markets-salesmen]]). *Why:* the owner's call; studs make a plate or a cloth read as bricks. *Instead of:* studs on every piece without exception.
+
+- **2026-12-08 — Use material-specific finishes for the wands.** Walnut shows its grain, purple leather winds around the grip, and the gold has cut reflective edges. *Why:* the owner wants each material to read clearly on a hand-held prop. *Instead of:* the uniform stud treatment used on map pieces.
 
 ## Related
 

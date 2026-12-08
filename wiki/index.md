@@ -11,7 +11,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Concepts: systems and rules
 
-- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; wands (decided, not built).
+- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; wand inventory design and the currently equipped prop.
 - [[mana-and-cooldowns]] — 100 mana, 12 per second; how cost and cooldown are checked.
 - [[status-effects]] — Burn, slow, stun and Vortex pull; which enemies resist them.
 - [[progression]] — Rune unlocks by defeats, XP and levels, what is saved; spell charges and the Spells Market proposal.
@@ -28,6 +28,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
 ## Entities: things in the game
+
+- [[wand-upgrades]] — The first five modular Blender wands, their construction, crystal sizes and idle movements.
 
 - [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate on a dais with the portal to Mission 1, Spells Market (the Spell Forge) and Wands Market, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
@@ -46,6 +48,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[art-reference-wand-upgrades-2026-12-08]] — The owner’s five-wand reference sheet and directions for the diamonds and floating star.
 
 - [[poc-brief]] — The owner's original brief, 2026-12-07.
 - [[poc-build-session-2026-12-07]] — What the first build verified, changed and left open.

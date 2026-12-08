@@ -32,3 +32,6 @@ assets/vfx/
 
 # Sound effects and music working files (fal.ai downloads, the sound sheet, music loops): made by tools/audio, the audio lives on Roblox
 assets/audio/
+
+# Local Blender wand library, packed textures and per-wand exports
+assets/kit/wands/build/

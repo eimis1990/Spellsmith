@@ -2,7 +2,7 @@
 type: concept
 tags: [spells, architecture]
 aliases: [Spell system, Modular spells, Spell = Element + Behavior + Modifier]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Spell system
@@ -57,7 +57,7 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 `SpellFactory.selfCheck()` runs when the server starts in Studio and fails loudly if any combination does not build.
 
-**Wands** (decided by the owner on 2026-12-07, not built; [[feedback-2026-12-07-lobby-decisions]])
+**Wand inventory and forging** (decided by the owner on 2026-12-07, not built; [[feedback-2026-12-07-lobby-decisions]])
 
 | Rule | Value |
 |---|---|
@@ -68,6 +68,8 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 | Role | Wands are presets: a player keeps two sets of four spells and switches between them instead of re-forging |
 
 Today a player has one cosmetic wand (a part welded to the hand, its tip tinted by the equipped spell) and three saved spells, which are the hotbar slots ([[hud-and-spellbook]]).
+
+The first five [[wand-upgrades]] exist as modular animated Blender art. Equipping those models and assigning upgrades to progression are separate from the current three-slot implementation.
 
 ## Decisions
 

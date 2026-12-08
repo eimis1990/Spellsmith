@@ -11,6 +11,8 @@ The reusable pieces every map is built from. The world is built mainly from the 
 
 ## Current design
 
+**Wand models**. The five [[wand-upgrades]] are a separate mesh library built through `kit.py -- --only wands`. Their shafts, wraps, fittings and crystals are editable meshes. The output is a Blender scene and five individually assembled GLBs with packed textures. This target writes its own files and leaves map KitData alone.
+
 **Lantern Court library**
 
 In Studio, open `ServerStorage.Spellsmith.LanternCourt`. Copy a model from `Parts` or `Assemblies` into `Workspace.Map` to place it by hand. Map scripts build the same models with `Kit.build`. Each template has a `KitId` attribute and a `SnapGuide` attribute giving its pivot and sockets in Roblox coordinates. For example, `Kit.build("lc_tile_meadow", CFrame.new(4, 0, 4))` returns a meadow tile with its top at y = 0. Options: `scale` multiplies all dimensions; `tint` sets one flat colour on the whole model (it turns on `UsePartColor`, so the baked colours are lost). The Blender palette is baked into the solid geometry. With `Kit.studs` on (the default since 2026-12-07), `Kit.build` makes every part of the copy that is not Neon SmoothPlastic with the "Studs" MaterialVariant ([[art-style]]), except for three greenery templates listed in `NO_STUDS` in `init.luau`: `lc_grass_meadow_tuft`, `lc_bloom_fallen_petals` and `lc_ivy_coping_spill`.
@@ -86,7 +88,7 @@ On Windows, in PowerShell, with the installed version number in the path:
 
 The Windows PC has Blender 5.3 from Steam, at `C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe`; the script ran there on 2026-12-07 (about 10 s for the gate sheet).
 
-Add `-- --no-render` to skip the sheets, or `-- --only gate` (a comma-separated list of categories) to render only those sheets. KitData is always written in full.
+Add `-- --no-render` to skip the sheets, or `-- --only gate` (a comma-separated list of categories) to render only those sheets. A box-kit build writes KitData in full. The wands-only build skips KitData.
 
 **Box kit asset list** (version 7, 107 assets, 3,000 parts)
 
@@ -150,6 +152,8 @@ The sheets also show preview-only examples (a tiled path, a fence run and corner
 - No snow or ice tiles: the frost glade has meadow underfoot ([[mission-1-forest-path]]).
 - The eight assembled trees and `lc_path_and_plaza` are broken in the place; repair or delete them. See [[open-questions]].
 - Lantern Court lives in one place's ServerStorage, but the lobby and each mission are to be separate places ([[level-structure]]). Publishing the library as a Roblox package would let every place share one copy and its updates.
+
+- **2026-12-08 — Generate the five wand meshes as their own library.** The kit entry point builds named assemblies with UVs, per-piece pivots and idle tracks ([[wand-upgrades]]). *Why:* the leather wrap, tapered prongs and independently floating stones need mesh geometry and animation. *Instead of:* adding these held props to the map's box-part data.
 
 ## Related
 

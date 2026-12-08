@@ -8,7 +8,7 @@ Run from the repo root with headless Blender:
       (Blender from Steam: "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe")
     add  -- --no-render   to skip the preview renders (fast; still writes the .blend and the Roblox data)
     add  -- --only gate   to render only the named sheets (comma-separated: tiles,trees,fences,props,structures,gate,lobby,
-                          training)
+                          training). Use -- --only wands for the separate animated mesh library.
 
 Every asset is a list of boxes in Roblox units and axes: 1 unit = 1 stud, Y is up, -Z is forward, and the
 origin is the ground point under the asset (for tiles: the centre of the top face). The script writes:
@@ -2013,7 +2013,7 @@ def compose(shots, size, path, bg=(236, 230, 240)):
     bpy.data.images.remove(out)
 
 
-def main():
+def build_box_kit():
     count, parts = export_luau(os.path.join(ROOT, "src", "ServerStorage", "Spellsmith", "Kit", "KitData"))
     print("KitData: %d assets, %d parts" % (count, parts))
     for name in ("mission_gate", "training_floor", "training_dummy", "training_ring", "training_ground"):
@@ -2045,6 +2045,15 @@ def main():
             path = os.path.join(HERE, "previews", "training.jpg")
             render_training(path)
             print("rendered", path)
+
+
+def main():
+    if ONLY != {"wands"}:
+        build_box_kit()
+    if not ONLY or "wands" in ONLY:
+        sys.path.insert(0, os.path.join(HERE, "wands"))
+        from wand_library import build_wands
+        build_wands(HERE, RENDER)
 
 
 main()

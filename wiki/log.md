@@ -325,3 +325,10 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Checked in Studio: the plate, banners, signs and counter fronts by screenshot; both salesmen idle in a playtest. `src/` equals Studio (31 scripts). Not verified: phones, a second player.
 - New open questions: the owner's hand edits are not in the map script; what the salesmen do ([[open-questions]]).
 - The place is not saved yet with these changes.
+
+## [2026-12-08] build | Five modular wand upgrades with animated amethysts
+
+- Preserved the owner's illustration and written motion brief in `raw/` and catalogued [[art-reference-wand-upgrades-2026-12-08]] and [[wand-upgrades]] in [[index]].
+- Built five Blender assemblies from named walnut, leather, gold and crystal meshes. Wands I and II have set stones, III has a suspended focus, IV adds two orbiting diamonds, and V pairs the same-sized focus with a vertically hovering star. The finishes and rebuild path are on [[art-style]] and [[asset-kit]].
+- Reopened all five GLBs in Blender and checked their meshes, embedded images, grip pivots and idle tracks against the source scene. The three animated exports close at six seconds. The floating stones clear the fixed fittings throughout the Blender loop.
+- The equipped Roblox prop remains the one described in [[spell-system]]. Studio and `src/` matched on all 31 scripts. The new meshes were reviewed in Blender.

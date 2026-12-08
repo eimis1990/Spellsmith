@@ -40,6 +40,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands & Staffs, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
 - [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
+- [[vfx-library]] — The effects of the wands and staffs, the spells and the status effects: the owner's two VFX places, the 45 effects kept only in the place, `studio/build_vfx.luau` and `ReplicatedStorage.SpellsmithVFX`, what each item and spell stage shows.
 - [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
 - [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn, two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
 - [[mission-1-forest-path]] — The first mission: an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
@@ -55,6 +56,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-vfx-for-items-and-spells]] — The owner's request to choose effects from their two VFX places for wands II to V, all five staffs (the first very small) and every spell.
 - [[feedback-2026-12-08-enemy-health-and-resistances]] — The owner's request to check the enemies' health for a first mission and to give every enemy a partial immunity that fits what it is.
 - [[feedback-2026-12-08-item-acquisition-animation]] — The owner's request for an item acquisition animation like a linked article's, with a title and two sounds.
 - [[feedback-2026-12-08-training-step-and-cast]] — The owner's request for a training step after the first wand, a one-handed Fireball cast, and the ball leaving the wand's tip.

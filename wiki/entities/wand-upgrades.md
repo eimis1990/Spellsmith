@@ -25,6 +25,8 @@ Dimensions and timings come from `assets/kit/wands/wand_library.py` and `geometr
 
 On the Studio rack, lilac particles trail IV’s orbiting stones. Two drifting wisps circle V’s crown and sparkles flicker at its star. The [[effects-and-audio|particle settings]] live in Studio. The Blender scene and GLBs supply the crystals, emissive materials and star.
 
+**Effects by tier.** Since 2026-12-08 wands II to V also carry effects from the owner's VFX packs on their grip, in hand and on the rack, added by the server at run time: II a violet bloom and a glint on the amethyst; III glitter drifting off the floating focus; IV arcs sweeping round the focus beside its comet trails; V gold arcs, violet flame, and gold rays and twinkles on the star. Set Spark has none. They are listed, with their sources, on [[vfx-library]].
+
 **Working with the pieces.** Open `assets/kit/spellsmith_wands.blend`. Each wand has a collection named `W01` through `W05` followed by its wand number. Move its **Grip pivot** to move the assembly. Select the shaft, spiral binding, goldwork, pennants or crystals individually to edit them. Press Play to watch the loop. Each `assets/kit/wands/build/Wand-01.glb` through `Wand-05.glb` contains one assembled wand with its grip at the origin and its images embedded.
 
 **Rebuild.** Run the [[asset-kit]] Blender command with `-- --only wands`. It generates the local Blender file, five GLBs, texture maps and `assets/kit/previews/wands.jpg`. The generator and review sheet travel through Git. The Blender file and exports are local build products. In Studio, sync `src/` and run `studio/build_wands.luau` in Edit mode. It loads the five approved model assets, restores the gold, cloth and crystal finishes, and welds the named pieces to their grip or moving pivot. The installed templates include these material repairs, the rigs and the particle emitters. The uploaded model IDs below identify the source imports.
@@ -64,4 +66,4 @@ The Wand Merchant’s full-screen shop uses the same five meshes in its inventor
 
 ## Related
 
-[[feedback-2026-12-08-wand-mounts]] · [[art-reference-wand-upgrades-2026-12-08]] · [[spell-system]] · [[asset-kit]] · [[art-style]]
+[[feedback-2026-12-08-wand-mounts]] · [[art-reference-wand-upgrades-2026-12-08]] · [[spell-system]] · [[vfx-library]] · [[asset-kit]] · [[art-style]]

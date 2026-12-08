@@ -41,6 +41,8 @@ In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores
 
 The Staffs tab supports inspecting each model. Staff equipment, in-hand scale and combat values remain open.
 
+**Effects by tier.** Since 2026-12-08 every staff carries effects from the owner's VFX packs round its central diamond, in hand and on the wall, added by the server at run time: Walnut Crook a faint bloom and a few motes, the smallest effect of all; Silver Horns a lilac bloom with silver glitter and twinkles; Sunwheel golden sun rays and a halo behind the wheel; Jeweled Crescent a rose glow with rose arcs and falling dust; Astral Compass a violet core inside wide gold-and-white astral rings, with violet flame and twinkles. They are listed, with their sources, on [[vfx-library]].
+
 ## Decisions
 
 - **2026-12-08 — Suspend the free diamonds.** Leave an air gap between the moving diamonds and their fittings. Give each free diamond a centred eight-second turn and keep mounted stones seated. *Why:* the drawing distinguishes levitating stones from inset jewelry, and a slow turn shows the changing facets. *Instead of:* rotating each complete crown. Superseded on 2026-12-08 for the five outer shards by [[feedback-2026-12-08-staff-wall-display]].
@@ -53,4 +55,4 @@ The Staffs tab supports inspecting each model. Staff equipment, in-hand scale an
 
 ## Related
 
-[[feedback-2026-12-08-staff-pommels-and-crown]] · [[art-reference-wizard-staffs-2026-12-08]] · [[asset-kit]] · [[art-style]] · [[wand-upgrades]]
+[[feedback-2026-12-08-staff-pommels-and-crown]] · [[art-reference-wizard-staffs-2026-12-08]] · [[asset-kit]] · [[art-style]] · [[wand-upgrades]] · [[vfx-library]]

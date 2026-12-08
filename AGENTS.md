@@ -12,7 +12,7 @@ Spellsmith is a Roblox magic action RPG where players combine runes (Element + B
 | `raw/` | Source documents exactly as received (briefs, art references, playtest notes, feedback). Never edit them. |
 | `src/` | The game's Luau scripts, laid out for Rojo. Must always equal the scripts in the Studio place. |
 | `assets/kit/` | The stud-style asset kit: `kit.py` (the definitions, run in headless Blender) and `previews/` (rendered review sheets). See `wiki/concepts/asset-kit.md`. |
-| `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio, `build_kit_libraries.luau` builds the box kit's mission gate and training ground into the place's asset library. |
+| `studio/` | Scripts to run inside Roblox Studio: `build_map.luau` generates the world (lobby and missions), `export_scripts.luau` copies Studio's scripts to `src/`, `import_scripts.luau` copies `src/` into Studio, `build_kit_libraries.luau` builds the box kit's mission gate and training ground into the place's asset library, `build_vfx.luau` builds the effect library (`ReplicatedStorage.SpellsmithVFX`) from the VFX pack copies in the place. |
 | `tools/` | `studio_bridge.py` (serves the repo to Studio for the scripts above), `push_src.py` (imports `src/` through the Studio MCP where the bridge is blocked, and checks the place against `src/`), `wiki_lint.py` (checks the wiki), and the art and audio pipelines (`ui_art/`, `audio/`, `vfx/`). |
 | `default.project.json` | Rojo project mapping `src/` into the place. |
 
@@ -108,7 +108,7 @@ Notes for agents driving Studio through the Roblox Studio MCP:
 
 - Commit code and wiki together, in one commit per change, with a message that says what changed in the game.
 - Never commit place files, binary assets, or asset libraries made in Studio (such as Lantern Court in `ServerStorage.Spellsmith.LanternCourt`). Those live in the Roblox place, which is the only copy; `.gitignore` blocks their files and the Rojo project ignores them.
-- Never commit bought assets or anything made from them: the map pack in `ServerStorage.Spellsmith.StuddedPack` is licensed for use, not redistribution, and keeps its creator credit (`wiki/entities/studded-map-pack.md`). No piece, part list, import script or screenshot of it goes into the repo.
+- Never commit bought assets or anything made from them: the map pack in `ServerStorage.Spellsmith.StuddedPack` is licensed for use, not redistribution, and keeps its creator credit (`wiki/entities/studded-map-pack.md`). No piece, part list, import script or screenshot of it goes into the repo. The same goes for the owner's VFX packs, copied into `ServerStorage.Spellsmith.VFXSource`: only `studio/build_vfx.luau`, which picks and tunes them, is in the repo (`wiki/entities/vfx-library.md`).
 - To work on another PC, the place must come with you: save or publish it to Roblox (or copy the `.rbxl`). The repo alone rebuilds the scripts, the original kit and the world, but not Studio-made assets.
 - The remote is public. Do not commit secrets, API keys or personal data.
 - Push only when the owner has asked for it.

@@ -18,6 +18,18 @@ end
 
 local library = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 
+-- A wand's or staff's own particle effects (wiki/entities/vfx-library.md): attachments from the place's effect library
+-- put on its Grip. Wand I has none; a place without the library (a fresh rebuild) shows none.
+local function adorn(model, id)
+	local vfx = ReplicatedStorage:FindFirstChild("SpellsmithVFX")
+	local set = vfx and vfx.Items:FindFirstChild(id)
+	if set and model.PrimaryPart then
+		for _, a in set:GetChildren() do
+			a:Clone().Parent = model.PrimaryPart
+		end
+	end
+end
+
 local function loose(part)
 	part.Anchored = false
 	part.CanCollide = false
@@ -66,6 +78,7 @@ local function hold(player, char)
 			end
 		end
 		top, back = held:GetExtentsSize().Y - held:GetAttribute("GripAboveBase"), 0
+		adorn(held, item.id)
 	else
 		held, top, back = stick()
 		handle = held
@@ -178,3 +191,17 @@ end
 Enemy.start()
 Portal.start()
 Mission.start()
+
+-- The shop's rack and wall show each wand and staff with its effects too.
+local goods = workspace:FindFirstChild("Map")
+for _, name in { "Lobby", "WandsMarket", "stall_goods_wands" } do
+	goods = goods and goods:FindFirstChild(name)
+end
+if goods then
+	local Config = require(Shared.Config)
+	for _, model in goods:GetDescendants() do
+		if model:IsA("Model") and Config.item(model.Name) then
+			adorn(model, model.Name)
+		end
+	end
+end

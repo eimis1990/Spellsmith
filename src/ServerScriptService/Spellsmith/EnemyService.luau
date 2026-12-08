@@ -182,7 +182,29 @@ local Types = {
 
 ---------------------------------------------------------------- spawning
 
+-- The emitters a status shows on an enemy, all off: the place's effect library's Status.<name> (built by
+-- studio/build_vfx.luau, wiki/entities/vfx-library.md), sized for the enemy, or one plain emitter where it is missing.
+-- They sit in the enemy's root part, so they fill its box.
 local function statusEmitter(root, name, texture, c1, c2, accelY)
+	local vfx = ReplicatedStorage:FindFirstChild("SpellsmithVFX")
+	local set = vfx and vfx.Status:FindFirstChild(name)
+	if set then
+		local k = math.clamp(root.Size.X / 3.2, 1, 2.6) -- drawn for a slime; bigger enemies get bigger, denser flames
+		local list = {}
+		for _, template in set:GetChildren() do
+			local pe = template:Clone()
+			local points = {}
+			for _, p in pe.Size.Keypoints do
+				table.insert(points, NumberSequenceKeypoint.new(p.Time, p.Value * k, p.Envelope * k))
+			end
+			pe.Size = NumberSequence.new(points)
+			pe.Rate *= k
+			pe.Enabled = false
+			pe.Parent = root
+			table.insert(list, pe)
+		end
+		return list
+	end
 	local pe = Instance.new("ParticleEmitter")
 	pe.Name = name
 	pe.Enabled = false
@@ -197,7 +219,7 @@ local function statusEmitter(root, name, texture, c1, c2, accelY)
 	pe.Acceleration = Vector3.new(0, accelY, 0)
 	pe.SpreadAngle = Vector2.new(180, 180)
 	pe.Parent = root
-	return pe
+	return { pe }
 end
 
 -- Name plate and health bar over an enemy, styled like the HUD (raw/2026-12-07-gui-concept-hud.webp):
@@ -647,9 +669,11 @@ local function step()
 			continue
 		end
 
-		e.emitters.burn.Enabled = e.burn ~= nil
-		e.emitters.slow.Enabled = now < e.slowUntil
-		e.emitters.stun.Enabled = now < e.stunUntil
+		for kind, on in { burn = e.burn ~= nil, slow = now < e.slowUntil, stun = now < e.stunUntil } do
+			for _, pe in e.emitters[kind] do
+				pe.Enabled = on
+			end
+		end
 
 		if def.dummy then
 			updateDummy(e, now)

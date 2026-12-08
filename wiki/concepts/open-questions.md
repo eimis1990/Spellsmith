@@ -48,6 +48,7 @@ Everything raised but not decided, and everything built but not verified. When o
 | Should enemies also be weak to an element? | 2026-12-08 | Every enemy resists one element ([[enemy-behavior]]). A weakness (extra damage, for example fire on the Frost Slime) would reward the right spell as well as punish the wrong one. Not asked for and not built |
 | What else uses the item reveal? | 2026-12-08 | It shows for a bought wand or staff ([[item-reveal]]). Open: things collected in a mission (none exist yet; in a fight the reveal would hold the player's casts while enemies keep attacking, so it needs a smaller version or a pause), and whether a level, a discovered rune or a completion reward should use it |
 | Should a carried item show on the character? | 2026-12-08 | Only the item in hand is seen. The other could hang on the back ([[equipment]]) |
+| Where do the two VFX packs come from? | 2026-12-08 | The effects of the items, spells and status effects are copies from the owner's places "VFX Effects 1" and "VFX Effects 2". Their origin, licence and any credit owed are not recorded; until they are, the copies stay out of the repo like the bought map pack ([[vfx-library]]) |
 
 | The mission's own place | 2026-12-08 | The trip is built to teleport to a place per mission, and waits for the owner to add one: publish a copy of the place as a new place of the experience, put its id in `Config.Missions[1].place`, publish both, and try it in the Roblox client ([[missions]]). Until then the trip moves the player inside the one place, and players of one server share a run |
 | A pier in the mouth of the Guardian's court | 2026-12-08 | A tall pier stands at (0, −419), beside the trail where it enters the court ([[mission-1-forest-path]]). Meant, or a leftover? |
@@ -61,7 +62,7 @@ Everything raised but not decided, and everything built but not verified. When o
 | Audio | The generated effects and music load and play in a Studio playtest, each effect from its own region of the sheet, and the music switches at the portal. Nobody has listened to them: the volumes, how each effect fits its moment, and the music's loop points are untested by ear ([[audio]]) |
 | Casting gestures, aim circle, crosshair | Seen in a Studio playtest on desktop: all three gestures and the three off hands frozen mid-pose and looked at from the side, front and behind; the Frost Nova circle on the ground; the crosshair turning red over the training dummy; real casts with the mouse. Not seen: the crosshair on a phone (it sits at the aim assist's point), another player's gestures (needs two clients), an R6 avatar ([[combat-and-controls]]) |
 | Real touch device | Tested only in Studio's iPhone emulation, and there only the cast button was pressed. Dash, slot taps and spellbook taps on a phone are untested |
-| Fire and Lightning vortex visuals | Not looked at again after the vortex rework; Frost was |
+| Fire and Lightning vortex visuals | All three storms were looked at in a Studio playtest on 2026-12-08, drawn with the [[vfx-library]]; the fire storm's burning floor reads as a flat orange disc from above |
 | Pacing | "First kill within 10 seconds" and "all runes in 3–5 minutes" were not timed with a human player |
 | Rojo sync and rebuild on a new machine | `rojo build` passes; live sync and a fresh rebuild were not tried. The repo-to-Studio import (`studio/import_scripts.luau`) was used successfully |
 | Mission gate in Roblox | Placed in the lobby and playtested on desktop in Studio: walking into the portal moves the player to Mission 1. Not seen on a phone or with a second player ([[mission-gate]]) |
@@ -80,6 +81,8 @@ Everything raised but not decided, and everything built but not verified. When o
 | Item reveal | Looked at frame by frame in a Studio playtest on desktop on 2026-12-08, for a wand and for a staff over the open shop, started by the server's `bought` event without a purchase. Not verified: its two sounds by ear, a purchase from the Buy button after the change, two reveals in a row, phones ([[item-reveal]]) |
 
 | Enemy resistances and the new health | Checked in a Studio playtest on desktop on 2026-12-08 with real casts: each enemy's resisted hit (15, 5, 11, 10), full damage from the other elements, no status from the resisted one, the plate's line and the boss bar's. Not verified: how long the fights take a human player, whether the plate's line reads on a phone ([[enemy-behavior]]) |
+
+| The VFX library's effects | Looked at in a Studio playtest on desktop on 2026-12-08, in the lobby by day: all ten items on the shop's rack and wall, Staff V in the hand, the three elements' bolts, impacts, bursts and storms, an Echo, a Lightning chain, the three status effects on stand-ins; bursts recorded at real speed. The spells were played from the server's `Fx` events, not real casts, so the save was untouched. Not verified: real casts of each spell, enemies really burning, chilled or stunned, Mission 1's lighting, phones and low graphics quality, a second player, the owner's own look ([[vfx-library]]) |
 
 **Known limitations**
 

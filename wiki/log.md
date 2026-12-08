@@ -523,3 +523,15 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Health: golem 260 → 200, Guardian 1500 → 1000; the slimes stay at 35 and 90. The reasons and a table of times to kill are on [[enemy-behavior]].
 - Each enemy's plate says what it resists under its health bar, in the element's colour, and the HUD's boss bar says it under the bar ([[hud-and-spellbook]]).
 - Playtested in Studio, one player on desktop, with real casts of a Fire, a Frost and a Lightning bolt at each enemy: resisted hits of 15, 5, 11 and 10 with no status effect, full damage and the status from the others; the plates and the boss bar read as designed; no script errors; `src/` equals the place. Saving was switched off in the Studio copy for the test and put back, so the owner's save is unchanged. Not verified: fight lengths with a human player, phones ([[open-questions]]). Not committed.
+
+## [2026-12-08] ingest | Effects for the wands, the staffs and the spells
+
+- Saved the owner's request as `raw/2026-12-08-feedback-vfx-for-items-and-spells.md`; summary at [[feedback-2026-12-08-vfx-for-items-and-spells]], listed in [[index]].
+
+## [2026-12-08] build | The VFX library: item effects by tier, a pack effect for every stage of a spell, status effects
+
+- Reviewed the owner's two VFX places through the Studio MCP: 336 effects staged one at a time over a dark plate and photographed into 29 contact sheets. Copied the 45 chosen effects into `ServerStorage.Spellsmith.VFXSource`, place-only like the map pack, without their scripts ([[vfx-library]], [[architecture]]).
+- New `studio/build_vfx.luau` builds `ReplicatedStorage.SpellsmithVFX` from them: `Items` for Wand II to Staff V, `Spells` with Cast, Bolt, Impact, Burst, Strike, Ground and Vortex for each element, `Status` for Burn, Chill and Shock. Lightning recoloured violet; the packs' brightest sprites toned down for daylight.
+- `Main.server.luau` puts an item's effects on its grip in hand and on the shop's rack and wall; `SpellEffectsController.luau` plays the element's stage at each moment of a spell and keeps the plain shapes as the fallback; `EnemyService.luau` hangs the status effects on enemies, sized for each ([[effects-and-audio]], [[equipment]], [[wand-upgrades]], [[wizard-staffs]], [[status-effects]]).
+- Playtested in Studio, one player on desktop, in the lobby by day; bursts recorded at real speed and read frame by frame; no script errors, no effect parts left behind; `src/` equals the place. Spells were played from the server's `Fx` events and items other than Wand I put in the hand by a test copy of `hold()`, so the owner's save (Wand I, level 2) is unchanged. Not verified: real casts, real status effects, Mission 1's lighting, phones, a second player ([[open-questions]]). Not committed.
+- `AGENTS.md`: `studio/build_vfx.luau` in the repo map, and the VFX packs under the rule against committing bought assets.

@@ -62,7 +62,7 @@ The full-screen shop lists five wands and five staffs on two tabs. A row says "I
 
 **In the hand**
 
-The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Staffs`, moves it to the right hand and welds its grip on: a wand points out of the fist, a staff stands upright in it. It is named `Wand` either way, cannot be touched or hit, and carries an invisible `Tip` at its crown where casts flare. Its crystals keep turning ([[effects-and-audio]]). A place without the models gets a plain wooden stick instead.
+The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Staffs`, moves it to the right hand and welds its grip on: a wand points out of the fist, a staff stands upright in it. It is named `Wand` either way, cannot be touched or hit, and carries an invisible `Tip` at its crown where casts flare. Its crystals keep turning ([[effects-and-audio]]). From Wand II up it carries its tier's particle effects on its grip, the same as on the shop's rack and wall: a little more with every tier, Staff I the least ([[vfx-library]]). A place without the models gets a plain wooden stick instead.
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): buying Set Spark with the starting 100 coins and Walnut Crook with DEV coins, by clicking the shop's button; the staff and the wand in the hand; four slots and 110 mana with the staff, three and 100 with the wand; Fireball hitting the dummy for 31 with the staff; a cast 0.35 s after the last refused; a slime's bite taking 2.58; equipping a second item and swapping with R, with a second R 0.3 s later refused (carrying two was tried with the level temporarily set to 1); the forge saving into slot 4; leaving and joining again with the same items, coins and spells. Not checked: phones, a second player, the shop's layout on small screens after its new rows, reaching level 8 by play.
 
@@ -78,6 +78,7 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 - **2026-12-08 — Items are changed at the merchant, swapped anywhere.** *Why:* it keeps the market the place for equipment, and the server can check the distance. *Instead of:* an inventory screen that works everywhere.
 - **2026-12-08 — Swap is R, with a one-second cooldown; each item keeps its own cooldowns.** *Why:* Q is Dash. Two items are two sets of spells; mana still limits how much can be cast, and the cooldown stops rapid flipping. Claude's call. *Instead of:* cooldowns shared between items.
 - **2026-12-08 — The real model in the hand, without the coloured tip.** The item's own crystals stay as made; the old stick's tip took the element's colour. *Why:* a glowing ball on the crown would cover the owner's art. *Instead of:* tinting the crystals.
+- **2026-12-08 — Better items look more magical.** Every item from Wand II up carries particle effects that grow with its tier, in hand and in the shop; Wand I has none and Staff I very little. *Why:* the owner's request ([[feedback-2026-12-08-vfx-for-items-and-spells]]); an upgrade should be seen as well as felt. The effects themselves are on [[vfx-library]]. *Instead of:* the same look for every tier but the satellites and star of Wands IV and V.
 - **2026-12-08 — The shop lists numbers, not descriptions.** The staff descriptions of the inspection build are gone: both tabs show the comparison. *Why:* staffs now have numbers, and five rows fill the panel.
 
 ## Open questions
@@ -89,4 +90,4 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 
 ## Related
 
-[[progression]] · [[onboarding]] · [[item-reveal]] · [[spell-system]] · [[mana-and-cooldowns]] · [[hud-and-spellbook]] · [[wand-upgrades]] · [[wizard-staffs]] · [[lobby]]
+[[progression]] · [[onboarding]] · [[item-reveal]] · [[spell-system]] · [[mana-and-cooldowns]] · [[hud-and-spellbook]] · [[wand-upgrades]] · [[wizard-staffs]] · [[vfx-library]] · [[lobby]]

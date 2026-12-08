@@ -30,6 +30,11 @@ local Audio = require(script.Parent:WaitForChild("AudioAssets"))
 local Images = require(script.Parent:WaitForChild("UIAssets")).Images
 local Portal = require(script.Parent:WaitForChild("PortalEffects"))
 
+-- The place's effect library, built from the owner's VFX packs by studio/build_vfx.luau (wiki/entities/vfx-library.md).
+-- Spells.<element>.<stage> holds what each moment of a spell shows. A place without it (a fresh rebuild) falls back
+-- to the plain parts and particles below.
+local VFX = ReplicatedStorage:FindFirstChild("SpellsmithVFX")
+
 -- Per-element particle look. An element without an entry still works using DEFAULT_STYLE and its colors. pitch is
 -- used only for an element with no sounds of its own.
 local STYLE = {
@@ -185,6 +190,73 @@ local function colorPuff(pos, color, count, speed)
 	end)
 end
 
+---------------------------------------------------------------- library stages
+
+local function stageOf(elementId, name)
+	VFX = VFX or ReplicatedStorage:FindFirstChild("SpellsmithVFX") -- in case it had not replicated when this loaded
+	local spells = VFX and VFX:FindFirstChild("Spells")
+	local set = spells and spells:FindFirstChild(elementId)
+	return set and set:FindFirstChild(name)
+end
+
+local function scaleEmitter(e, k)
+	local points = {}
+	for _, p in e.Size.Keypoints do
+		table.insert(points, NumberSequenceKeypoint.new(p.Time, p.Value * k, p.Envelope * k))
+	end
+	e.Size = NumberSequence.new(points)
+	e.Speed = NumberRange.new(e.Speed.Min * k, e.Speed.Max * k)
+	e.Acceleration *= k
+end
+
+-- Copies a stage's emitters and attachments into `part`, scaled by k, and plays its one-shot emitters (EmitCount,
+-- after EmitDelay). Returns how long those take to finish; the others run while the part exists.
+local function dress(stage, part, k)
+	local longest = 0
+	for _, child in stage:GetChildren() do
+		local copy = child:Clone()
+		local all = copy:GetDescendants()
+		table.insert(all, copy)
+		for _, d in all do
+			if d:IsA("Attachment") then
+				d.Position *= k
+			elseif d:IsA("ParticleEmitter") and k ~= 1 then
+				scaleEmitter(d, k)
+			end
+		end
+		copy.Parent = part
+		for _, e in all do
+			local count = e:IsA("ParticleEmitter") and e:GetAttribute("EmitCount")
+			if count then
+				local delay = e:GetAttribute("EmitDelay") or 0
+				if delay > 0 then
+					task.delay(delay, function()
+						if e.Parent then
+							e:Emit(count)
+						end
+					end)
+				else
+					e:Emit(count)
+				end
+				longest = math.max(longest, delay + e.Lifetime.Max)
+			end
+		end
+	end
+	return longest
+end
+
+-- Plays a stage once at a CFrame, in an invisible part the size of its Volume (times k). False if there is none.
+local function play(elementId, name, cf, k)
+	local stage = stageOf(elementId, name)
+	if not stage then
+		return false
+	end
+	k = k or 1
+	local host = newPart({ Name = name, Transparency = 1, Size = (stage:GetAttribute("Volume") or Vector3.one) * k, CFrame = cf })
+	Debris:AddItem(host, dress(stage, host, k) + 0.3)
+	return true
+end
+
 -- Jagged bolt between two points.
 local function arc(a, b, color, jitter, thickness, life)
 	local segments = math.clamp(math.floor((b - a).Magnitude / 4), 2, 9)
@@ -243,8 +315,13 @@ FLAIR.Lightning = function(pos, radius)
 	local color = elementOf("Lightning").color2
 	for i = 1, 3 do
 		local strike = pos + ring(i, 3, radius, 0, 0.75)
-		arc(strike + Vector3.new(math.random(-5, 5), 36, math.random(-5, 5)), strike, color, 2.4, 0.55, 0.22)
-		puff("Lightning", strike + UP, 8)
+		-- the library's bolt from the sky, a beat apart; the plain jagged bolt where the place has none
+		if not stageOf("Lightning", "Strike") then
+			arc(strike + Vector3.new(math.random(-5, 5), 36, math.random(-5, 5)), strike, color, 2.4, 0.55, 0.22)
+			puff("Lightning", strike + UP, 8)
+		else
+			task.delay((i - 1) * 0.07, play, "Lightning", "Strike", CFrame.new(strike), 0.8 + math.random() * 0.3)
+		end
 	end
 	sfx("zap", pos, 0.8, 0.4)
 end
@@ -339,6 +416,9 @@ function Effects.castFeedback(char, elementId, behaviorId)
 	-- gesture has brought the wand round to the target
 	local function flareAtTip()
 		local pos = tip and tip.Parent and tip.Position or (char:GetPivot().Position + UP)
+		if play(elementId, "Cast", CFrame.new(pos)) then
+			return
+		end
 		local flare = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = element.color2, Position = pos, Transparency = 0.1 })
 		tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
 		Debris:AddItem(flare, 0.25)
@@ -373,12 +453,16 @@ end
 
 local function retireProjectile(p)
 	p.part.Transparency = 1
-	for _, child in ipairs(p.part:GetChildren()) do
+	local linger = 0.6 -- let the trail fade out
+	for _, child in ipairs(p.part:GetDescendants()) do
 		if child:IsA("ParticleEmitter") or child:IsA("PointLight") then
 			child.Enabled = false
+			if child:IsA("ParticleEmitter") then
+				linger = math.max(linger, child.Lifetime.Max)
+			end
 		end
 	end
-	Debris:AddItem(p.part, 0.6) -- let the trail fade out
+	Debris:AddItem(p.part, linger)
 end
 
 handlers.projectile = function(d)
@@ -393,7 +477,14 @@ handlers.projectile = function(d)
 	if offset.Magnitude > 8 then
 		offset = Vector3.zero -- a tip that far from the cast is not where this cast came from
 	end
+	local bolt = stageOf(d.element, "Bolt")
 	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (fast and 1.1 or 1.7), Color = element.color, Position = d.origin + offset })
+	if bolt then
+		-- the library's fire, wisp or crackling orb is the body; the solid ball shrinks to a hot core inside it
+		ball.Size *= 0.55
+		ball.Color = element.color:Lerp(Color3.new(1, 1, 1), 0.35)
+		dress(bolt, ball, fast and 0.8 or 1)
+	end
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position = Vector3.new(0, 0.6, 0)
 	a1.Position = Vector3.new(0, -0.6, 0)
@@ -408,7 +499,9 @@ handlers.projectile = function(d)
 	trail.Lifetime = fast and 0.2 or 0.32
 	trail.LightEmission = 1
 	trail.Parent = ball
-	emitter(ball, d.element, 45)
+	if not bolt then
+		emitter(ball, d.element, 45)
+	end
 	local light = Instance.new("PointLight")
 	light.Color = element.color
 	light.Range = 14
@@ -425,11 +518,13 @@ handlers.projectileEnd = function(d)
 		retireProjectile(p)
 	end
 	if d.hit then
-		local element = elementOf(d.element)
-		local pop = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = element.color2, Position = d.pos, Transparency = 0.2 })
-		tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
-		Debris:AddItem(pop, 0.3)
-		puff(d.element, d.pos, 14)
+		if not play(d.element, "Impact", CFrame.new(d.pos)) then
+			local element = elementOf(d.element)
+			local pop = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = element.color2, Position = d.pos, Transparency = 0.2 })
+			tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
+			Debris:AddItem(pop, 0.3)
+			puff(d.element, d.pos, 14)
+		end
 		sfx("impact", d.pos, vary(), 0.55, d.element)
 	end
 end
@@ -438,17 +533,23 @@ end
 handlers.burst = function(d)
 	local element = elementOf(d.element)
 	local scale = d.echo and 0.85 or 1
-	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = d.pos + UP, Transparency = 0.25 })
+	-- the library's explosion and a rune flashing on the ground, both drawn for a radius of 10
+	local k = d.radius / 10 * scale
+	local drawn = play(d.element, "Burst", CFrame.new(d.pos + UP), k)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), k)
+	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = d.pos + UP, Transparency = drawn and 1 or 0.25 })
 	tween(sphere, 0.32, { Size = Vector3.one * d.radius * 2 * scale, Transparency = 1 })
 	Debris:AddItem(sphere, 0.4)
 	local light = Instance.new("PointLight")
 	light.Color = element.color
 	light.Range = d.radius * 2.5
-	light.Brightness = 4
+	light.Brightness = drawn and 1.5 or 4 -- the library's sprites glow themselves; a full flash washes the scene out
 	light.Parent = sphere
-	local shock = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = element.color2, Transparency = 0.3, CFrame = CFrame.new(d.pos + UP * 0.35) * FLAT })
-	tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
-	Debris:AddItem(shock, 0.5)
+	if not drawn then
+		local shock = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = element.color2, Transparency = 0.3, CFrame = CFrame.new(d.pos + UP * 0.35) * FLAT })
+		tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
+		Debris:AddItem(shock, 0.5)
+	end
 	flair(d.element, d.pos, d.radius * scale)
 	sfx("burst", d.pos, vary() * (d.echo and 1.25 or 1), d.echo and 0.45 or 0.7, d.element)
 	Effects.shake(d.echo and 0.35 or 0.65, d.pos, 60)
@@ -469,6 +570,16 @@ local function endVortex(id)
 	end
 	Debris:AddItem(v.disc, 0.5)
 	Debris:AddItem(v.hub, 1)
+	if v.host then -- the library's storm: stop emitting, let what is in the air fall and fade
+		local linger = 0
+		for _, child in ipairs(v.host:GetDescendants()) do
+			if child:IsA("ParticleEmitter") then
+				child.Enabled = false
+				linger = math.max(linger, child.Lifetime.Max)
+			end
+		end
+		Debris:AddItem(v.host, linger + 0.2)
+	end
 end
 
 handlers.vortexEnd = function(d)
@@ -510,7 +621,16 @@ handlers.vortex = function(d)
 		local foot = Vector3.new(math.cos(angle) * r * 0.7, -0.8, math.sin(angle) * r * 0.7)
 		ribbon(foot, foot + Vector3.new(0, 3.2, 0), 1, 0.5)
 	end
-	emitter(hub, d.element, 30)
+	-- the library's storm (drawn for a radius of 12) in a still part over the disc; the ribbons keep showing the spin
+	local storm, host = stageOf(d.element, "Vortex"), nil
+	if storm then
+		local k = r / 12
+		host = newPart({ Name = "Storm", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(d.pos + UP * 0.2) })
+		dress(storm, host, k)
+		play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), r / 10)
+	else
+		emitter(hub, d.element, 30)
+	end
 	local light = Instance.new("PointLight")
 	light.Color = element.color
 	light.Range = r * 1.5
@@ -518,7 +638,7 @@ handlers.vortex = function(d)
 	light.Parent = hub
 	sfx("vortex", hub, 1, 0.5, d.element)
 
-	local v = { hub = hub, disc = disc, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
+	local v = { hub = hub, disc = disc, host = host, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
 	vortexes[d.id] = v
 	task.spawn(function()
 		for _ = 1, math.floor(d.duration / d.tick) do
@@ -536,7 +656,9 @@ handlers.chain = function(d)
 	local element = elementOf(d.element)
 	for i = 1, #d.points - 1 do
 		arc(d.points[i] + UP, d.points[i + 1] + UP, element.color2, 1.3, 0.5, 0.28)
-		puff(d.element, d.points[i + 1] + UP, 8)
+		if not play(d.element, "Impact", CFrame.new(d.points[i + 1] + UP), 0.6) then
+			puff(d.element, d.points[i + 1] + UP, 8)
+		end
 	end
 	sfx("zap", d.points[1], vary(), 0.5)
 end

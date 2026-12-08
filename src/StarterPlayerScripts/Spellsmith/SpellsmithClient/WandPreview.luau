@@ -1,4 +1,6 @@
 -- Viewport copies use the rack's finished materials and the same pose as the moving crystals.
+-- Preview.new(host, source, thumbnail): false is the shop's large view on its plinth, true a row's thumbnail of the
+-- item's head, "bare" the whole item with nothing under it (ItemReveal).
 local UI = require(script.Parent.UIKit)
 local Preview = {}
 Preview.__index = Preview
@@ -23,7 +25,7 @@ function Preview.new(host, source, thumbnail)
 	local grip = source.PrimaryPart
 	local origin = grip.CFrame
 	local moving = {}
-	local animateGems = not thumbnail or source:GetAttribute("StaffTier") ~= nil
+	local animateGems = thumbnail ~= true or source:GetAttribute("StaffTier") ~= nil
 	for _, part in source.Pieces:GetDescendants() do
 		if part:IsA("MeshPart") then
 			local mesh = part:Clone()
@@ -46,7 +48,9 @@ function Preview.new(host, source, thumbnail)
 		viewport = viewport, camera = camera, origin = grip, moving = moving,
 		target = bounds.Position, height = h, width = size.X, yaw = 0, tilt = .035,
 	}, Preview)
-	if thumbnail then
+	if thumbnail == "bare" then
+		self.height, self.width = h * 1.1, math.max(size.X, size.Z) * 1.25 -- room for it to turn
+	elseif thumbnail then
 		self.height = h * .49
 		self.target = Vector3.new(bounds.X, bottom + h * .81, bounds.Z)
 		self.yaw = -.12

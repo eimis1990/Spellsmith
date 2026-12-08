@@ -13,7 +13,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; how the wand or staff in hand stores the spells and scales them.
 - [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
-- [[onboarding]] — A new player's first minutes: no wand, 100 coins, the arrows to Wands & Staffs, then to the portal.
+- [[onboarding]] — A new player's first minutes: no wand, 100 coins, the line of arrows from the player to Wands & Staffs, then to the training ground for five hits and level 2, then to the portal.
+- [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, its two sounds, how it ends, and how a mission pickup can use it.
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun and Vortex pull; which enemies resist them.
 - [[progression]] — Rune unlocks by defeats, XP and levels, coins, what is saved and how; spell charges and the Spells Market proposal.
@@ -54,11 +55,16 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-item-acquisition-animation]] — The owner's request for an item acquisition animation like a linked article's, with a title and two sounds.
+- [[feedback-2026-12-08-training-step-and-cast]] — The owner's request for a training step after the first wand, a one-handed Fireball cast, and the ball leaving the wand's tip.
+
 - [[feedback-2026-12-08-slime-and-crab-models]] — The owner’s model review and the revised jelly, fern, ice crest, crab spines and eyes.
 - [[animated-forest-path-enemies-2026-12-08]] — Roblox model IDs, rig counts, attack poses and the Forest Path Studio playtest.
 - [[forest-path-enemy-models-2026-12-08]] — The four editable Forest Path enemy models, the crab Guardian selection, rebuild command and Blender verification.
 
 - [[feedback-2026-12-08-forest-enemy-silhouettes]] — Feedback on the first enemy sheet and revised Blender concepts for the golem and Guardian.
+
+- [[feedback-2026-12-08-guide-arrows-from-player]] — The owner's correction that the tutorial's arrows should run from the player, with the guidance-beam article they pointed to.
 
 - [[feedback-2026-12-08-mission-run-loading-cutscene]] — The owner's request to separate Mission 1 from the lobby, with loading screens, a cinematic, a goal and a completion view, and their two choices.
 

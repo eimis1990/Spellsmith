@@ -222,6 +222,9 @@ function Market.isOpen()
 	return view ~= nil
 end
 
+-- The model of a wand or staff, for the item reveal.
+Market.displayModel = rackModel
+
 -- Called when the server sends new state: coins, what is owned and what is in hand.
 function Market.refresh()
 	if view then draw() end

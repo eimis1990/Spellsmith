@@ -58,13 +58,14 @@ SFX = {
     "portal": (2.0, "stepping into a magic portal: a swirling whoosh rising into a shimmering teleport chime"),
 }
 
-# The second sheet (2026-12-08): coins, the shop, swapping wands and levelling up. It is a sheet of its own because
+# The second sheet (2026-12-08): coins, swapping wands, levelling up and the item reveal. It is a sheet of its own because
 # the first sheet's source files exist only on the PC that made them, and a sheet can only be rebuilt whole.
 SFX2 = {
     "coin": (0.6, "picking up a gold coin: one bright short metallic coin clink with a tiny sparkle"),
-    "purchase": (1.4, "buying an item in a magic shop: a few coins dropping into a pouch, then a warm rewarding bell chime"),
     "swap": (0.8, "swapping to another magic wand: a quick airy whoosh with a soft crystalline shimmer"),
     "levelup": (2.4, "level up: a bright rising magical harp arpeggio ending in a triumphant sparkling chime, a short fanfare"),
+    "reveal": (2.0, "a treasure revealed in a blaze of light: a quick shimmering swell that bursts into a bright, wondrous chord with sparkling chimes"),
+    "stash": (0.9, "a treasure whisked away into a magic satchel: a fast airy swoosh that ends in a soft, satisfying pop and one tiny bell"),
 }
 
 MUSIC = {

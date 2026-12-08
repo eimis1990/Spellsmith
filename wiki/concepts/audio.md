@@ -41,11 +41,12 @@ Code: `sfx()` in `SpellEffectsController.luau`; regions in `AudioAssets.luau`.
 | portal | The lobby portal moving a player: for that player at full volume, and for everyone else at the portal (`portalFlash`, volume 0.5) | one |
 
 | coin | Coins earned from a defeat, for the player who earned them (slight random pitch) | one |
-| purchase | Buying a wand or staff | one |
 | swap | Another wand or staff taken in hand: a swap, or equipping at the merchant | one |
 | levelup | A level gained | one |
+| reveal | An item presented by the [[item-reveal]]: a wand or staff just bought | one |
+| stash | The item reveal putting the item away into the hotbar | one |
 
-- 27 sounds in all: 23 on the first sheet and the last four on a second one (see "Uploaded audio"). Casts, impacts, bursts and chain zaps get a slight random pitch (0.94–1.06) so repeats do not sound identical.
+- 28 sounds in all: 23 on the first sheet and the last five on a second one (see "Uploaded audio"). Casts, impacts, bursts and chain zaps get a slight random pitch (0.94–1.06) so repeats do not sound identical.
 - An element with no sounds of its own borrows Fire's, re-pitched by its style table entry, so a new element plays something before it has its own sounds.
 - `make_audio.py sheet` trims each effect's silence, takes out DC offset, levels it (the loudest 100 ms to about −14 dBFS RMS, peaks under −1 dBFS), fades its ends, and joins them with 0.3 s of silence into `sfx_sheet.wav` (mono, 44.1 kHz). `sheet.json` records where each sound starts and ends.
 - The game plays a sound by pointing a new `Sound` at its sheet with `PlaybackRegionsEnabled` and the sound's `PlaybackRegion`. `AudioAssets` lists the first sheet's sounds in `regions` and the second's in `regions2`; `sfx()` looks in both. Both sheets are preloaded once at start, so first plays are not late.
@@ -69,11 +70,11 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`.
 | File | Asset | Length |
 |---|---|---|
 | `sfx_sheet.wav` | `rbxassetid://120619419469021` | 37.2 s |
-| `sfx_sheet2.wav` (coin, purchase, swap, levelup; 2026-12-08) | `rbxassetid://116998646353720` | 5.6 s |
+| `sfx_sheet2.wav` (coin, swap, levelup, reveal, stash; second version, 2026-12-08) | `rbxassetid://82748829800357` | 6.9 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
 
-Uploaded on 2026-12-07 as audio owned by the owner's Roblox account, through the Studio MCP's Open Cloud tool; the folder `assets/audio/` had to be approved first in Studio's Assistant Settings → MCP Permissions. The second sheet was uploaded the same way on 2026-12-08 from the Mac, by calling the tool directly (`tools/audio/upload_audio.py` reaches the Studio MCP through `tools/ui_art/studio_mcp.py`, which now finds it on macOS too); in a playtest it loaded with its 5.6 s. Nobody has listened to its four sounds.
+Uploaded on 2026-12-07 as audio owned by the owner's Roblox account, through the Studio MCP's Open Cloud tool; the folder `assets/audio/` had to be approved first in Studio's Assistant Settings → MCP Permissions. The second sheet was uploaded the same way on 2026-12-08 from the Mac, by calling the tool directly (`tools/audio/upload_audio.py` reaches the Studio MCP through `tools/ui_art/studio_mcp.py`, which now finds it on macOS too); in a playtest it loaded with its 5.6 s. The same day the sheet was built again, with `reveal` and `stash` added and `purchase` taken out, and uploaded as a new asset (the first version, `rbxassetid://116998646353720`, is no longer used); it loads in a playtest. Nobody has listened to its five sounds.
 
 **Verified in a Studio playtest** (desktop, 2026-12-07): the sheet and both tracks load (37.2 s, 79.6 s, 85.0 s); every cast tried played its own region of the sheet from the region's start (Fire, Frost and Lightning casts; Fire impact; Frost burst with the shatter flair; Lightning vortex with zaps on its ticks; the slot click); the portal sound played on going through; the lobby track played at 0.3 in the lobby and crossfaded to the Mission 1 track after the portal. Nobody listened.
 
@@ -100,6 +101,7 @@ A new sound is a line in `SFX` and a call to `sfx()`; a new element's spell soun
 - **2026-12-07 — Music takes chosen from their level profiles.** Take 2 of each track, because take 1 of the lobby track dips to near silence for a few seconds. *Why:* the builder cannot listen; the owner can swap takes after listening.
 
 - **2026-12-08 — New sounds go on a second sheet.** Coin, purchase, swap and levelup were made on the Mac, where the first sheet's sources are not. *Why:* rebuilding the first sheet there would mean generating its 23 sounds again, as different sounds. *Instead of:* one sheet. Merge them when the sources are next in one place.
+- **2026-12-08 — `reveal` and `stash` replace `purchase`.** The owner asked for a sound when an item is presented and another when it is put away, "like we just took this item into our volt" ([[feedback-2026-12-08-item-acquisition-animation]]). *Why `purchase` went:* buying now shows the [[item-reveal]], and two sounds at once would blur. *Prompts in short:* `reveal`, a shimmering swell that bursts into a bright chord with chimes; `stash`, a fast airy swoosh ending in a soft pop and one small bell.
 
 ## Open questions
 

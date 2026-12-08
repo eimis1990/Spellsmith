@@ -38,6 +38,7 @@ Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `C
 - A new player starts with 100 coins (`Config.StartCoins`), the price of the first wand ([[onboarding]]). Coins are spent only at Wands & Staffs ([[equipment]]).
 - Each coin reward shows as "+N" with a coin where the enemy fell, with a coin sound, for the player who earned it. The purse is on the HUD ([[hud-and-spellbook]]).
 - XP needed for the next level: 40 + 20 × current level.
+- In the tutorial's training step, each of the five casts that hit the training dummy pays 12 XP (60 ÷ `Config.TrainingHits`), which is exactly level 2 ([[onboarding]]). Nothing else about the dummy pays.
 - Level 8 (840 XP in all, about two clears) lets a player carry two wands or staffs instead of one (`Config.CarrySlots`). Other levels grant nothing yet.
 - Every level gained shows a "LEVEL UP" notification with a sound; level 8's says what it unlocked.
 
@@ -50,7 +51,7 @@ Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `C
 
 **Saving**
 
-- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: unlocked runes, defeats, level, XP, coins, every owned item with its stored spells, which items are carried and which is in hand, the tutorial step, and how many times each mission was completed. Mana and cooldowns last for the session.
+- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: unlocked runes, defeats, level, XP, coins, every owned item with its stored spells, which items are carried and which is in hand, the tutorial step with its count of training hits, and how many times each mission was completed. Mana and cooldowns last for the session.
 - Loaded when the player joins; saved when they leave, when the server closes, every 120 s if something changed, and before a teleport to another place, so the next server reads what this one wrote ([[missions]]).
 - What is loaded is checked against the game: a rune, item or spell that no longer exists is dropped, and a player who owns items but carries none gets their best one in hand.
 - If loading fails (the DataStore is down, or Studio has no access to it), the player plays as a new player and nothing is saved for them that session, so a failed load can never overwrite real progress.

@@ -475,7 +475,40 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Saved the owner’s feedback in [[feedback-2026-12-08-slime-and-crab-models]] and added it to [[index]]. Reworked the [[green-slime]] fern and jelly, the [[frost-slime]] ice crest and the [[crystal-guardian]] dorsal spines and eyes. Updated the Blender measurements in [[forest-path-enemy-models-2026-12-08]].
 
+## [2026-12-08] ingest | The tutorial's arrows should start at the player
+
+- Saved the owner's three messages about the arrows, and what the article they linked describes, as `raw/2026-12-08-feedback-guide-arrows-from-player.md`; summary at [[feedback-2026-12-08-guide-arrows-from-player]], listed in [[index]].
+
+## [2026-12-08] change | The tutorial's arrows are a line from the player
+
+- `GuideArrows` rewritten: a lead beam from the player's waist to the route just ahead of them, the route's chain switched off behind that point, the chevrons floating 2.6 studs up and facing the camera. One route per step replaces the fixed trails from the spawn and the market ([[onboarding]], [[effects-and-audio]], [[architecture]]).
+- Looked at in a Studio playtest from beside the player: the line from the waist to the bridge, over it and along the market's path, the chevrons pointing away from the player; no script errors. `src/` equals the place. Not committed.
+- Claude had read the owner's first note on this as the scroll's direction; the article they then linked made it clear.
+
+## [2026-12-08] ingest | A training step, and a one-handed cast from the wand's tip
+
+- Saved the owner's request as `raw/2026-12-08-feedback-training-step-and-cast.md`; summary at [[feedback-2026-12-08-training-step-and-cast]], listed in [[index]].
+
+## [2026-12-08] change | The tutorial trains at the dummy; Fireball is one-handed and leaves the wand's tip
+
+- Tutorial: a `train` step between `wand` and `portal`. `Config.TrainingHits` 5; `Progression.trainingHit` counts a real cast's hit on the dummy (from `SpellService`'s impact, once a cast) and pays 12 XP, so the fifth reaches level 2 and moves on to the portal; the portal refuses until then (`Portal.refusal` replaces `Portal.allowed`). `GuideArrows` has the route to the training ground and back to the portal; the HUD's banner has the step and counts the hits ([[onboarding]], [[progression]], [[training-dummy]], [[hud-and-spellbook]], [[lobby]], [[architecture]]).
+- Cast: `CastGestures`' Projectile is one hand, a thrust then a flourish, 0.6 s. `SpellEffectsController` starts a projectile's ball at the caster's wand tip (the `projectile` event now names the caster) and eases it onto the server's line over 14 studs; the flare is at the tip when the spell leaves ([[combat-and-controls]], [[effects-and-audio]]).
+- Playtested in Studio, one player on desktop: the whole tutorial order with the banner's texts and the count; the portal's refusal; level 2 on the fifth hit; a real click's ball appearing 0.00 studs from the wand's tip, 2.7 from the server's origin, and on the server's line by the third frame; the thrust and the flourish held still and looked at from the side; the line towards the training ground by eye; no script errors on client or server. `src/` equals the place (42 scripts). The test save was reset to a new player.
+- Not verified: the cast in motion at real speed, other players' casts (needs two clients), staffs and the other wands casting, phones. Not committed.
+
 ## [2026-12-08] build | Animated enemies in Forest Path
 
 - Installed the Blender [[green-slime]], [[frost-slime]], [[armored-golem]] and [[crystal-guardian]] in [[mission-1-forest-path]]. The import, motion and playtest are recorded in [[animated-forest-path-enemies-2026-12-08]].
 - Updated [[enemy-behavior]], [[asset-kit]], [[art-style]], [[architecture]], [[forest-path-enemy-models-2026-12-08]] and [[open-questions]] with the Studio rigs and remaining device coverage.
+
+## [2026-12-08] ingest | An item acquisition animation
+
+- Saved the owner's request, and what the article they linked describes, as `raw/2026-12-08-feedback-item-acquisition-animation.md`; summary at [[feedback-2026-12-08-item-acquisition-animation]], listed in [[index]].
+
+## [2026-12-08] build | The item reveal: a bought wand or staff is presented and put away
+
+- New `ItemReveal` module and page [[item-reveal]]: the screen dims and blurs, the item pops up turning over two sunbursts (gold and violet, turning against each other) with a glow and sparkles, "WAND ACQUIRED" or "STAFF ACQUIRED" and its name above and what it gives below; after 3.6 s or a click it shrinks and drops into the hotbar. The game's other screens are hidden meanwhile. `WandPreview` has a "bare" mode for the whole item with nothing under it; `MarketController` hands out the rack's model.
+- Shown on the server's `bought` event in place of the "<item> is yours!" toast and the purchase sound ([[hud-and-spellbook]], [[equipment]], [[onboarding]], [[effects-and-audio]], [[architecture]]).
+- New image `fx_rays`, drawn by `add_icons.py` ([[gui-art]]). The second sound sheet was built again with `reveal` and `stash` in place of `purchase` and uploaded as a new asset ([[audio]]).
+- Playtested in Studio, one player on desktop, recorded and looked at frame by frame for a wand and for a staff over the open shop; no script errors; `src/` equals the place. The reveal was started by the server's event, not a purchase, so the owner's save (level 2, at the portal step) is untouched. Not verified: the sounds by ear, a purchase from the Buy button after the change, two reveals in a row, phones ([[open-questions]]). Not committed.
+- `AGENTS.md`: how to look at a short animation with the MCP's video capture, and how to try an `Fx`-driven effect without changing a save.

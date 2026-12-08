@@ -1,7 +1,8 @@
 -- Spell-casting gestures, made in code (wiki/concepts/combat-and-controls.md). The behavior moves the wand arm:
--- Projectile flicks the wand at the target, Burst raises both arms and slams them down at the spot, Vortex stirs
--- circles with the wand. The element moves the off hand: Fire a fist punching forward, Frost an open palm held out,
--- Lightning an arm raised to the sky.
+-- Projectile thrusts the wand at the target and lets it sweep up in a flourish, with the wand hand alone; Burst
+-- raises both arms and slams them down at the spot; Vortex stirs circles with the wand. For Burst and Vortex the
+-- element moves the off hand: Fire a fist punching forward, Frost an open palm held out, Lightning an arm raised to
+-- the sky.
 -- Poses are blended over Roblox's own animations through each joint's Transform every PreSimulation, after the Animator
 -- has posed the rig, so walking and jumping play on underneath and casting never locks movement. The joints are
 -- AnimationConstraints on current avatars and Motor6Ds on older rigs; both have a Transform the Animator writes.
@@ -9,6 +10,8 @@
 local RunService = game:GetService("RunService")
 
 local Gestures = {}
+
+Gestures.RELEASE = 0.06 -- seconds into a Projectile's gesture at which the wand points at the target
 
 local rad = math.rad
 local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "Waist" }
@@ -79,20 +82,20 @@ local OFFHAND = {
 }
 
 -- The wand arm, by behavior. Each returns the pose and its weight at time t (seconds since the cast).
-local FLICK_UP = { RightShoulder = point(0.3, 0.9, 0.35), RightElbow = bend(80), RightWrist = bend(-15), Waist = bend(0, -12, 0) }
--- the strike points out to the right of the body, so the arm and wand show past the torso from the camera behind
-local FLICK_OUT = { RightShoulder = point(0.42, 0.12, -1), RightElbow = bend(4), RightWrist = bend(-88), Waist = bend(0, 8, 0) }
+-- A Projectile leaves at once, so its thrust comes first: the arm straight out to the right of the body (it shows
+-- past the torso from the camera behind) with the wrist turned so the wand points at the target. The spell's
+-- effect leaves the wand's tip at Gestures.RELEASE. Then the flourish: the wand sweeps up and out before it drops.
+local THRUST = { RightShoulder = point(0.42, 0.12, -1), RightElbow = bend(4), RightWrist = bend(-88), Waist = bend(0, 8, 0) }
+local FLOURISH = { RightShoulder = point(0.62, 0.62, -0.7), RightElbow = bend(28), RightWrist = bend(-48), Waist = bend(0, -6, 0) }
 local RAISE = { RightShoulder = point(0.28, 1, 0.15), RightElbow = bend(35), RightWrist = bend(-35), LeftShoulder = point(-0.28, 1, 0.15), LeftElbow = bend(35), Waist = bend(9) }
 local SLAM = { RightShoulder = point(0.06, -0.5, -0.86), RightElbow = bend(2), RightWrist = bend(-92), Waist = bend(-15) }
 
 local BEHAVIOR = {
-	Projectile = {
-		length = 0.55,
-		pose = function(t, hand)
-			local w = smooth(0, 0.05, t) * (1 - smooth(0.34, 0.55, t))
-			local strike = smooth(0.08, 0.16, t)
-			local arm = mix(FLICK_UP, FLICK_OUT, strike)
-			return merge(arm, mix(hand.ready, hand.strike, strike)), w
+	Projectile = { -- one hand: the off hand keeps whatever it was doing
+		length = 0.6,
+		pose = function(t)
+			local w = smooth(0, 0.07, t) * (1 - smooth(0.36, 0.6, t))
+			return mix(THRUST, FLOURISH, smooth(0.1, 0.26, t)), w
 		end,
 	},
 	Burst = {

@@ -8,7 +8,7 @@ local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):
 
 local Portal = {}
 
-Portal.allowed = nil -- function(player): false keeps the portal shut for them (no wand yet); set by Main
+Portal.refusal = nil -- function(player): why the portal stays shut for them (a line to show), or nil; set by Main
 Portal.onUse = nil -- function(player): the portal let them through; set by Main to MissionService.enter
 
 local COOLDOWN = 2 -- seconds before the same player can be moved again
@@ -29,8 +29,9 @@ function Portal.start()
 			return
 		end
 		last[player] = now
-		if Portal.allowed and not Portal.allowed(player) then
-			Fx:FireClient(player, "notice", { text = "Buy your first wand at Wands & Staffs" })
+		local refusal = Portal.refusal and Portal.refusal(player)
+		if refusal then -- no wand yet, or the tutorial's training is not done
+			Fx:FireClient(player, "notice", { text = refusal })
 			return
 		end
 		Fx:FireClient(player, "portal", {}) -- the portal sound, for the player who went through

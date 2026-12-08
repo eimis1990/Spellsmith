@@ -1,0 +1,61 @@
+---
+type: concept
+tags: [ui, effects, progression]
+aliases: [Item reveal, Item acquired, Item acquisition animation, Acquired screen, ItemReveal]
+updated: 2026-12-08
+reviewed: true
+---
+# Item reveal
+
+The moment a player gets something. The screen dims, the item pops up in the middle and turns over a sunburst that spins behind it, with what happened and the item's name above; then it is put away, shrinking down into the hotbar. One sound plays as it appears and another as it is put away. Today it shows for every wand or staff bought; it is built so that things collected in missions can use it later.
+
+## Current design
+
+Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `WandPreview.luau` (the turning item), the `bought` event in `init.client.luau` (what shows it), `rays` in `tools/ui_art/add_icons.py` (the sunburst), `SFX2` in `tools/audio/make_audio.py` (the sounds).
+
+| Moment | What happens | Timing |
+|---|---|---|
+| In | The game's other screens (the HUD, the shop) are hidden. The screen dims to a dark purple at 0.2 transparency and the world blurs (size 16). A white flash swells from the middle; the sunbursts and the glow pop open; the item springs up out of them; the heading and the name pop in, then the detail line. Sound: `reveal` | Dim and blur 0.25 s; flash 0.55 s; light 0.5 s; item 0.9 s (elastic) from 0.05 s; words 0.4 s from 0.25 s; detail 0.35 s from 0.45 s |
+| Held | Two sunbursts turn against each other: gold in front at 24° a second, violet behind at 14° a second the other way. The glow breathes, 14 sparkles twinkle, and the item turns once in about 4.8 s, its crystals moving as they do on the rack. After 0.9 s "Click to continue" shows ("Tap to continue" on touch) | 3.6 s (`HOLD`), or until a click, a tap, Space, Enter or gamepad A, but not before 0.9 s (`SKIP_AFTER`) |
+| Out | The other screens come back. The words shrink away, the light closes, and the item shrinks to a tenth of its size and drops to the bottom centre of the screen, where the hotbar is; a gold puff shows where it lands. Sound: `stash` | 0.5 s (`OUT`), then 0.3 s for the puff |
+
+**What is on it**
+
+| Part | Content |
+|---|---|
+| Heading | What happened, in small lilac capitals: "WAND ACQUIRED" or "STAFF ACQUIRED" |
+| Name | The item's name in the gold title type, 58 px |
+| Item | The wand's or staff's own model, whole, with nothing under it; or a picture, which floats instead of turning |
+| Detail | What it gives: "Holds 3 spells · Spell damage ×1.16" |
+| Behind | `fx_rays` twice (gold, 700 px; violet, 900 px), `glow_round`, `orn_sparkle` ([[gui-art]]) |
+
+- It is laid out on a 720 × 720 stage in the middle of the screen, scaled by the smaller of height ÷ 720 and width ÷ 640, limited to 0.45–1.8.
+- Its layer is 60: above the shop (35), below the cinematic (90) and the loading screen (100).
+- While it is up the game takes no input of its own (casts, slot keys, dash), and the screen itself takes every click, so nothing under it can be pressed.
+- Only the game's own screens are hidden (those named `Spellsmith…` and `WandMarket…`); Roblox's touch controls and chat are left alone.
+- **Who shows it**: the server's `bought` event, sent when a purchase succeeds ([[equipment]]). Equipping an item already owned does not.
+- **For later**: `Reveal.show({ heading, name, detail, model, image })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model. Reveals asked for while one is up wait their turn.
+
+**Checked in a Studio playtest on 2026-12-08** (one player, desktop): the reveal for a wand (Suspended Focus) in the lobby and for a staff (Sunwheel) over the open shop, recorded with the MCP's video capture and looked at frame by frame: the flash, the sunbursts opening, the item springing up, the words, the hold, and the item dropping away as the shop returned. The HUD and the shop were hidden during it and back after; the blur and the screen were gone after; Space skipped it; the new sound sheet loaded; no script errors. Both were started by sending the `bought` event from the server, so the owner's save stayed as it was. Not verified: the two sounds by ear, a purchase from the Buy button after this change (the server's side did not change), two reveals in a row, phones.
+
+## Decisions
+
+- **2026-12-08 — Getting an item is a moment of its own.** The owner asked for an item acquisition animation like the one in an article they linked, "maybe even nicer", for things bought and things collected in missions later ([[feedback-2026-12-08-item-acquisition-animation]]). *Instead of:* the "<item> is yours!" toast and the purchase sound.
+- **2026-12-08 — The item is shown as itself, in 3D and turning.** *Why:* the wands and staffs already have models, the ones the shop shows; a turning model shows more of them than a picture. The article shows a still picture, and a picture is still possible for things that have no model. Claude's call.
+- **2026-12-08 — Two sunbursts, gold and violet, turning against each other.** *Why:* the owner asked for the effect behind to be "shining and spinning maybe"; two layers at different speeds keep changing, where one turning image repeats every turn. Gold and violet are the game's two interface colours ([[hud-and-spellbook]]). *Instead of:* the article's single sunburst.
+- **2026-12-08 — The words are the kind of item with "ACQUIRED", over its name.** The owner: "title above - Item name + acquired word or collected". A pickup in a mission can say "COLLECTED". Claude's wording.
+- **2026-12-08 — It ends by itself after 3.6 s, or on a click.** *Why:* the owner described an ending ("when item is acquired and we're ending this effect"); one that waits for input would hold a player who gets something in the middle of a mission. A click cannot end it in its first 0.9 s, because the click that bought the item is still going. Claude's call.
+- **2026-12-08 — The item is put away into the hotbar.** The owner: a second sound "like we just took this item into our volt". *Why:* the hotbar is where a wand's spells appear, so that is where the item goes. *Instead of:* fading out in place.
+- **2026-12-08 — The other screens step aside.** *Why:* in the first playtest the HUD's banner showed through the dim behind the heading, and the hotbar behind the detail line. *Instead of:* a darker dim, which would also hide the blurred world.
+- **2026-12-08 — The sunburst is drawn by script; the sounds come from sonilo.** *Why:* the sunburst must be white and even, so the game can tint and turn it ([[gui-art]]). `reveal` took the place of `purchase` on the second sound sheet, and `stash` is new ([[audio]]).
+
+## Open questions
+
+- Nobody has listened to `reveal` and `stash`.
+- Nothing can be collected in a mission yet. When something can: enemies keep attacking while the reveal is up and the player cannot cast, so a pickup in a fight needs a smaller version or a pause ([[open-questions]]).
+- Whether other gains should use it: a level, a discovered rune, a mission's completion reward.
+- When the shop comes back, its thumbnails take a few frames to redraw. Not seen on a phone.
+
+## Related
+
+[[equipment]] · [[onboarding]] · [[hud-and-spellbook]] · [[effects-and-audio]] · [[audio]] · [[gui-art]] · [[feedback-2026-12-08-item-acquisition-animation]]

@@ -40,7 +40,8 @@ Code: `SpellEffectsController.luau` (client only). The server sends one `Fx` eve
 - Hit enemies flash white.
 - Camera shake on bursts, enemy slams and taking damage, scaled by distance.
 - Enemy area attacks show a red warning disc ([[enemy-behavior]]).
-- Every cast plays a gesture: the behavior moves the wand arm, the element the off hand ([[combat-and-controls]]).
+- Every cast plays a gesture: the behavior moves the wand arm, and for Burst and Vortex the element the off hand; a Projectile is one-handed ([[combat-and-controls]]).
+- A projectile's ball appears at the tip of the caster's wand and eases onto its flight line over 14 studs; the cast's flare and puff are at the tip too.
 - Area spells show a magic circle where they will land, which flashes outward on the cast; projectiles show a crosshair that turns red on an enemy ([[combat-and-controls]]).
 
 **Wand idle effects**
@@ -58,11 +59,11 @@ A wand or staff in a player's hand is the same model, so its crystals turn and i
 
 **Coins, purchases and levels**
 
-A defeat's coins rise from where the enemy fell as a coin and "+N" in gold, with a coin sound, for the player who earned them. Buying plays a purchase sound, taking another item in hand a swap sound, and a level gained a short fanfare ([[audio]], [[progression]]).
+A defeat's coins rise from where the enemy fell as a coin and "+N" in gold, with a coin sound, for the player who earned them. Buying a wand or staff shows the [[item-reveal]]: the item turning over a spinning sunburst, with a sound as it appears and another as it is put away. Taking another item in hand plays a swap sound, and a level gained a short fanfare ([[audio]], [[progression]]).
 
 **Tutorial arrows**
 
-A trail of gold chevrons flows along the lobby's paths to the place a new player should go, under a wave of light, and a gold arrow bobs over that place. They are beams and a billboard on the player's own client ([[onboarding]]).
+A line of gold chevrons starts at a new player's waist and floats along the lobby's paths to the place they should go, pointing and flowing away from them, and a gold arrow bobs over that place. They are beams and a billboard on the player's own client ([[onboarding]]).
 
 **Lobby portal**
 
@@ -95,4 +96,4 @@ Every temporary object is removed automatically after its effect. A playtest con
 
 ## Related
 
-[[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]]
+[[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]] · [[item-reveal]]

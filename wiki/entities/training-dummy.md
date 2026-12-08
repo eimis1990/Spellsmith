@@ -21,6 +21,8 @@ Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 - The lobby has no enemies ([[enemy-behavior]]).
 - Its model is built by `buildDummy` in `EnemyService.luau` from the box kit's `training_dummy` (`Kit.build`, [[training-ground]]): a wooden dummy 5.3 tall on a round base, with a cream star on its chest, arms and an octagonal head, after the owner's training ground image. It stands on the ground under the invisible root (3 × 6 × 2, its centre 3.3 up). Its parts are anchored and never move. The sign floats 5.2 above the root's centre, about 1.2 over the dummy's head.
 
+- **In the tutorial**: a new player's five casts that hit it are their training. Each pays 12 XP, the fifth reaches level 2, and then the arrows lead to the portal ([[onboarding]]). Outside that step hitting it pays nothing.
+
 ## Decisions
 
 - **2026-12-07 — The dummy is an enemy record with special flags.** *Why:* every spell, modifier and status works on it without any dummy-specific spell code.

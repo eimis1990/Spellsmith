@@ -25,6 +25,7 @@ local Images = {
 	frame_tile_gold = { id = "rbxassetid://112431388482572", w = 256, h = 256 },
 	frame_title = { id = "rbxassetid://90765988463893", w = 768, h = 149, slice = { 92, 59, 92, 59 } },
 	frame_window = { id = "rbxassetid://100766438775490", w = 1024, h = 678, slice = { 52, 52, 52, 52 } },
+	fx_rays = { id = "rbxassetid://100648471598862", w = 512, h = 512 },
 	glow_round = { id = "rbxassetid://120987172817088", w = 256, h = 256 },
 	glow_soft = { id = "rbxassetid://110165072335647", w = 256, h = 256, slice = { 96, 96, 96, 96 } },
 	guide_chevron = { id = "rbxassetid://76864678173732", w = 256, h = 256 },

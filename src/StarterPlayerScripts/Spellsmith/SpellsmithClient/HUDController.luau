@@ -24,13 +24,15 @@ local refs = { slots = {} }
 local scaled = {}
 local touch = UserInputService.TouchEnabled
 local castHint = true -- "Cast your spell!" is still owed: until the first cast
-local bannerMode = nil -- what the banner says: "wand", "portal" (the tutorial's steps), "cast", or nil when out of sight
+local bannerMode = nil -- what the banner says: a tutorial step ("wand", "train", "portal"), "practice" (the training
+-- step, standing on the training ground), "cast" (the first-cast hint), or nil when out of sight
 local bannerY = 10
 local function bannerPosition()
 	return UDim2.new(0.5, 0, 0, bannerMode and bannerY or -200)
 end
 local BANNER = {
 	wand = { "Get your first wand!", "Follow the arrows to Wands & Staffs" },
+	train = { "Learn to cast!", "Follow the arrows to the training ground" },
 	portal = { "Adventure awaits!", "Follow the arrows and step into the portal" },
 }
 local forgeOpen = false
@@ -208,8 +210,14 @@ local function bannerTexts()
 		refs.bannerTitle.Text, refs.bannerText.Text = step[1], step[2]
 	else
 		local spell = state.built[state.slot]
-		refs.bannerTitle.Text = "Cast your spell!"
-		refs.bannerText.Text = (touch and "Hold the round button to throw a " or "to throw a ") .. (spell and spell.name or "spell") .. " and defeat the slimes!"
+		local throw = (touch and "Hold the round button to throw a " or "to throw a ") .. (spell and spell.name or "spell")
+		if bannerMode == "practice" then -- the tutorial's training: the hits so far
+			refs.bannerTitle.Text = "Hit the training dummy!"
+			refs.bannerText.Text = string.format("%s   ·   %d / %d", throw, state.trainHits or 0, Config.TrainingHits)
+		else
+			refs.bannerTitle.Text = "Cast your spell!"
+			refs.bannerText.Text = throw .. " and defeat the slimes!"
+		end
 	end
 end
 
@@ -451,13 +459,17 @@ local function slowUpdate(char)
 	end
 	refs.boss.Visible = show and not forgeOpen
 
-	-- The banner: where spells work and a wand is in hand, "Cast your spell!" until the first cast. Elsewhere (the
-	-- lobby outside the training ground, or without a wand) the tutorial's step, until it is done.
+	-- The banner. During the tutorial's training step: the way to the training ground, and on it the hits so far.
+	-- During its other steps, in the lobby: the step. Otherwise, where spells work and a wand is in hand, "Cast
+	-- your spell!" until the first cast.
+	local casting = state.item ~= nil and ctx.canCast()
 	local mode = nil
-	if state.item and ctx.canCast() then
-		mode = castHint and "cast" or nil
-	elseif BANNER[state.tutorial] then
+	if state.tutorial == "train" then
+		mode = casting and "practice" or "train"
+	elseif BANNER[state.tutorial] and player:GetAttribute("Mission") == nil then
 		mode = state.tutorial
+	elseif casting then
+		mode = castHint and "cast" or nil
 	end
 	if mode ~= bannerMode then
 		bannerMode = mode

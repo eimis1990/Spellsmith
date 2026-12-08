@@ -30,12 +30,13 @@ return {
 		hurt = { 34.1866, 34.672 },
 		portal = { 34.972, 36.8603 },
 	},
-	sheet2 = "rbxassetid://116998646353720",
+	sheet2 = "rbxassetid://82748829800357",
 	regions2 = {
 		coin = { 0.3, 0.8204 },
-		purchase = { 1.1204, 2.2352 },
-		swap = { 2.5352, 3.2153 },
-		levelup = { 3.5153, 5.2636 },
+		swap = { 1.1204, 1.8005 },
+		levelup = { 2.1005, 3.8488 },
+		reveal = { 4.1488, 5.8629 },
+		stash = { 6.1629, 6.5585 },
 	},
 	music = {
 		lobby = "rbxassetid://140723515476775",

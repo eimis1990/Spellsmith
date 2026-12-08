@@ -52,7 +52,7 @@ Only the item in hand counts. A carried item that is not in hand gives nothing.
 
 - A player owns every item they bought, for good. Owned items and their spells are saved ([[progression]]).
 - They carry one item. From level 8 they carry two (`Config.CarrySlots`).
-- Buying puts the new item in hand. Equip, in the shop, does the same for an owned one: an item already carried is switched to; a free carry place is filled; otherwise it takes the place of the item in hand.
+- Buying puts the new item in hand and presents it with the [[item-reveal]]. Equip, in the shop, does the same for an owned one: an item already carried is switched to; a free carry place is filled; otherwise it takes the place of the item in hand.
 - Buying and equipping work only within 24 studs of the Wand Merchant (the shop's prompt reaches 13).
 - With two carried, R or the Swap button beside the hotbar takes the other one in hand, at most once a second. The hotbar, the bonuses and the model change with it. Swapping does not work while the forge or the shop is open.
 
@@ -89,4 +89,4 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 
 ## Related
 
-[[progression]] · [[onboarding]] · [[spell-system]] · [[mana-and-cooldowns]] · [[hud-and-spellbook]] · [[wand-upgrades]] · [[wizard-staffs]] · [[lobby]]
+[[progression]] · [[onboarding]] · [[item-reveal]] · [[spell-system]] · [[mana-and-cooldowns]] · [[hud-and-spellbook]] · [[wand-upgrades]] · [[wizard-staffs]] · [[lobby]]

@@ -31,20 +31,21 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 - Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
 - The character turns to face the aim direction on each cast.
-- Feedback is instant and local: the casting gesture, a flare at the wand tip, the cast sound, the hotbar cooldown. The spell itself appears when the server confirms.
+- Feedback is instant and local: the casting gesture, the cast sound, the hotbar cooldown, and a flare at the wand's tip (for a Projectile 0.06 s into the gesture, when the wand points at the target). The spell itself appears when the server confirms.
+- A projectile is seen to leave the tip of the caster's wand, where its crystal is, and eases onto the server's flight line over its first 14 studs. The server's line itself still starts 2 studs in front of the caster's body and 1 below its centre; only what is drawn changed ([[effects-and-audio]]).
 - The wand or staff in hand is the model of the item the player equipped, welded to the right hand: a wand points out of the fist, a staff stands upright ([[equipment]]). The cast's flare and sound come from its crown.
 
 **Casting gestures**
 
-Every cast plays a gesture made in code: the behavior moves the wand arm, the element moves the off hand.
+Every cast plays a gesture made in code: the behavior moves the wand arm, and for Burst and Vortex the element moves the off hand. A Projectile is cast with the wand hand alone.
 
 | Behavior | Wand arm | Length |
 |---|---|---|
-| Projectile | Drawn up and back, then flicked forward and out to the right of the body at 0.08–0.16 s, so it shows past the torso from the camera behind | 0.55 s |
+| Projectile | One hand. Thrust straight out to the right of the body, the wand pointing at the target, by 0.07 s; then the wand sweeps up and out in a flourish (0.1–0.26 s) and drops back. The off hand keeps its own animation | 0.6 s |
 | Burst | Both arms raised overhead, then slammed down towards the ground at 0.17–0.29 s | 0.8 s |
 | Vortex | The wand stirs two circles in front of the body, 0.1–0.8 s | 1.15 s |
 
-| Element | Off hand |
+| Element | Off hand (Burst and Vortex) |
 |---|---|
 | Fire | A fist drawn back at the hip, punched forward with the strike |
 | Frost | An open palm held out in front, warding |

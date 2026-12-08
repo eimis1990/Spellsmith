@@ -79,7 +79,25 @@ def chevron(size=256, ss=4):
     return halo.resize((size, size), Image.LANCZOS).rotate(90)
 
 
-DRAWN = {"guide_chevron": chevron}
+def rays(size=512, count=12):
+    """The item reveal's sunburst (ItemReveal): white wedges of light on nothing, alternately long and short,
+    brightest near the middle and fading out towards the edge. White, so the game can tint and turn it."""
+    import numpy as np
+    y, x = np.mgrid[0:size, 0:size]
+    half = (size - 1) / 2
+    dx, dy = (x - half) / half, (y - half) / half
+    r = np.sqrt(dx * dx + dy * dy)
+    turn = np.arctan2(dy, dx) / (2 * np.pi) * count  # one unit for each ray
+    beam = np.clip((np.cos(turn * 2 * np.pi) + 0.1) / 0.55, 0, 1)  # a soft-edged wedge, about half the pitch wide
+    reach = np.where(np.floor(turn + 0.5) % 2 == 0, 1.0, 0.7)  # every other ray is shorter
+    alpha = beam * np.clip(1 - r / reach, 0, 1) ** 0.85 * np.clip(r / 0.07, 0, 1)
+    out = np.zeros((size, size, 4), np.uint8)
+    out[..., :3] = 255
+    out[..., 3] = (alpha * 255).astype(np.uint8)
+    return Image.fromarray(out, "RGBA")
+
+
+DRAWN = {"guide_chevron": chevron, "fx_rays": rays}
 
 
 def recover():
@@ -120,8 +138,9 @@ if __name__ == "__main__":
     manifest = json.loads(Path("out/manifest.json").read_text())
     for name, draw in DRAWN.items():
         if name not in manifest or name in sys.argv[1:]:
-            draw().save(f"out/{name}.png", optimize=True)
-            manifest[name] = {"w": 256, "h": 256}
+            picture = draw()
+            picture.save(f"out/{name}.png", optimize=True)
+            manifest[name] = {"w": picture.width, "h": picture.height}
             Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
             print("drew", name)
     for name, (ref, what) in WALLPAPERS.items():

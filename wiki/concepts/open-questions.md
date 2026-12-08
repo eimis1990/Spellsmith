@@ -45,6 +45,7 @@ Everything raised but not decided, and everything built but not verified. When o
 
 | Should the Guardian's summoned slimes pay? | 2026-12-08 | They pay 4 coins and 10 XP like any slime, so a long boss fight pays more than a short one ([[progression]]) |
 | A lock on saves | 2026-12-08 | Saves have no session lock. Safe with one place; needed once a teleport to a mission place can start a new server before the old one has saved ([[progression]], [[level-structure]]) |
+| What else uses the item reveal? | 2026-12-08 | It shows for a bought wand or staff ([[item-reveal]]). Open: things collected in a mission (none exist yet; in a fight the reveal would hold the player's casts while enemies keep attacking, so it needs a smaller version or a pause), and whether a level, a discovered rune or a completion reward should use it |
 | Should a carried item show on the character? | 2026-12-08 | Only the item in hand is seen. The other could hang on the back ([[equipment]]) |
 
 | The mission's own place | 2026-12-08 | The trip is built to teleport to a place per mission, and waits for the owner to add one: publish a copy of the place as a new place of the experience, put its id in `Config.Missions[1].place`, publish both, and try it in the Roblox client ([[missions]]). Until then the trip moves the player inside the one place, and players of one server share a run |
@@ -75,6 +76,8 @@ Everything raised but not decided, and everything built but not verified. When o
 
 | Mission runs, loading screens, the cinematic | Playtested in Studio on desktop with one player on 2026-12-08, with the Guardian's health lowered for the test: the whole trip there and back, dying, completing twice, leaving early ([[missions]]). Not seen: the cinematic at full length, a full fight with the real Guardian, phones, two players sharing a run, any real teleport |
 
+| Item reveal | Looked at frame by frame in a Studio playtest on desktop on 2026-12-08, for a wand and for a staff over the open shop, started by the server's `bought` event without a purchase. Not verified: its two sounds by ear, a purchase from the Buy button after the change, two reveals in a row, phones ([[item-reveal]]) |
+
 **Known limitations**
 
 - The four Forest Path enemy rigs have been playtested with one desktop client. Phone performance and two players observing the same attack are still untested. See [[animated-forest-path-enemies-2026-12-08]].
@@ -83,7 +86,7 @@ Everything raised but not decided, and everything built but not verified. When o
 - A boss warning disc stays visible if the boss dies mid-windup (it deals no damage).
 - On a phone the Spell Forge window scales to about 0.52, so its rune buttons are small.
 - Every new rune needs preview pictures for its combinations, generated with the GUI art pipeline ([[gui-art]]).
-- The tutorial's arrows follow fixed coordinates: if the lobby's paths move, `GuideArrows.luau` must follow ([[onboarding]]).
+- The tutorial's arrows follow a route of fixed coordinates: if the lobby's paths move, `GuideArrows.luau` must follow ([[onboarding]]).
 - A Studio playtest uses the live saves ([[architecture]]).
 
 ## Decisions

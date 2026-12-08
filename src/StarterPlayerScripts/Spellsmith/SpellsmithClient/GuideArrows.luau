@@ -1,38 +1,51 @@
--- The tutorial's arrows (wiki/concepts/onboarding.md): a trail of gold chevrons flowing along the lobby's paths and
--- a bobbing arrow over the place to go. Step "wand" leads a new player from the spawn circle to Wands & Staffs;
--- step "portal" leads from there, and from the spawn, to the mission portal; "done" shows nothing. Only this
--- player sees them. The trail is beams lying on the ground: no per-part animation, the texture scrolls by itself.
+-- The tutorial's arrows (wiki/concepts/onboarding.md): a line of gold chevrons that starts at the player, floats
+-- at waist height along the lobby's paths to the place a new player should go, and flows that way; a bobbing
+-- arrow hovers over the place itself. Step "wand" leads to Wands & Staffs, step "train" to the training ground's
+-- dummy, step "portal" to the mission portal; "done" shows nothing. Only this player sees them.
+--
+-- The line is beams. A fixed chain of them follows the route; one more, the lead, runs from the player to the
+-- route just ahead of them, and the chain behind that point is switched off, so the line always begins at the
+-- player and shortens as they walk.
+local Players = game:GetService("Players")
 local Images = require(script.Parent:WaitForChild("UIAssets")).Images
 
 local Guide = {}
+local player = Players.LocalPlayer
 
-local SPACING = 4 -- studs between chevrons
+local SPACING = 4 -- studs between the route's points, and the length of one chevron
+local HEIGHT = 2.6 -- the line floats this far above the ground: about waist height
 local GOLD = Color3.fromRGB(255, 214, 110)
--- Each step: the polylines to walk (x, z on the lobby's ground, in the direction of travel), where the arrow
--- hovers, and what it says. The coordinates follow studio/build_map.luau: the spawn at (0, 58), the bridge and
--- main path along x = 0, the crossroads at (0, -8), the market's path east to its counter, the gate's stairs north.
--- A trail from the spawn starts beside it and curves onto the path: straight ahead of a new player, their own
--- character would hide it from the camera behind them.
+-- Each step: the route to walk (x, z on the lobby's ground, in the direction of travel), where the arrow hovers,
+-- and what it says. The coordinates follow studio/build_map.luau: the spawn at (0, 58), the bridge and main path
+-- along x = 0, the crossroads at (0, -8), the market's path east to its counter, the gate's stairs north, and the
+-- training ground at (-39.8, 56.2), whose gap at (-17.8, 57.2) faces the spawn.
 local STEPS = {
 	wand = {
-		paths = { { { 5, 53 }, { 3, 44 }, { 0, 33 }, { 0, -8 }, { 34, -8 } } },
+		route = { { 0, 46 }, { 0, -8 }, { 34, -8 } },
 		marker = Vector3.new(39.5, 8.4, -6.5),
 		text = "Wands & Staffs",
 	},
+	train = {
+		route = { { 34, -8 }, { 0, -8 }, { 0, 34 }, { -6, 50 }, { -17, 57 }, { -26, 56.8 } }, -- in through the gap, onto the lawn
+		marker = Vector3.new(-39.8, 10, 56.2),
+		text = "Training dummy",
+	},
 	portal = {
-		paths = { { { 34, -8 }, { 0, -8 }, { 0, -18 } }, { { 5, 53 }, { 3, 44 }, { 0, 33 }, { 0, -1 } } }, -- to the foot of the gate's stairs
+		route = { { -26, 56.8 }, { -17, 57 }, { -6, 50 }, { 0, 34 }, { 0, -8 }, { 0, -18 } }, -- to the foot of the gate's stairs
 		marker = Vector3.new(0, 15.5, -29),
 		text = "Mission portal",
 	},
 }
 
-local holder, marker, beams = nil, nil, {}
+local holder, marker, lead = nil, nil, nil
+local points, beams = {}, {} -- the route's attachments, and beams[i] from points[i] to points[i + 1]
+local first = 0 -- the route point the lead beam runs to; the chain before it is off
 local current = nil -- the STEPS entry on show
 
 -- Rounds a polyline's corners (two passes of corner cutting), then steps along it every SPACING studs.
-local function sample(points)
+local function sample(route)
 	local line = {}
-	for _, p in ipairs(points) do
+	for _, p in ipairs(route) do
 		table.insert(line, Vector2.new(p[1], p[2]))
 	end
 	for _ = 1, 2 do
@@ -63,12 +76,39 @@ local function sample(points)
 	return out
 end
 
+-- A beam of chevrons from behind to ahead. The texture's top, the chevron's tip, is at Attachment0, so that is the
+-- end ahead; a negative speed runs the texture from Attachment1 to Attachment0, the way the chevrons point.
+local function chevrons(behind, ahead)
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = ahead, behind
+	beam.Texture = Images.guide_chevron.id
+	beam.TextureMode = Enum.TextureMode.Wrap -- one chevron every TextureLength studs, however long the beam is
+	beam.TextureLength = SPACING
+	beam.TextureSpeed = -2 -- chevrons a second: 8 studs a second
+	beam.Width0, beam.Width1 = 2.8, 2.8
+	beam.FaceCamera = true -- a floating line is seen from every side
+	beam.Segments = 1
+	beam.Color = ColorSequence.new(GOLD)
+	beam.Transparency = NumberSequence.new(0.08)
+	beam.LightEmission = 0.5
+	beam.LightInfluence = 0
+	beam.Parent = holder
+	return beam
+end
+
 local function clear()
 	if holder then
 		holder:Destroy()
 	end
-	holder, marker = nil, nil
+	holder, marker, lead = nil, nil, nil
+	table.clear(points)
 	table.clear(beams)
+	first = 0
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local start = root and root:FindFirstChild("GuideStart")
+	if start then
+		start:Destroy()
+	end
 end
 
 local function build(step)
@@ -86,45 +126,23 @@ local function build(step)
 	holder.Size = Vector3.one
 	holder.CFrame = CFrame.identity
 
-	-- the trail lies on whatever the path crosses (the bridge's deck, the gate's stairs): each point is dropped
-	-- onto the map from above head height, below the market's awning and the gate's arch
+	-- the line floats over whatever the path crosses (the bridge's deck): each point is dropped onto the map from
+	-- above head height, below the market's awning and the gate's arch
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { map }
-	for _, path in ipairs(step.paths) do
-		local last
-		local points = sample(path)
-		for i, p in ipairs(points) do
-			local hit = workspace:Raycast(Vector3.new(p.X, 13, p.Y), Vector3.new(0, -20, 0), params)
-			local along = ((points[i + 1] or p) - (points[i - 1] or p)).Unit
-			local dir = Vector3.new(along.X, 0, along.Y)
-			local attachment = Instance.new("Attachment")
-			-- a beam that does not face the camera is as wide as its attachments' Y axes: with X along the path
-			-- and Y across it, it lies on the ground
-			attachment.CFrame = CFrame.fromMatrix(Vector3.new(p.X, (hit and hit.Position.Y or 0) + 0.3, p.Y),
-				dir, Vector3.yAxis:Cross(dir))
-			attachment.Parent = holder
-			if last then
-				local beam = Instance.new("Beam")
-				beam.Attachment0, beam.Attachment1 = attachment, last -- the texture's top, the chevron's tip, is at Attachment0
-				beam.Texture = Images.guide_chevron.id
-				beam.TextureMode = Enum.TextureMode.Stretch
-				beam.TextureLength = 1 -- one chevron a segment
-				-- In Stretch mode the speed is in texture lengths a second, and a positive one runs the texture from
-				-- Attachment0 to Attachment1: back towards the player. Negative runs it the way the chevrons point.
-				beam.TextureSpeed = -2 -- two chevrons a second: 8 studs a second, away from the player
-				beam.Width0, beam.Width1 = 4.2, 4.2
-				beam.FaceCamera = false -- flat on the ground
-				beam.Segments = 1
-				beam.Color = ColorSequence.new(GOLD)
-				beam.LightEmission = 0.5
-				beam.LightInfluence = 0
-				beam.Parent = holder
-				table.insert(beams, beam)
-			end
-			last = attachment
+	for i, p in ipairs(sample(step.route)) do
+		local hit = workspace:Raycast(Vector3.new(p.X, 13, p.Y), Vector3.new(0, -20, 0), params)
+		local attachment = Instance.new("Attachment")
+		attachment.Position = Vector3.new(p.X, (hit and hit.Position.Y or 0) + HEIGHT, p.Y)
+		attachment.Parent = holder
+		points[i] = attachment
+		if i > 1 then
+			beams[i - 1] = chevrons(points[i - 1], attachment)
 		end
 	end
+	lead = chevrons(points[1], points[1]) -- Guide.update ties its ends to the player and the route
+	lead.Enabled = false
 
 	local anchor = holder:Clone() -- an invisible part of its own for the arrow to hover on
 	anchor:ClearAllChildren()
@@ -170,16 +188,48 @@ function Guide.set(stepName)
 	end
 end
 
--- Every frame: the arrow bobs, and a wave of light runs down the trail.
+-- Every frame: the arrow bobs, and the line is tied to the player. The lead beam runs from the player's waist to
+-- the route point after the one nearest to them; the route before that point is switched off.
 function Guide.update()
 	if not marker then
 		return
 	end
-	local t = os.clock()
-	marker.StudsOffset = Vector3.new(0, 0.7 * math.sin(t * 3.2), 0)
-	for i, beam in ipairs(beams) do
-		beam.Transparency = NumberSequence.new(0.18 + 0.18 * math.sin(i * 0.7 - t * 4))
+	marker.StudsOffset = Vector3.new(0, 0.7 * math.sin(os.clock() * 3.2), 0)
+
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		lead.Enabled = false
+		return
 	end
+	local start = root:FindFirstChild("GuideStart")
+	if not start then
+		start = Instance.new("Attachment")
+		start.Name = "GuideStart"
+		start.Position = Vector3.new(0, -0.4, 0)
+		start.Parent = root
+	end
+	if lead.Attachment1 ~= start then -- a new character, or a new step's lead beam
+		lead.Attachment1 = start
+	end
+
+	local nearest, best = 1, math.huge
+	for i, point in ipairs(points) do
+		local offset = point.Position - root.Position
+		local distance = offset.X * offset.X + offset.Z * offset.Z
+		if distance < best then
+			nearest, best = i, distance
+		end
+	end
+	local ahead = math.min(nearest + 1, #points)
+	if ahead ~= first then
+		first = ahead
+		lead.Attachment0 = points[ahead]
+		for i, beam in ipairs(beams) do
+			beam.Enabled = i >= ahead
+		end
+	end
+	-- at the very end of the route there is nothing left to point along: the hovering arrow takes over
+	lead.Enabled = not (nearest == #points and best < 9)
 end
 
 return Guide

@@ -38,7 +38,8 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `CastGestures` | The casting gestures: arm and hand poses blended over the character's animations ([[combat-and-controls]]) |
 | | | `AimIndicator` | The magic circle where an area spell will land and the projectile crosshair ([[combat-and-controls]]) |
 | | | `MarketController`, `MarketView`, `WandPreview` | The Wands & Staffs shop: the merchant prompt, the full-screen layout, interactive views of the display's meshes, and the Buy and Equip requests. It draws coins, ownership and the item in hand from the state the server sends and decides nothing itself ([[equipment]]). It creates the viewport cameras while open. |
-| | | `GuideArrows` | The tutorial's trail of flowing chevrons and its hovering arrow, for the step the server's state names ([[onboarding]]) |
+| | | `ItemReveal` | The item reveal: a bought wand or staff presented in the middle of the screen over a spinning sunburst, then put away into the hotbar; it hides the game's other screens meanwhile ([[item-reveal]]) |
+| | | `GuideArrows` | The tutorial's line of flowing chevrons, from the player along the route to the place to go, and its hovering arrow, for the step the server's state names ([[onboarding]]) |
 | | | `MissionController`, `LoadingScreen`, `Cutscene` | The client's side of a mission run: the loading screen with its wallpaper and progress line, the arrival cinematic, the objective panel and the completion view ([[missions]]) |
 | | | `MusicController` | The lobby and Mission 1 music, crossfaded by where the player is ([[audio]]) |
 | | | `AudioAssets` | Generated list of the uploaded audio: the sound sheet with each sound's region, and the music. Never edit by hand ([[audio]]) |
@@ -52,7 +53,7 @@ How the code is organised, what the server and client each own, and how code, ma
 - Server: spell ownership, cast validation, mana, cooldowns, hits and damage, statuses, enemies, progression, coins, what a player owns, carries and holds, the tutorial step, saving.
 - Client: input, HUD, spellbook, camera effects, cast feedback, visuals and audio.
 - The client sends only intent: which slot, where it aimed, which runes to save, which item to buy or equip, a swap. The server never accepts a damage value, an unlock, a price or a coin amount from a client, and checks every argument's type: a request it cannot read is ignored.
-- The services do not require each other in a circle. `Main` joins them through hooks: `Enemy.onDefeat`, `Enemy.onDeath` and `Enemy.defense`, `Progression.onGear` (the item in hand changed), `Portal.allowed` and `Portal.onUse`. `MissionService` requires `EnemyService` and `ProgressionService` directly; nothing requires it back.
+- The services do not require each other in a circle. `Main` joins them through hooks: `Enemy.onDefeat`, `Enemy.onDeath` and `Enemy.defense`, `Progression.onGear` (the item in hand changed), `Portal.refusal` and `Portal.onUse`. `MissionService` requires `EnemyService` and `ProgressionService` directly; nothing requires it back.
 
 **Remotes**
 
@@ -61,7 +62,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | Client to server | `Ready`, `Cast`, `SaveSpell`, `TestSpell`, `DevUnlockAll`, `Gear` (an action and an item id: `buy`, `equip`, `swap`; in Studio also `devReset` and `devCoins`), `Mission` (`leave`) |
 | Server to client | `State` (snapshot of a player's progress: runes, defeats, level and XP, coins, owned items with their spells, the carried ids, which is in hand, the carry limit, the tutorial step), `Unlock` (rune discovered), `Fx` (anything to draw or play) |
 
-`Fx` carries a kind and data: cast (with the caster, element and behavior, for other players' gestures), projectile, projectileEnd, burst, vortex, vortexEnd, chain, hits, death, telegraph, portal (sent only to the player the portal moved), portalFlash (sent to every client when the portal moves a player, with that player), and four sent only to the player they concern: coins (an amount and where the enemy fell), levelUp (the level, and the carry limit if it rose), bought (the item), notice (a short message, such as the portal refusing a player without a wand), travel (a trip is starting: to a mission or the lobby, and whether by teleport), travelFailed, and missionComplete (the run's time, defeats, coins, XP and bonus). The run's state reaches clients as attributes: `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace.
+`Fx` carries a kind and data: cast (with the caster, element and behavior, for other players' gestures), projectile (with the caster, so the ball can leave their wand's tip), projectileEnd, burst, vortex, vortexEnd, chain, hits, death, telegraph, portal (sent only to the player the portal moved), portalFlash (sent to every client when the portal moves a player, with that player), and four sent only to the player they concern: coins (an amount and where the enemy fell), levelUp (the level, and the carry limit if it rose), bought (the item, which the client presents with the item reveal), notice (a short message, such as the portal refusing a player without a wand), travel (a trip is starting: to a mission or the lobby, and whether by teleport), travelFailed, and missionComplete (the run's time, defeats, coins, XP and bonus). The run's state reaches clients as attributes: `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace.
 
 **Performance limits**
 

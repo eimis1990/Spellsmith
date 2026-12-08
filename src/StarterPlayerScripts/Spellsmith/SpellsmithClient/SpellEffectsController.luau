@@ -13,6 +13,8 @@ local player = Players.LocalPlayer
 
 local Effects = {}
 
+local TIP_JOIN = 14 -- studs over which a projectile that left the wand's tip eases onto the server's line
+
 local folder = Instance.new("Folder")
 folder.Name = "Effects"
 folder.Parent = workspace
@@ -328,16 +330,25 @@ function Effects.castFeedback(char, elementId, behaviorId)
 	local element = elementOf(elementId)
 	local wand = char:FindFirstChild("Wand")
 	local tip = wand and wand:FindFirstChild("Tip")
-	local pos = tip and tip.Position or (char:GetPivot().Position + UP)
+	sfx("cast", tip and tip.Position or (char:GetPivot().Position + UP), vary(), 0.5, elementId)
 
-	local flare = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = element.color2, Position = pos, Transparency = 0.1 })
-	tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
-	Debris:AddItem(flare, 0.25)
-	puff(elementId, pos, 8)
-	sfx("cast", pos, vary(), 0.5, elementId)
-
-	-- the casting gesture: the behavior moves the wand arm, the element the off hand; it never locks movement
+	-- the casting gesture: the behavior moves the wand arm; it never locks movement
 	Gestures.play(char, behaviorId, elementId)
+
+	-- a flare and a puff at the wand's tip, where it is when the spell leaves it: a Projectile leaves once the
+	-- gesture has brought the wand round to the target
+	local function flareAtTip()
+		local pos = tip and tip.Parent and tip.Position or (char:GetPivot().Position + UP)
+		local flare = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, Color = element.color2, Position = pos, Transparency = 0.1 })
+		tween(flare, 0.2, { Size = Vector3.one * 2.8, Transparency = 1 })
+		Debris:AddItem(flare, 0.25)
+		puff(elementId, pos, 8)
+	end
+	if behaviorId == "Projectile" then
+		task.delay(Gestures.RELEASE, flareAtTip)
+	else
+		flareAtTip()
+	end
 end
 
 function Effects.dash(root)
@@ -373,7 +384,16 @@ end
 handlers.projectile = function(d)
 	local element = elementOf(d.element)
 	local fast = d.speed > 150
-	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (fast and 1.1 or 1.7), Color = element.color, Position = d.origin })
+	-- The server flies the projectile along a flat line from in front of the caster's body. What is seen leaves
+	-- the tip of the caster's wand and eases onto that line over its first studs (Effects.update).
+	local char = d.player and d.player.Character
+	local wand = char and char:FindFirstChild("Wand")
+	local tip = wand and wand:FindFirstChild("Tip")
+	local offset = tip and (tip.Position - d.origin) or Vector3.zero
+	if offset.Magnitude > 8 then
+		offset = Vector3.zero -- a tip that far from the cast is not where this cast came from
+	end
+	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (fast and 1.1 or 1.7), Color = element.color, Position = d.origin + offset })
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position = Vector3.new(0, 0.6, 0)
 	a1.Position = Vector3.new(0, -0.6, 0)
@@ -394,7 +414,7 @@ handlers.projectile = function(d)
 	light.Range = 14
 	light.Brightness = 2.5
 	light.Parent = ball
-	projectiles[d.id] = { part = ball, dir = d.dir, speed = d.speed, left = d.range }
+	projectiles[d.id] = { part = ball, pos = d.origin, offset = offset, flown = 0, dir = d.dir, speed = d.speed, left = d.range }
 end
 
 handlers.projectileEnd = function(d)
@@ -627,7 +647,11 @@ function Effects.update(dt)
 			projectiles[id] = nil
 			retireProjectile(p)
 		else
-			p.part.Position += p.dir * step
+			-- along the server's line, plus what is left of the offset to the wand's tip
+			p.pos += p.dir * step
+			p.flown += step
+			local away = 1 - math.clamp(p.flown / TIP_JOIN, 0, 1)
+			p.part.Position = p.pos + p.offset * (away * away)
 		end
 	end
 

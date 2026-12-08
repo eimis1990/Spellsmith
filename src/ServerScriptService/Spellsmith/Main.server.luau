@@ -168,7 +168,7 @@ Enemy.defense = Progression.defense
 Progression.onGear = function(player)
 	hold(player, player.Character)
 end
-Portal.allowed = Progression.hasGear -- no wand, no missions
+Portal.refusal = Progression.portalRefusal -- no wand or no training, no missions
 Portal.onUse = Mission.enter
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	if marker:GetAttribute("EnemyType") == "Dummy" then

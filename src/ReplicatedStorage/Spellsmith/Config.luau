@@ -19,6 +19,7 @@ local Config = {
 
 	-- Coins (wiki/concepts/progression.md). Enemies pay the `coins` in EnemyService's Types.
 	StartCoins = 100, -- a new player's purse: exactly the first wand's price
+	TrainingHits = 5, -- casts that must hit the training dummy in the tutorial; together they pay the XP to level 2
 
 	-- Wands and staffs, in shop order (wiki/concepts/equipment.md). id is the model's name in
 	-- ServerStorage.Spellsmith.Wands / Staffs. damage multiplies spell damage; defense and cooldown are percent taken

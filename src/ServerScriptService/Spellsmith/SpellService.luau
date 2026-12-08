@@ -67,6 +67,15 @@ local function impact(cast, pos, targets, power, secondary)
 		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted })
 	end
 	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits })
+	if cast.trains then -- a real cast, not a Test Spell: its first hit on the training dummy counts for the tutorial
+		for _, e in ipairs(targets) do
+			if e.def.dummy then
+				cast.trains = false
+				Progression.trainingHit(cast.player)
+				break
+			end
+		end
+	end
 
 	if not secondary then
 		local exec = ModifierExec[spell.ModifierId]
@@ -140,7 +149,7 @@ BehaviorExec.Projectile = function(cast, origin, dir)
 		radius = behavior.hitRadius,
 	}
 	table.insert(projectiles, p)
-	Fx:FireAllClients("projectile", { id = p.id, origin = origin, dir = dir, speed = p.speed, range = p.left, element = cast.spell.ElementId })
+	Fx:FireAllClients("projectile", { id = p.id, origin = origin, dir = dir, speed = p.speed, range = p.left, element = cast.spell.ElementId, player = cast.player })
 end
 
 BehaviorExec.Burst = function(cast, origin, _, aim)
@@ -245,15 +254,16 @@ local function validAim(aim)
 	return typeof(aim) == "Vector3" and aim.X == aim.X and aim.Y == aim.Y and aim.Z == aim.Z and aim.Magnitude < 1e5
 end
 
--- mult is the damage multiplier of the wand or staff in hand.
-local function execute(player, spell, char, root, aim, mult)
+-- mult is the damage multiplier of the wand or staff in hand; trains marks a real cast, whose hit on the training
+-- dummy counts for the tutorial.
+local function execute(player, spell, char, root, aim, mult, trains)
 	local dir = flat(aim - root.Position)
 	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
 	local origin = root.Position + dir * 2 - Vector3.new(0, 1, 0)
 
 	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId })
 	-- budget caps how many chain jumps / echoes this single cast may generate
-	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts, mult = mult }
+	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts, mult = mult, trains = trains }
 	BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
 end
 
@@ -290,7 +300,7 @@ function SpellService.cast(player, slot, aim)
 	data.manaT = now
 	cooldowns[slot] = now + Config.cooldown(spell, item)
 	Progression.syncMana(player, data, now)
-	execute(player, spell, char, root, aim, item.damage)
+	execute(player, spell, char, root, aim, item.damage, true)
 end
 
 -- Free cast of an unsaved configuration at the training dummy (spellbook "Test Spell").

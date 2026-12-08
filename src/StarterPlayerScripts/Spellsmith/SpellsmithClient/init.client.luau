@@ -23,6 +23,7 @@ local Music = require(script:WaitForChild("MusicController"))
 local Portal = require(script:WaitForChild("PortalEffects"))
 local Guide = require(script:WaitForChild("GuideArrows"))
 local Mission = require(script:WaitForChild("MissionController"))
+local Reveal = require(script:WaitForChild("ItemReveal"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -38,7 +39,8 @@ local state = {
 	carried = {}, -- ids of the items taken along
 	active = 1, -- index in carried of the item in hand
 	carry = 1, -- how many items may be carried at this level
-	tutorial = "wand", -- "wand", "portal" or "done" (GuideArrows)
+	tutorial = "wand", -- "wand", "train", "portal" or "done" (GuideArrows)
+	trainHits = 0, -- casts that hit the training dummy during the "train" step
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
 	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
 	built = {}, -- SpellFactory results per slot
@@ -370,7 +372,7 @@ Aim.init({
 		return mouseAim()
 	end,
 	forgeOpen = function()
-		return Book.isOpen() or Market.isOpen() or Mission.busy()
+		return Book.isOpen() or Market.isOpen() or Mission.busy() or Reveal.active()
 	end,
 })
 
@@ -378,7 +380,7 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits" }) do
 		state[field] = snapshot[field]
 	end
 	applyGear()
@@ -409,8 +411,14 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		Effects.ui("levelup")
 	elseif kind == "bought" then
 		local item = Config.item(data.id)
-		HUD.toast((item and item.name or "It") .. " is yours!", UI.Theme.Gold)
-		Effects.ui("purchase")
+		if item then
+			Reveal.show({
+				heading = string.upper(item.kind) .. " ACQUIRED",
+				name = item.name,
+				detail = string.format("Holds %d spells  ·  Spell damage ×%.2f", item.slots, item.damage),
+				model = Market.displayModel(item),
+			})
+		end
 	elseif Mission.handle(kind, data) then
 		return -- the trip into a mission or back, and the completion view
 	else
@@ -453,7 +461,7 @@ end
 local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or Market.isOpen() or Mission.busy() then
+	if processed or Market.isOpen() or Mission.busy() or Reveal.active() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then

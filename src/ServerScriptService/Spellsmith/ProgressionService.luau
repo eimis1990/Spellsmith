@@ -50,7 +50,8 @@ local function fresh()
 		owned = {}, -- [item id] = { spells = { config or false, ... } }: the spells live in the wand or staff
 		carried = {}, -- ids of the items taken along, at most Config.carryLimit(level)
 		active = 1, -- index in carried of the item in hand
-		tutorial = "wand", -- "wand" (buy the first one), then "portal" (step into it), then "done"
+		tutorial = "wand", -- "wand" (buy the first one), "train" (hit the dummy), "portal" (step into it), "done"
+		trainHits = 0, -- casts that hit the training dummy during the "train" step
 		missions = {}, -- [mission id as text] = how many times it was completed
 	}
 end
@@ -71,9 +72,15 @@ function Progression.item(data)
 	return Config.item(id), data.owned[id]
 end
 
-function Progression.hasGear(player)
+-- Why the mission portal stays shut for this player, as a line to show them, or nil when it lets them through.
+function Progression.portalRefusal(player)
 	local data = store[player]
-	return data ~= nil and #data.carried > 0
+	if not data or #data.carried == 0 then
+		return "Buy your first wand at Wands & Staffs"
+	elseif data.tutorial == "train" then
+		return string.format("Hit the training dummy %d times first", Config.TrainingHits)
+	end
+	return nil
 end
 
 -- The session's cooldown ends for an item's slots: each carried item keeps its own.
@@ -125,6 +132,7 @@ function Progression.push(player)
 		active = data.active,
 		carry = Config.carryLimit(data.level),
 		tutorial = data.tutorial,
+		trainHits = data.trainHits,
 		missions = data.missions,
 	})
 end
@@ -143,7 +151,7 @@ local function pack(data)
 	return {
 		v = 1, unlocked = unlocked, defeats = data.defeats, level = data.level, xp = data.xp, coins = data.coins,
 		owned = data.owned, carried = data.carried, active = data.active, tutorial = data.tutorial,
-		missions = data.missions,
+		trainHits = data.trainHits, missions = data.missions,
 	}
 end
 
@@ -197,7 +205,9 @@ local function restore(data, saved)
 		data.tutorial = "wand"
 		data.coins = math.max(data.coins, Config.StartCoins)
 	else
-		data.tutorial = (saved.tutorial == "portal" or saved.tutorial == "done") and saved.tutorial or "portal"
+		-- a save from before the training step existed has no "train": it goes on to the portal
+		data.tutorial = (saved.tutorial == "train" or saved.tutorial == "portal" or saved.tutorial == "done") and saved.tutorial or "portal"
+		data.trainHits = math.clamp(math.floor(tonumber(saved.trainHits) or 0), 0, Config.TrainingHits)
 	end
 end
 
@@ -284,6 +294,36 @@ function Progression.remove(player)
 	store[player] = nil
 end
 
+-- Adds XP, raises the level as often as it reaches, and tells the client about a level gained.
+local function gainXp(player, data, amount)
+	local carry = Config.carryLimit(data.level)
+	local level = data.level
+	data.xp += amount
+	while data.xp >= Config.xpNeeded(data.level) do
+		data.xp -= Config.xpNeeded(data.level)
+		data.level += 1
+	end
+	if data.level > level then
+		local now = Config.carryLimit(data.level)
+		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, carry = now > carry and now or nil })
+	end
+end
+
+-- A cast of this player's hit the training dummy (SpellService). During the tutorial's training step each hit pays
+-- an equal share of the XP from level 1 to level 2, so the last one levels the player up and ends the step.
+function Progression.trainingHit(player)
+	local data = store[player]
+	if not data or data.tutorial ~= "train" then
+		return
+	end
+	data.trainHits += 1
+	gainXp(player, data, math.ceil(Config.xpNeeded(1) / Config.TrainingHits))
+	if data.trainHits >= Config.TrainingHits then
+		data.tutorial = "portal"
+	end
+	changed(player, data)
+end
+
 -- Called once per contributing player when an enemy dies.
 function Progression.onDefeat(player, enemy)
 	local data = store[player]
@@ -296,17 +336,7 @@ function Progression.onDefeat(player, enemy)
 		data.coins += coins
 		Remotes.Fx:FireClient(player, "coins", { amount = coins, pos = enemy.root.Position })
 	end
-	local carry = Config.carryLimit(data.level)
-	local level = data.level
-	data.xp += enemy.def.xp or 0
-	while data.xp >= Config.xpNeeded(data.level) do
-		data.xp -= Config.xpNeeded(data.level)
-		data.level += 1
-	end
-	if data.level > level then
-		local now = Config.carryLimit(data.level)
-		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, carry = now > carry and now or nil })
-	end
+	gainXp(player, data, enemy.def.xp or 0)
 
 	local gained = {}
 	for _, milestone in ipairs(Config.Milestones) do
@@ -429,7 +459,7 @@ function Progression.gear(player, action, id)
 		data.owned[id] = { spells = spells }
 		equip(data, id)
 		if data.tutorial == "wand" then
-			data.tutorial = "portal"
+			data.tutorial = "train" -- next: the training ground
 		end
 		Remotes.Fx:FireClient(player, "bought", { id = id })
 		gearChanged(player, data)

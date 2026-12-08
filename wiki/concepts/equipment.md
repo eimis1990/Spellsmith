@@ -28,7 +28,7 @@ Code: `Config.Equipment`, `Config.CarrySlots`, `Config.SwapCooldown`, `Config.Sh
 | Staff IV · Jeweled Crescent | 6,500 | ×1.85 | −23% | −15% | 140 | 4 |
 | Staff V · Astral Compass | 9,000 | ×2.00 | −26% | −18% | 150 | 4 |
 
-The models are the [[wand-upgrades]] and the [[wizard-staffs]]. A full clear of [[mission-1-forest-path]] pays about 200 coins ([[progression]]).
+The models are the [[wand-upgrades]] and the [[wizard-staffs]]. A run of [[mission-1-forest-path]] pays 350 coins the first time and 250 after ([[progression]]).
 
 **What the item in hand does**
 
@@ -82,7 +82,7 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 
 ## Open questions
 
-- Every price and bonus is a first guess. Mission 1 alone pays for the wands (about 14 clears for all five); the staffs are meant for later missions that pay more ([[open-questions]]).
+- Every price and bonus is a first guess. Mission 1 alone pays for the wands (about 11 runs for all five); the staffs are meant for later missions that pay more ([[open-questions]]).
 - A staff swings with the walking arm, and its foot can dip into the ground. Not looked at in motion.
 - A third carry place, and what else levels should give ([[progression]]).
 - Whether a carried item that is not in hand should show on the character, for example on the back.

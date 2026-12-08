@@ -26,6 +26,7 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 
 - Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
 - Casting needs a wand or staff in hand. A new player has none until they buy one ([[onboarding]]): a click on the training ground then only says "Buy your first wand at Wands & Staffs".
+- While a loading screen or a mission's cinematic has the screen, the game takes no casts, slot keys, dash or swap, and the character does not move ([[missions]]).
 - Holding the cast input re-casts as soon as the cooldown ends.
 - Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.

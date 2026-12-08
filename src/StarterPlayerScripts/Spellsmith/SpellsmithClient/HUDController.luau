@@ -342,6 +342,7 @@ function HUD.init(context)
 	state = context.state
 
 	local gui = UI.new("ScreenGui", { Name = "SpellsmithHUD", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+	refs.gui = gui
 	refs.vignette = UI.new("Frame", { Name = "Vignette", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 40, 50), BackgroundTransparency = 1 }, gui)
 	buildPlayer(gui)
 	buildCompact(gui)
@@ -534,6 +535,12 @@ function HUD.setForgeMode(open)
 	refs.banner.Visible = not open
 	refs.compact.Visible = open
 	refs.rescale()
+end
+
+-- A mission's cinematic takes the whole screen: the HUD and its toasts step out, and come back after it.
+function HUD.setVisible(visible)
+	refs.gui.Enabled = visible
+	refs.toastBox.Parent.Enabled = visible
 end
 
 function HUD.hurt()

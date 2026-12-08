@@ -22,6 +22,7 @@ local Aim = require(script:WaitForChild("AimIndicator"))
 local Music = require(script:WaitForChild("MusicController"))
 local Portal = require(script:WaitForChild("PortalEffects"))
 local Guide = require(script:WaitForChild("GuideArrows"))
+local Mission = require(script:WaitForChild("MissionController"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -50,6 +51,7 @@ local state = {
 local timers = {} -- [item id] = { ends = {}, lens = {} }
 
 local holding, assist = false, false
+local synced = false -- the server's first snapshot of this player's progress has arrived
 local lastWarn, dashReady, swapReady = 0, 0, 0
 local NO_WAND = "Buy your first wand at Wands & Staffs"
 
@@ -322,6 +324,25 @@ local ctx = {
 	devUnlockAll = function()
 		Remotes.DevUnlockAll:FireServer()
 	end,
+	-- the mission trip (MissionController)
+	leaveMission = function()
+		Remotes.Mission:FireServer("leave")
+	end,
+	setHud = function(visible)
+		HUD.setVisible(visible)
+	end,
+	interrupt = function() -- a loading screen is about to cover the game
+		holding, assist = false, false
+		if Book.isOpen() then
+			Book.close()
+		end
+	end,
+	synced = function()
+		return synced
+	end,
+	sound = function(name)
+		Effects.ui(name)
+	end,
 }
 
 HUD.init(ctx)
@@ -330,6 +351,8 @@ Market.init(ctx, function()
 	holding, assist = false, false
 	if Book.isOpen() then Book.close() end
 end)
+Mission.init(ctx)
+task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 Music.init(function()
 	local _, _, root = parts()
 	return root
@@ -347,13 +370,12 @@ Aim.init({
 		return mouseAim()
 	end,
 	forgeOpen = function()
-		return Book.isOpen() or Market.isOpen()
+		return Book.isOpen() or Market.isOpen() or Mission.busy()
 	end,
 })
 
 ---------------------------------------------------------------- server events
 
-local synced = false
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
 	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial" }) do
@@ -389,6 +411,8 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		local item = Config.item(data.id)
 		HUD.toast((item and item.name or "It") .. " is yours!", UI.Theme.Gold)
 		Effects.ui("purchase")
+	elseif Mission.handle(kind, data) then
+		return -- the trip into a mission or back, and the completion view
 	else
 		Effects.handle(kind, data)
 	end
@@ -429,7 +453,7 @@ end
 local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or Market.isOpen() then
+	if processed or Market.isOpen() or Mission.busy() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then

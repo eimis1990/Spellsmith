@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Mission 1: Forest Path
 
-The first mission: a magical forest to explore, from the trail head behind the [[lobby]]'s portal to a sealed end wall. Trails lead the way through it. They fork round an old grove, pass dead-end pockets, split round a ruined keep and wind through a rocky gorge to the boss. The big trees stand apart on open meadow, so players can also leave the trail and wander. Everything is built from the Lantern Court library ([[asset-kit]]).
+The first mission: a magical forest to explore, from the trail head behind the [[lobby]]'s portal to a sealed end wall. It is played as a run ([[missions]]): its 14 enemies are there once, the goal is to defeat the [[crystal-guardian]] in its court, and that completes the mission. Trails lead the way through it. They fork round an old grove, pass dead-end pockets, split round a ruined keep and wind through a rocky gorge to the boss. The big trees stand apart on open meadow, so players can also leave the trail and wander. Everything is built from the Lantern Court library ([[asset-kit]]).
 
 ## Current design
 
@@ -110,7 +110,8 @@ Source: `studio/build_map.luau`. Coordinates are (x, z) in studs; the mission ru
 
 - Performance of 10,784 parts on phones was not measured. See [[open-questions]].
 - No checkpoints; dying means going back through the lobby portal.
-- Mission 1 is to move into a place of its own ([[level-structure]]). Its arrival point already is the trail head; still open: a way back to the lobby other than respawning, its end gate as a teleport, and where a player who dies respawns.
+- Mission 1 is to move into a place of its own ([[level-structure]]). The trip there and back, dying and completion are built and work inside today's one place ([[missions]]); the place itself is the owner's to add.
+- A tall pier stands at (0, −419), in the mouth of the Guardian's court beside the trail. Found on 2026-12-08 when a test camera ended up inside it; whether it is meant to stand there is not known.
 - Whether Mission 1 keeps the stud texture: the owner asked for it in the lobby, and the shared `Kit` module put it on the forest too.
 - Snow and ice ground for the frost glade needs new pieces in the library. See [[open-questions]].
 

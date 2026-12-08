@@ -2,22 +2,22 @@
 type: concept
 tags: [map, progression]
 aliases: [Level structure, Missions, Mission flow, World layout, Gates]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Level structure
 
-The world is a lobby with one portal into the missions, and each mission is a straight path through the world that ends at a gate to the next mission. The owner decided on 2026-12-07 that the lobby and each mission become separate places of one experience, joined by teleports, and that runs are solo for now; today the lobby and Mission 1 are still one place.
+The world is a lobby with one portal into the missions, and each mission is a straight path through the world with a boss near its end. The owner decided on 2026-12-07 that the lobby and each mission become separate places of one experience, joined by teleports, and that runs are solo for now. Since 2026-12-08 the trip is built for that: it runs inside the one place the game has today, and becomes a real teleport as soon as a mission has a place of its own ([[missions]]).
 
 ## Current design
 
 - **[[lobby]]**: a safe hub where players spawn, forge spells at the Spells Market and test them on the training dummy. The portal in the [[mission-gate]] at its back leads into Mission 1 (built 2026-12-07 after the [[lobby-layout-plan]]).
 - **Solo runs**: up to about 20 players share a lobby; each player goes into their own missions, alone. Decided on 2026-12-07; party maps may come later. Today everyone shares the one place.
 - **Missions**: straight, wide corridors, each with its own theme, encounters that get harder along the way, a boss near the end, and an end gate. Mission 1 is [[mission-1-forest-path]].
-- **End gates**: the gate at the end of a mission leads to the next one. Mission 1's end gate is sealed for now, because Mission 2 does not exist.
+- **End gates**: the gate at the end of a mission is meant to lead to the next one. Mission 1's end gate is sealed, because Mission 2 does not exist; the mission ends when its boss falls, and the completion view takes the player back to the lobby ([[missions]]).
 - **Width**: about three times wider than the owner's scene reference or more. Mission 1's play area is 128 studs wide; trails 14 to 24 studs wide fork and wind through it.
 - **Inside the environment, free to explore**: a mission is walked through, not past. Mission 1's forest fills the whole strip, its trails fork, wind and lead to side pockets, and the open ground between the big trees can be walked anywhere, so the straight layout does not read as straight.
-- **One place today, separate places decided**: the lobby and Mission 1 are still in the same place. A wall behind the lobby's gate keeps them apart; stepping into the portal moves the player to Mission 1's trail head (`PortalService.luau`), and players who die respawn in the lobby. Decided on 2026-12-07, not built: one experience whose start place is the lobby, with a place for each mission; the lobby portal and the mission end gates move players between them by teleport (see Decisions).
+- **One place today, built to split**: the lobby and Mission 1 are still in the same place, with a wall behind the lobby's gate between them. Stepping into the portal starts the trip: a loading screen, the player put at Mission 1's trail head, a cinematic, and a run that ends with a completion view and the trip back. Each mission in `Config.Missions` names its place; while that is 0, or in Studio, the trip moves the player inside the place, and once it is a place's id the lobby teleports the player to a reserved, solo server of that place and that server teleports them back. What the owner has to do to switch that on is on [[missions]].
 - **Generated, not hand-built**: each area is placed by `studio/build_map.luau` from the [[asset-kit]], so it can be rebuilt from the repo.
 
 ```
@@ -41,11 +41,14 @@ The world is a lobby with one portal into the missions, and each mission is a st
 - **2026-12-07 — Solo runs for now.** Up to about 20 players share a lobby server; each player's mission run is a server of their own (a reserved server once the places split), so they progress alone. Party maps, to play with friends, may come later. *Why:* the owner: "Let's do solo for now … each goes into their missions to progress" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* going with the friends standing in the portal. *Consequence:* the lobby place's maximum players is about 20 (an experience setting, not set yet).
 - **2026-12-07 — Until the split, the portal moves players within the place.** Mission 1 begins behind a wall at the back of the lobby, and `PortalService` puts a player who steps into the portal at the trail head ([[lobby]]). *Why:* the lobby was built before the places split, and a move inside the place can be tested in Studio. *Instead of:* a portal that does nothing until teleports exist.
 
+- **2026-12-08 — The split is staged.** One code path for the trip, with the real teleport switched on by a place id. The owner's choice ([[feedback-2026-12-08-mission-run-loading-cutscene]]); the reasons and the options not taken are on [[missions]]. This is how "Until the split, the portal moves players within the place" and "The lobby and each mission are separate places in one experience" above meet.
+- **2026-12-08 — A mission ends at its boss.** Completion, not the end gate, takes the player back to the lobby. *Why:* there is no next mission for the gate to lead to. The "End gate sealed until Mission 2 exists" decision stands.
+
 ## Open questions
 
 - Whether missions that share a look share one place ([[open-questions]]).
-- How a player gets back to the lobby from a mission before end gates teleport: today only by respawning.
-- What reaching an end gate does (mission complete, reward, unlock, teleport), whether missions have checkpoints, and whether a mission resets. See [[open-questions]].
+- The real teleport has not run: it waits for the owner to add the mission's place and can only be tried in the Roblox client ([[missions]]).
+- Whether a next mission is entered through the end gate or from the lobby's portal, once there is one.
 
 ## Related
 

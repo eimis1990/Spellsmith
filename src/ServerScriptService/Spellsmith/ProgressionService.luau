@@ -51,6 +51,7 @@ local function fresh()
 		carried = {}, -- ids of the items taken along, at most Config.carryLimit(level)
 		active = 1, -- index in carried of the item in hand
 		tutorial = "wand", -- "wand" (buy the first one), then "portal" (step into it), then "done"
+		missions = {}, -- [mission id as text] = how many times it was completed
 	}
 end
 
@@ -124,6 +125,7 @@ function Progression.push(player)
 		active = data.active,
 		carry = Config.carryLimit(data.level),
 		tutorial = data.tutorial,
+		missions = data.missions,
 	})
 end
 
@@ -141,6 +143,7 @@ local function pack(data)
 	return {
 		v = 1, unlocked = unlocked, defeats = data.defeats, level = data.level, xp = data.xp, coins = data.coins,
 		owned = data.owned, carried = data.carried, active = data.active, tutorial = data.tutorial,
+		missions = data.missions,
 	}
 end
 
@@ -184,6 +187,11 @@ local function restore(data, saved)
 			end
 		end
 	end
+	for key, count in pairs(type(saved.missions) == "table" and saved.missions or {}) do
+		if Config.Missions[tonumber(key)] then
+			data.missions[tostring(key)] = math.max(0, math.floor(tonumber(count) or 0))
+		end
+	end
 	data.active = math.clamp(math.floor(tonumber(saved.active) or 1), 1, math.max(1, #data.carried))
 	if #data.carried == 0 then -- nothing to hold: back to the first step, with a purse that can pay for it
 		data.tutorial = "wand"
@@ -206,6 +214,8 @@ local function save(player)
 		warn("[Spellsmith] save failed for " .. player.Name .. ": " .. tostring(err))
 	end
 end
+
+Progression.save = save -- MissionService saves before it teleports a player to another place
 
 task.spawn(function()
 	while true do
@@ -429,6 +439,22 @@ function Progression.gear(player, action, id)
 	else
 		Progression.push(player)
 	end
+end
+
+-- A mission's goal was reached. Pays the completion bonus and returns it, and whether this was the first time.
+function Progression.completeMission(player, id)
+	local data = store[player]
+	local mission = Config.Missions[id]
+	if not data or not mission then
+		return 0, false
+	end
+	local key = tostring(id)
+	local first = (data.missions[key] or 0) == 0
+	local bonus = first and mission.firstBonus or mission.bonus
+	data.missions[key] = (data.missions[key] or 0) + 1
+	data.coins += bonus
+	changed(player, data)
+	return bonus, first
 end
 
 -- The first trip through the portal ends the tutorial.

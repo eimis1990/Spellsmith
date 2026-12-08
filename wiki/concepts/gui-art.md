@@ -11,7 +11,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 ## Current design
 
-**What exists** (89 images: 86 uploaded to Roblox on 2026-12-07, three on 2026-12-08)
+**What exists** (91 images: 86 uploaded to Roblox on 2026-12-07, five on 2026-12-08)
 
 | Group | Names | Count |
 |---|---|---|
@@ -22,6 +22,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 | Frames | window, title plaque, close, rune and selected rune, octagon, tile and gold tile, stat box, gold, purple and square buttons, portrait ring, level badge, bar, hotbar, slot and selected slot, badge, dash | 20 |
 | Glows | `glow_soft` (9-slice) and `glow_round`, tinted in code | 2 |
 | Spell previews | `preview_<element>_<behavior>_<modifier>`, 768 × 429 | 27 |
+| Loading screens (2026-12-08) | `wallpaper_lobby`, `wallpaper_mission1`: 1024 × 576, the most Roblox keeps of an image ([[missions]]) | 2 |
 | Coins and the tutorial (2026-12-08) | `icon_coin` (the purse, the shop, the coin popup), `icon_arrow` (the tutorial's hovering arrow), `guide_chevron` (the tutorial trail's tile, drawn by script) | 3 |
 
 - Icons and runes are 256 × 256 with transparent backgrounds.
@@ -39,6 +40,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 | 5 | `build_assets_module.py` | Writes `src/StarterPlayerScripts/Spellsmith/SpellsmithClient/UIAssets.luau` |
 
 - **Adding single icons**: `add_icons.py`, run from `assets/ui/`, makes each icon in its `ICONS` list as one fal.ai image (`fal-ai/nano-banana-2.1/edit`, with two crops of the HUD concept as the style reference) on flat green, keys it and fits it to 256 px into `out/`. Images in its `DRAWN` list are drawn by the script instead: the trail's chevron, which must tile and have a clean edge. Then upload the new files, add their ids to `out/ids.json`, and run step 5. On a machine without `out/manifest.json` and `out/ids.json` (they exist only on the PC that made the first art) it first rebuilds both from `UIAssets.luau`; the module it then writes was checked to equal the old one plus the new lines.
+- **Wallpapers**: `add_icons.py` also makes each picture in its `WALLPAPERS` list. A clean screenshot of the place, taken in Studio's Edit mode and saved by hand as `refs/<name>.jpg`, is painted over by fal.ai (the same model, 16:9) into key art that keeps the place's layout and its stud-brick look, then cut to 1024 × 576. The lobby's is the hub at golden hour from above the training ground; Mission 1's is the trail into the Guardian's court at dusk, with the Guardian glowing in it. A new mission's wallpaper is named `wallpaper_mission<id>`.
 - On the Mac the upload was done by calling the Studio MCP's `upload_image` tool directly on files served from `assets/ui/out` on localhost; `upload_all.py` does the same through `studio_mcp.py`.
 - fal.ai needs the `FAL_KEY` environment variable. It is never stored in the repo.
 - Every fal.ai call is logged without images to `assets/ui/fal_log.jsonl`. The first run logged 35 generations: 26 at 1K and 9 at 2K.
@@ -54,6 +56,8 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 - **2026-12-07 — Generated images stay out of git.** `assets/ui/` is git-ignored. *Why:* the repo holds no binary assets ([[architecture]]); the images live on Roblox and the scripts can remake them.
 
 - **2026-12-08 — The coin and the arrow come from nano banana 2.1; the chevron is drawn.** The owner asked for fal.ai, "maybe nano banana 2.1 or openai's image generation" ([[feedback-2026-12-08-equipment-economy-tutorial]]). *Why the chevron is drawn:* a beam repeats its texture, and a generated image neither tiles nor has a clean transparent edge ([[onboarding]]).
+
+- **2026-12-08 — Wallpapers are painted from screenshots of the game, without a player character.** *Why:* the loading screen should show the place the player is about to see, in the game's own look. Asked for "a small blocky toy wizard", the model drew a figure in the likeness of a branded toy, so both pictures were made again without anyone in them. *Instead of:* art invented from a text prompt alone.
 
 ## Open questions
 

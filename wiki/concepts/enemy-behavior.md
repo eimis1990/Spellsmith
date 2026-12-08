@@ -2,7 +2,7 @@
 type: concept
 tags: [enemies, combat]
 aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Enemy behavior
@@ -28,7 +28,9 @@ Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 
 **Life cycle**
 
-- Enemies respawn at home after a per-type delay. Slimes summoned by the boss do not respawn.
+- Enemies do not respawn. A mission's enemies spawn at their homes when a run of it begins, one for each marker, and one that falls is gone until the next run ([[missions]]). Until 2026-12-08 they came back at home after a per-type delay (4 to 30 s).
+- When a player on a run dies and comes back, a boss that is still standing is at full health again.
+- The training dummy stands from the moment the server starts and cannot fall ([[training-dummy]]).
 - A kill credits every player who damaged the enemy ([[progression]]).
 - Enemies move with a Roblox Humanoid owned by the server. Slow and stun are applied through walk speed ([[status-effects]]).
 - A plate floats above each enemy: its name on a dark rounded pill, and under it a rounded bar (red; purple for the boss) with "hp / max". It scales with the enemy's size and hides beyond 110 studs (`healthBar` in `EnemyService.luau`). Enemies have no levels, so the concept's "Lv. 1" is not shown ([[gui-concepts-2026-12-07]]).

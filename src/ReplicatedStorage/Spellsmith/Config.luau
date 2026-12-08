@@ -40,6 +40,14 @@ local Config = {
 	SwapCooldown = 1, -- seconds between swaps of the item in hand
 	ShopRange = 24, -- buying and equipping work within this distance of the Wand Merchant (the prompt reaches 13)
 
+	-- Missions (wiki/concepts/missions.md). place is the Roblox place a run of the mission happens in, or 0 while
+	-- its map is still part of the lobby's place: then the portal moves players inside the place. Completing a
+	-- mission pays firstBonus coins the first time and bonus coins after that.
+	LobbyPlace = 83850065815448, -- the experience's start place
+	Missions = {
+		{ id = 1, name = "Forest Path", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50 },
+	},
+
 	-- Guaranteed rune unlocks by total enemy defeats.
 	Milestones = {
 		{ defeats = 1, rune = "Frost" },
@@ -58,6 +66,16 @@ end
 local byId = {}
 for _, item in ipairs(Config.Equipment) do
 	byId[item.id] = item
+end
+
+-- The mission this place is for, or nil in the lobby's place (and while no mission has a place of its own).
+function Config.missionHere()
+	for _, mission in ipairs(Config.Missions) do
+		if mission.place ~= 0 and mission.place == game.PlaceId then
+			return mission
+		end
+	end
+	return nil
 end
 
 -- The equipment entry with this id, or nil.

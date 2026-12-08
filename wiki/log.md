@@ -427,3 +427,28 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Playtested in Studio, one player on desktop: a new player's HUD and trail; buying Set Spark by clicking the shop's button, and Walnut Crook with DEV coins; both in the hand; four slots and 110 mana with the staff; Fireball for 31 on the dummy; a slime's bite taking 2.58; swapping with R and its cooldown; the forge saving into slot 4; the portal moving a player with a wand and refusing one without; nine slimes paying 36 coins and a level gained; progress loaded on the next join; no errors from the game's scripts on client or server. Three bugs found and fixed on the way: the trail's beams standing on edge, the held item's pieces left at the origin, and `AimIndicator` reading a cooldown that was never set. `src/` equals the place (38 scripts, by checksum).
 - Not verified: phones, a second player, the hovering arrow, coin popup and level notification by eye, the four new sounds by ear, wands II to V and staffs II to V in the hand, a staff while walking, a failed load, the autosave ([[open-questions]]).
 - The test save was reset at the end, so the owner's next playtest starts as a new player. The place is not saved to Roblox with these changes, and nothing is committed.
+
+## [2026-12-08] change | The tutorial's chevrons flow away from the player
+
+- The owner saw the trail's chevrons sliding back towards the player. `GuideArrows`: `TextureSpeed` 5 → −2, which is two chevrons a second (8 studs a second) in the direction they point ([[onboarding]], [[effects-and-audio]]).
+- Measured in a Studio playtest with the texture slowed 500 times: the chevrons moved 0.09 of a chevron away from the player in 8.8 s, as the speed predicts. `AGENTS.md` says how to check a moving pattern through the MCP. `src/` equals the place. Not committed.
+
+## [2026-12-08] ingest | Mission 1 as a run: separation, loading screens, a cinematic, a goal
+
+- Saved the owner's request and their two answers as `raw/2026-12-08-feedback-mission-run-loading-cutscene.md`; summary at [[feedback-2026-12-08-mission-run-loading-cutscene]], listed in [[index]].
+
+## [2026-12-08] decision | Staged real split; fall and return to the mission's start
+
+- Asked how to separate Mission 1 when teleports cannot run in Studio, the owner chose the staged real split: the trip works inside the one place now and becomes a teleport to a solo server once a mission has a place ([[missions]], [[level-structure]]).
+- Asked what dying does, the owner chose coming back at the mission's start with progress kept ([[missions]]).
+- Claude's calls: the goal is the Guardian and completion follows by itself; a completion bonus of 150 coins the first time and 50 after ([[progression]]); wallpapers painted from screenshots, with no character in them ([[gui-art]]).
+
+## [2026-12-08] build | Mission runs: the trip, loading screens, the cinematic, a goal, completion
+
+- New server module `MissionService`: the trip through the portal and back, the mission's 14 enemies spawned once when a run begins, the goal, completion with a bonus, coming back at the trail head after dying with the boss healed, the run cleared when its last player leaves. The real teleport (a save, then `TeleportAsync` to a reserved server) is written and untested ([[missions]], [[architecture]]).
+- `EnemyService`: no more respawning; `onDeath`, `clear` and `healBosses`. `Main` spawns only the training dummy at the start. `PortalService` hands players to `MissionService`. `ProgressionService` saves how often each mission was completed and pays the bonus. `Config.Missions`, `Config.LobbyPlace`, `Config.missionHere`. New remote `Mission`; new `Fx` kinds travel, travelFailed and missionComplete ([[enemy-behavior]], [[progression]], [[green-slime]], [[frost-slime]], [[armored-golem]], [[crystal-guardian]]).
+- New client modules `LoadingScreen`, `Cutscene` and `MissionController`: the wallpaper screen with a progress line (on joining too), three skippable shots on arriving in Mission 1, the objective panel, the completion view ([[hud-and-spellbook]], [[combat-and-controls]], [[onboarding]], [[lobby]]).
+- Two wallpapers, `wallpaper_lobby` and `wallpaper_mission1`, painted by fal.ai over Studio screenshots through `tools/ui_art/add_icons.py` and uploaded ([[gui-art]]).
+- Playtested in Studio, one player on desktop, with the Guardian's health lowered to 60 for the runs and restored after: the trip in with its timing, both loading screens and the completion view by eye, the cinematic's captions and skipping, the objective panel, dying and returning with the boss healed, completing twice (150 then 50 coins), the automatic return and the Leave button, three runs each with 14 enemies, no errors from the game's scripts. `src/` equals the place (42 scripts). The test save was reset to a new player.
+- Not verified: any real teleport, the cinematic at full length, a fight with the real Guardian, phones, two players in one run ([[open-questions]]). [[mission-1-forest-path]] notes a pier found in the mouth of the Guardian's court.
+- Not committed; the place is not saved to Roblox with these changes.

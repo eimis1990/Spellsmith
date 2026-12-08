@@ -110,7 +110,9 @@ local function build(step)
 				beam.Texture = Images.guide_chevron.id
 				beam.TextureMode = Enum.TextureMode.Stretch
 				beam.TextureLength = 1 -- one chevron a segment
-				beam.TextureSpeed = 5 -- studs a second, towards Attachment0
+				-- In Stretch mode the speed is in texture lengths a second, and a positive one runs the texture from
+				-- Attachment0 to Attachment1: back towards the player. Negative runs it the way the chevrons point.
+				beam.TextureSpeed = -2 -- two chevrons a second: 8 studs a second, away from the player
 				beam.Width0, beam.Width1 = 4.2, 4.2
 				beam.FaceCamera = false -- flat on the ground
 				beam.Segments = 1

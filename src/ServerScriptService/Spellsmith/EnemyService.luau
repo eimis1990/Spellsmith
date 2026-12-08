@@ -9,7 +9,8 @@ local Kit = require(game:GetService("ServerStorage"):WaitForChild("Spellsmith"):
 local EnemyService = {}
 local enemies = {} -- alive enemy records
 EnemyService.list = enemies
-EnemyService.onDefeat = nil -- function(player, enemy), set by Main
+EnemyService.onDefeat = nil -- function(player, enemy), for every player who damaged an enemy that fell; set by Main
+EnemyService.onDeath = nil -- function(enemy), once for every enemy that falls; set by Main
 -- The share of a hit that reaches a player (their wand or staff's defense); Main points it at Progression.
 EnemyService.defense = function(_player)
 	return 1
@@ -153,26 +154,26 @@ local Types = {
 	GreenSlime = {
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
-		aggro = 26, xp = 10, coins = 4, respawn = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
+		aggro = 26, xp = 10, coins = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
 		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildSlime,
 	},
 	FrostSlime = {
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
-		aggro = 30, xp = 20, coins = 8, respawn = 8, radius = 2.2, hop = true,
+		aggro = 30, xp = 20, coins = 8, radius = 2.2, hop = true,
 		aura = 12, -- players inside this radius are slowed
 		resist = { Frost = 0.25 }, immune = { slow = true },
 		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildSlime,
 	},
 	Golem = {
 		name = "Armored Golem", hp = 260, speed = 6.5, attackRange = 8, attackCd = 2.8,
-		aggro = 32, xp = 45, coins = 20, respawn = 12, radius = 3.2,
+		aggro = 32, xp = 45, coins = 20, radius = 3.2,
 		pullable = false, ccMult = 0.5,
 		slam = { radius = 10, windup = 0.9, damage = 28 },
 		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildGolem,
 	},
 	Guardian = {
 		name = "Crystal Guardian", boss = true, hp = 1500, speed = 5, attackRange = 9, attackCd = 3.2,
-		aggro = 44, xp = 200, coins = 100, respawn = 30, radius = 5,
+		aggro = 44, xp = 200, coins = 100, radius = 5,
 		pullable = false, ccMult = 0.25,
 		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildGuardian,
 	},
@@ -359,14 +360,40 @@ local function kill(e)
 			end
 		end
 	end
+	if EnemyService.onDeath then
+		EnemyService.onDeath(e)
+	end
 	if e.summoner then
 		e.summoner.minions -= 1
 	end
-	e.model:Destroy()
-	if not e.minion then
-		task.delay(e.def.respawn, function()
-			EnemyService.spawn(e.typeId, e.home, { yaw = e.yaw })
-		end)
+	e.model:Destroy() -- for good: a mission's enemies spawn once for a run (MissionService)
+end
+
+local function showHealth(e)
+	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / e.def.hp, 0, 1), 1)
+	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. e.def.hp
+	e.model:SetAttribute("HP", math.max(0, e.hp))
+end
+
+-- Removes every enemy but the training dummy, without rewards: the end of a mission run.
+function EnemyService.clear()
+	for i = #enemies, 1, -1 do
+		local e = enemies[i]
+		if not e.def.dummy then
+			e.dead = true
+			table.remove(enemies, i)
+			e.model:Destroy()
+		end
+	end
+end
+
+-- A boss that outlives a player is at full health when they come back.
+function EnemyService.healBosses()
+	for _, e in ipairs(enemies) do
+		if e.def.boss then
+			e.hp = e.def.hp
+			showHealth(e)
+		end
 	end
 end
 
@@ -398,9 +425,7 @@ function EnemyService.damage(e, amount, elementId, player)
 		e.provokedUntil = os.clock() + 6
 	end
 	e.hp -= dmg
-	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / def.hp, 0, 1), 1)
-	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. def.hp
-	e.model:SetAttribute("HP", math.max(0, e.hp))
+	showHealth(e)
 	if e.hp <= 0 then
 		kill(e)
 	end

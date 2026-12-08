@@ -64,6 +64,8 @@ local Images = {
 	spell_lightning_burst = { id = "rbxassetid://95680699670994", w = 256, h = 256 },
 	spell_lightning_projectile = { id = "rbxassetid://79338650655365", w = 256, h = 256 },
 	spell_lightning_vortex = { id = "rbxassetid://104649790531721", w = 256, h = 256 },
+	wallpaper_lobby = { id = "rbxassetid://116264278140204", w = 1024, h = 576 },
+	wallpaper_mission1 = { id = "rbxassetid://71984998453077", w = 1024, h = 576 },
 }
 
 -- Spell Forge preview art, one per Element|Behavior|Modifier.

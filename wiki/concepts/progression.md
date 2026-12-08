@@ -34,7 +34,7 @@ Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `C
 | [[armored-golem]] | 45 | 20 |
 | [[crystal-guardian]] | 200 | 100 |
 
-- One clear of [[mission-1-forest-path]] (7 slimes, 4 frost slimes, 2 golems, the Guardian) pays 440 XP and 200 coins. Enemies respawn, so both can be farmed.
+- One clear of [[mission-1-forest-path]] (7 slimes, 4 frost slimes, 2 golems, the Guardian) pays 440 XP and 200 coins from its enemies, plus the completion bonus: 150 coins the first time a mission is completed and 50 every time after (`firstBonus` and `bonus` in `Config.Missions`). So a first clear pays 350 coins and a repeat 250. Enemies no longer respawn: more coins means another run ([[missions]]).
 - A new player starts with 100 coins (`Config.StartCoins`), the price of the first wand ([[onboarding]]). Coins are spent only at Wands & Staffs ([[equipment]]).
 - Each coin reward shows as "+N" with a coin where the enemy fell, with a coin sound, for the player who earned it. The purse is on the HUD ([[hud-and-spellbook]]).
 - XP needed for the next level: 40 + 20 × current level.
@@ -50,8 +50,8 @@ Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `C
 
 **Saving**
 
-- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: unlocked runes, defeats, level, XP, coins, every owned item with its stored spells, which items are carried and which is in hand, and the tutorial step. Mana and cooldowns last for the session.
-- Loaded when the player joins; saved when they leave, when the server closes, and every 120 s if something changed.
+- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: unlocked runes, defeats, level, XP, coins, every owned item with its stored spells, which items are carried and which is in hand, the tutorial step, and how many times each mission was completed. Mana and cooldowns last for the session.
+- Loaded when the player joins; saved when they leave, when the server closes, every 120 s if something changed, and before a teleport to another place, so the next server reads what this one wrote ([[missions]]).
 - What is loaded is checked against the game: a rune, item or spell that no longer exists is dropped, and a player who owns items but carries none gets their best one in hand.
 - If loading fails (the DataStore is down, or Studio has no access to it), the player plays as a new player and nothing is saved for them that session, so a failed load can never overwrite real progress.
 - In Studio, saving needs Game Settings → Security → Enable Studio Access to API Services, which the place has on. A Studio playtest reads and writes the same save as the live game.
@@ -83,14 +83,15 @@ Code: `ProgressionService.luau`, milestones, `StartCoins` and `CarrySlots` in `C
 - **2026-12-08 — The currency is coins, earned from defeats.** 4, 8, 20 and 100 by enemy; 100 to start. The server owns the purse; the client never sends an amount. *Why:* the owner: "we should introduce monetary system, maybe coins and give user just enough to buy first wand" ([[feedback-2026-12-08-equipment-economy-tutorial]]). The rewards follow the XP, at 40 to 50% of it. *Instead of:* a reward only for finishing a mission, which does not exist yet.
 - **2026-12-08 — Progress is saved.** A DataStore holds runes, XP, coins, equipment and the tutorial step. *Why:* bought items that vanish on leaving are not worth saving coins for; the owner approved saving with the proposal. It also answers what the split into places will need ([[level-structure]]). *Instead of:* session-only progress.
 - **2026-12-08 — A failed load never saves.** *Why:* otherwise one DataStore outage would replace a player's progress with a new player's. *Instead of:* retrying forever, or saving regardless.
+- **2026-12-08 — Completing a mission pays a bonus, larger the first time.** 150 and 50 coins for Mission 1; first guesses. *Why and instead of what:* on [[missions]].
 - **2026-12-08 — Level 8 unlocks a second carried item.** *Why:* the owner wants carrying more to come with level ([[equipment]]). It is the first thing a level gives. *Instead of:* buying the second place.
 
 ## Open questions
 
 - The Spells Market proposal above waits on the owner. With it: what a charge costs in coins, how many charges a player starts with, what a mission's completion pays, and whether rune milestones stay as they are.
 - Saves have no session lock: one place and one server per player make it safe today. Once missions are places of their own ([[level-structure]]), a teleport can start the next server before the last one has saved, so the save needs a lock or a handover then.
-- Levels other than 8 give nothing, the boss gives no reward beyond its 100 coins and 200 XP, and nothing follows the 15th defeat. See [[open-questions]].
-- The Guardian's summoned slimes pay coins and XP like any slime, so the boss fight can be farmed. Not decided whether that should be so.
+- Levels other than 8 give nothing, and nothing follows the 15th defeat. See [[open-questions]].
+- The Guardian's summoned slimes pay coins and XP like any slime, so a long boss fight pays more than a short one. Not decided whether that should be so.
 
 ## Related
 

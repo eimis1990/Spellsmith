@@ -21,7 +21,7 @@ Code: `Types.Golem` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 | Aggro radius | 32 |
 | XP | 45 |
 | Coins | 20 ([[progression]]) |
-| Respawn | 12 s |
+| Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 3.2 |
 | Crowd control | Durations × 0.5; cannot be pulled by a Vortex |
 

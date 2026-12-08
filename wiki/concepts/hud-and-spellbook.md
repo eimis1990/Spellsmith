@@ -1,7 +1,7 @@
 ---
 type: concept
 tags: [ui]
-aliases: [HUD, Spellbook, Spell Forge window, Forge window, Hotbar, Unlock notification, GUI, Toast, Tutorial banner, Purse, Wallet, Swap button, Shop window]
+aliases: [HUD, Spellbook, Spell Forge window, Forge window, Hotbar, Unlock notification, GUI, Toast, Tutorial banner, Purse, Wallet, Swap button, Shop window, Objective panel]
 updated: 2026-12-08
 reviewed: true
 ---
@@ -21,12 +21,14 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 | Left, under the panel | Spellbook, Runes and Quests buttons. Runes opens a popover: "Runes X / 9", a bar, and "Next: <rune> in N defeats" |
 | Top centre | The banner. Where spells work and a wand is in hand: "Cast your spell!", then "Click [mouse] to throw a <spell> and defeat the slimes!" (touch: "Hold the round button to throw a …"), until the first cast or the first forged spell. Elsewhere (the lobby outside the training ground, or without a wand) it shows the tutorial's step until the tutorial is done: "Get your first wand!" or "Adventure awaits!" ([[onboarding]]). Otherwise it is out of sight. Below the top bar: the boss bar (within 80 studs of the [[crystal-guardian]]) and one notification panel with a queue: "NEW RUNE DISCOVERED" with an Open Spellbook button, and "LEVEL UP" with the new level and, at level 8, what it unlocked |
 | Bottom centre | Hotbar: a gold-framed tray with a gem and the slots of the item in hand, three for a wand and four for a staff, with number badges; the tray is as wide as its slots. The selected slot glows orange; cooldowns darken the slot and count down. An empty slot shows "+". Without a wand there is no hotbar. Left of the tray, once two items are carried: the Swap button (a wand, "Swap", and an "R" badge on desktop) ([[equipment]]) |
+| Top right | On a mission run, the objective panel: "MISSION 1", the mission's name, its goal beside a gem, "Enemies defeated N / 14", and Leave, which takes two clicks ([[missions]]) |
 | Bottom right | Desktop: a round Dash button (118 px at scale 1). Touch: a Cast button (96) showing the equipped spell, and Dash (70), up-left of Roblox's jump button |
 | Toasts | Short messages ("Not enough mana", "Spells work only in the training ground", "Quests are coming soon", "Stand near the training dummy to test spells", "Buy your first wand at Wands & Staffs", "<item> is yours!", "<item> in hand"). Above the hotbar; while the forge is open, at the bottom edge under its window. They have their own layer above the forge |
 
 - The HUD scales with screen height: height ÷ 720, limited to 0.6–1.7, with a floor of 0.62 on touch screens.
 - Areas are placed relative to Roblox's top bar (`GuiService:GetGuiInset`), so nothing hides under it.
 - Quests is a placeholder: it only shows "Quests are coming soon".
+- The loading screen, the mission's cinematic and the completion view are screens of their own, above the HUD; the HUD and its toasts are hidden during the cinematic ([[missions]]).
 - Roblox's own health bar and backpack are turned off.
 
 **Spell Forge window** (opened with B, the Spellbook button, E at the forge, an unlock notification, or by pressing an empty slot)

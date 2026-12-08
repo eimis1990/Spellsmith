@@ -98,6 +98,8 @@ Notes for agents driving Studio through the Roblox Studio MCP:
   - a script edited in Studio with the MCP's script tools must still be copied into `src/` by hand and confirmed with the check.
 - `get_console_output` returns the whole output log, which one repeating error can make enormous. To look for errors, run a few lines through `execute_luau` that read `LogService:GetLogHistory()` and return only the distinct messages that mention Spellsmith.
 - Studio's `screen_capture` leaves out BillboardGuis that have `AlwaysOnTop` set. To look at one, turn `AlwaysOnTop` off for the capture.
+- A playtest sometimes needs a temporary change to be quick (a boss with little health, a lower level requirement). Make it in the Studio copy of the script only, never in `src/`, and run `python3 tools/push_src.py <studio id>` afterwards: it puts `src/` back and proves the place matches. Say in the wiki what was changed for the test.
+- Two captures are 9 to 16 seconds apart, so they cannot show which way a repeating pattern moves at its real speed (a scrolling beam texture, a spinning part). Slow it down until it moves well under half a repeat between captures, and compare the two image files in code.
 
 ## Git
 

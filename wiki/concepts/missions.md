@@ -1,0 +1,91 @@
+---
+type: concept
+tags: [map, progression, combat, ui, architecture]
+aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
+updated: 2026-12-08
+reviewed: true
+---
+# Missions
+
+A mission is a run with a beginning and an end. The lobby's portal takes a player there behind a loading screen, a short cinematic shows what lies ahead, the mission's enemies are there once and stay defeated, and reaching the goal brings up a completion view and the trip back to the lobby. The first mission is [[mission-1-forest-path]]; its goal is to defeat the [[crystal-guardian]]. How the places are laid out is on [[level-structure]].
+
+## Current design
+
+Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `Config.LobbyPlace` and `Config.missionHere` in `Config.luau`; on the client `MissionController.luau` (the trip's sequence, the objective panel, the completion view), `LoadingScreen.luau` and `Cutscene.luau`.
+
+**A run, step by step**
+
+| Step | What happens |
+|---|---|
+| 1. The portal | A player with a wand or staff steps into the lobby's portal ([[lobby]]). The portal sounds and flares, and the server starts the trip |
+| 2. Loading screen | The mission's wallpaper covers the view in 0.35 s, with "MISSION 1", the mission's name, its goal, and a gold progress line. 0.8 s after the trip starts, the server begins the run and puts the player at the trail head. The screen stays for at least 2.6 s |
+| 3. Cinematic | Three shots of what lies ahead, about 10 s, between black bars. Any key, click or tap skips it. The HUD is hidden and the player cannot move or cast meanwhile |
+| 4. The run | The mission's enemies spawned when the run began: one per marker, 14 in Mission 1. A defeated enemy is gone for the rest of the run. An objective panel in the top right shows the mission, the goal and "Enemies defeated N / 14" |
+| 5. Falling | A player who dies comes back at the trail head after Roblox's respawn time, with everything they defeated still defeated. A boss that is still standing is back at full health |
+| 6. The goal | When the Crystal Guardian falls the run is complete. 2.5 s later the completion view opens |
+| 7. Completion | "Mission Complete!" with the time, enemies defeated, coins and XP from enemies, and the completion bonus: 150 coins the first time, 50 after ([[progression]]). "Return to the lobby" goes back; so does the view by itself after 20 s |
+| 8. Back | The lobby's wallpaper covers the view, the player is put on the lobby's spawn, and the run ends: what was still standing is removed. The next trip through the portal starts a new run with every enemy back |
+
+- **Leaving early**: "Leave" on the objective panel, clicked twice within 3 s, goes back to the lobby the same way, without the bonus.
+- **Joining the game** shows the same loading screen with the lobby's wallpaper (in a mission's own place, the mission's) until the game's images and the player's progress have loaded, at least 1.5 s.
+- The trail head is 27 studs from the nearest slime, outside its territory, so nothing attacks during the cinematic.
+- The Guardian's summoned slimes are not counted in the tally. They pay coins and XP like any slime.
+
+**The trip: one place today, a place per mission next** (the owner's choice of 2026-12-08, "staged real split")
+
+| | Today, and always in Studio | Once the mission has its own place |
+|---|---|---|
+| When | `Config.Missions[1].place` is 0, or the game runs in Studio, where teleports cannot run | `place` is the mission place's id and the game runs live |
+| Into the mission | The server moves the player to the trail head inside the place | The lobby saves the player's progress and teleports them to a reserved server of the mission's place (`TeleportService:TeleportAsync` with `ShouldReserveServer`) |
+| The run | Belongs to the server: players who enter while it is going join it and share its enemies | Belongs to that server's one player: a solo run |
+| Back | The server moves the player to the lobby's spawn | The mission's server saves and teleports them to the lobby's place (`Config.LobbyPlace`) |
+| Loading screen | The game's own, for at least 2.6 s | The same screen, handed to the engine with `SetTeleportGui`, its line creeping; the place that is reached shows its own when it starts |
+
+Everything else is the same code in both: the run, the goal, the cinematic, the completion view. Only the real teleport has never run.
+
+**To switch the real split on** (the owner's part, not done)
+
+1. Add a place to the experience and publish a copy of the current place to it: it then holds the mission's map, the libraries and the scripts.
+2. Put that place's id in `Config.Missions[1].place`, get `src/` into both places, and publish both.
+3. Play the trip in the Roblox client: Studio cannot run it.
+
+Both places then hold both maps; each uses only its own half. Trimming each place to its own map is a later step that changes no code.
+
+**The loading screen**
+
+A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. The wallpapers are on [[gui-art]].
+
+**The cinematic** (Mission 1)
+
+| Shot | Seconds | The camera | Caption |
+|---|---:|---|---|
+| 1 | 3.6 | A low glide down the trail from the trail head towards the fork, over the first slimes | "MISSION 1" · "Forest Path" |
+| 2 | 3.0 | Past the frost glade to the ruins | "An old forest, full of slimes and worse" |
+| 3 | 3.8 | A push in along the trail towards the Guardian, seen in its court between the court's piers | "YOUR GOAL" · "Defeat the Crystal Guardian" |
+
+Shots are cuts; the first comes up as the loading screen lifts, and the last dips to black and back to the player. The shots are camera points in `Cutscene.luau`, taken from `studio/build_map.luau`; a mission without shots has no cinematic.
+
+**Checked in Studio playtests on 2026-12-08** (one player, desktop): the join screen gone within 5 s, with only the dummy standing; the trip in (the screen up at 0.5 s, the player at the trail head and 14 enemies by 1.8 s, the cinematic from 3.4 s as the screen lifts); the mission's and the lobby's loading screens by eye, the lobby's with its line at 62%; the cinematic's captions, the HUD hidden during it, a key and a click skipping it; the objective panel; dying and coming back at the trail head with the Guardian healed from 32 to 60; the completion view by eye, with 150 coins the first time and 50 the second; the automatic return after 20 s and the Leave button; a second and a third run each starting with 14 enemies; no errors from the game's scripts on client or server. The Guardian had 60 health for these runs, restored afterwards. The three shots' paths were checked to be clear of parts, with the Guardian in sight all through the third, and each was looked at as a still in Edit mode, where no enemies stand. Not checked: a real teleport in either direction, the cinematic at full length by eye, a full fight with the real Guardian, phones, two players sharing a run.
+
+## Decisions
+
+- **2026-12-08 — A mission is a run with a goal.** Enemies spawn once when a run begins and never respawn; defeating the boss completes it. *Why:* the owner: "enemies not just respawns forever... we should need to reach some goal there and then get mission completed view" ([[feedback-2026-12-08-mission-run-loading-cutscene]]). *Instead of:* a standing world whose enemies come back after a few seconds.
+- **2026-12-08 — The goal is the boss, and completion follows by itself.** The view opens 2.5 s after the Guardian falls. *Why:* the mission already builds up to the Guardian, and the end gate behind it leads nowhere while Mission 2 does not exist. Claude's call. *Instead of:* walking through an opened end gate, which stays the plan for when a next mission exists ([[level-structure]]).
+- **2026-12-08 — Staged real split.** Build the trip so it works inside one place, with the real teleport to a solo server in the same code, switched on by a place id. *Why:* the owner's choice among three: teleports cannot run in Studio, so the whole trip stays testable there, and the real one needs only a place and a published build from the owner. *Instead of:* staying in one place with no teleport code, or two places at once, each with only its own map, where the trip could no longer be tried in Studio at all.
+- **2026-12-08 — Fall, and come back at the mission's start with progress kept.** The boss heals. *Why:* the owner's choice among three. *Instead of:* "Mission failed" and back to the lobby, or three checkpoints along the trail.
+- **2026-12-08 — A completion bonus: 150 coins the first time, 50 after.** *Why:* a run's enemies pay the same every time; the first clear should feel like more, and a repeat should still be worth the walk. Claude's call; first guesses ([[progression]]).
+- **2026-12-08 — The loading screen stays at least 2.6 s on a trip and 1.5 s on joining.** *Why:* inside one place nothing needs loading, and a screen that flashes by reads as a glitch; the owner asked for a wallpaper and a progress line. *Instead of:* showing it only as long as loading takes.
+- **2026-12-08 — The cinematic is skippable and client-side.** *Why:* a player on their fifth run should not sit through it, and a camera move concerns nobody else. *Instead of:* a cinematic the server times.
+- **2026-12-08 — The run's state is on the server, shown through attributes.** `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace. *Why:* the client only draws; attributes replicate by themselves.
+
+## Open questions
+
+- The real teleport is untested and waits for the owner's place ([[open-questions]]).
+- While players share a run (one place, live), someone who enters after the Guardian fell is told to try again in a moment.
+- The trail head is 7 studs in front of the lobby's back wall, so the camera sits close behind a player who has just arrived.
+- A mission select map for when there is more than one mission ([[hud-and-spellbook]]).
+- Whether a repeat run should be harder or pay differently.
+
+## Related
+
+[[level-structure]] · [[mission-1-forest-path]] · [[crystal-guardian]] · [[enemy-behavior]] · [[progression]] · [[lobby]] · [[hud-and-spellbook]] · [[gui-art]] · [[architecture]]

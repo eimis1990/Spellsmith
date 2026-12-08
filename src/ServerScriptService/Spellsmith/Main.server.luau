@@ -9,6 +9,7 @@ local Factory = require(Shared.SpellFactory)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
 local Portal = require(script.Parent.PortalService)
+local Mission = require(script.Parent.MissionService)
 local Spell = require(script.Parent.SpellService)
 
 if RunService:IsStudio() then
@@ -149,17 +150,31 @@ Remotes.Gear.OnServerEvent:Connect(function(player, action, id)
 	end
 end)
 
--- Enemies spawn at the marker parts placed in the world; each marker names its enemy type.
--- A marker may carry an "Aggro" attribute for its first spawn only (the greeter slime that walks up to new players).
-Enemy.onDefeat = Progression.onDefeat
+-- Buying and equipping aside, the only thing a client asks of a mission is to leave it.
+Remotes.Mission.OnServerEvent:Connect(function(player, action)
+	if action == "leave" then
+		Mission.leave(player)
+	end
+end)
+
+-- Enemies spawn at the marker parts placed in the world; each marker names its enemy type. The training dummy
+-- stands from the start; a mission's enemies spawn when a run of it begins (MissionService).
+Enemy.onDefeat = function(player, enemy)
+	Progression.onDefeat(player, enemy)
+	Mission.onDefeat(player, enemy)
+end
+Enemy.onDeath = Mission.onDeath
 Enemy.defense = Progression.defense
 Progression.onGear = function(player)
 	hold(player, player.Character)
 end
 Portal.allowed = Progression.hasGear -- no wand, no missions
-Portal.onUse = Progression.portalUsed
+Portal.onUse = Mission.enter
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
-	Enemy.spawn(marker:GetAttribute("EnemyType"), marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro") })
+	if marker:GetAttribute("EnemyType") == "Dummy" then
+		Enemy.spawn("Dummy", marker.Position, { yaw = math.rad(marker.Orientation.Y) })
+	end
 end
 Enemy.start()
 Portal.start()
+Mission.start()

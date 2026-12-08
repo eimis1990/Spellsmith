@@ -5,7 +5,10 @@
     python ../../tools/ui_art/add_icons.py icon_coin  # generate that one again
 
 Each icon is one fal.ai image on flat green, in the style of the owner's GUI concepts, keyed and fitted to 256 px
-like the first icons. Images in DRAWN are drawn here instead (the tutorial trail's chevron, which must tile). out/manifest.json and out/ids.json exist only on the PC that made the first art, so on any
+like the first icons. Images in DRAWN are drawn here instead (the tutorial trail's chevron, which must tile).
+WALLPAPERS are the loading screens' pictures: each is one fal.ai image painted over a clean Studio screenshot of the
+place (saved by hand as refs/<name>.jpg), at 16:9 and cut to 1024 x 576, the most Roblox keeps of an image. They
+show no player character: asked for a "blocky toy wizard", the model drew a branded toy figure. out/manifest.json and out/ids.json exist only on the PC that made the first art, so on any
 other machine they are first rebuilt from UIAssets.luau. Then upload the new out/<name>.png files to Roblox, add
 their ids to out/ids.json and run build_assets_module.py. Needs the FAL_KEY environment variable.
 """
@@ -32,6 +35,24 @@ ICONS = {
                  "in its centre, bright highlights on the upper left and a darker gold edge.",
     "icon_arrow": "a chunky glossy gold arrow pointing straight DOWN, like a quest marker that hovers over a place "
                   "to go to: a short thick shaft and a wide arrow head, bevelled, with a dark purple outline.",
+}
+
+
+PAINT = ("Turn this screenshot of a toy-brick game world into polished key art for the game's loading screen. Keep the "
+         "same place, layout and camera, and keep the studded toy-brick look on every surface, but paint it as a "
+         "beautiful cinematic illustration: {what} Rich colours, depth and atmosphere, soft light shafts, glowing "
+         "magic sparkles in the air. Wide 16:9. No text, no logo, no user interface, no watermark.")
+WALLPAPERS = {
+    "wallpaper_lobby": ("refs/lobby.jpg",
+                        "a cosy magic village hub at golden hour: the glowing pink portal in its stone gate, market "
+                        "stalls with purple striped awnings, a wooden bridge over a blue stream, warm lit lanterns, "
+                        "pink crystals, the round dirt plaza with its gold star sigil, a fenced training lawn, tall "
+                        "blocky trees all around. No people, characters or figures anywhere."),
+    "wallpaper_mission1": ("refs/mission1.jpg",
+                           "a deep enchanted forest at dusk: a dirt trail between huge blocky trees leads to an "
+                           "ancient stone court ringed with tall pillars and purple star banners, where a towering "
+                           "guardian made of glowing violet crystals waits in a haze of violet light. Fireflies and "
+                           "drifting motes, an adventurous, slightly ominous mood. No people or other figures."),
 }
 
 
@@ -103,6 +124,19 @@ if __name__ == "__main__":
             manifest[name] = {"w": 256, "h": 256}
             Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
             print("drew", name)
+    for name, (ref, what) in WALLPAPERS.items():
+        if name not in manifest or name in sys.argv[1:]:
+            result = run(MODEL, {"prompt": PAINT.format(what=what), "image_urls": [data_uri(ref)], "aspect_ratio": "16:9",
+                                 "output_format": "png"})
+            download(result["images"][0]["url"], f"gen/{name}.png")
+            picture = Image.open(f"gen/{name}.png").convert("RGB")
+            w, h = picture.size
+            crop = min(w, h * 16 // 9)  # centre crop to 16:9, whatever came back
+            picture = picture.crop(((w - crop) // 2, (h - crop * 9 // 16) // 2, (w + crop) // 2, (h + crop * 9 // 16) // 2))
+            picture.resize((1024, 576), Image.LANCZOS).save(f"out/{name}.png", optimize=True)
+            manifest[name] = {"w": 1024, "h": 576}
+            Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
+            print("painted", name)
     refs = None
     for name in [n for n in sys.argv[1:] if n in ICONS] or [n for n in ICONS if n not in manifest]:
         refs = refs or [data_uri(p) for p in references()]

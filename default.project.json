@@ -26,6 +26,9 @@
           "Gear": {
             "$className": "RemoteEvent"
           },
+          "Mission": {
+            "$className": "RemoteEvent"
+          },
           "State": {
             "$className": "RemoteEvent"
           },

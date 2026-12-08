@@ -21,7 +21,7 @@ Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]
 | Aggro radius | 30 |
 | XP | 20 |
 | Coins | 8 ([[progression]]) |
-| Respawn | 8 s |
+| Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 2.2 |
 | Frost damage taken | 25% |
 | Immune to | slow |

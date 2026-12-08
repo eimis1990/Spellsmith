@@ -21,7 +21,7 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 | Time between attacks | 3.2 s |
 | XP | 200 |
 | Coins | 100 ([[progression]]) |
-| Respawn | 30 s |
+| Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 5 |
 | Crowd control | Durations × 0.25; cannot be pulled |
 
@@ -34,6 +34,9 @@ Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[
 | 3. Summon | Two [[green-slime]] minions 11 studs away. With 4 minions already alive it slams instead |
 
 Between attacks it walks toward the nearest player and stops within 9 studs. A boss health bar appears on the HUD within 80 studs ([[hud-and-spellbook]]). Its death shows a large blast and plays the unlock sound. It gives no reward beyond XP.
+
+- **The mission's goal.** Defeating the Guardian completes [[mission-1-forest-path]]: 2.5 s later the completion view opens, with a bonus of 150 coins the first time and 50 after, on top of the Guardian's own 100 coins and 200 XP ([[missions]], [[progression]]).
+- If a player on the run dies while it still stands, it is back at full health when they return.
 
 ## Decisions
 

@@ -21,11 +21,11 @@ Code: `Types.GreenSlime` in `src/ServerScriptService/Spellsmith/EnemyService.lua
 | Aggro radius | 26 |
 | XP | 10 |
 | Coins | 4 ([[progression]]) |
-| Respawn | 4 s |
+| Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 1.8 |
 
 - Seven live in [[mission-1-forest-path]]. Five are in the slime clearing just past the trail head: (-12, -72), (6, -76), (-4, -90), (-16, -98), (8, -100); the nearest is about 27 studs from where the lobby portal puts players. Since the lobby rebuild on 2026-12-07 they are no longer seen from the spawn ([[lobby]]). Two are in the fern hollow on the west fork: (-40, -146), (-34, -156).
-- The [[crystal-guardian]] summons them as minions; those have an aggro radius of 60 and do not respawn.
+- The [[crystal-guardian]] summons them as minions; those have an aggro radius of 60 and are not counted in the run's tally of enemies defeated.
 - No resistances or immunities.
 
 ## Decisions

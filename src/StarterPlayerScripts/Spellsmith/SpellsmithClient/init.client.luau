@@ -17,6 +17,7 @@ local UI = require(script:WaitForChild("UIKit"))
 local Effects = require(script:WaitForChild("SpellEffectsController"))
 local HUD = require(script:WaitForChild("HUDController"))
 local Book = require(script:WaitForChild("SpellbookController"))
+local Market = require(script:WaitForChild("MarketController"))
 local Aim = require(script:WaitForChild("AimIndicator"))
 local Music = require(script:WaitForChild("MusicController"))
 local Portal = require(script:WaitForChild("PortalEffects"))
@@ -278,6 +279,10 @@ local ctx = {
 
 HUD.init(ctx)
 Book.init(ctx)
+Market.init(function()
+	holding, assist = false, false
+	if Book.isOpen() then Book.close() end
+end)
 Music.init(function()
 	local _, _, root = parts()
 	return root
@@ -295,7 +300,7 @@ Aim.init({
 		return mouseAim()
 	end,
 	forgeOpen = function()
-		return Book.isOpen()
+		return Book.isOpen() or Market.isOpen()
 	end,
 })
 
@@ -360,7 +365,7 @@ end
 local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
+	if processed or Market.isOpen() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -401,7 +406,7 @@ end)
 task.spawn(function()
 	local prompt = workspace:WaitForChild("Map"):WaitForChild("Lobby"):WaitForChild("SpellForge"):WaitForChild("Anvil"):WaitForChild("ForgePrompt")
 	prompt.Triggered:Connect(function()
-		Book.open()
+		if not Market.isOpen() then Book.open() end
 	end)
 end)
 

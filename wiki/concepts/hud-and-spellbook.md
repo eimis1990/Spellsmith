@@ -60,7 +60,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and 
 - **Mission map**: stepping into the lobby portal opens a progression map. The lobby sits in the centre and the missions spiral outward from it in a circular web. Each mission is a square picture of its map with its number above it. A locked mission has a dark overlay on its picture and a lock icon in the centre. Picking an unlocked mission teleports the player there ([[level-structure]]). The mission pictures will be generated later.
 - **Wands**: the forge writes spells into a wand. A player starts with 2 wands of 4 slots each, so the hotbar's three slots become the active wand's four ([[spell-system]]). How a player switches wands is open.
 
-**Wands Market (selected concept).** The shop has Wands and Staffs tabs, named inventory rows showing a price, Owned or Equipped, and a large rotating model. The purchase panel compares the selected item with the equipped one. The example uses spell damage, damage taken and spell cooldown ([[feedback-2026-12-08-market-equipment]]).
+**Wands Market.** Use Browse shop at the Wand Merchant to open the full-screen view. Five named wand rows show their prices or ownership status. Drag the central 3D model or use its turn buttons. Equipped and Selected columns compare spell damage, incoming damage and spell cooldown. Buy and Equip act on local preview inventory. The Staffs tab shows an empty collection. The close button returns control to the player. See [[feedback-2026-12-08-wand-merchant-ui]] for the catalog.
 
 ## Decisions
 
@@ -78,6 +78,8 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and 
 - **2026-12-07 — The mission list is a spiral progression map.** The lobby in the centre, missions spiralling out as square pictures with their numbers above, locked ones dark with a lock icon. *Why:* the owner's design ([[feedback-2026-12-07-lobby-decisions]]); it shows how far a player has come and what lies ahead. *Instead of:* a plain list of unlocked missions. Not built.
 - **2026-12-07 — Saved spells will live in wands of four slots.** Two wands to start. When built, this supersedes "Saved spells and hotbar slots are the same three things" above ([[spell-system]]). *Why:* the owner's wand design. Not built.
 - **2026-12-07 — The tutorial banner steps away where spells are off.** While the player stands in the lobby outside the training ground, the banner moves out of sight; it comes back on the lawn or in Mission 1, until the first cast as before. *Why:* it says "Cast your spell!" and "defeat the slimes", which the lobby no longer allows there ([[lobby]], [[feedback-2026-12-07-lobby-wall-and-casting]]). *Instead of:* leaving it up, telling players to do what is refused; or a lobby text of its own, which the owner has not asked for.
+
+- **2026-12-08 — Build the full-screen wand inspector first.** The player can browse, rotate, compare, buy and equip in the preview. *Why:* the owner wants to try the interaction in the game before connecting combat. *Instead of:* activating staff sales or combat modifiers with the first UI build.
 
 ## Open questions
 

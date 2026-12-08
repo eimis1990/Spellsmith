@@ -58,9 +58,9 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 - A currency is earned in missions, for defeats and for completing a mission, and pays for charges.
 - The forge stays at the market's counter: there the player spends a charge to write a spell into a wand slot.
 
-**Wands Market equipment (design stage)**
+**Wands Market equipment preview**
 
-The market sells wands and staffs in the planned astral showcase. The owner wants upgrades with combat benefits. The proposed comparison shows an equipped item’s spell damage multiplier, reduction to incoming damage and possible spell cooldown reduction beside the selected item’s values. Per-item prices and bonuses await balancing ([[feedback-2026-12-08-market-equipment]]).
+In Studio, the Wand Merchant offers five wands in a local shopping preview. The player starts with 1,200 preview coins, Set Spark equipped and Bound Amethyst owned. Buy spends those coins and Equip changes the baseline in the comparison. A new play session resets the preview. The Staffs tab is empty. The catalog and display-only bonus values are on [[feedback-2026-12-08-wand-merchant-ui]]. Permanent ownership, currency earnings and combat balance are pending.
 
 ## Decisions
 

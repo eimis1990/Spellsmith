@@ -55,6 +55,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[art-reference-wizard-staffs-2026-12-08]] — The owner’s five-staff lineup and directions for wood, leather, gold and suspended violet diamonds.
 
+- [[feedback-2026-12-08-wand-merchant-ui]] — Playable full-screen wand shop, rotating inspector, preview purchases and equipment comparison.
 - [[feedback-2026-12-08-market-equipment]] — Chosen celestial shop with a named inventory and an equipped-versus-selected stat comparison.
 - [[feedback-2026-12-08-market-view]] — Three shopping views for the Wands Market, covering both wands and staffs.
 - [[feedback-2026-12-08-wand-studio-import]] — The owner’s request to bring the five wands into Studio with their idle motion and particles on IV and V.

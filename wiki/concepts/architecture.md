@@ -21,7 +21,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `CastZones` | Whether a character may cast where it stands: in the lobby only on the training ground, from attributes on `Map.Lobby`; used by the client and `SpellService` ([[combat-and-controls]]) |
 | | | `Remotes` (folder) | The RemoteEvents listed below |
 | ServerScriptService.Spellsmith | `src/ServerScriptService/Spellsmith` | `Main` | Wires remotes, spawns enemies, gives the wand, starts the portal |
-| | | `Salesmen` (Script) | Loops the standard R15 idle on every NPC tagged `Salesman`, the market salesmen ([[lobby]]) |
+| | | `Salesmen` (Script) | Loops the R15 idle on each tagged salesman and attaches Browse shop to the Wand Merchant ([[lobby]]) |
 | | | `SpellService` | Validates casts, runs behaviors and modifiers |
 | | | `EnemyService` | Enemy types, AI, damage, statuses, respawn |
 | | | `ProgressionService` | Unlocks, XP, saved spells, mana, cooldowns |
@@ -34,6 +34,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `PortalEffects` | The lobby portal's turning swirl, light and particles, and its flash when someone steps through; runs only near the portal ([[mission-gate]]) |
 | | | `CastGestures` | The casting gestures: arm and hand poses blended over the character's animations ([[combat-and-controls]]) |
 | | | `AimIndicator` | The magic circle where an area spell will land and the projectile crosshair ([[combat-and-controls]]) |
+| | | `MarketController`, `MarketView`, `WandPreview` | Handle the merchant prompt, local shopping state, full-screen layout and interactive views of the rack meshes ([[feedback-2026-12-08-wand-merchant-ui]]). The shop owns its UI-only wallet and creates the viewport cameras while open. |
 | | | `MusicController` | The lobby and Mission 1 music, crossfaded by where the player is ([[audio]]) |
 | | | `AudioAssets` | Generated list of the uploaded audio: the sound sheet with each sound's region, and the music. Never edit by hand ([[audio]]) |
 | | | `HUDController` | HUD |

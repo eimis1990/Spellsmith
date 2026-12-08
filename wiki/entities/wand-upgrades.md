@@ -48,7 +48,7 @@ Clone `Wand01` through `Wand05` from `ServerStorage.Spellsmith.Wands` to reuse a
 | Tier I facets | `106130567108464`, `111513545453398`, `120641495279910`, `121295737524295`, `129538081447716`, `86376927134216` |
 | Tier II–V facets | `108027882541857`, `110434463887598`, `122545110426482`, `138347945268133`, `72435517057207`, `85415587894849` |
 
-A solo playtest checked the market display at rest and over a full crystal rotation. Equipping the new models and checking their scale in a player's hand are separate from the display.
+The Wand Merchant’s full-screen shop uses the same five meshes in its inventory and its interactive model viewer. Buy and Equip manage the shop’s preview inventory ([[feedback-2026-12-08-wand-merchant-ui]]). A solo playtest checked the market display at rest and over a full crystal rotation. Equipping the new models and checking their scale in a player's hand are separate from the display.
 
 ## Decisions
 

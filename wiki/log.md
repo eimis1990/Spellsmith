@@ -380,3 +380,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Preserved the owner’s note and three review crops under `raw/` and added [[feedback-2026-12-08-staff-pommels-and-crown]] to [[index]].
 - Rebuilt the Silver Horns and Jeweled Crescent pommels with fitted diamond seats. Recut the Astral Compass lower crown with notched purple shoulders, paired gold crescents and a forward-set throat diamond. Construction and clearances are on [[wizard-staffs]].
 - Checked the three seated diamonds in the Blender scene and after GLB reimport. The shafts and ferrules clear the two pommel stones, and all ten floating diamonds complete the eight-second turn without striking their fittings.
+
+## [2026-12-08] build | Open the full-screen wand shop at the merchant
+
+- Built the [[lobby|Wand Merchant]] interaction and the full-screen [[hud-and-spellbook|shop UI]]. Players can inspect all five [[wand-upgrades]] with mouse or touch drag and turn buttons, compare equipment, buy, then equip. Staffs has a tab and an empty collection.
+- Added a client-only preview wallet and inventory. The displayed bonuses and prices are recorded in [[feedback-2026-12-08-wand-merchant-ui]] in [[index]]. [[progression]] and [[spell-system]] distinguish the preview from gameplay. The three client modules and the merchant prompt are on [[architecture]]. Permanent pricing and merchant interactions remain on [[open-questions]].
+- In a solo Studio playtest the merchant prompt, all five previews, mouse drag, rotation buttons, Buy, Equip, insufficient funds, empty Staffs tab and reopen state passed. All labels fit at 394 × 752, 780 × 334 and 1280 × 655 safe-area sizes.

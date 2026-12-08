@@ -5,7 +5,19 @@ local CollectionService = game:GetService("CollectionService")
 
 local IDLE = "rbxassetid://507766666" -- the idle ("Animation1") of Roblox's default R15 Animate script
 
-local function animate(npc)
+local function prepare(npc)
+	if npc.Name == "Wand Merchant" then
+		local root = npc:FindFirstChild("HumanoidRootPart")
+		if root and not root:FindFirstChild("WandMarketPrompt") then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "WandMarketPrompt"
+			prompt.ObjectText = "Wand Merchant"
+			prompt.ActionText = "Browse shop"
+			prompt.MaxActivationDistance = 13
+			prompt.RequiresLineOfSight = false
+			prompt.Parent = root
+		end
+	end
 	local humanoid = npc:FindFirstChildOfClass("Humanoid")
 	if not humanoid then
 		return
@@ -19,6 +31,6 @@ local function animate(npc)
 end
 
 for _, npc in CollectionService:GetTagged("Salesman") do
-	task.spawn(animate, npc)
+	task.spawn(prepare, npc)
 end
-CollectionService:GetInstanceAddedSignal("Salesman"):Connect(animate)
+CollectionService:GetInstanceAddedSignal("Salesman"):Connect(prepare)

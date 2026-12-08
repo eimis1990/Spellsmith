@@ -49,6 +49,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-wand-mounts]] — The owner’s close-ups of the gold shaft mounts and direction to leave the surrounding trails for Studio particles.
 - [[art-reference-wand-upgrades-2026-12-08]] — The owner’s five-wand reference sheet and directions for the diamonds and floating star.
 
 - [[poc-brief]] — The owner's original brief, 2026-12-07.

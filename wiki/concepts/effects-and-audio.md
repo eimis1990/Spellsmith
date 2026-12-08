@@ -43,6 +43,10 @@ Code: `SpellEffectsController.luau` (client only). The server sends one `Fx` eve
 - Every cast plays a gesture: the behavior moves the wand arm, the element the off hand ([[combat-and-controls]]).
 - Area spells show a magic circle where they will land, which flashes outward on the cast; projectiles show a crosshair that turns red on an enemy ([[combat-and-controls]]).
 
+**Wand idle effects**
+
+The orbiting diamonds on Wand IV and the hovering star on Wand V are animated parts of the [[wand-upgrades]]. The owner plans to author the surrounding particles in Roblox Studio. The current models supply the crystal glow and have no surrounding trail meshes.
+
 **Lobby portal**
 
 The [[mission-gate]]'s portal in the [[lobby]] glows, its swirl turns and sparkles drift in from the rim and out towards the stairs, under a breathing violet light. When someone steps through, it flashes for everyone, and the others hear the portal sound at the portal. Code: `PortalEffects.luau`, which runs only while the camera is within 220 studs of the portal; its layers and numbers are on [[mission-gate]].
@@ -62,6 +66,8 @@ Every temporary object is removed automatically after its effect. A playtest con
 - **2026-12-07 — All effects are client-side.** *Why:* the server stays cheap and each client can render at its own pace.
 - **2026-12-07 — Generated sounds, one per element for spell sounds.** Owner's request: nice sound effects made with fal.ai. *Why:* the element should be heard as well as seen. *Instead of:* one sound per kind re-pitched per element, which is the same sound played at three speeds ([[audio]]).
 - **2026-12-08 — The lobby portal glows and moves.** A client module turns the gate's own swirl parts and adds a light, a spiral haze, an aura, sparkles and a flash ([[mission-gate]]). *Why:* the owner asked for a "fancy" portal "with particle effects" ([[feedback-2026-12-08-training-ground-portal-wall]]). *Instead of:* a flipbook laid over the swirl, which would hide the modelled swirl.
+
+- **2026-12-08 — Author the surrounding wand effects in Studio.** Reserve the white trails in the wand reference for particles. *Why:* the owner identified those strokes as motion cues in the illustration ([[feedback-2026-12-08-wand-mounts]]). *Instead of:* solid Blender curves around the crown.
 
 ## Open questions
 

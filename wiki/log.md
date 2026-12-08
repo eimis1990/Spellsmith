@@ -332,3 +332,10 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Built five Blender assemblies from named walnut, leather, gold and crystal meshes. Wands I and II have set stones, III has a suspended focus, IV adds two orbiting diamonds, and V pairs the same-sized focus with a vertically hovering star. The finishes and rebuild path are on [[art-style]] and [[asset-kit]].
 - Reopened all five GLBs in Blender and checked their meshes, embedded images, grip pivots and idle tracks against the source scene. The three animated exports close at six seconds. The floating stones clear the fixed fittings throughout the Blender loop.
 - The equipped Roblox prop remains the one described in [[spell-system]]. Studio and `src/` matched on all 31 scripts. The new meshes were reviewed in Blender.
+
+## [2026-12-08] change | Seat wand diamonds in gold and remove the white orbit lines
+
+- Rebuilt the [[wand-upgrades]] with ring-mounted gold diamonds below the crowns of III–V and at the grip on V. The fixed tip stones on I–II and the upper-tier pommel settings also clear the walnut.
+- Removed IV’s two trail meshes and V’s split halo. The existing crystal spins, satellite orbit and star hover are preserved. Future surrounding particles belong in Roblox Studio ([[effects-and-audio]]).
+- Preserved the owner’s feedback and four close-ups in `raw/` and added [[feedback-2026-12-08-wand-mounts]] to [[index]].
+- Checked ring contact and wood clearance in Blender, checked the full idle loop and reopened all five GLBs. A read-only checksum comparison matched all 31 scripts in the Studio place to `src/`.

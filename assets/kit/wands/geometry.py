@@ -109,6 +109,22 @@ class Assembly:
                           ["gold", "goldhi", "antique"], center=center,
                           slot=lambda j, i: [2, 0, 1, 2, 0, 1, 0, 1][j])
 
+    def gold_ring(self, name, center, section, sides=16):
+        """Revolve a closed section, including the bore. Each row colors its outgoing face."""
+        x, y, z = center
+        verts = []
+        faces = []
+        slots = []
+        for j, (dz, radius, material) in enumerate(section):
+            for i in range(sides):
+                angle = tau * (i + .5) / sides
+                verts.append((x + radius * cos(angle), y + radius * sin(angle), z + dz))
+                next_row = (j + 1) % len(section)
+                next_side = (i + 1) % sides
+                faces.append((j*sides+i, j*sides+next_side, next_row*sides+next_side, next_row*sides+i))
+                slots.append(material)
+        return self.mesh(name, verts, faces, ["gold", "goldhi", "antique"], slots, origin=center)
+
     def leather(self, bottom, top, radius, turns):
         self.lathe("Grip • leather underwrap", [(bottom, radius * .97), (bottom + .04, radius),
                    (top - .04, radius), (top, radius * .97)], ["leather"], sides=20)

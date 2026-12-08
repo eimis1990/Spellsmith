@@ -3,7 +3,6 @@ from math import cos, pi, sin, tau
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
 
 from geometry import Assembly, UNIT
 from materials import crystal_cut, library
@@ -35,18 +34,33 @@ def turn(obj, direction=1):
     animate(obj, "rotation_euler", 2, [(1, 0), (1 + PERIOD, direction * tau)])
 
 
+def band_with_lozenge(w, label, z, radius, height, width, tip_height):
+    # A flat face of the band meets the back of the lozenge. Its girdle and tips sit proud.
+    section = [(-height/2, radius*.88, 1), (-height*.31, radius, 0),
+               (height*.31, radius, 1), (height/2, radius*.88, 0),
+               (height/2, radius*.66, 2), (-height/2, radius*.66, 0)]
+    band = w.gold_ring(label + " • gold ring", (0, 0, z), section)
+    face_y = -radius * cos(pi/16)
+    w.diamond_plate(label + " • mounted lozenge", 0, face_y-.012, z,
+                    width, tip_height, .079, GOLD, parent=band)
+
+
 def stem_and_grip(w, stones):
     tier = w.tier
     if tier == 1:
         w.wood("Crooked twig", [(0, 0, .04, .195), (0, 0, .14, .205), (0, 0, .77, .163),
                 (.036, .01, 1.60, .161), (-.019, .042, 2.12, .164), (.145, 0, 2.72, .161),
-                (.076, .023, 3.40, .158), (.221, .04, 3.88, .156), (.233, 0, 4.16, .145)], 8)
+                (.076, .023, 3.40, .158), (.221, .04, 3.88, .156), (.233, 0, 4.037, .127)], 8)
         w.wood("Pruned side shoot", [(.115, 0, 2.65, .115), (.235, -.014, 2.88, .135),
                                      (.435, .018, 3.08, .104), (.48, .016, 3.17, .071)], 7)
         w.leather(.39, .94, .202, 2.20)
         # One small brass fastener leaves the silhouette of the bark intact.
         w.diamond_plate("Wrap • brass pin", -.075, -.193, .62, .025, .04, .011, GOLD)
-        w.jewel("Set seed diamond", (.233, 0, 4.245), .122, .33, stones)
+        ferrule = w.gold_ring("Tip • gold seed ferrule", (.233, 0, 4.08),
+                              [(-.085, .154, 1), (-.065, .160, 0), (.037, .132, 1),
+                               (.071, .106, 0), (.071, .063, 2), (.004, .046, 2),
+                               (-.037, .115, 2), (-.085, .136, 0)])
+        w.jewel("Set seed diamond", (.233, 0, 4.245), .122, .33, stones, parent=ferrule)
         return
     crown = CROWN_HEIGHT[tier]
     shaft_r = {2: .19, 3: .196, 4: .205, 5: .219}[tier]
@@ -54,29 +68,30 @@ def stem_and_grip(w, stones):
     w.wood("Carved walnut shaft", [(0, 0, .17, shaft_r), (0, 0, .88, shaft_r * .92),
            (0, 0, 1.72, shaft_r), (-lean * .35, .013, 2.45, shaft_r * .94),
            (lean, -.012, 2.99, shaft_r * .94), (.015, .016, 3.55, shaft_r),
-           (0, 0, crown - .24, shaft_r * 1.18), (0, 0, crown, shaft_r * 1.54)])
+           (0, 0, crown - .30, shaft_r * .97), (0, 0, crown - .14, shaft_r * .92)])
     low, high = (.28, 1.76) if tier == 2 else (.40, {3: 1.49, 4: 1.70, 5: 1.55}[tier])
     w.leather(low, high, shaft_r * 1.09, 4.4 if tier == 2 else 3.65)
-    w.collar("Grip • upper ferrule", high - .065, shaft_r * 1.45, .186)
+    if tier == 5:
+        band_with_lozenge(w, "Grip", high+.055, .314, .208, .184, .212)
+    else:
+        w.collar("Grip • upper ferrule", high - .065, shaft_r * 1.45, .186)
     if tier == 2:
         w.lathe("Pommel • hammered cap", [(.025, .126), (.084, .217), (.18, .279), (.35, .263), (.408, .213)],
                 GOLD, 10, slot=lambda j, i: [2, 0, 0, 1][j])
     else:
-        w.lathe("Pommel • gold knop", [(.015, .049), (.13, .178), (.34, .337), (.49, .274), (.55, .215)],
+        knop = w.lathe("Pommel • gold knop", [(.015, .049), (.13, .178), (.34, .337), (.49, .274), (.55, .215)],
                 GOLD, 8, slot=lambda j, i: [2, 0, 0, 1][j], angle=pi/8)
-        w.diamond_plate("Pommel • gold lozenge", 0, -.233, .355, .237, .322, .094, GOLD)
-        w.diamond_plate("Pommel • amethyst inlay", 0, -.309, .36, .138, .211, .078, stones[:3])
+        bezel = w.diamond_plate("Pommel • gold lozenge", 0, -.282, .355, .237, .322, .094, GOLD, parent=knop)
+        w.diamond_plate("Pommel • amethyst inlay", 0, -.358, .36, .138, .211, .078, stones[:3], parent=bezel)
     if tier == 3:
         w.collar("Shaft • narrow gold band", 2.59, .264, .164)
-    if tier >= 4:
-        throat_z = 3.62 if tier == 4 else 3.42
-        w.lathe("Throat • chased collar", [(throat_z-.19, .23), (throat_z-.06, .271),
-                (throat_z+.05, .328), (throat_z+.13, .253)], GOLD, 8,
-                slot=lambda j, i: [2, 0, 1][j])
-        w.diamond_plate("Throat • descending point", 0, -.209, throat_z-.013, .277, .31, .092, GOLD)
-    if tier == 5:
-        w.collar("Grip • crown moulding", 1.43, .323, .291)
-        w.diamond_plate("Grip • upper spearhead", 0, -.195, 1.86, .264, .206, .085, GOLD)
+    if tier >= 3:
+        z, radius, width, tip_height = {
+            3: (3.60, .263, .151, .174),
+            4: (3.54, .284, .180, .205),
+            5: (3.41, .306, .202, .228),
+        }[tier]
+        band_with_lozenge(w, "Throat", z, radius, .145, width, tip_height)
 
 
 def pennant(w, sign):
@@ -120,9 +135,14 @@ def setting(w, stones):
     tier = w.tier
     z = CROWN_HEIGHT[tier]
     r = {2: .318, 3: .37, 4: .456, 5: .49}[tier]
-    w.lathe("Crown • socket", [(z-.37, r*.56), (z-.15, r*.84), (z-.105, r),
-            (z+.065, r*1.03), (z+.12, r*.91)], GOLD, 10, slot=lambda j, i: [2, 0, 0, 1][j])
-    if tier >= 3:
+    if tier == 2:
+        socket = w.gold_ring("Crown • socket", (0, 0, z),
+                             [(-.37, r*.64, 2), (-.15, r*.84, 0), (-.105, r, 0),
+                              (.065, r*1.03, 1), (.12, r*.91, 0), (.12, .122, 2),
+                              (.014, .070, 2), (-.12, .155, 2), (-.37, .168, 0)], sides=12)
+    else:
+        socket = w.lathe("Crown • socket", [(z-.37, r*.56), (z-.15, r*.84), (z-.105, r),
+                         (z+.065, r*1.03), (z+.12, r*.91)], GOLD, 10, slot=lambda j, i: [2, 0, 0, 1][j])
         w.lathe("Crown • enamel seat", [(z+.08, r*.83), (z+.126, r*.84), (z+.14, r*.69)], ["inlay"], 10)
     if tier == 5:
         w.star("Crown • four-point heraldry", 0, -r*.87, z-.012, .692, .611, .191, GOLD)
@@ -130,13 +150,11 @@ def setting(w, stones):
                [stones[2], stones[4], stones[1]])
     else:
         h = {2: .284, 3: .325, 4: .381}[tier]
-        w.diamond_plate("Crown • bezel", 0, -r*.89, z-.041, h*.76, h, .101, GOLD)
-        w.diamond_plate("Crown • inset stone", 0, -r*.89-.084, z-.040, h*.421, h*.62, .070, stones[:3])
+        bezel = w.diamond_plate("Crown • bezel", 0, -r*.89, z-.041, h*.76, h, .101, GOLD, parent=socket)
+        w.diamond_plate("Crown • inset stone", 0, -r*.89-.084, z-.040, h*.421, h*.62, .070, stones[:3], parent=bezel)
     if tier == 2:
-        w.jewel("Set amethyst", (0, 0, z+.374), .236, .865, stones)
+        w.jewel("Set amethyst", (0, 0, z+.374), .236, .865, stones, parent=socket)
         return
-    if tier == 3:
-        w.diamond_plate("Throat • gilt point", 0, -.145, z-.48, .208, .295, .055, GOLD)
     for sign, side in [(-1, "L"), (1, "R")]:
         if tier == 3:
             path = [(.186, .008, .112, .120), (.274, .164, .104, .118), (.461, .373, .081, .098),
@@ -170,19 +188,6 @@ def setting(w, stones):
             pennant(w, sign)
 
 
-def light_arc(w, name, center, radius, start, end, size, parent=None, tilt=0):
-    rings = []
-    for k in range(53):
-        t = k/52
-        a = start + (end - start)*t
-        x, y = radius*cos(a), radius*sin(a)
-        z = center + x*tilt
-        width = size * (.055 + .945 * sin(pi*t)**.52)
-        rings.append([(x + width*cos(b)*cos(a), y + width*cos(b)*sin(a), z + width*sin(b))
-                      for b in (0, pi/2, pi, 3*pi/2)])
-    return w.sweep(name, rings, ["trail"], parent=parent)
-
-
 def floating_focus(w, stones, satellites):
     tier = w.tier
     z = CROWN_HEIGHT[tier]
@@ -200,11 +205,7 @@ def floating_focus(w, stones, satellites):
         for i, a in enumerate((0, pi)):
             moon = w.jewel(f"Satellite {i+1}", (radius*cos(a), 0, orbit_z), .139, .46, satellites, rotor)
             turn(moon, -2)
-            light_arc(w, f"Satellite {i+1} • wake", orbit_z, radius, a-pi*.81, a-.095, .014, rotor)
     if tier == 5:
-        for i, a in enumerate((.14, pi+.14)):
-            light_arc(w, f"Aureole • arc {i+1}", z+.86, 1.38, a, a+pi-.16,
-                      .019 if i == 0 else .024, tilt=.285)
         star_z = z+2.35
         star = w.star("Hovering north star", 0, 0, star_z, .432, .477, .144, GOLD)
         w.star("North star • luminous heart", 0, -.122, star_z, .198, .224, .055,

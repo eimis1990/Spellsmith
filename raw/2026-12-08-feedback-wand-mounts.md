@@ -1,0 +1,1 @@
+Nice work! Just remove those white surrounding lines those was just in the image we will make some particle effects there in Roblox studio. Also fix the diamonds on wooden part I see they're merged with wood badly. They could just have that golden ring and be connected with the ring not touching the wood itself.

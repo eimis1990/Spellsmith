@@ -101,7 +101,6 @@ def library(directory: Path):
         "fold": finish("08 • Plum / reverse and folds", "501963", .54),
         "inlay": finish("09 • Cloisonné violet enamel", "572274", .22, .42),
         "rune": finish("10 • Lilac enamel glyphs", "FFC8FF", .23, .2, "DA80FF", .68),
-        "trail": finish("11 • Lilac orbit light", "E9ACFF", .27, .05, "E699FF", 2.8),
     }
 
 

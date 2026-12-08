@@ -13,6 +13,8 @@ The rules every enemy shares. Each type's numbers and special moves are on its o
 
 Code: `EnemyService.luau`. The AI runs every 0.15 s on the server.
 
+The server moves invisible collision bodies and timestamps melee, slam, rain and summon. A client poses each nearby rig every simulation frame, blending strides with actual travel and jelly deformation with vertical motion. The existing hit radii, health, cooldowns and server damage drive combat. [[animated-forest-path-enemies-2026-12-08]]
+
 **Territory and targeting**
 
 - Every enemy has a home (its spawn marker) and an aggro radius around it.

@@ -4,7 +4,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
-local Kit = require(game:GetService("ServerStorage"):WaitForChild("Spellsmith"):WaitForChild("Kit"))
+local storage = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
+local Kit = require(storage:WaitForChild("Kit"))
 
 local EnemyService = {}
 local enemies = {} -- alive enemy records
@@ -53,55 +54,45 @@ local function add(model, root, cf, props)
 	return p
 end
 
-local function buildSlime(model, root, def)
-	local s = def.size
-	local body = add(model, root, CFrame.new(), { Name = "Body", Size = s, Color = def.color, Transparency = 0.12, CanCollide = true })
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = body
-	add(model, root, CFrame.new(-s.X * 0.15, s.Y * 0.2, -s.Z * 0.15), { Name = "Shine", Shape = Enum.PartType.Ball, Size = Vector3.one * s.X * 0.28, Color = Color3.new(1, 1, 1), Transparency = 0.55 })
-	for _, side in ipairs({ -1, 1 }) do
-		add(model, root, CFrame.new(side * s.X * 0.2, s.Y * 0.08, -s.Z * 0.43), { Name = "Eye", Shape = Enum.PartType.Ball, Size = Vector3.one * s.X * 0.15, Color = Color3.fromRGB(20, 20, 30) })
+-- Keep the physical footprint independent of the animated silhouette.
+local function collider(model, root, cf, size)
+	return add(model, root, cf, {Name = "Collider", Size = size, Transparency = 1, CanCollide = true})
+end
+
+local function buildEnemy(model, root, def, kind)
+	local library = storage:FindFirstChild("EnemyModels")
+	assert(library and library:FindFirstChild(kind), "Install Forest Path rigs with studio/build_enemies.luau")
+	local rig = library[kind]:Clone()
+	rig.Name = "Art"
+	local floor = -def.size.Y / 2 - HIP - rig:GetAttribute("MeshBottom")
+	rig:PivotTo(CFrame.new(0, floor, 0))
+	local mount = Instance.new("WeldConstraint")
+	mount.Part0, mount.Part1, mount.Parent = root, rig.PrimaryPart, root
+	rig.PrimaryPart.Anchored = false
+	rig.Parent = model
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	model:SetAttribute("EnemyKind", kind)
+	model:SetAttribute("ArtTop", floor + rig:GetAttribute("MeshBottom") + rig:GetAttribute("MeshHeight"))
+	if def.hop then
+		collider(model, root, CFrame.identity, def.size)
+	elseif def.boss then
+		local turn = CFrame.Angles(0, math.rad(45), 0)
+		collider(model, root, CFrame.new(0, -4.5, 0) * turn, Vector3.new(5, 5, 5))
+		collider(model, root, CFrame.new(0, .5, 0) * turn, Vector3.new(6.5, 8, 6.5))
+	else
+		collider(model, root, CFrame.new(0, .9, 0), Vector3.new(5, 3.8, 3))
+		for _, x in {-1.2, 1.2} do
+			collider(model, root, CFrame.new(x, -2.5, 0), Vector3.new(1.8, 3, 2))
+		end
 	end
 	if def.aura then
-		for i = 1, 3 do
-			add(model, root, CFrame.new((i - 2) * s.X * 0.22, s.Y * 0.45, 0) * CFrame.Angles(0, 0, math.rad((2 - i) * 18)), { Name = "Spike", Size = Vector3.new(0.5, s.Y * 0.55, 0.5), Color = Color3.fromRGB(215, 240, 255), Material = Enum.Material.Ice })
-		end
-		add(model, root, CFrame.new(0, -s.Y / 2 - 0.2, 0) * CFrame.Angles(0, 0, math.pi / 2), { Name = "Aura", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, def.aura * 2, def.aura * 2), Color = Color3.fromRGB(150, 215, 255), Transparency = 0.86, Material = Enum.Material.Neon, CanQuery = false, CastShadow = false })
+		add(model, root, CFrame.new(0, -def.size.Y / 2 - .2, 0) * CFrame.Angles(0, 0, math.pi / 2), {
+			Name = "Aura", Shape = Enum.PartType.Cylinder, Size = Vector3.new(.1, def.aura * 2, def.aura * 2),
+			Color = Color3.fromRGB(150, 215, 255), Transparency = .86, Material = Enum.Material.Neon,
+			CanTouch = false, CanQuery = false, CastShadow = false,
+		})
 	end
-end
-
-local function buildGolem(model, root, def)
-	local dark = Color3.fromRGB(70, 72, 82)
-	local steel = Color3.fromRGB(150, 155, 170)
-	local slate, plate = Enum.Material.Slate, Enum.Material.DiamondPlate
-	add(model, root, CFrame.new(0, 0.9, 0), { Name = "Torso", Size = Vector3.new(5, 3.8, 3), Color = def.color, Material = slate, CanCollide = true })
-	add(model, root, CFrame.new(0, 1.1, -1.6), { Name = "Plate", Size = Vector3.new(3.6, 2.6, 0.4), Color = steel, Material = plate })
-	add(model, root, CFrame.new(0, 3.6, 0), { Name = "Head", Size = Vector3.new(2.2, 1.6, 2.2), Color = dark, Material = slate })
-	for _, side in ipairs({ -1, 1 }) do
-		add(model, root, CFrame.new(side * 0.55, 3.7, -1.12), { Name = "Eye", Size = Vector3.new(0.5, 0.3, 0.1), Color = Color3.fromRGB(255, 150, 40), Material = Enum.Material.Neon })
-		add(model, root, CFrame.new(side * 3.4, 0.4, 0), { Name = "Arm", Size = Vector3.new(1.7, 4.8, 1.9), Color = dark, Material = slate })
-		add(model, root, CFrame.new(side * 3.4, 2.9, 0), { Name = "Pauldron", Size = Vector3.new(2.2, 1, 2.4), Color = steel, Material = plate })
-		add(model, root, CFrame.new(side * 1.2, -2.5, 0), { Name = "Leg", Size = Vector3.new(1.8, 3, 2), Color = dark, Material = slate, CanCollide = true })
-	end
-end
-
-local function buildGuardian(model, root, def)
-	local cyan = Color3.fromRGB(110, 235, 255)
-	local neon = Enum.Material.Neon
-	local turn = CFrame.Angles(0, math.rad(45), 0)
-	add(model, root, CFrame.new(0, -4.5, 0) * turn, { Name = "Base", Size = Vector3.new(5, 5, 5), Color = Color3.fromRGB(60, 45, 95), Material = Enum.Material.Slate, CanCollide = true })
-	add(model, root, CFrame.new(0, 0.5, 0) * turn, { Name = "Core", Size = Vector3.new(6.5, 8, 6.5), Color = def.color, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = true })
-	local heart = add(model, root, CFrame.new(0, 0.5, 0), { Name = "Heart", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, Color = Color3.fromRGB(255, 120, 230), Material = neon })
-	local light = Instance.new("PointLight")
-	light.Color = def.color
-	light.Range = 30
-	light.Brightness = 3
-	light.Parent = heart
-	add(model, root, CFrame.new(0, 6, 0) * turn, { Name = "Crown", Size = Vector3.new(3, 3.6, 3), Color = cyan, Material = neon })
-	for i = 1, 4 do
-		add(model, root, CFrame.Angles(0, math.rad(i * 90), 0) * CFrame.new(0, 1.5, -5) * CFrame.Angles(math.rad(-22), 0, 0), { Name = "Shard", Size = Vector3.new(1.6, 7.5, 1.6), Color = cyan, Material = neon, Transparency = 0.1 })
-	end
+	model:AddTag("SpellsmithEnemyRig")
 end
 
 -- The dummy is the asset kit's training_dummy (kit.py, the training ground's dummy), built on the ground under the
@@ -155,27 +146,27 @@ local Types = {
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
 		aggro = 26, xp = 10, coins = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
-		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildSlime,
+		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildEnemy,
 	},
 	FrostSlime = {
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
 		aggro = 30, xp = 20, coins = 8, radius = 2.2, hop = true,
 		aura = 12, -- players inside this radius are slowed
 		resist = { Frost = 0.25 }, immune = { slow = true },
-		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildSlime,
+		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildEnemy,
 	},
 	Golem = {
 		name = "Armored Golem", hp = 260, speed = 6.5, attackRange = 8, attackCd = 2.8,
 		aggro = 32, xp = 45, coins = 20, radius = 3.2,
 		pullable = false, ccMult = 0.5,
 		slam = { radius = 10, windup = 0.9, damage = 28 },
-		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildGolem,
+		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildEnemy,
 	},
 	Guardian = {
 		name = "Crystal Guardian", boss = true, hp = 1500, speed = 5, attackRange = 9, attackCd = 3.2,
 		aggro = 44, xp = 200, coins = 100, radius = 5,
 		pullable = false, ccMult = 0.25,
-		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildGuardian,
+		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildEnemy,
 	},
 	Dummy = {
 		name = "Training Dummy", dummy = true, hp = math.huge, radius = 1.8, pullable = false,
@@ -222,7 +213,7 @@ local function healthBar(root, def)
 		Name = "HealthBar",
 		-- in studs: scales with the enemy and with distance, like the world
 		Size = UDim2.fromScale(def.boss and def.size.X * 1.1 or math.max(5, def.size.X * 1.6), def.boss and 2.4 or 1.7),
-		StudsOffset = Vector3.new(0, def.size.Y / 2 + (def.boss and 2.2 or 1.6), 0),
+		StudsOffset = Vector3.new(0, root.Parent:GetAttribute("ArtTop") + (def.boss and 2.2 or 1.6), 0),
 		MaxDistance = 110,
 		LightInfluence = 0,
 	}, nil)
@@ -269,12 +260,13 @@ function EnemyService.spawn(typeId, position, opts)
 	model.Name = def.name
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
+	root.RootPriority = 127
 	root.Size = def.size
 	root.Transparency = 1
 	root.CanCollide = false
 	root.Parent = model
 	model.PrimaryPart = root
-	def.build(model, root, def)
+	def.build(model, root, def, typeId)
 
 	local hum
 	if def.dummy then
@@ -545,14 +537,23 @@ local function moveToward(e, target, speed, now)
 	end
 end
 
+-- Clients pose the models against the same clock as the damage warning.
+local function action(e, name, windup)
+	e.model:SetAttribute("Action", name)
+	e.model:SetAttribute("Windup", windup)
+	e.model:SetAttribute("ActionStart", workspace:GetServerTimeNow())
+end
+
 -- Predictable three-step cycle: slam around itself, crystal rain on players, summon slimes.
 local function bossAttack(e, targets, now)
 	e.phase = e.phase % 3 + 1
 	local here = e.root.Position
 	if e.phase == 1 or (e.phase == 3 and e.minions >= 4) then
+		action(e, "Slam", 1.2)
 		EnemyService.telegraph(here, 16, 1.2, 30, e)
 		e.busyUntil = now + 1.4
 	elseif e.phase == 2 then
+		action(e, "Rain", 1)
 		for _, target in ipairs(targets) do
 			EnemyService.telegraph(target.pos, 7, 1, 22, e)
 			for _ = 1, 2 do
@@ -562,6 +563,7 @@ local function bossAttack(e, targets, now)
 		end
 		e.busyUntil = now + 0.6
 	else
+		action(e, "Summon", 0)
 		for _ = 1, 2 do
 			local angle = math.random() * math.pi * 2
 			EnemyService.spawn("GreenSlime", here + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 11, { minion = true, summoner = e, aggro = 60 })
@@ -665,9 +667,11 @@ local function step()
 			if now >= e.nextAttack then
 				e.nextAttack = now + def.attackCd
 				if def.slam then
+					action(e, "Slam", def.slam.windup)
 					EnemyService.telegraph(e.root.Position, def.slam.radius, def.slam.windup, def.slam.damage, e)
 					e.busyUntil = now + def.slam.windup + 0.4
 				else
+					action(e, "Bump", 0)
 					target.hum:TakeDamage(def.damage * EnemyService.defense(target.player))
 				end
 			end
@@ -697,6 +701,9 @@ local function step()
 end
 
 function EnemyService.start()
+	if not storage:FindFirstChild("EnemyModels") then
+		require(storage.ForestEnemyLibrary).install()
+	end
 	task.spawn(function()
 		while true do
 			task.wait(STEP)

@@ -77,7 +77,7 @@ Everything raised but not decided, and everything built but not verified. When o
 
 **Known limitations**
 
-- Studio still builds the placeholder enemies. The four replacement Blender models exist, including the selected crab Guardian. Import, collision fit and in-game motion are untested. See [[forest-path-enemy-models-2026-12-08]].
+- The four Forest Path enemy rigs have been playtested with one desktop client. Phone performance and two players observing the same attack are still untested. See [[animated-forest-path-enemies-2026-12-08]].
 - The projectile appears on server confirmation; only the cast flash and sound are instant.
 - Hit detection is 2D and assumes a flat map ([[mission-1-forest-path]]).
 - A boss warning disc stays visible if the boss dies mid-windup (it deals no damage).

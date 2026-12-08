@@ -7,6 +7,7 @@ import numpy as np
 from crystal_crab import guardian
 from enemy_shapes import Enemy, finishes, golem, slime
 from materials import finish, png
+from studio_export import studio_export, write_manifest
 from mathutils import Vector
 
 
@@ -129,6 +130,7 @@ def build_enemies(here, render=True):
     scene.name = "Forest Path • Enemy library"
     mats = finishes()
     models = []
+    manifest = []
     for name, code, build, x in [
         ("Green Slime", "Green", lambda e: slime(e, False), -8.5),
         ("Frost Slime", "Frost", lambda e: slime(e, True), -5.8),
@@ -138,8 +140,10 @@ def build_enemies(here, render=True):
         e = Enemy(name, code, mats)
         build(e)
         export_model(e, dest / (name.replace(" ", "-") + ".glb"))
+        manifest.extend(studio_export(e, dest / (code + "-Studio.glb")))
         e.root.location.x = x
         models.append(e)
+    write_manifest(here, manifest)
     camera, lights = studio(scene)
     bpy.ops.object.select_all(action="DESELECT")
     frame(scene, models, camera, lights, (0.10, -1, 0.21), 1900, 650)

@@ -474,3 +474,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-08] change | Refine the slime pair and crystal crab in Blender
 
 - Saved the owner’s feedback in [[feedback-2026-12-08-slime-and-crab-models]] and added it to [[index]]. Reworked the [[green-slime]] fern and jelly, the [[frost-slime]] ice crest and the [[crystal-guardian]] dorsal spines and eyes. Updated the Blender measurements in [[forest-path-enemy-models-2026-12-08]].
+
+## [2026-12-08] build | Animated enemies in Forest Path
+
+- Installed the Blender [[green-slime]], [[frost-slime]], [[armored-golem]] and [[crystal-guardian]] in [[mission-1-forest-path]]. The import, motion and playtest are recorded in [[animated-forest-path-enemies-2026-12-08]].
+- Updated [[enemy-behavior]], [[asset-kit]], [[art-style]], [[architecture]], [[forest-path-enemy-models-2026-12-08]] and [[open-questions]] with the Studio rigs and remaining device coverage.

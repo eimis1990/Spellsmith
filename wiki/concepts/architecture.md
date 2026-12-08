@@ -28,7 +28,9 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `ProgressionService` | Each player's progress: unlocks, XP and levels, coins, the owned wands and staffs with the spells stored in each, what is carried and in hand, the tutorial step; mana and cooldowns; buying, equipping and swapping; loading and saving in a DataStore ([[progression]], [[equipment]]) |
 | | | `PortalService` | The lobby portal's trigger: lets a player with a wand or staff through, plays the portal's sound for them and its flare for everyone (`portalFlash`), and hands them to `MissionService` |
 | ServerStorage.Spellsmith | `src/ServerStorage/Spellsmith` | `Kit` | Builds the original kit from `KitData` and clones Lantern Court templates for map scripts ([[asset-kit]]); at run time `EnemyService` builds the training dummy's look with it |
+| | | `ForestEnemyLibrary`, `EnemyImportData` | Assemble the four Forest Path rigs from the owner’s Roblox model IDs and the Blender joint manifest ([[animated-forest-path-enemies-2026-12-08]]) |
 | | | `WandDisplay` | Populates the counter wand rack and the staff mounts on the back wall from `ServerStorage.Spellsmith.Wands` ([[wand-upgrades]]) and `ServerStorage.Spellsmith.Staffs` ([[wizard-staffs]]). The Edit-mode staff installer reads the GLB material and pivot manifest in `StaffImportData` |
+| StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `EnemyAnimation` (LocalScript) | Blends the streamed enemy rigs’ joints and slime deformation from motion and server attack timestamps |
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `WandIdle` (LocalScript) | Drives tagged joints from server time. Wands use a six-second cycle for turns, orbits and hover. Staff diamonds use the joint’s eight-second `LoopSeconds` value |
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith/SpellsmithClient` | `init.client` | Input, prediction, wiring |
 | | | `SpellEffectsController` | All visuals and sound effects |
@@ -63,7 +65,7 @@ How the code is organised, what the server and client each own, and how code, ma
 
 **Performance limits**
 
-Caps on targets, vortexes and modifier impacts ([[spell-system]]); mana computed on demand instead of ticking; enemy AI at 0.15 s; one frame loop on the client; damage numbers batched per impact.
+Caps on targets, vortexes and modifier impacts ([[spell-system]]); mana computed on demand instead of ticking; enemy AI at 0.15 s; one frame loop for spell effects and a separate simulation callback for nearby enemy rigs; damage numbers batched per impact.
 
 **Where things live**
 

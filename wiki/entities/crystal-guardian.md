@@ -13,9 +13,7 @@ The mini boss. A large crystal in the Guardian clearing at the end of [[mission-
 
 Code: `Types.Guardian` and `bossAttack` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
-`buildGuardian` stacks a rectangular violet glass core on a dark purple slate cube. A glowing pink sphere sits inside the core, with a cyan block crown above it. Four long cyan bars tilt away from the core, one on each side. All the pieces move together. The Guardian has no face or limbs.
-
-The owner selected the crystal crab for the Blender model. It has six walking legs, a pink heart and three broad blue spines rising from the amethyst shell. The centre spine extends 3.46 design studs from base to tip vertically. Pink gem eyes under carved brows have separate sockets, irises, pupils and catchlights. An oversized pincer is raised in the slam pose. Both pincer jaws and each leg segment have pivots. The Blender library and individual model export are recorded in [[forest-path-enemy-models-2026-12-08]].
+The Guardian is a six-legged amethyst crab with a pink heart, cut pink eyes under brows, two pincers of unequal size and three blue spines. The centre spine rises 3.46 studs above its base. Each eye has a separate socket, iris, pupil and catchlight. It scuttles on alternating groups of three legs. The high claw rises and strikes on the slam, the spines fan for crystal rain, and the claws open to summon moving fern slimes. See [[animated-forest-path-enemies-2026-12-08]].
 
 | Stat | Value |
 |---|---|
@@ -55,6 +53,8 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 ## Open questions
 
 - A possible reward beyond the coins, XP and mission completion bonus is still open. See [[open-questions]].
+
+- **2026-12-08 — Give the crab a distinct pose for each attack.** *Why:* the claw, shell and spines let players recognise the three-step cycle. *Instead of:* the faceless tower and orbiting bars. [[animated-forest-path-enemies-2026-12-08]]
 
 ## Related
 

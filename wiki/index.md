@@ -55,6 +55,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 ## Sources
 
 - [[feedback-2026-12-08-slime-and-crab-models]] — The owner’s model review and the revised jelly, fern, ice crest, crab spines and eyes.
+- [[animated-forest-path-enemies-2026-12-08]] — Roblox model IDs, rig counts, attack poses and the Forest Path Studio playtest.
 - [[forest-path-enemy-models-2026-12-08]] — The four editable Forest Path enemy models, the crab Guardian selection, rebuild command and Blender verification.
 
 - [[feedback-2026-12-08-forest-enemy-silhouettes]] — Feedback on the first enemy sheet and revised Blender concepts for the golem and Guardian.

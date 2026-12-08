@@ -7,11 +7,13 @@ reviewed: true
 ---
 # Mission 1: Forest Path
 
-The first mission: a magical forest to explore, from the trail head behind the [[lobby]]'s portal to a sealed end wall. It is played as a run ([[missions]]): its 14 enemies are there once, the goal is to defeat the [[crystal-guardian]] in its court, and that completes the mission. Trails lead the way through it. They fork round an old grove, pass dead-end pockets, split round a ruined keep and wind through a rocky gorge to the boss. The big trees stand apart on open meadow, so players can also leave the trail and wander. Everything is built from the Lantern Court library ([[asset-kit]]).
+The first mission: a magical forest to explore, from the trail head behind the [[lobby]]'s portal to a sealed end wall. It is played as a run ([[missions]]): its 14 enemies are there once, the goal is to defeat the [[crystal-guardian]] in its court, and that completes the mission. Trails lead the way through it. They fork round an old grove, pass dead-end pockets, split round a ruined keep and wind through a rocky gorge to the boss. The big trees stand apart on open meadow, so players can also leave the trail and wander. The forest scenery is built from the Lantern Court library ([[asset-kit]]).
 
 ## Current design
 
 Source: `studio/build_map.luau`. Coordinates are (x, z) in studs; the mission runs towards -Z. A player is 5.5 studs tall.
+
+The 14 spawn markers use the animated Blender enemies, including the crystal crab in the court. Summoned green slimes use the same fern rig as the opening clearing. [[animated-forest-path-enemies-2026-12-08]]
 
 **Shape**
 

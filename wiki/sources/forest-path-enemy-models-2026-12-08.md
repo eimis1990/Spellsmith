@@ -11,7 +11,7 @@ The owner selected the crab Guardian and requested Blender models of the four en
 
 ## Current design
 
-Open `assets/kit/spellsmith_enemies.blend` for the four editable collections at a common scale. Each faces −Y, stands on the XY plane and has a ground pivot. The original model builders still supply the enemies in Studio. The later slime and crab revisions are recorded in [[feedback-2026-12-08-slime-and-crab-models]]. The Blender models use object pivots for posing. Their GLBs contain static poses.
+Open `assets/kit/spellsmith_enemies.blend` for the four editable collections at a common scale. Each faces −Y, stands on the XY plane and has a ground pivot. The Studio rigs use these four models throughout the mission. [[animated-forest-path-enemies-2026-12-08]] records the import, motion and playtest. The later slime and crab revisions are recorded in [[feedback-2026-12-08-slime-and-crab-models]]. The Blender models use object pivots for posing. Their GLBs contain static poses.
 
 | Model | Editable features |
 |---|---|

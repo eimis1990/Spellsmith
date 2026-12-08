@@ -15,6 +15,8 @@ The held-prop designs in [[wand-upgrades]] use lengthwise walnut grain, pebbled 
 
 The [[wizard-staffs]] use a carved walnut crook with tan saddle leather on I, and violet lacquered shafts on II–V. Polished gold catches the light on the fittings. Free and mounted violet diamonds have cut facets and a transmissive Blender material. The Studio models use lightly transparent violet Glass with separately coloured facets, gold-coloured Metal fittings, and the original walnut and leather colour and normal maps.
 
+Forest Path enemies use smooth, faceted creature meshes. Translucent jelly reveals a coloured core in the slimes. Metallic silver separates the golem’s breastplate from its stone limbs. On the crab, broad blue spines and pink eye lenses stand out from the purple shell. [[animated-forest-path-enemies-2026-12-08]]
+
 **Lantern Court (the world's look)**
 
 - Mission 1 and most of the lobby's ground, stonework and trees come from the Lantern Court library ([[asset-kit]]): smooth surfaces with modelled bevels, colours baked into the meshes. The lobby's gate, market stalls, sigil, lanterns, fences, crystals and props are box-kit pieces. Its stream, pond, waterfall, bridge, paths, gate stairs, two maples and a willow come from the owner's bought map pack ([[studded-map-pack]]): Plastic parts with Roblox's Studs surfaces, which look like the classic studs of the texture.

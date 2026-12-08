@@ -13,9 +13,7 @@ A tougher slime that punishes relying on Frost and slows players who stand near 
 
 Code: `Types.FrostSlime` in `EnemyService.luau`. Shared rules: [[enemy-behavior]].
 
-It shares the [[green-slime]] model builder and hop. Its pale blue oval is 4 studs wide, 3 tall and 4 deep, with the same bead eyes and white highlight. Three pale rectangular ice spikes rise from its back. A faint blue disc under it shows the full 12-stud radius of its slowing aura.
-
-The editable Blender version uses the same translucent mantle and coloured centre as the Green Slime. The mantle is 25% wider and 13% taller. Three broad ice blades sweep to one side in descending sizes, with fine branching lines on their faces. The slowing disc belongs to the running game. See [[forest-path-enemy-models-2026-12-08]].
+Three swept ice blades rise from a broad, translucent blue jelly body. Its mantle is 25% wider and 13% taller than the green slime’s, and fine branching lines cross the ice faces. The body stretches on ascent and settles on landing. Its rigid crest rocks through a smaller arc than the green slime’s fern. A faint ground disc shows the 12-stud slowing radius. See [[animated-forest-path-enemies-2026-12-08]].
 
 | Stat | Value |
 |---|---|
@@ -39,6 +37,8 @@ Four live in [[mission-1-forest-path]]: three in the frost glade, (-12, -206), (
 - **2026-12-07 — Resistance is 25% damage taken, plus slow immunity.** *Why:* strong enough that the damage number makes the lesson obvious. First guess.
 - **2026-12-07 — Homes moved with the frost glade, and one more in the ice hollow.** The glade's centre moved from (0, -204) to (0, -214). *Why:* layout B; the dead-end pocket needs a reason to visit ([[mission-1-forest-path]]).
 - **2026-12-08 — Give the crest the sweep of the reference.** Use three asymmetrical cut-ice blades over a low, wide body. *Why:* The owner wanted the first concept reflected in the model. *Instead of:* Three narrow, evenly shaped spikes. [[feedback-2026-12-08-slime-and-crab-models]]
+
+- **2026-12-08 — Give the ice crest weight.** *Why:* the crystal should read as solid even as the jelly deforms. *Instead of:* three rectangular spikes welded to an oval. [[animated-forest-path-enemies-2026-12-08]]
 
 ## Related
 

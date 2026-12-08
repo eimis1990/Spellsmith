@@ -69,7 +69,7 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 Today a player has one cosmetic wand (a part welded to the hand, its tip tinted by the equipped spell) and three saved spells, which are the hotbar slots ([[hud-and-spellbook]]).
 
-The five [[wand-upgrades]] are rigged Studio models on the Wands Market rack. The models are ready to clone from ServerStorage. Connecting them to player equipment and progression is still pending.
+The five [[wand-upgrades]] are rigged Studio models on the Wands Market rack. The models are ready to clone from ServerStorage. Connecting them to player equipment and progression is still pending. Under the proposed equipment rules, runes determine a spell’s base damage and cooldown, then the active wand or staff modifies those values. Its defense bonus applies when the wielder is hit ([[feedback-2026-12-08-market-equipment]]).
 
 ## Decisions
 

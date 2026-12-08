@@ -11,7 +11,7 @@ The owner asked for three images of a store where players can buy wands and staf
 
 ## Current design
 
-The three mockups use the [[wand-upgrades]], staff art and existing [[gui-art]] as references. All show a category switch, the player's balance and a price on the buy button. The displayed balances, prices and ownership states are sample data.
+The three mockups use the [[wand-upgrades]], staff art and existing [[gui-art]] as references. All show a category switch, the player's balance and a price on the buy button. The displayed balances, prices and ownership states are sample data. The owner selected the astral showcase for revision ([[feedback-2026-12-08-market-equipment]]).
 
 | View | How a player browses |
 |---|---|
@@ -23,9 +23,7 @@ The three mockups use the [[wand-upgrades]], staff art and existing [[gui-art]] 
 
 - **2026-12-08 — Show both item families in the store concepts.** Include wands and staffs in each route. *Why:* the owner wants players to buy both from the same market. *Instead of:* a wand-only shopping view.
 
-## Open questions
-
-- Which browsing layout should be developed? The owner is reviewing the three images in chat.
+- **2026-12-08 — Select the astral showcase.** The owner chose the third image and requested named inventory rows and a stat comparison. *Why:* the preview appealed to the owner, while the silhouette strip made shopping difficult. *Instead of:* advancing the physical counter or the catalog.
 
 ## Related
 

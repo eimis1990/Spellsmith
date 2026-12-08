@@ -1,0 +1,1 @@
+I like third one, but the list of items to buy should be more clear and we might need some stats. I guess spells could have their own stats like dmg, etc but staffs and wands gives like extra multiplier for dmg, extra to defense and maybe minus some percentage from cooldown. So upgrades would be worth buying not just for the looks.

@@ -2,7 +2,7 @@
 type: concept
 tags: [spells, combat, balance]
 aliases: [Mana, Cooldowns]
-updated: 2026-12-07
+updated: 2026-12-08
 reviewed: true
 ---
 # Mana and cooldowns
@@ -17,7 +17,7 @@ Mana exists to push players to switch between spells, not to make them wait. The
 | Mana regeneration | 12 per second | `Config.ManaRegen` |
 | Cooldowns and costs | per behavior and modifier | [[behaviors]], [[modifiers]] |
 
-- Cooldown and mana cost come from the spell's runes ([[spell-system]]).
+- Cooldown and mana cost come from the spell's runes ([[spell-system]]). The equipment proposal would multiply that base cooldown by one minus the equipped item’s cooldown reduction. The example percentages are shopping mockup values ([[feedback-2026-12-08-market-equipment]]).
 - Fireball held down without a break costs 8 mana every 0.65 s, about 12.3 per second against 12 regeneration: a net drain of about 0.3 per second. From full mana that lasts about 5½ minutes. After that it keeps casting at regeneration pace (every 0.67 s instead of 0.65 s), and the hint line and deny sound report "Not enough mana" about once a second. Worked out from the code, not playtested.
 - Each hotbar slot has its own cooldown. Saving a different spell into a slot does not reset that slot's cooldown.
 - Mana is not ticked every frame. The server stores the value and the time it last changed and computes the current value when needed. It publishes both as player attributes (`Mana`, `ManaT`).

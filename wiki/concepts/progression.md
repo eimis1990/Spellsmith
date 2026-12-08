@@ -57,7 +57,10 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 - Mission progress widens what it stocks: clearing a mission adds new spells to its shelves, the way rune milestones work today.
 - A currency is earned in missions, for defeats and for completing a mission, and pays for charges.
 - The forge stays at the market's counter: there the player spends a charge to write a spell into a wand slot.
-- The planned Wands Market sells wands and staffs. Its shopping view and item prices are pending ([[feedback-2026-12-08-market-view]]).
+
+**Wands Market equipment (design stage)**
+
+The market sells wands and staffs in the planned astral showcase. The owner wants upgrades with combat benefits. The proposed comparison shows an equipped item’s spell damage multiplier, reduction to incoming damage and possible spell cooldown reduction beside the selected item’s values. Per-item prices and bonuses await balancing ([[feedback-2026-12-08-market-equipment]]).
 
 ## Decisions
 
@@ -66,6 +69,8 @@ Code: `ProgressionService.luau`, milestones in `Config.luau`.
 - **2026-12-07 — Session-only progress.** *Why:* the brief allows it for the POC; saving comes later.
 - **2026-12-07 — Levels are display-only for now.** They were built because the brief's HUD lists them, but given no effect.
 - **2026-12-07 — Forging spends spell charges.** Each spell has a count; forging it into a wand uses one; more are bought. *Why:* the owner: "forging isn't infinity you need to buy spells to re-forge spells" ([[feedback-2026-12-07-lobby-decisions]]). *Instead of:* forging as often as the player likes, as today. Not built.
+
+- **2026-12-08 — Give equipment upgrades combat value.** The shop will explain the gain over the equipped wand or staff before purchase. *Why:* the owner wants players to have a gameplay reason to save for an upgrade. *Instead of:* cosmetic-only purchases.
 
 ## Open questions
 

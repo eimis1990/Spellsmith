@@ -369,3 +369,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Preserved the drawing and brief in `raw/` and added [[art-reference-wizard-staffs-2026-12-08]] and [[wizard-staffs]] to [[index]].
 - Built five staff assemblies in headless Blender, including an oiled walnut crook with saddle leather, reflective gold fittings, and ten independently turning diamonds. The materials and rebuild command are on [[art-style]] and [[asset-kit]].
 - Rendered the lineup, inspected side and rear views, and reopened all five animated GLBs in Blender. The free stones clear the surrounding geometry throughout the eight-second loop.
+
+## [2026-12-08] decision | Choose the astral shop and compare equipment upgrades
+
+- The owner chose the third [[feedback-2026-12-08-market-view|shopping view]]. The revised [[lobby|Wands Market]] mockup pairs a named inventory with a large model and a stat comparison. The selection, sample screen values and original feedback are recorded in [[feedback-2026-12-08-market-equipment]], [[hud-and-spellbook]] and [[index]].
+- [[progression]], [[spell-system]] and [[mana-and-cooldowns]] describe the proposed equipment bonuses separately from the live rune formulas. Prices and bonus values remain [[open-questions|open balance questions]].

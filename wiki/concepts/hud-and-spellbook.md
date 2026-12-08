@@ -60,6 +60,8 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `UIKit.luau` (theme and 
 - **Mission map**: stepping into the lobby portal opens a progression map. The lobby sits in the centre and the missions spiral outward from it in a circular web. Each mission is a square picture of its map with its number above it. A locked mission has a dark overlay on its picture and a lock icon in the centre. Picking an unlocked mission teleports the player there ([[level-structure]]). The mission pictures will be generated later.
 - **Wands**: the forge writes spells into a wand. A player starts with 2 wands of 4 slots each, so the hotbar's three slots become the active wand's four ([[spell-system]]). How a player switches wands is open.
 
+**Wands Market (selected concept).** The shop has Wands and Staffs tabs, named inventory rows showing a price, Owned or Equipped, and a large rotating model. The purchase panel compares the selected item with the equipped one. The example uses spell damage, damage taken and spell cooldown ([[feedback-2026-12-08-market-equipment]]).
+
 ## Decisions
 
 - **2026-12-07 — Saved spells and hotbar slots are the same three things.** *Why:* simplest reading of "save up to three spells and equip them in the hotbar". *Instead of:* a separate spell library.

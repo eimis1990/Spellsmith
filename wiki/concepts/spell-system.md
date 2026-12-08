@@ -69,7 +69,7 @@ A spell is stored as a config `{ ElementId, BehaviorId, ModifierId }`. Everythin
 
 Today a player has one cosmetic wand (a part welded to the hand, its tip tinted by the equipped spell) and three saved spells, which are the hotbar slots ([[hud-and-spellbook]]).
 
-The first five [[wand-upgrades]] exist as modular animated Blender art. Equipping those models and assigning upgrades to progression are separate from the current three-slot implementation.
+The five [[wand-upgrades]] are rigged Studio models on the Wands Market rack. The models are ready to clone from ServerStorage. Connecting them to player equipment and progression is still pending.
 
 ## Decisions
 

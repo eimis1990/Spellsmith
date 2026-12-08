@@ -575,7 +575,12 @@ for _, m in ipairs(MARKETS) do
 	local stall = Instance.new("Model")
 	stall.Name = m.name
 	Kit.build("market_stall", m.cf, { text = m.text }).Parent = stall
-	Kit.build(m.goods, m.cf).Parent = stall
+	local goods = Kit.build(m.goods, m.cf)
+	goods.Parent = stall
+	if m.name == "WandsMarket" then
+		local storage = game:GetService("ServerStorage").Spellsmith
+		require(storage.WandDisplay:Clone()).populate(goods, storage:FindFirstChild("Wands"))
+	end
 	local south = m.cf:VectorToObjectSpace(Vector3.new(0, 0, 1)).X > 0 and 1 or -1 -- the stall's local x side to the south
 	-- crate_stack reaches from 1.2 left of its origin to 3.9 right of it: turned to reach away from the stall
 	Kit.build("crate_stack", m.cf * CFrame.new(south * 10.6, 0, 1.2) * CFrame.Angles(0, math.rad(south > 0 and 8 or 188), 0)).Parent = stall

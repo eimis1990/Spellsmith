@@ -7,7 +7,7 @@ reviewed: true
 ---
 # First five wand upgrades
 
-Five modular Blender assemblies follow the owner's [[art-reference-wand-upgrades-2026-12-08|wand sheet]]. A forked twig grows into a gold crescent crown. Walnut grain, a spiralling purple leather grip and gold fittings carry through the five designs. The existing hand-held wand in the Roblox place is documented in [[spell-system]].
+The five wands on the [[lobby|Wands Market]] rack follow the owner's [[art-reference-wand-upgrades-2026-12-08|wand sheet]]. A forked twig grows into a gold crescent crown. Walnut grain, a spiralling purple leather grip and gold fittings carry through the five designs. The existing hand-held wand in the Roblox place is documented in [[spell-system]].
 
 ## Current design
 
@@ -23,11 +23,32 @@ Dimensions and timings come from `assets/kit/wands/wand_library.py` and `geometr
 
 **Gold mounts.** On III–V, a hollow gold ring encircles the shaft below the crown. Each diamond-shaped gold ornament is seated on the front face of its ring with both tips clear of the walnut. V uses the same construction at the grip. In Blender, moving the ring carries its ornament. The fixed tip diamonds on I and II seat into gold above the wood. Each upper-tier pommel carries its diamond inlay on a gold backing.
 
-The area around the moving stones on IV and V is reserved for future Roblox Studio particles. The Blender scene and GLBs contain the moving diamonds and star. Their glow comes from the crystal materials.
+On the Studio rack, lilac particles trail IV’s orbiting stones. Two drifting wisps circle V’s crown and sparkles flicker at its star. The [[effects-and-audio|particle settings]] live in Studio. The Blender scene and GLBs supply the crystals, emissive materials and star.
 
 **Working with the pieces.** Open `assets/kit/spellsmith_wands.blend`. Each wand has a collection named `W01` through `W05` followed by its wand number. Move its **Grip pivot** to move the assembly. Select the shaft, spiral binding, goldwork, pennants or crystals individually to edit them. Press Play to watch the loop. Each `assets/kit/wands/build/Wand-01.glb` through `Wand-05.glb` contains one assembled wand with its grip at the origin and its images embedded.
 
-**Rebuild.** Run the [[asset-kit]] Blender command with `-- --only wands`. It generates the local Blender file, five GLBs, texture maps and `assets/kit/previews/wands.jpg`. The generator and review sheet travel through Git. The Blender file and exports are local build products. The models have been checked in Blender. In-hand scale, materials and animation playback in Roblox are unverified.
+**Rebuild.** Run the [[asset-kit]] Blender command with `-- --only wands`. It generates the local Blender file, five GLBs, texture maps and `assets/kit/previews/wands.jpg`. The generator and review sheet travel through Git. The Blender file and exports are local build products. In Studio, sync `src/` and run `studio/build_wands.luau` in Edit mode. It loads the five approved model assets, restores the gold, cloth and crystal finishes, and welds the named pieces to their grip or moving pivot. The installed templates include these material repairs, the rigs and the particle emitters. The uploaded model IDs below identify the source imports.
+
+| Tier | Roblox model ID | Rest height (studs) | Editable groups | MeshParts |
+|---|---:|---:|---:|---:|
+| I | `114889258013637` | 2.185 | 7 | 17 |
+| II | `113374049755519` | 2.506 | 9 | 25 |
+| III | `112396459226629` | 2.725 | 17 | 47 |
+| IV | `113600623839756` | 2.975 | 22 | 64 |
+| V | `83523052133948` | 3.541 | 39 | 77 |
+
+Clone `Wand01` through `Wand05` from `ServerStorage.Spellsmith.Wands` to reuse a finished assembly. Each has a `Grip` primary part, editable models under `Pieces` and joints under `Rig`. Play in Studio to see the motion. The placed copies live in `Workspace.Map.Lobby.WandsMarket.stall_goods_wands.WandDisplay`. Future map builds populate the rack from the same templates.
+
+**Imported texture images.** The client loaded these 14 unique images during the Studio playtest. Wood and leather are shared across tiers. Each stone has six facet textures shared across matching crystal finishes.
+
+| Finish | Roblox image IDs |
+|---|---|
+| Walnut | `117365580645417` |
+| Purple leather | `136169383305001` |
+| Tier I facets | `106130567108464`, `111513545453398`, `120641495279910`, `121295737524295`, `129538081447716`, `86376927134216` |
+| Tier II–V facets | `108027882541857`, `110434463887598`, `122545110426482`, `138347945268133`, `72435517057207`, `85415587894849` |
+
+A solo playtest checked the market display at rest and over a full crystal rotation. Equipping the new models and checking their scale in a player's hand are separate from the display.
 
 ## Decisions
 
@@ -36,6 +57,8 @@ The area around the moving stones on IV and V is reserved for future Roblox Stud
 
 - **2026-12-08 — Gold rings carry the shaft ornaments.** Fit a hollow band below the crowns of III–V and another at the grip on V. Keep the fixed tip stones and pommel inlays clear of the walnut as well. *Why:* the owner's close-ups showed the wood cutting across the diamond facets ([[feedback-2026-12-08-wand-mounts]]). *Instead of:* embedding decorative plates directly into the shaft.
 - **2026-12-08 — Reserve the white strokes for Studio particles.** The first Blender build included curved satellite trails on IV and a split halo on V. That treatment was superseded on 2026-12-08 by the owner's direction to remove both sets of meshes. *Why:* the lines in the reference illustrate a future effect. *Instead of:* exporting solid glowing curves with the models.
+
+- **2026-12-08 — Install reusable Studio models and display all five together.** Keep one finished copy per tier in ServerStorage and show clones on the Wands Market rack. *Why:* the owner requested the five approved models in Studio, with their moving parts and upper-tier particles ([[feedback-2026-12-08-wand-studio-import]]). *Instead of:* placing the raw GLBs directly on the counter with their imported material defaults.
 
 ## Related
 

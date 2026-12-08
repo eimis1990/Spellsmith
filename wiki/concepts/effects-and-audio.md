@@ -45,7 +45,12 @@ Code: `SpellEffectsController.luau` (client only). The server sends one `Fx` eve
 
 **Wand idle effects**
 
-The orbiting diamonds on Wand IV and the hovering star on Wand V are animated parts of the [[wand-upgrades]]. The owner plans to author the surrounding particles in Roblox Studio. The current models supply the crystal glow and have no surrounding trail meshes.
+The [[wand-upgrades]] have client-side idle motion. `WandIdle.client.luau` turns each suspended focus once every 6 seconds. The diamonds on I and II stay seated. `studio/build_wands.luau` attaches the following emitters to the moving parts.
+
+| Wand | Particles and motion |
+|---|---|
+| IV | Each of the two opposite satellites emits 18 lilac motes and 5 sparkles per second. Their trails follow a tilted orbit of radius 0.585 studs, once every 6 seconds. |
+| V | Two wisps emit 16 motes per second each on opposite sides of the crown, circling once every 12 seconds. The upright star emits 5 twinkles per second and travels 0.09 studs up and back every 3 seconds. |
 
 **Lobby portal**
 
@@ -68,6 +73,8 @@ Every temporary object is removed automatically after its effect. A playtest con
 - **2026-12-08 — The lobby portal glows and moves.** A client module turns the gate's own swirl parts and adds a light, a spiral haze, an aura, sparkles and a flash ([[mission-gate]]). *Why:* the owner asked for a "fancy" portal "with particle effects" ([[feedback-2026-12-08-training-ground-portal-wall]]). *Instead of:* a flipbook laid over the swirl, which would hide the modelled swirl.
 
 - **2026-12-08 — Author the surrounding wand effects in Studio.** Reserve the white trails in the wand reference for particles. *Why:* the owner identified those strokes as motion cues in the illustration ([[feedback-2026-12-08-wand-mounts]]). *Instead of:* solid Blender curves around the crown.
+
+- **2026-12-08 — Give IV and V distinct particle motion.** IV’s wakes follow the satellite diamonds. V’s wisps circle the main stone independently of the star. *Why:* the trails reveal the orbit on IV while the straight vertical hover is still readable on V. *Instead of:* applying one orbit or particle pattern to both models.
 
 ## Open questions
 

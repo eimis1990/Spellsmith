@@ -351,3 +351,10 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Applied in Studio in place, without running the map script, so the owner's hand edits stay: the blocks, cliffs and old clusters removed, two corner sections and two clusters added, the gate's 40 crystal parts replaced by 48. Kit scripts in the place equal `src/` (checksums).
 - Checked by screenshots from the crossroads, from above and up close. Not checked: a playtest after the change (Studio was in a playtest started elsewhere), phones, a rebuild with the map script.
 - The place is not saved yet with these changes.
+
+## [2026-12-08] build | Five animated wands on the Wands Market rack
+
+- Imported five owner-approved Roblox models. Installed the finished templates in ServerStorage and displayed copies at the [[lobby|Wands Market]]. The original GLBs, Roblox IDs, material repairs and rebuild instructions are on [[wand-upgrades]] and [[asset-kit]].
+- The suspended crystals turn, IV’s two satellites shed lilac wakes, and V’s upright star hovers above a separate pair of circling wisps ([[effects-and-audio]]). The display and animation scripts are listed in [[architecture]]. The equipped prop is documented in [[spell-system]].
+- A Studio playtest measured one full crystal rotation, the satellite radius of 0.585 studs and the star’s 0.09-stud vertical travel with no rotation. All 14 imported texture images loaded. Populating a copy of the rack twice produced one display with five wands.
+- Updated the as-built market on [[lobby-layout-plan]] and catalogued [[feedback-2026-12-08-wand-studio-import]] in [[index]].

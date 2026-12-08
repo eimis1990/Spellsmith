@@ -29,7 +29,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Entities: things in the game
 
-- [[wand-upgrades]] — The first five modular Blender wands, their construction, crystal sizes and idle movements.
+- [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
 - [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands Market, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
@@ -48,6 +48,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[feedback-2026-12-08-wand-studio-import]] — The owner’s request to bring the five wands into Studio with their idle motion and particles on IV and V.
 
 - [[feedback-2026-12-08-wand-mounts]] — The owner’s close-ups of the gold shaft mounts and direction to leave the surrounding trails for Studio particles.
 - [[art-reference-wand-upgrades-2026-12-08]] — The owner’s five-wand reference sheet and directions for the diamonds and floating star.

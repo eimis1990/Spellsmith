@@ -21,7 +21,7 @@ Code: `SpellMarketController.luau` (the shop), `MarketView.luau` (the full-scree
 |---|---|
 | Header | "Spells Market", the four tabs, the purse (a coin and the player's coins), the close button |
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
-| Rows | The rune's icon, or a ready spell's painting; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
+| Rows | Each of the 30 runes has a dedicated icon in the row and detail view. Ready spells use their paintings; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
 | Detail | The large picture, the tier ("Element rune", "Ready spell"), the name, the description, a box of numbers, a note and one button |
 
 **Numbers shown**

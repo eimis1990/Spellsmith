@@ -7,15 +7,16 @@ reviewed: true
 ---
 # GUI art
 
-The art in the HUD and the Spell Forge window is generated images, not hand-drawn. It covers icons, runes, frames, buttons and the 27 spell preview pictures ([[hud-and-spellbook]]). They were made with fal.ai from crops of the owner's two GUI concepts ([[gui-concepts-2026-12-07]]), cut out and cleaned by script, and uploaded to Roblox. The scripts are in `tools/ui_art/`. The images themselves are not in git: they live on Roblox, and their asset ids are in `UIAssets.luau`.
+The art in the HUD and the Spell Forge window is generated images, not hand-drawn. It covers icons, runes, frames, buttons and the 27 spell preview pictures ([[hud-and-spellbook]]). The original set was made with fal.ai from crops of the owner's two GUI concepts ([[gui-concepts-2026-12-07]]), cut out and cleaned by script, and uploaded to Roblox. The scripts are in `tools/ui_art/`. The images themselves are not in git: they live on Roblox, and their asset ids are in `UIAssets.luau`.
 
 ## Current design
 
-**What exists** (92 images: 86 uploaded to Roblox on 2026-12-07, six on 2026-12-08)
+**What exists** (133 registered images: 86 uploaded on 2026-12-07, six on 2026-12-08 and 41 on 2026-12-09)
 
 | Group | Names | Count |
 |---|---|---|
-| Runes | `rune_<id>` for the nine runes of 2026-12-07; the 21 added on 2026-12-08 have none yet (see below) | 9 |
+| Runes | `rune_<id>` for all ten elements, ten behaviors and ten modifiers | 30 |
+| Ready spells | `spell_<id>` paintings and `icon_<id>` square icons | 20 |
 | Spell icons | `spell_<element>_<behavior>` (Fire, Frost, Lightning × Projectile, Burst, Vortex) | 9 |
 | Icons | heart, mana, spellbook, runes, quests, dash, wand, mouse, lock, drop, stopwatch, check, play | 13 |
 | Row icons and ornaments | `cat_element`, `cat_behavior`, `cat_modifier`; `orn_sparkle`, `orn_gem`, `orn_crest` | 6 |
@@ -30,7 +31,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 - 12 frames are 9-slice: `UIAssets` stores their slice margins, and `UIKit.setImage` sets `SliceCenter` and `SliceScale`, so one image fits any size.
 - Glows are drawn as siblings behind their target (one ZIndex lower), because children always draw above their parent.
 
-**What has no art yet** (since 2026-12-08). The 21 runes added that day and most pairs of an element and a behavior have no image. `RuneArt.luau` decides every rune and spell picture, so the game shows art where it exists and a fallback that looks meant where it does not:
+**What has no art yet** (since 2026-12-08). Most pairs of an element and a behavior still lack a dedicated painting. All 30 runes have their own icons. `RuneArt.luau` decides every rune and spell picture, so the game shows art where it exists and a fallback that looks meant where it does not:
 
 | Picture | Uses, in this order | Fallback |
 |---|---|---|
@@ -42,6 +43,8 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 New art is picked up by these names without code changes. The design plans 21 rune icons, 100 paintings (one per element and behavior, the modifier shown as the badge), and ten ready-spell paintings with their icons, for checkpoint 3 ([[feedback-2026-12-08-spells-market]]).
 
 The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a 256 × 256 icon for each ready spell. The square crops were reviewed at 42 px alongside the paintings in `review.jpg`. The masters and generation prompts are in the same folder. Studio uses the uploaded paintings in market rows and both large previews. The forge tiles and hotbar use the square crops.
+
+The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vortex icons. Local 256 × 256 transparent exports are in `assets/ui/rune-icons/icons/`. The Roblox IDs are in `UIAssets.luau`. In Studio all 30 runes loaded their expected images in the market row, market detail, forge tile and forge formula.
 
 **Pipeline** (scripts in `tools/ui_art/`, run from the git-ignored working folder `assets/ui/`)
 
@@ -81,7 +84,7 @@ The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a
 ## Open questions
 
 - The play icon on Test Spell is slightly soft at large sizes.
-- All 21 newer runes now have local 256 × 256 transparent PNG exports in `assets/ui/rune-icons/icons/`. Roblox upload and the 100 element-behavior paintings are outstanding. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
+- The 100 element-behavior paintings remain outstanding.
 
 ## Related
 

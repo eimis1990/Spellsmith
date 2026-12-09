@@ -688,3 +688,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-09] build | Generate the 21 missing rune icons
 
 - Generated seven element, seven behavior and seven modifier icons against the Fire, Burst and Vortex art. The transparent exports and review sheet are on the Windows PC, pending upload ([[gui-art]]).
+
+## [2026-12-09] build | Show dedicated icons for every rune in the market and forge
+
+- Registered the 21 new Roblox images. In a save-disabled Studio playtest all 30 runes loaded the expected icon with no visible letter in market rows and details, forge tiles and the selected formula ([[gui-art]], [[spells-market]], [[hud-and-spellbook]], [[open-questions]]).

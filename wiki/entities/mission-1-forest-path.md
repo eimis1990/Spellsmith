@@ -2,7 +2,7 @@
 type: entity
 tags: [map, enemies]
 aliases: [Mission 1, Forest Path, First mission, First level, Deep forest, Magical forest]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Mission 1: Forest Path
@@ -81,7 +81,7 @@ The 14 spawn markers use the animated Blender enemies, including the crystal cra
 
 **Ground**: Lantern Court tiles from x = -128 to 128 and z = 112 to -560 (2,688 tiles). Each tile corner is meadow, loam trail or paving, and a tile whose corners differ is a transition tile chosen by its corner mask ([[asset-kit]]). 14% of plain trail tiles are gravelly loam; 40% of the ruins' plain paving is fractured. Each plain tile draws its variant and turn from its own seed, so changes elsewhere never reshuffle it. A meadow-green slab just below the tiles fills the distance; it is four slabs round a hole under the lobby's stream and pond, where no tiles are laid ([[lobby]]). Ground stays flat at y = 0.
 
-**Size**: 12,343 parts for the whole world: ground 2,671, forest 4,081, lobby 5,392, grass and petals 103, rocks 38, stonework 39, cliffs 14, bounds 5. 8,779 carry the stud texture. 188 Neon parts, all in the lobby: its pink crystals and its portal. No lights in the map; each client adds the portal's. Measured in Studio on 2026-12-08.
+**Size**: 12,343 parts for the whole world: ground 2,671, forest 4,081, lobby 5,392, grass and petals 103, rocks 38, stonework 39, cliffs 14, bounds 5. 8,779 carry the stud texture. 188 Neon parts, all in the lobby: its pink crystals and its portal. No lights in the map; each client adds the portal's. Measured in Studio on 2026-12-08; recounted on 2026-12-09: 12,671 in `Map`, the lobby 5,720 ([[lobby]]).
 
 **Music**: the Mission 1 track (adventurous enchanted forest) plays from the gate wall at z = −40 northward, crossfading from the lobby track ([[audio]]).
 

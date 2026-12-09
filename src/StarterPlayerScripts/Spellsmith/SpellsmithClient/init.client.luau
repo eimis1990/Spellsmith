@@ -18,6 +18,7 @@ local Effects = require(script:WaitForChild("SpellEffectsController"))
 local HUD = require(script:WaitForChild("HUDController"))
 local Book = require(script:WaitForChild("SpellbookController"))
 local Market = require(script:WaitForChild("MarketController"))
+local SpellMarket = require(script:WaitForChild("SpellMarketController"))
 local Aim = require(script:WaitForChild("AimIndicator"))
 local Music = require(script:WaitForChild("MusicController"))
 local Portal = require(script:WaitForChild("PortalEffects"))
@@ -39,10 +40,12 @@ local state = {
 	carried = {}, -- ids of the items taken along
 	active = 1, -- index in carried of the item in hand
 	carry = 1, -- how many items may be carried at this level
-	tutorial = "wand", -- "wand", "train", "portal" or "done" (GuideArrows)
+	tutorial = "wand", -- "wand", "rune", "forge", "train", "portal" or "done" (GuideArrows)
 	trainHits = 0, -- casts that hit the training dummy during the "train" step
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
 	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
+	readySpells = {}, -- ids of the ready spells owned (the State's "spells")
+	newRune = nil, -- the rune bought last in this session: the tutorial's forge step starts from it
 	built = {}, -- SpellFactory results per slot
 	slot = 1,
 	cooldownEnd = {}, -- per slot of the item in hand; each carried item keeps its own
@@ -56,6 +59,10 @@ local holding, assist = false, false
 local synced = false -- the server's first snapshot of this player's progress has arrived
 local lastWarn, dashReady, swapReady = 0, 0, 0
 local NO_WAND = "Buy your first wand at Wands & Staffs"
+
+local function shopOpen() -- Wands & Staffs or the Spells Market
+	return Market.isOpen() or SpellMarket.isOpen()
+end
 
 local function maxMana()
 	return Config.MaxMana + (state.item and state.item.mana or 0)
@@ -219,7 +226,7 @@ end
 -- Takes the next carried wand or staff in hand. Predicted here; the server's next snapshot confirms it.
 local function swap()
 	local now = os.clock()
-	if #state.carried < 2 or now < swapReady or Book.isOpen() or Market.isOpen() then
+	if #state.carried < 2 or now < swapReady or Book.isOpen() or shopOpen() then
 		return
 	end
 	swapReady = now + Config.SwapCooldown
@@ -278,6 +285,9 @@ local ctx = {
 	gear = function(action, id) -- "buy" or "equip" at the merchant; the DEV buttons in Studio
 		Remotes.Gear:FireServer(action, id)
 	end,
+	market = function(action, a, b) -- the Spells Market: "buy" (kind, id), "equip" (ready spell id, slot); DEV buttons
+		Remotes.Market:FireServer(action, a, b)
+	end,
 	dash = dash,
 	nearDummy = nearDummy,
 	canCast = function() -- false in the lobby outside the training ground (CastZones)
@@ -306,12 +316,16 @@ local ctx = {
 			tryCast()
 		end
 	end,
-	saveSpell = function(slot, config)
+	saveSpell = function(slot, config) -- Create & Equip; a ready spell goes in through the Spells Market's equip
 		state.spells[slot] = config
 		rebuild()
 		state.slot = slot
 		HUD.refresh()
-		Remotes.SaveSpell:FireServer(slot, config)
+		if config.SpellId then
+			Remotes.Market:FireServer("equip", config.SpellId, slot)
+		else
+			Remotes.SaveSpell:FireServer(slot, config)
+		end
 		HUD.toast(state.built[slot].name .. " equipped in slot " .. slot, UI.Theme.Gold)
 		HUD.clearHint()
 		Effects.ui("equip")
@@ -320,7 +334,8 @@ local ctx = {
 		Remotes.TestSpell:FireServer(config)
 		local char = parts()
 		if char then
-			Effects.castFeedback(char, config.ElementId, config.BehaviorId)
+			local spell = Factory.build(config) -- a ready spell names no runes itself
+			Effects.castFeedback(char, spell.ElementId, spell.BehaviorId)
 		end
 	end,
 	devUnlockAll = function()
@@ -353,6 +368,7 @@ Market.init(ctx, function()
 	holding, assist = false, false
 	if Book.isOpen() then Book.close() end
 end)
+SpellMarket.init(ctx)
 Mission.init(ctx)
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 Music.init(function()
@@ -372,7 +388,7 @@ Aim.init({
 		return mouseAim()
 	end,
 	forgeOpen = function()
-		return Book.isOpen() or Market.isOpen() or Mission.busy() or Reveal.active()
+		return Book.isOpen() or shopOpen() or Mission.busy() or Reveal.active()
 	end,
 })
 
@@ -383,6 +399,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits" }) do
 		state[field] = snapshot[field]
 	end
+	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then
 		Effects.ui("swap") -- a new item in hand (a swap was already heard when it was predicted)
@@ -391,12 +408,8 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	HUD.refresh()
 	Book.refresh()
 	Market.refresh()
+	SpellMarket.refresh()
 	Guide.set(state.tutorial)
-end)
-
-Remotes.Unlock.OnClientEvent:Connect(function(runeId)
-	HUD.notifyUnlock(runeId)
-	Effects.ui("unlock")
 end)
 
 Remotes.Fx.OnClientEvent:Connect(function(kind, data)
@@ -407,7 +420,7 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		HUD.toast(tostring(data.text), UI.Theme.Gold)
 		Effects.ui("deny")
 	elseif kind == "levelUp" then
-		HUD.notifyLevel(data.level, data.carry)
+		HUD.notifyLevel(data.level, data.carry, data.from)
 		Effects.ui("levelup")
 	elseif kind == "bought" then
 		local item = Config.item(data.id)
@@ -418,6 +431,21 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 				detail = string.format("Holds %d spells  ·  Spell damage ×%.2f", item.slots, item.damage),
 				model = Market.displayModel(item),
 			})
+		end
+	elseif kind == "learned" then -- a rune or a ready spell bought in the Spells Market: { kind = "Element"|"Behavior"|"Modifier"|"Spell", id }
+		if data.kind == "Spell" and Defs.Spells[data.id] then
+			local spell = Factory.build({ SpellId = data.id })
+			Reveal.showImage({ title = "SPELL LEARNED", name = spell.name, line = spell.description, spell = spell })
+		elseif Defs[tostring(data.kind) .. "s"] and Defs[data.kind .. "s"][data.id] then
+			local def = Defs[data.kind .. "s"][data.id]
+			Reveal.showImage({ title = "RUNE LEARNED", name = def.name, line = def.blurb, rune = def })
+			state.newRune = def.id
+			task.spawn(function() -- then "NEW RUNE LEARNED" with Open Spellbook, once the reveal is put away
+				repeat
+					task.wait(0.1)
+				until not Reveal.active()
+				HUD.notifyUnlock(def.id)
+			end)
 		end
 	elseif Mission.handle(kind, data) then
 		return -- the trip into a mission or back, and the completion view
@@ -461,7 +489,7 @@ end
 local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or Market.isOpen() or Mission.busy() or Reveal.active() then
+	if processed or shopOpen() or Mission.busy() or Reveal.active() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -500,13 +528,6 @@ RunService.RenderStepped:Connect(function(dt)
 	Aim.update(dt)
 	Music.update(dt)
 	Guide.update()
-end)
-
-task.spawn(function()
-	local prompt = workspace:WaitForChild("Map"):WaitForChild("Lobby"):WaitForChild("SpellForge"):WaitForChild("Anvil"):WaitForChild("ForgePrompt")
-	prompt.Triggered:Connect(function()
-		if not Market.isOpen() then Book.open() end
-	end)
 end)
 
 -- Our own hotbar and health bar replace the defaults (the backpack would also steal the 1-3 keys).

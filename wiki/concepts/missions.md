@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression, combat, ui, architecture]
 aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Missions
@@ -53,7 +53,7 @@ Both places then hold both maps; each uses only its own half. Trimming each plac
 
 **The loading screen**
 
-A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. The wallpapers are on [[gui-art]].
+A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. On a touch screen the tip about the Spellbook leaves out its key, "(B)", as the HUD's banner does. The wallpapers are on [[gui-art]].
 
 **The cinematic** (Mission 1)
 

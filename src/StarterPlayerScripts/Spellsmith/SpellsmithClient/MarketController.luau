@@ -32,7 +32,7 @@ local STATS = {
 }
 
 local ctx, state, onOpen
-local view, hero, controls, previousFocus, promptsEnabled
+local view, hero
 local tab, selected = "Wands", 1
 local lastSelection = { Wands = 1, Staffs = 1 }
 local thumbnails, connections = {}, {}
@@ -66,10 +66,10 @@ local function draw()
 	local wands = tab == "Wands"
 	local items = lists[tab]
 	local item, hand = items[selected], state.item
-	UI.setImage(view.wands, if wands then "frame_button_gold" else "frame_button_purple", 12)
-	UI.setImage(view.staffs, if wands then "frame_button_purple" else "frame_button_gold", 12)
-	view.wands.Caption.TextColor3 = if wands then UI.Theme.ButtonInk else UI.Theme.Text
-	view.staffs.Caption.TextColor3 = if wands then UI.Theme.Text else UI.Theme.ButtonInk
+	UI.setImage(view.tabs[1], if wands then "frame_button_gold" else "frame_button_purple", 12)
+	UI.setImage(view.tabs[2], if wands then "frame_button_purple" else "frame_button_gold", 12)
+	view.tabs[1].Caption.TextColor3 = if wands then UI.Theme.ButtonInk else UI.Theme.Text
+	view.tabs[2].Caption.TextColor3 = if wands then UI.Theme.Text else UI.Theme.ButtonInk
 	view.wallet.Text = UI.number(state.coins)
 	for i, row in view.rows do
 		local entry = items[i]
@@ -146,12 +146,8 @@ local function close()
 	clearThumbnails()
 	for _, connection in connections do connection:Disconnect() end
 	table.clear(connections)
-	View.destroy(view)
+	View.destroy(view) -- gives back the prompts, walking and the gamepad's selection
 	view = nil
-	Prompts.Enabled = promptsEnabled
-	if controls then controls:Enable() end
-	if previousFocus and previousFocus:IsDescendantOf(player.PlayerGui) then GuiService.SelectedObject = previousFocus end
-	previousFocus = nil
 end
 
 local function open()
@@ -165,21 +161,17 @@ local function open()
 			break
 		end
 	end
-	previousFocus = GuiService.SelectedObject
 	local names = {}
 	for i, stat in STATS do names[i] = stat[2] end
 	view = View.new(#lists.Wands, names)
-	promptsEnabled = Prompts.Enabled
-	Prompts.Enabled = false
-	if controls then controls:Disable() end
 	for i, row in view.rows do
 		row.button.Activated:Connect(function()
 			if selected ~= i then selected = i; showHero(); draw() end
 		end)
 	end
 	showCollection()
-	view.wands.Activated:Connect(function() selectTab("Wands") end)
-	view.staffs.Activated:Connect(function() selectTab("Staffs") end)
+	view.tabs[1].Activated:Connect(function() selectTab("Wands") end)
+	view.tabs[2].Activated:Connect(function() selectTab("Staffs") end)
 	view.buy.Activated:Connect(act)
 	view.close.Activated:Connect(close)
 	if view.dev then
@@ -232,13 +224,6 @@ end
 
 function Market.init(context, enter)
 	ctx, state, onOpen = context, context.state, enter
-	task.spawn(function()
-		local playerModule = player.PlayerScripts:WaitForChild("PlayerModule", 10)
-		if playerModule then
-			controls = require(playerModule):GetControls()
-			if view then controls:Disable() end
-		end
-	end)
 	local warmed = false
 	Prompts.PromptShown:Connect(function(prompt)
 		if warmed or prompt.Name ~= "WandMarketPrompt" then return end

@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Spellsmith wiki
@@ -11,24 +11,24 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Concepts: systems and rules
 
-- [[spell-system]] — Spell = Element + Behavior + Modifier; how stats are derived and a cast is executed; how the wand or staff in hand stores the spells and scales them.
+- [[spell-system]] — Spell = Element + Behavior + Modifier, ten runes of each and 1,000 spells, plus ten ready spells; how stats are derived and a cast is executed; the safety limits; how the wand or staff in hand stores the spells and scales them.
 - [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
-- [[onboarding]] — A new player's first minutes: no wand, 100 coins, the line of arrows from the player to Wands & Staffs, then to the training ground for five hits and level 2, then to the portal.
-- [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, its two sounds, how it ends, and how a mission pickup can use it.
+- [[onboarding]] — A new player's first minutes: no wand, 250 coins, the line of arrows from the player to Wands & Staffs, then to the Spells Market for a first rune, the forge to combine it, the training ground for five hits and level 2, then the portal.
+- [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, or a rune or ready spell "LEARNED"; its two sounds, how it ends, and how a mission pickup can use it.
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
-- [[status-effects]] — Burn, slow, stun and Vortex pull; which enemies resist them.
-- [[progression]] — Rune unlocks by defeats, XP and levels, coins, what is saved and how; spell charges and the Spells Market proposal.
+- [[status-effects]] — Burn, slow, stun, crack, knockback, soak, poison, daze, drain, and pulls; how tough enemies shorten them, which enemies resist them, their known limits.
+- [[progression]] — Coins, XP and levels; runes and ready spells bought once, for good, from their level; what is saved and how, and how old saves are kept.
 - [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, dash, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks; no respawning.
-- [[hud-and-spellbook]] — The HUD, the Spell Forge window and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, toasts, notifications; the mission map (decided, not built).
-- [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin, the tutorial's arrows, the loading wallpapers), the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
-- [[effects-and-audio]] — How visuals mirror the runes, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
+- [[hud-and-spellbook]] — The HUD, the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
+- [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin, the tutorial's arrows, the loading wallpapers), `RuneArt`'s fallbacks for runes and spells without art, the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
+- [[effects-and-audio]] — How visuals mirror the runes, each behavior's and modifier's look, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
 - [[audio]] — The fal.ai sound effects and music (model links for next time), the two sound sheets, the music loops and switch, `tools/audio/`, `AudioAssets`.
 - [[level-structure]] — Lobby hub with one portal, straight missions with a boss near the end; separate places and solo runs decided, and the trip built to split.
 - [[missions]] — A mission as a run: the trip through the portal, loading screens, the cinematic, enemies that spawn once, the goal, completion and the way back; how the real split is switched on.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
 - [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture.
-- [[architecture]] — Modules, server and client roles, remotes, saving, where code, map and wiki live, getting `src/` into Studio.
+- [[architecture]] — Modules, server and client roles, remotes, saving, the checks run in Studio, where code, map and wiki live, getting `src/` into Studio.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
 ## Entities: things in the game
@@ -37,16 +37,18 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
-- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, Spells Market (the Spell Forge) and Wands & Staffs, the training ground.
+- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, the Spells Market and Wands & Staffs with their merchants, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
 - [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
 - [[vfx-library]] — The effects of the wands and staffs, the spells and the status effects: the owner's two VFX places, the 45 effects kept only in the place, `studio/build_vfx.luau` and `ReplicatedStorage.SpellsmithVFX`, what each item and spell stage shows.
 - [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
 - [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn, two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
 - [[mission-1-forest-path]] — The first mission: an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
-- [[elements]] — Fire, Frost, Lightning.
-- [[behaviors]] — Projectile, Burst, Vortex.
-- [[modifiers]] — None, Chain, Echo.
+- [[spells-market]] — The shop of runes and ready spells at the Spell Merchant: tabs, rows, the button, prices and levels, the server's rules for buying.
+- [[ready-spells]] — The ten ready spells: recipes, signature numbers, damage, cost, levels and prices.
+- [[elements]] — The ten elements, Fire to Arcane: numbers, statuses, colours, prices and levels.
+- [[behaviors]] — The ten behaviors, Projectile to Rain: numbers, shapes, prices and levels.
+- [[modifiers]] — The ten modifiers, None to Volatile: numbers, effects, the budget, prices and levels.
 - [[green-slime]] — Weakest enemy, first in Mission 1.
 - [[frost-slime]] — Resists Frost, slows nearby players.
 - [[armored-golem]] — Slow, one heavy telegraphed slam.
@@ -56,6 +58,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-08-spells-market]] — The owner's request to make the Spells Market a shop of runes and ready spells, with seven new elements, behaviors and modifiers and ten ready spells, and their answers to Claude's questions.
 - [[feedback-2026-12-08-vfx-for-items-and-spells]] — The owner's request to choose effects from their two VFX places for wands II to V, all five staffs (the first very small) and every spell.
 - [[feedback-2026-12-08-enemy-health-and-resistances]] — The owner's request to check the enemies' health for a first mission and to give every enemy a partial immunity that fits what it is.
 - [[feedback-2026-12-08-item-acquisition-animation]] — The owner's request for an item acquisition animation like a linked article's, with a title and two sounds.

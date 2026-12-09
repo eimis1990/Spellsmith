@@ -2,12 +2,12 @@
 type: concept
 tags: [progression, combat, balance, spells]
 aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Equipment
 
-A player's wand or staff is their equipment. It is bought with coins at Wands & Staffs in the [[lobby]], held in the right hand, makes every spell stronger, and stores the player's forged spells: three in a wand, four in a staff. Wands are the starting tier and staffs the next one, so the first staff is a little better than the last wand. A new player has none and buys the first wand in the tutorial ([[onboarding]]).
+A player's wand or staff is their equipment. It is bought with coins at Wands & Staffs in the [[lobby]], held in the right hand, makes every spell stronger, and stores the player's spells, forged or bought ready ([[ready-spells]]): three in a wand, four in a staff. Wands are the starting tier and staffs the next one, so the first staff is a little better than the last wand. A new player has none and buys the first wand in the tutorial ([[onboarding]]).
 
 ## Current design
 
@@ -44,7 +44,7 @@ Only the item in hand counts. A carried item that is not in hand gives nothing.
 
 **Spells live in the item**
 
-- Each owned item keeps its own spells. The Spell Forge writes into a slot of the item in hand; it does not open without one.
+- Each owned item keeps its own spells. The Spell Forge writes into a slot of the item in hand; it does not open without one. The Spells Market's Equip writes a ready spell there too, and a ready spell bought goes into the first empty slot of the item in hand ([[spells-market]]).
 - The first item a player buys comes with Fireball in slot 1. Every later item starts as a copy of the spells in hand at the moment it is bought, so an upgrade never empties the hotbar; a staff's fourth slot starts empty.
 - Each item's slots keep their own cooldowns for the session.
 

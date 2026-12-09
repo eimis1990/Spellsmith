@@ -2,7 +2,7 @@
 type: source
 tags: [progression, combat, balance, ui, map]
 aliases: [Equipment, coins and tutorial request, Wands & Staffs rename]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Equipment, coins and the first-wand tutorial
@@ -17,7 +17,7 @@ What the owner asked for, and where it is recorded now:
 |---|---|---|
 | Rename the Wands Market | "Wands & Staffs", the owner's pick over "Arcane Armory" and "Focus Market" | [[lobby]] |
 | Wands first, staffs next; the first staff a bit stronger than the last wand | One ladder of ten items | [[equipment]] |
-| Coins; just enough for the first wand | 100 coins to start, Set Spark for 100; enemies pay 4, 8, 20 and 100 | [[progression]] |
+| Coins; just enough for the first wand | 100 coins to start, Set Spark for 100; enemies pay 4, 8, 20 and 100. Since 2026-12-08 the start is 250, for the wand and a first rune ([[feedback-2026-12-08-spells-market]]) | [[progression]] |
 | Moving arrows to the market at spawn | A flowing chevron trail and a hovering arrow, then the same to the portal | [[onboarding]] |
 | Bonuses: damage, defense, maybe cooldown, maybe more | Damage, damage taken, cooldown; staffs add max mana | [[equipment]] |
 | Spells stored in the item: 3 in a wand, 4 in a staff, the fourth slot on the hotbar | Built | [[equipment]], [[hud-and-spellbook]] |
@@ -29,7 +29,7 @@ Claude proposed, and the owner approved with "Yes do as proposed": the price and
 ## Decisions
 
 - **2026-12-08 — The market is called Wands & Staffs.** The owner's choice. *Why:* it sells staffs too. *Instead of:* Wands Market.
-- **2026-12-08 — Spell charges are not part of this build.** Forging stays free; coins buy equipment only. *Why:* a second shop and a cost on forging are a system of their own ([[progression]]). Claude's proposal, approved by the owner.
+- **2026-12-08 — Spell charges are not part of this build.** Forging stays free; coins buy equipment only. *Why:* a second shop and a cost on forging are a system of their own ([[progression]]). Claude's proposal, approved by the owner. Superseded in part on 2026-12-08 by the Spells Market ([[feedback-2026-12-08-spells-market]]): coins buy runes and ready spells too, forging stays free, and charges were dropped.
 
 ## Related
 

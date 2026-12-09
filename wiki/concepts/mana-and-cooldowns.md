@@ -2,7 +2,7 @@
 type: concept
 tags: [spells, combat, balance]
 aliases: [Mana, Cooldowns]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Mana and cooldowns
@@ -19,7 +19,7 @@ Mana exists to push players to switch between spells, not to make them wait. The
 | Cooldown with an item in hand | the spell's cooldown × (1 − the item's reduction, 0% to 18%) | `Config.cooldown` ([[equipment]]) |
 | Swapping the item in hand | at most once a second | `Config.SwapCooldown` |
 
-- Cooldown and mana cost come from the spell's runes ([[spell-system]]). The wand or staff in hand shortens the cooldown; it does not change the cost. Server and client both work it out with `Config.cooldown`, so the hotbar's prediction matches the server.
+- Cooldown and mana cost come from the spell's runes, a ready spell's from its recipe ([[spell-system]], [[ready-spells]]). Rapid cuts both (cooldown × 0.6, mana × 0.8); the other modifiers raise them ([[modifiers]]). The wand or staff in hand shortens the cooldown; it does not change the cost. Server and client both work it out with `Config.cooldown`, so the hotbar's prediction matches the server.
 - Taking another item in hand changes the maximum: mana above the new maximum is cut to it.
 - Fireball held down without a break costs 8 mana every 0.65 s, about 12.3 per second against 12 regeneration: a net drain of about 0.3 per second. From full mana that lasts about 5½ minutes. After that it keeps casting at regeneration pace (every 0.67 s instead of 0.65 s), and the hint line and deny sound report "Not enough mana" about once a second. Worked out from the code, not playtested.
 - Each slot of each item has its own cooldown. Saving a different spell into a slot does not reset that slot's cooldown, and swapping to the other carried item does not reset or share cooldowns: the slots of the item put away keep running.

@@ -26,6 +26,8 @@ folder.Parent = workspace
 local STEP = 0.15 -- AI tick, seconds
 local HIP = 0.3 -- gap between an enemy's root and the ground
 local PULL_SPEED = 15
+local KNOCK_SPEED = 30 -- studs a second at which a knockback drives an enemy back
+local SHOVE = 1 -- studs a projectile's hit pushes its enemy back
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
@@ -357,15 +359,25 @@ function EnemyService.spawn(typeId, position, opts)
 		contributors = {},
 		slowUntil = 0,
 		slowFactor = 1,
+		crackUntil = 0, -- Earth: takes crackFactor times the damage
+		crackFactor = 1,
+		soakUntil = 0, -- Water: Lightning hits for soakMult times the damage
+		soakMult = 1,
+		dazeUntil = 0, -- Light: cannot start an attack
 		stunUntil = 0,
 		busyUntil = 0,
 		pullUntil = 0,
+		knockUntil = 0, -- being pushed back (EnemyService.knock): the AI step leaves it alone
 		nextAttack = os.clock() + 1,
 		nextHop = 0,
 		emitters = {
 			burn = statusEmitter(root, "Burn", FIRE, Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 20), 8),
 			slow = statusEmitter(root, "Chill", SPARKLES, Color3.fromRGB(230, 245, 255), Color3.fromRGB(110, 200, 255), -4),
 			stun = statusEmitter(root, "Shock", SPARKLES, Color3.fromRGB(235, 215, 255), Color3.fromRGB(175, 100, 255), 0),
+			crack = statusEmitter(root, "Crack", SPARKLES, Color3.fromRGB(200, 140, 60), Color3.fromRGB(110, 75, 40), -6),
+			soak = statusEmitter(root, "Soak", SPARKLES, Color3.fromRGB(60, 140, 235), Color3.fromRGB(60, 215, 205), -8),
+			poison = statusEmitter(root, "Poison", SPARKLES, Color3.fromRGB(70, 190, 70), Color3.fromRGB(190, 240, 80), 3),
+			daze = statusEmitter(root, "Daze", SPARKLES, Color3.fromRGB(255, 215, 80), Color3.fromRGB(255, 255, 240), 5),
 		},
 	}
 
@@ -449,10 +461,17 @@ function EnemyService.damage(e, amount, elementId, player)
 	end
 	local def = e.def
 	local mult = def.resist and def.resist[elementId] or 1
+	local now = os.clock()
+	if now < e.crackUntil then
+		mult *= e.crackFactor
+	end
+	if elementId == "Lightning" and now < e.soakUntil then
+		mult *= e.soakMult
+	end
 	local dmg = math.max(1, math.floor(amount * mult + 0.5))
 
 	if def.dummy then
-		local stats, now = e.stats, os.clock()
+		local stats = e.stats
 		if now - stats.lastT > 6 then -- idle for a while: start a new measurement
 			stats.total = 0
 			stats.startT = now
@@ -480,8 +499,8 @@ end
 -- Applies an element's status. Status kinds are generic, so a new element only needs data.
 function EnemyService.applyStatus(e, element, hitDamage, player)
 	local status = element.status
-	if not status or e.dead then
-		return
+	if not status or (e.dead and status.kind ~= "drain") then
+		return -- a killing blow still drains
 	end
 	local def = e.def
 	if def.resist and def.resist[element.id] then
@@ -489,33 +508,98 @@ function EnemyService.applyStatus(e, element, hitDamage, player)
 	end
 	local now = os.clock()
 	local cc = def.ccMult or 1
-	if status.kind == "burn" then
+	local kind = status.kind
+	local ccTime = status.duration and status.duration * cc -- crowd control only: burn and poison last their full time
+	if kind == "burn" or kind == "poison" then
 		local dps = hitDamage * status.dpsFraction
-		local burn = e.burn
-		if burn and burn.dps > dps then
-			burn.untilT = now + status.duration -- keep the stronger burn, refresh it
+		local dot = e[kind]
+		if dot and dot.dps > dps then
+			dot.untilT = now + status.duration -- keep the stronger one, refresh it
 		else
-			e.burn = { dps = dps, untilT = now + status.duration, nextTick = now + 0.5, elementId = element.id, player = player }
+			e[kind] = { dps = dps, untilT = now + status.duration, nextTick = now + 0.5, elementId = element.id, player = player }
 		end
-	elseif status.kind == "slow" then
+	elseif kind == "slow" then
 		e.slowFactor = status.factor
-		e.slowUntil = now + status.duration * cc
-	elseif status.kind == "stun" then
-		e.stunUntil = math.max(e.stunUntil, now + status.duration * cc)
+		e.slowUntil = now + ccTime
+	elseif kind == "stun" then
+		e.stunUntil = math.max(e.stunUntil, now + ccTime)
+	elseif kind == "crack" then
+		e.crackFactor = status.factor
+		e.crackUntil = now + ccTime
+	elseif kind == "soak" then
+		e.soakMult = status.lightningMult
+		e.soakUntil = now + ccTime
+		e.slowFactor = now < e.slowUntil and math.min(e.slowFactor, status.factor) or status.factor -- never loosens a chill
+		e.slowUntil = math.max(e.slowUntil, now + ccTime)
+	elseif kind == "daze" then
+		e.dazeUntil = math.max(e.dazeUntil, now + ccTime)
+	elseif kind == "knockback" then
+		local char = player and player.Character
+		local from = char and char:FindFirstChild("HumanoidRootPart")
+		if from then
+			local away = flat(e.root.Position - from.Position)
+			if away.Magnitude > 0.1 then
+				EnemyService.knock(e, away.Unit, status.distance)
+			end
+		end
+	elseif kind == "drain" then
+		local char = player and player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			hum.Health = math.min(hum.MaxHealth, hum.Health + hitDamage * status.fraction)
+		end
 	end
 end
 
+-- Stops a push's walk where the enemy is, and lets it turn with its walk again.
+local function halt(e)
+	local v = e.root.AssemblyLinearVelocity
+	e.hum:Move(Vector3.zero)
+	e.root.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
+	e.hum.AutoRotate = true
+end
+
+-- A pull beats a push: one that starts ends a push under way at once, so a spell whose status pushes and whose
+-- modifier pulls (Wind with Gravity: the status lands first) only drags enemies in. The AI step steers from here.
 function EnemyService.pull(e, pos, duration)
 	if e.def.pullable ~= false and not e.dead then
 		e.pullTo = pos
 		e.pullUntil = os.clock() + duration
+		if os.clock() < e.knockUntil then
+			e.knockUntil = 0
+			halt(e)
+		end
 	end
 end
 
-function EnemyService.knock(e, dir)
-	if e.hum and e.def.pullable ~= false and not e.dead then
-		e.root:ApplyImpulse(dir * e.root.AssemblyMass * 14)
+-- Pushes an enemy `distance` studs along dir (scaled by its ccMult; without a distance, the small shove a projectile
+-- gives). The Humanoid's controller stops an impulse within a tenth of a second, but not its own walk: the walk holds
+-- the push's speed, facing where the enemy faced, and the push sets that speed itself at the start and the end (in the
+-- air, mid-hop, the walk alone would reach it and stop too slowly). The AI step leaves it alone until it has stopped.
+-- An enemy being pulled is not pushed, and a push that would end sooner than the one under way is ignored, so a bolt's
+-- 1-stud shove never cuts a Nova's push short.
+function EnemyService.knock(e, dir, distance)
+	local now = os.clock()
+	if not e.hum or e.def.pullable == false or e.dead or now < e.pullUntil then
+		return
 	end
+	local seconds = (distance or SHOVE) * (e.def.ccMult or 1) / KNOCK_SPEED
+	local untilT = now + seconds + 0.05 -- a few frames past the stop
+	if untilT < e.knockUntil then
+		return
+	end
+	local root, hum = e.root, e.hum
+	local v = root.AssemblyLinearVelocity
+	e.knockUntil = untilT
+	hum.AutoRotate = false
+	hum.WalkSpeed = KNOCK_SPEED
+	hum:Move(dir)
+	root.AssemblyLinearVelocity = Vector3.new(dir.X * KNOCK_SPEED, v.Y, dir.Z * KNOCK_SPEED)
+	task.delay(seconds, function()
+		if e.knockUntil == untilT and not e.dead then -- a newer push carries on instead, or a pull ended this one
+			halt(e)
+		end
+	end)
 end
 
 -- Enemies whose body overlaps the circle, nearest first. ponytail: 2D test, assumes a flat arena.
@@ -649,29 +733,43 @@ local function step()
 		local e = enemies[i]
 		local def = e.def
 
-		local burn = e.burn
-		if burn then
-			if now >= burn.untilT then
-				e.burn = nil
-			elseif now >= burn.nextTick then
-				burn.nextTick = now + 0.5
-				local pos = e.root.Position
-				local dmg = EnemyService.damage(e, burn.dps * 0.5, burn.elementId, burn.player)
-				local list = dots[burn.elementId]
-				if not list then
-					list = {}
-					dots[burn.elementId] = list
+		for _, kind in { "burn", "poison" } do
+			local dot = e[kind]
+			if dot then
+				-- ticks keep a 0.5 s schedule (a step only catches them up, every 0.15 s), the one due as it ends included
+				if now >= dot.nextTick then
+					dot.nextTick += 0.5
+					local pos = e.root.Position
+					local dmg = EnemyService.damage(e, dot.dps * 0.5, dot.elementId, dot.player)
+					local list = dots[dot.elementId]
+					if not list then
+						list = {}
+						dots[dot.elementId] = list
+					end
+					table.insert(list, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
 				end
-				table.insert(list, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
+				if now >= dot.untilT then
+					e[kind] = nil
+				end
+			end
+			if e.dead then
+				break
 			end
 		end
 		if e.dead then
 			continue
 		end
 
-		for kind, on in { burn = e.burn ~= nil, slow = now < e.slowUntil, stun = now < e.stunUntil } do
+		local active = {
+			burn = e.burn ~= nil, slow = now < e.slowUntil, stun = now < e.stunUntil, crack = now < e.crackUntil,
+			soak = now < e.soakUntil, poison = e.poison ~= nil, daze = now < e.dazeUntil,
+		}
+		for name, flag in { Cracked = active.crack, Soaked = active.soak, Poisoned = active.poison, Dazed = active.daze } do
+			e.model:SetAttribute(name, flag)
+		end
+		for kind, flag in active do
 			for _, pe in e.emitters[kind] do
-				pe.Enabled = on
+				pe.Enabled = flag
 			end
 		end
 
@@ -681,6 +779,9 @@ local function step()
 		end
 
 		local hum = e.hum
+		if now < e.knockUntil then
+			continue -- being pushed back: no steering, no attacking
+		end
 		if now < e.stunUntil or now < e.busyUntil then
 			hum:Move(Vector3.zero)
 			continue
@@ -709,7 +810,7 @@ local function step()
 		if not target then
 			moveToward(e, e.home, def.speed, now)
 		elseif def.boss then
-			if now >= e.nextAttack then
+			if now >= e.nextAttack and now >= e.dazeUntil then
 				hum:Move(Vector3.zero)
 				bossAttack(e, inTerritory, now)
 			elseif best > def.attackRange then
@@ -719,7 +820,7 @@ local function step()
 			end
 		elseif best <= def.attackRange then
 			hum:Move(Vector3.zero)
-			if now >= e.nextAttack then
+			if now >= e.nextAttack and now >= e.dazeUntil then
 				e.nextAttack = now + def.attackCd
 				if def.slam then
 					action(e, "Slam", def.slam.windup)

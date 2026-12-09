@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, workflow]
 aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # GUI art
@@ -15,7 +15,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 | Group | Names | Count |
 |---|---|---|
-| Runes | `rune_<id>` for all nine runes | 9 |
+| Runes | `rune_<id>` for the nine runes of 2026-12-07; the 21 added on 2026-12-08 have none yet (see below) | 9 |
 | Spell icons | `spell_<element>_<behavior>` (Fire, Frost, Lightning × Projectile, Burst, Vortex) | 9 |
 | Icons | heart, mana, spellbook, runes, quests, dash, wand, mouse, lock, drop, stopwatch, check, play | 13 |
 | Row icons and ornaments | `cat_element`, `cat_behavior`, `cat_modifier`; `orn_sparkle`, `orn_gem`, `orn_crest` | 6 |
@@ -29,6 +29,17 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 - Icons and runes are 256 × 256 with transparent backgrounds.
 - 12 frames are 9-slice: `UIAssets` stores their slice margins, and `UIKit.setImage` sets `SliceCenter` and `SliceScale`, so one image fits any size.
 - Glows are drawn as siblings behind their target (one ZIndex lower), because children always draw above their parent.
+
+**What has no art yet** (since 2026-12-08). The 21 runes added that day, the ten [[ready-spells]] and most pairs of an element and a behavior have no image. `RuneArt.luau` decides every rune and spell picture, so the game shows art where it exists and a fallback that looks meant where it does not:
+
+| Picture | Uses, in this order | Fallback |
+|---|---|---|
+| A rune | `rune_<id>` | The `frame_octagon` tinted in the element's colour (gold for a behavior, lilac for a modifier) with the rune's first letter on it |
+| A spell's painting (the forge's preview, the shop) | a ready spell's `spell_<id>`; the original preview of the exact combination (the 27); `paint_<element>_<behavior>` | A card: a gradient in the element's two colours, the spell's runes on it, and its name |
+| A spell's icon (the hotbar) | a ready spell's `spell_<id>`; `spell_<element>_<behavior>` (the 9 of before); the preview; the painting | The same card, smaller and without the name |
+| The modifier | `RuneArt.badge`: the modifier's rune in a round badge on the picture's corner, drawn above any card; none for None | |
+
+New art is picked up by these names without code changes. The design plans 21 rune icons, 100 paintings (one per element and behavior, the modifier shown as the badge), and ten ready-spell paintings with their icons, for checkpoint 3 ([[feedback-2026-12-08-spells-market]]).
 
 **Pipeline** (scripts in `tools/ui_art/`, run from the git-ignored working folder `assets/ui/`)
 
@@ -53,18 +64,20 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 - **2026-12-07 — GUI art is generated with fal.ai from the owner's concepts.** *Why:* the owner asked to "use fal.ai" for the GUI elements and buttons and to match the concepts exactly. *Instead of:* cutting pieces straight out of the concept images (too small, with baked-in text) or drawing everything with Roblox frames and strokes.
 - **2026-12-07 — Sheets on flat green, keyed by script.** *Why:* the model cannot output transparency; a flat key colour can be removed cleanly. Unmixing the green from edge pixels avoids green fringes. Lightning's violet needed extra despill.
 - **2026-12-07 — Frames are empty 9-slice images; text, numbers and bars are Roblox objects.** *Why:* text in images cannot change, and 9-slice frames stretch to any size without blurring corners. *Instead of:* whole buttons with baked labels.
-- **2026-12-07 — A painted preview for each of the 27 combinations.** *Why:* the concept's preview picture is the reward of forging; a generic picture per element would lose it. Adding a rune now means generating its combinations too.
+- **2026-12-07 — A painted preview for each of the 27 combinations.** *Why:* the concept's preview picture is the reward of forging; a generic picture per element would lose it. Adding a rune now means generating its combinations too. Superseded in part on 2026-12-08 by "One painting per element and behavior, with the modifier as a badge" below: the 27 stay for their own combinations, and new runes need paintings per element and behavior only.
 - **2026-12-07 — Generated images stay out of git.** `assets/ui/` is git-ignored. *Why:* the repo holds no binary assets ([[architecture]]); the images live on Roblox and the scripts can remake them.
 
 - **2026-12-08 — The coin and the arrow come from nano banana 2.1; the chevron is drawn.** The owner asked for fal.ai, "maybe nano banana 2.1 or openai's image generation" ([[feedback-2026-12-08-equipment-economy-tutorial]]). *Why the chevron is drawn:* a beam repeats its texture, and a generated image neither tiles nor has a clean transparent edge ([[onboarding]]).
 - **2026-12-08 — The item reveal's sunburst is drawn too.** `fx_rays` is white on nothing. *Why:* it is shown twice, tinted gold and violet and turning, so it needs even rays around an exact centre and no colour of its own ([[item-reveal]]). *Instead of:* a generated picture of a sunburst.
 
 - **2026-12-08 — Wallpapers are painted from screenshots of the game, without a player character.** *Why:* the loading screen should show the place the player is about to see, in the game's own look. Asked for "a small blocky toy wizard", the model drew a figure in the likeness of a branded toy, so both pictures were made again without anyone in them. *Instead of:* art invented from a text prompt alone.
+- **2026-12-08 — One painting per element and behavior, with the modifier as a badge.** With 1,000 combinations, a picture for each is not possible; 100 paintings and a badge for the modifier cover them all, and the 27 original previews stay for their own combinations. *Why:* Claude's advice to the owner's question of limiting the combinations, which the owner took ([[feedback-2026-12-08-spells-market]]). *Instead of:* a painting per combination, or fewer combinations. Painted in checkpoint 3.
+- **2026-12-09 — Fallbacks that look meant, in one module.** `RuneArt` draws a tinted octagon with a letter for a rune and a card in the element's colours for a spell, wherever art is missing; the modifier's badge is drawn by one helper for the forge's preview and the hotbar. *Why:* the 21 new runes made the HUD fail on a missing image ("unknown UI image"), and a blank or a lock where a spell should be reads as broken. The badge rule is Claude's ruling during the build (ruling R23). *Instead of:* a lock icon for every missing image.
 
 ## Open questions
 
 - The play icon on Test Spell is slightly soft at large sizes.
-- Previews must be generated for every new rune's combinations; nothing checks that a combination has one (a missing one shows no picture).
+- The 21 rune icons, the 100 paintings and the ready spells' art are still to be made (checkpoint 3); until then the fallbacks show. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
 
 ## Related
 

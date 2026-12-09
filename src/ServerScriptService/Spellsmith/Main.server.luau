@@ -13,7 +13,7 @@ local Mission = require(script.Parent.MissionService)
 local Spell = require(script.Parent.SpellService)
 
 if RunService:IsStudio() then
-	print(string.format("[Spellsmith] spell self-check passed: %d combinations", Factory.selfCheck()))
+	print(string.format("[Spellsmith] spell self-check passed: %d spells", Factory.selfCheck()))
 end
 
 local library = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
@@ -160,6 +160,26 @@ Remotes.Gear.OnServerEvent:Connect(function(player, action, id)
 		end
 	else
 		Progression.gear(player, action, id)
+	end
+end)
+-- The Spells Market: buying a rune or a ready spell, putting an owned ready spell in a slot; in Studio also its DEV
+-- buttons, "devRestore", which restores a saved table as a join would (the migration checks in check_casts) and
+-- stops the session's saving, and "devWhere", which answers where the server sees the character (check_casts waits for
+-- it after moving the character: the server sees a client's move late).
+Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
+	if action == "buy" then
+		Progression.buy(player, a, b) -- kind, id
+	elseif action == "equip" then
+		Progression.equipSpell(player, a, b) -- ready spell id, slot
+	elseif not RunService:IsStudio() then
+		return -- the DEV actions are ignored on live servers
+	elseif action == "devReset" or action == "devCoins" then
+		Progression[action](player)
+	elseif action == "devRestore" and type(a) == "table" then -- without a table it would be a plain reset, which saves
+		Progression.devReset(player, a)
+	elseif action == "devWhere" then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		Remotes.Fx:FireClient(player, "where", { pos = root and root.Position })
 	end
 end)
 

@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, workflow]
 aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Audio
@@ -34,7 +34,7 @@ Code: `sfx()` in `SpellEffectsController.luau`; regions in `AudioAssets.luau`.
 | shatter | Frost's flair on area spells | one |
 | pop | An enemy dying | one |
 | slam | A golem or boss slam landing | one |
-| unlock | A rune discovered | one |
+| unlock | The boss's death. It also marked a rune discovered, until runes came to be bought on 2026-12-08 | one |
 | click, equip, deny | Interface: buttons, equipping a spell, not enough mana | one each |
 | dash | Dashing | one |
 | hurt | The player taking damage | one |
@@ -43,11 +43,11 @@ Code: `sfx()` in `SpellEffectsController.luau`; regions in `AudioAssets.luau`.
 | coin | Coins earned from a defeat, for the player who earned them (slight random pitch) | one |
 | swap | Another wand or staff taken in hand: a swap, or equipping at the merchant | one |
 | levelup | A level gained | one |
-| reveal | An item presented by the [[item-reveal]]: a wand or staff just bought | one |
+| reveal | Something presented by the [[item-reveal]]: a wand or staff just bought, or a rune or ready spell learned in the [[spells-market]] | one |
 | stash | The item reveal putting the item away into the hotbar | one |
 
 - 28 sounds in all: 23 on the first sheet and the last five on a second one (see "Uploaded audio"). Casts, impacts, bursts and chain zaps get a slight random pitch (0.94–1.06) so repeats do not sound identical.
-- An element with no sounds of its own borrows Fire's, re-pitched by its style table entry, so a new element plays something before it has its own sounds.
+- An element with no sounds of its own borrows Fire's, re-pitched by its style table entry, so a new element plays something before it has its own sounds. The seven elements of 2026-12-08 do so until checkpoint 2 of the Spells Market brings their own; the new behaviors reuse the element's four spell sounds ([[effects-and-audio]]).
 - `make_audio.py sheet` trims each effect's silence, takes out DC offset, levels it (the loudest 100 ms to about −14 dBFS RMS, peaks under −1 dBFS), fades its ends, and joins them with 0.3 s of silence into `sfx_sheet.wav` (mono, 44.1 kHz). `sheet.json` records where each sound starts and ends.
 - The game plays a sound by pointing a new `Sound` at its sheet with `PlaybackRegionsEnabled` and the sound's `PlaybackRegion`. `AudioAssets` lists the first sheet's sounds in `regions` and the second's in `regions2`; `sfx()` looks in both. Both sheets are preloaded once at start, so first plays are not late.
 

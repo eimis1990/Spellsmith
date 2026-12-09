@@ -1,5 +1,5 @@
--- Validates cast requests and executes spells. One executor per behavior and per modifier;
--- elements are pure data. No combination is implemented individually.
+-- Validates cast requests and executes spells. One executor per behavior (Behaviors.luau) and per modifier
+-- (Modifiers.luau); elements are pure data. No combination is implemented individually.
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,8 +36,13 @@ local function wallHit(from, delta)
 end
 
 local projectiles = {} -- active server-side projectiles
-local vortexes = {} -- [player] = { active vortex records }
-local nextId = 0
+local running = {} -- [player] = { [kind] = { persistent spells still acting, oldest first } }
+local lastId = 0
+
+local function nextId()
+	lastId += 1
+	return lastId
+end
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -47,9 +52,17 @@ local function ground(v)
 	return Vector3.new(v.X, 0, v.Z)
 end
 
----------------------------------------------------------------- impact + modifiers
+---------------------------------------------------------------- impact
 
-local ModifierExec = {}
+local ModifierExec -- built below from Modifiers.luau, with the ctx that holds impact
+
+-- Every new spell event carries the element, the ready spell's id (nil for a forged spell) and the caster.
+local function send(kind, cast, data)
+	data.element = cast.spell.ElementId
+	data.spell = cast.spell.SpellId
+	data.player = cast.player
+	Fx:FireAllClients(kind, data)
+end
 
 -- The one damage primitive every behavior funnels through.
 -- `secondary` marks modifier-generated impacts so they can never trigger modifiers again.
@@ -85,48 +98,7 @@ local function impact(cast, pos, targets, power, secondary)
 	end
 end
 
--- Chain: from the first enemy hit, jump to nearby enemies this impact did not already hit.
-ModifierExec.Chain = function(cast, _, targets, power, firstPos)
-	local mod = cast.spell.modifier
-	local count = math.min(mod.jumps, cast.budget)
-	if count <= 0 then
-		return
-	end
-	local exclude = {}
-	for _, e in ipairs(targets) do
-		exclude[e] = true
-	end
-	local jumps = Enemy.inRadius(firstPos, mod.range, count, exclude)
-	if #jumps == 0 then
-		return
-	end
-	cast.budget -= #jumps
-	local points = { firstPos }
-	for _, e in ipairs(jumps) do
-		table.insert(points, e.root.Position)
-	end
-	Fx:FireAllClients("chain", { element = cast.spell.ElementId, points = points })
-	impact(cast, firstPos, jumps, power * mod.power, true)
-end
-
--- Echo: repeat the impact at the same spot after a short delay.
-ModifierExec.Echo = function(cast, pos, _, power)
-	if cast.budget <= 0 then
-		return
-	end
-	cast.budget -= 1
-	local mod = cast.spell.modifier
-	local radius = cast.spell.behavior.radius or mod.radius
-	local center = ground(pos)
-	task.delay(mod.delay, function()
-		Fx:FireAllClients("burst", { pos = center, radius = radius, element = cast.spell.ElementId, echo = true })
-		impact(cast, center, Enemy.inRadius(center, radius, Config.MaxBurstTargets), power * mod.power, true)
-	end)
-end
-
----------------------------------------------------------------- behaviors
-
-local BehaviorExec = {}
+---------------------------------------------------------------- shared by the behaviors and modifiers
 
 local function targetPoint(origin, aim)
 	local offset = flat(aim - origin)
@@ -136,67 +108,11 @@ local function targetPoint(origin, aim)
 	return Vector3.new(origin.X + offset.X, 0, origin.Z + offset.Z)
 end
 
-BehaviorExec.Projectile = function(cast, origin, dir)
-	local behavior = cast.spell.behavior
-	nextId += 1
-	local p = {
-		id = nextId,
-		cast = cast,
-		pos = origin,
-		dir = dir,
-		speed = behavior.speed * cast.spell.element.speedMult,
-		left = behavior.range,
-		radius = behavior.hitRadius,
-	}
+-- A bolt that flies straight and strikes the first enemy in its path (Projectile, Barrage), simulated below.
+local function spawnProjectile(cast, origin, dir, speed, range, hitRadius)
+	local p = { id = nextId(), cast = cast, pos = origin, dir = dir, speed = speed, left = range, radius = hitRadius }
 	table.insert(projectiles, p)
-	Fx:FireAllClients("projectile", { id = p.id, origin = origin, dir = dir, speed = p.speed, range = p.left, element = cast.spell.ElementId, player = cast.player })
-end
-
-BehaviorExec.Burst = function(cast, origin, _, aim)
-	local behavior = cast.spell.behavior
-	local pos = targetPoint(origin, aim)
-	Fx:FireAllClients("burst", { pos = pos, radius = behavior.radius, element = cast.spell.ElementId })
-	impact(cast, pos, Enemy.inRadius(pos, behavior.radius, Config.MaxBurstTargets), 1)
-end
-
-BehaviorExec.Vortex = function(cast, origin, _, aim)
-	local behavior = cast.spell.behavior
-	local player = cast.player
-	local pos = targetPoint(origin, aim)
-
-	local active = vortexes[player]
-	if not active then
-		active = {}
-		vortexes[player] = active
-	end
-	if #active >= Config.MaxVortexPerPlayer then
-		local oldest = table.remove(active, 1)
-		oldest.cancelled = true
-		Fx:FireAllClients("vortexEnd", { id = oldest.id })
-	end
-
-	nextId += 1
-	local vortex = { id = nextId }
-	table.insert(active, vortex)
-	Fx:FireAllClients("vortex", { id = vortex.id, pos = pos, radius = behavior.radius, duration = behavior.duration, tick = behavior.tick, element = cast.spell.ElementId })
-
-	task.spawn(function()
-		for _ = 1, math.floor(behavior.duration / behavior.tick) do
-			if vortex.cancelled or not player.Parent then
-				break
-			end
-			local targets = Enemy.inRadius(pos, behavior.radius, Config.MaxVortexTargets)
-			for _, e in ipairs(targets) do
-				Enemy.pull(e, pos, behavior.tick + 0.25)
-			end
-			impact(cast, pos, targets, 1)
-			task.wait(behavior.tick)
-		end
-		local index = table.find(active, vortex)
-		if index then
-			table.remove(active, index)
-		end
-	end)
+	Fx:FireAllClients("projectile", { id = p.id, origin = origin, dir = dir, speed = speed, range = range, element = cast.spell.ElementId, spell = cast.spell.SpellId, player = cast.player })
 end
 
 -- Projectile simulation. The loop body only runs while projectiles exist.
@@ -238,6 +154,71 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+-- Ends a persistent spell once; its loop stops at its next step. `event` tells clients, with its id and, for an orb,
+-- where it stopped.
+local function finish(r, event)
+	if r.done then
+		return
+	end
+	r.done = true
+	local index = table.find(r.list, r)
+	if index then
+		table.remove(r.list, index)
+	end
+	if event then
+		send(event, r.cast, { id = r.id, pos = r.pos })
+	end
+end
+
+-- Starts a persistent spell (one that keeps acting after the cast, such as a vortex or a beam), first ending the
+-- caster's oldest of that kind when `max` already act. endEvent tells clients when one is cut short. Returns nil for
+-- a caster who has left: removePlayer ended their spells, and a late impact (a meteor, a bolt in flight) must not
+-- start another.
+local function begin(cast, kind, max, endEvent)
+	if not cast.player.Parent then
+		return nil
+	end
+	local kinds = running[cast.player] or {}
+	running[cast.player] = kinds
+	local list = kinds[kind] or {}
+	kinds[kind] = list
+	if #list >= max then
+		finish(list[1], list[1].endEvent)
+	end
+	local r = { id = nextId(), cast = cast, list = list, endEvent = endEvent }
+	table.insert(list, r)
+	return r
+end
+
+-- Runs one step of a persistent spell (a tick, a drop, a pulse, a wave's frame). An error in it is reported with its
+-- stack, and the spell still goes on to its end and its end event.
+local function guard(step)
+	local ok, err = xpcall(step, debug.traceback)
+	if not ok then
+		warn("[Spellsmith] spell step failed: " .. tostring(err))
+	end
+end
+
+local ctx = {
+	impact = impact,
+	targetPoint = targetPoint,
+	wallHit = wallHit,
+	flat = flat,
+	ground = ground,
+	nextId = nextId,
+	spawnProjectile = spawnProjectile,
+	begin = begin,
+	finish = finish,
+	send = send,
+	guard = guard,
+	Fx = Fx,
+	Config = Config,
+	Enemy = Enemy,
+	Progression = Progression,
+}
+local BehaviorExec = require(script.Behaviors)(ctx)
+ModifierExec = require(script.Modifiers)(ctx)
+
 ---------------------------------------------------------------- casting
 
 local function caster(player)
@@ -261,9 +242,11 @@ local function execute(player, spell, char, root, aim, mult, trains)
 	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
 	local origin = root.Position + dir * 2 - Vector3.new(0, 1, 0)
 
-	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId })
-	-- budget caps how many chain jumps / echoes this single cast may generate
-	local cast = { player = player, spell = spell, budget = Config.MaxModifierImpacts, mult = mult, trains = trains }
+	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId, spell = spell.SpellId })
+	-- budget caps the modifier impacts (chain jumps, echoes, shards, pools, explosions) this single cast may generate,
+	-- across all of its impacts; siphoned is the mana a Siphon has given back so far; root is the caster's, for the
+	-- behaviors centred on them or following them (Nova, Beam)
+	local cast = { player = player, root = root, spell = spell, budget = Config.MaxModifierImpacts, siphoned = 0, mult = mult, trains = trains }
 	BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
 end
 
@@ -323,15 +306,14 @@ function SpellService.test(player, config)
 	execute(player, Factory.build(config), char, root, dummy.root.Position, item.damage)
 end
 
+-- A caster's vortexes, orbs, beams, rains and pools end when they leave.
 function SpellService.removePlayer(player)
-	local active = vortexes[player]
-	if active then
-		for _, vortex in ipairs(active) do
-			vortex.cancelled = true
-			Fx:FireAllClients("vortexEnd", { id = vortex.id })
+	for _, list in pairs(running[player] or {}) do
+		for i = #list, 1, -1 do
+			finish(list[i], list[i].endEvent)
 		end
-		vortexes[player] = nil
 	end
+	running[player] = nil
 end
 
 return SpellService

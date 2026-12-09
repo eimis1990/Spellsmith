@@ -7,18 +7,27 @@ local Config = {
 	DashSpeed = 70,
 	DashTime = 0.18,
 
-	MaxCastRange = 60, -- how far from the caster a Burst/Vortex can be placed
+	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
 	MaxBurstTargets = 12,
 	MaxVortexTargets = 8,
 	MaxVortexPerPlayer = 2,
-	MaxModifierImpacts = 12, -- chain jumps + echoes allowed per cast
+	MaxBeamsPerPlayer = 1,
+	MaxOrbsPerPlayer = 2,
+	MaxRainsPerPlayer = 1,
+	MaxPoolsPerPlayer = 4,
+	MaxWaveTargets = 12,
+	MaxOrbTargets = 6,
+	MaxBeamTargets = 8,
+	MaxRainTargets = 6,
+	SpellShopRange = 24, -- buying in the Spells Market works within this distance of it
+	MaxModifierImpacts = 12, -- modifier impacts (chain jumps, echoes, shards, pools, explosions) allowed per cast
 
-	TestRange = 80, -- "Test Spell" works within this distance of the training dummy: the Spells Market's anvil is 64.2 from it and the forge opens up to 14 from the anvil
+	TestRange = 80, -- "Test Spell" works within this distance of the training dummy. Set when the forge opened at the Spells Market's counter, 64.2 from it; the forge now opens anywhere
 
-	Starting = { "Fire", "Projectile", "None" }, -- element, behavior, modifier
+	Starting = { "Fire", "Projectile", "None" }, -- the spell a first wand comes with (element, behavior, modifier); its runes are Defs.free
 
 	-- Coins (wiki/concepts/progression.md). Enemies pay the `coins` in EnemyService's Types.
-	StartCoins = 100, -- a new player's purse: exactly the first wand's price
+	StartCoins = 250, -- a new player's purse
 	TrainingHits = 5, -- casts that must hit the training dummy in the tutorial; together they pay the XP to level 2
 
 	-- Wands and staffs, in shop order (wiki/concepts/equipment.md). id is the model's name in
@@ -47,16 +56,6 @@ local Config = {
 	LobbyPlace = 83850065815448, -- the experience's start place
 	Missions = {
 		{ id = 1, name = "Forest Path", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50 },
-	},
-
-	-- Guaranteed rune unlocks by total enemy defeats.
-	Milestones = {
-		{ defeats = 1, rune = "Frost" },
-		{ defeats = 3, rune = "Burst" },
-		{ defeats = 5, rune = "Chain" },
-		{ defeats = 8, rune = "Vortex" },
-		{ defeats = 12, rune = "Lightning" },
-		{ defeats = 15, rune = "Echo" },
 	},
 }
 

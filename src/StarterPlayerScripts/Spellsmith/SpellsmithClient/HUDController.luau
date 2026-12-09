@@ -2,8 +2,8 @@
 -- portrait, name, HP and MP with the coin purse beside them (top left); Spellbook, Runes and Quests (left); the
 -- banner (top): the tutorial's next step, then "Cast your spell!"; the hotbar with the slots of the wand or staff in
 -- hand and the swap button (bottom centre); Dash (bottom right; on touch, Cast and Dash beside the jump button);
--- boss bar and rune and level notifications (top, when needed). While the Spell Forge is open only a compact level
--- bar stays.
+-- boss bar and rune and level notifications (top, when needed). During the tutorial's forge step the Spellbook button
+-- glows and bobs. While the Spell Forge is open only a compact level bar stays.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
+local RuneArt = require(script.Parent.RuneArt)
 local T = UI.Theme
 
 local player = Players.LocalPlayer
@@ -24,14 +25,16 @@ local refs = { slots = {} }
 local scaled = {}
 local touch = UserInputService.TouchEnabled
 local castHint = true -- "Cast your spell!" is still owed: until the first cast
-local bannerMode = nil -- what the banner says: a tutorial step ("wand", "train", "portal"), "practice" (the training
--- step, standing on the training ground), "cast" (the first-cast hint), or nil when out of sight
+local bannerMode = nil -- what the banner says: a tutorial step ("wand", "rune", "forge", "train", "portal"), "practice"
+-- (the training step, standing on the training ground), "cast" (the first-cast hint), or nil when out of sight
 local bannerY = 10
 local function bannerPosition()
 	return UDim2.new(0.5, 0, 0, bannerMode and bannerY or -200)
 end
 local BANNER = {
 	wand = { "Get your first wand!", "Follow the arrows to Wands & Staffs" },
+	rune = { "Learn your first rune!", "Follow the arrows to the Spells Market" },
+	forge = { "Forge a new spell!", touch and "Open your Spellbook and combine your new rune" or "Open your Spellbook (B) and combine your new rune" },
 	train = { "Learn to cast!", "Follow the arrows to the training ground" },
 	portal = { "Adventure awaits!", "Follow the arrows and step into the portal" },
 }
@@ -151,9 +154,16 @@ local function buildMenu(gui)
 		button.Activated:Connect(onClick)
 		return button
 	end
-	menuButton("Spellbook", "icon_spellbook", 0, function()
+	local book = menuButton("Spellbook", "icon_spellbook", 0, function()
 		ctx.toggleSpellbook()
 	end)
+	-- during the tutorial's forge step the Spellbook glows and bobs (HUD.refresh): both ride in a frame of their own
+	refs.bob = UI.new("Frame", { Name = "SpellbookBob", BackgroundTransparency = 1, Size = book.Size }, menu)
+	book.Parent = refs.bob
+	refs.bookGlow = UI.glowBehind(book, T.Gold, 24, 0)
+	refs.bookGlow.Visible = false
+	local beat = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	refs.nudge = { TweenService:Create(refs.bob, beat, { Position = UDim2.fromOffset(0, -9) }), TweenService:Create(refs.bookGlow, beat, { ImageTransparency = 0.6 }) }
 	menuButton("Runes", "icon_runes", 95, function()
 		refs.runes.Visible = not refs.runes.Visible
 		ctx.click()
@@ -164,11 +174,11 @@ local function buildMenu(gui)
 	end)
 
 	-- rune progress, opened from the Runes button
-	local runes = UI.image("frame_hotbar", { Name = "RuneProgress", Position = UDim2.fromOffset(98, 100), Size = UDim2.fromOffset(214, 76), Visible = false }, menu, 16)
+	local runes = UI.image("frame_hotbar", { Name = "RuneProgress", Position = UDim2.fromOffset(98, 100), Size = UDim2.fromOffset(214, 92), Visible = false }, menu, 16)
 	refs.runeCount = UI.title({ Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(186, 20), TextSize = 16, TextXAlignment = LEFT }, runes, 2)
 	local _, fill = UI.bar({ Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(190, 18) }, Color3.fromRGB(255, 214, 110), Color3.fromRGB(226, 146, 44), runes)
 	refs.runeFill = fill
-	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 18), TextSize = 13, TextColor3 = T.Lilac, FontFace = T.Bold, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, runes, 1)
+	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 34), TextSize = 13, TextColor3 = T.Lilac, FontFace = T.Bold, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, runes, 1)
 	refs.runes = runes
 end
 
@@ -210,7 +220,8 @@ local function bannerTexts()
 		refs.bannerTitle.Text, refs.bannerText.Text = step[1], step[2]
 	else
 		local spell = state.built[state.slot]
-		local throw = (touch and "Hold the round button to throw a " or "to throw a ") .. (spell and spell.name or "spell")
+		local name = spell and spell.name or "spell"
+		local throw = (touch and "Hold the round button to throw " or "to throw ") .. (string.find(name, "^[AEIOU]") and "an " or "a ") .. name
 		if bannerMode == "practice" then -- the tutorial's training: the hits so far
 			refs.bannerTitle.Text = "Hit the training dummy!"
 			refs.bannerText.Text = string.format("%s   ·   %d / %d", throw, state.trainHits or 0, Config.TrainingHits)
@@ -330,15 +341,20 @@ local function buildNotify()
 	local panel = UI.image("frame_hotbar", { Name = "Panel", Size = UDim2.fromScale(1, 1), Active = true }, box, 20)
 	local tile = UI.image("frame_octagon", { Position = UDim2.fromOffset(16, 24), Size = UDim2.fromOffset(80, 80) }, panel)
 	refs.notifyIcon = UI.image("rune_fire", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.68) }, tile)
-	refs.notifyHeader = UI.label({ Position = UDim2.fromOffset(108, 12), Size = UDim2.fromOffset(260, 16), Text = "NEW RUNE DISCOVERED", FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
+	refs.notifyHeader = UI.label({ Position = UDim2.fromOffset(108, 12), Size = UDim2.fromOffset(260, 16), Text = "NEW RUNE LEARNED", FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
 	refs.notifyName = UI.title({ Position = UDim2.fromOffset(108, 28), Size = UDim2.fromOffset(264, 30), TextSize = 24, TextXAlignment = LEFT }, panel)
-	refs.notifyBlurb = UI.label({ Position = UDim2.fromOffset(108, 58), Size = UDim2.fromOffset(264, 34), TextSize = 13, FontFace = T.Regular, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top }, panel, 1)
+	-- shrinks to fit when a level-up has a lot to say
+	refs.notifyBlurb = UI.label({ Position = UDim2.fromOffset(108, 58), Size = UDim2.fromOffset(264, 34), FontFace = T.Regular, TextScaled = true, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top }, panel, 1)
+	UI.new("UITextSizeConstraint", { MaxTextSize = 13 }, refs.notifyBlurb)
+	-- a rune's "Open Spellbook"; on a level-up that put things on the Spells Market's shelves, it says where they are
 	local open = UI.imageButton("frame_button_gold", { Name = "Open", Position = UDim2.fromOffset(108, 92), Size = UDim2.fromOffset(160, 30) }, panel, 12)
-	UI.label({ Size = UDim2.fromScale(1, 1), Text = "Open Spellbook", FontFace = T.Title, TextSize = 14, TextColor3 = T.ButtonInk }, open, false)
+	refs.notifyOpenText = UI.label({ Size = UDim2.fromScale(1, 1), Text = "Open Spellbook", FontFace = T.Title, TextSize = 14, TextColor3 = T.ButtonInk }, open, false)
 	open.Activated:Connect(function()
 		local rune = notifyEntry and notifyEntry.rune
 		HUD.hideNotify()
-		ctx.openSpellbook(rune)
+		if rune then
+			ctx.openSpellbook(rune)
+		end
 	end)
 	refs.notifyOpen = open
 	refs.notify = box
@@ -362,8 +378,9 @@ function HUD.init(context)
 	buildTop(gui)
 	buildNotify()
 
-	-- Toasts get their own layer above the Spell Forge, so messages raised inside the forge are seen too.
-	local toastLayer = UI.new("ScreenGui", { Name = "SpellsmithToast", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 20 }, player.PlayerGui)
+	-- Toasts get their own layer above the Spell Forge and the shops (MarketView, 35 and 36), so messages raised inside
+	-- them are seen too: a purchase refused for distance says so over the shop.
+	local toastLayer = UI.new("ScreenGui", { Name = "SpellsmithToast", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 40 }, player.PlayerGui)
 	refs.toastBox = container({ Name = "Toast", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(520, 26) }, toastLayer)
 	refs.toast = UI.label({ Name = "Text", Size = UDim2.fromScale(1, 1), FontFace = T.Heavy, TextSize = 20 }, refs.toastBox, 2)
 
@@ -400,26 +417,37 @@ function HUD.refresh()
 	refs.xpFill.Size = UDim2.fromScale(xp, 1)
 	refs.compactFill.Size = UDim2.fromScale(xp, 1)
 
-	local total, have = 0, 0
+	-- the runes owned, and the next one the Spells Market puts on its shelves: the lowest level above the player's
+	local total, have, nextRune = 0, 0, nil
 	for _, category in ipairs(Defs.Categories) do
-		for id in pairs(category.defs) do
+		for _, def in ipairs(Defs.sorted(category.defs)) do
 			total += 1
-			if state.unlocked[id] then
+			if state.unlocked[def.id] then
 				have += 1
+			elseif def.level > state.level and (not nextRune or def.level < nextRune.level) then
+				nextRune = def
 			end
 		end
 	end
 	refs.runeCount.Text = string.format("Runes  %d / %d", have, total)
 	refs.runeFill.Size = UDim2.fromScale(have / total, 1)
-	local nextText = "All runes discovered!"
-	for _, milestone in ipairs(Config.Milestones) do
-		if not state.unlocked[milestone.rune] then
-			local left = math.max(1, milestone.defeats - state.defeats)
-			nextText = string.format("Next: %s in %d defeat%s", Defs.find(milestone.rune).name, left, left == 1 and "" or "s")
-			break
+	refs.runeNext.Text = if nextRune then string.format("Next in the Spells Market: %s at level %d", nextRune.name, nextRune.level)
+		elseif have < total then "The rest are in the Spells Market now"
+		else "Every rune learned"
+
+	-- the tutorial's forge step: the Spellbook button glows and bobs until a spell is forged
+	local nudge = state.tutorial == "forge"
+	if nudge ~= refs.bookGlow.Visible then
+		refs.bookGlow.Visible = nudge
+		for _, tween in refs.nudge do
+			if nudge then
+				tween:Play()
+			else
+				tween:Cancel()
+			end
 		end
+		refs.bob.Position = UDim2.new()
 	end
-	refs.runeNext.Text = nextText
 
 	refs.coins.Text = UI.number(state.coins)
 
@@ -570,7 +598,21 @@ function HUD.dashUsed(cooldown)
 	end
 end
 
--- One panel, one queue: a rune discovered ({ rune = id }) or a level gained ({ level = n, carry = slots or nil }).
+-- What reaching `level` from `from` put on the Spells Market's shelves and is not owned yet: names, runes first.
+local function marketNews(from, level)
+	local names = {}
+	for _, kind in { "Element", "Behavior", "Modifier", "Spell" } do
+		for _, def in Defs.byKind(kind) do
+			local owned = if kind == "Spell" then table.find(state.readySpells, def.id) ~= nil else state.unlocked[def.id]
+			if def.level > from and def.level <= level and not owned then
+				table.insert(names, def.name)
+			end
+		end
+	end
+	return names
+end
+
+-- One panel, one queue: a rune learned ({ rune = id }) or a level gained ({ level = n, from = n, carry = slots or nil }).
 local function showNextNotify()
 	local entry = table.remove(notifyQueue, 1)
 	if not entry then
@@ -580,23 +622,27 @@ local function showNextNotify()
 	end
 	notifying = true
 	notifyEntry = entry
+	local news = {}
 	if entry.rune then
 		local def = Defs.find(entry.rune)
-		UI.setImage(refs.notifyIcon, "rune_" .. string.lower(entry.rune))
-		refs.notifyHeader.Text = "NEW RUNE DISCOVERED"
+		RuneArt.apply(refs.notifyIcon, def)
+		refs.notifyHeader.Text = "NEW RUNE LEARNED"
 		refs.notifyName.Text = def.name .. " Rune"
 		refs.notifyBlurb.Text = def.category .. ". " .. (def.blurb ~= "" and def.blurb or (def.unlockBlurb or ""))
 	else
+		news = marketNews(entry.from or entry.level - 1, entry.level)
 		UI.setImage(refs.notifyIcon, "orn_crest")
 		refs.notifyHeader.Text = "LEVEL UP"
 		refs.notifyName.Text = "Level " .. entry.level
-		refs.notifyBlurb.Text = entry.carry
-			and string.format("You can now carry %d wands or staffs. Equip another at Wands & Staffs.", entry.carry)
-			or "Your magic grows stronger."
+		local carry = entry.carry and string.format("You can now carry %d wands or staffs.", entry.carry)
+		refs.notifyBlurb.Text = if #news > 0 then (carry and carry .. " " or "") .. "New in the Spells Market: " .. table.concat(news, ", ") .. "."
+			elseif carry then carry .. " Equip another at Wands & Staffs."
+			else "Your magic grows stronger."
 	end
-	refs.notifyOpen.Visible = entry.rune ~= nil
+	refs.notifyOpen.Visible = entry.rune ~= nil or #news > 0
+	refs.notifyOpenText.Text = if entry.rune then "Open Spellbook" else "Spells Market"
 	TweenService:Create(refs.notify, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = NOTIFY_SHOWN }):Play()
-	task.delay(entry.rune and 8 or (entry.carry and 6 or 3.5), function()
+	task.delay(entry.rune and 8 or ((entry.carry or #news > 0) and 6 or 3.5), function()
 		if notifyEntry == entry then
 			HUD.hideNotify()
 		end
@@ -610,6 +656,13 @@ function HUD.hideNotify()
 end
 
 local function notify(entry)
+	if entry.rune then -- runes bought in a row: only the newest waits its turn
+		for i = #notifyQueue, 1, -1 do
+			if notifyQueue[i].rune then
+				table.remove(notifyQueue, i)
+			end
+		end
+	end
 	table.insert(notifyQueue, entry)
 	if not notifying then
 		showNextNotify()
@@ -620,8 +673,8 @@ function HUD.notifyUnlock(runeId)
 	notify({ rune = runeId })
 end
 
-function HUD.notifyLevel(level, carry)
-	notify({ level = level, carry = carry })
+function HUD.notifyLevel(level, carry, from)
+	notify({ level = level, carry = carry, from = from })
 end
 
 return HUD

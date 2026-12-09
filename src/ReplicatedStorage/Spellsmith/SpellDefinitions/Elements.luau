@@ -1,0 +1,83 @@
+-- Elements: damage properties, status effect, colors. price 0 = free, level 0 = owned from the start.
+-- Status fields are read by EnemyService; Arcane has none.
+return {
+	Fire = {
+		name = "Fire", order = 1, icon = "🔥", adj = "Flame", price = 0, level = 0,
+		color = Color3.fromRGB(255, 130, 40), color2 = Color3.fromRGB(255, 60, 20),
+		damageMult = 1, manaMult = 1, speedMult = 1,
+		status = { kind = "burn", duration = 3, dpsFraction = 0.3 }, -- burn dps = hit damage * fraction
+		statusText = "+ burn",
+		blurb = "Sets enemies ablaze, burning them for damage over time.",
+	},
+	Frost = {
+		name = "Frost", order = 2, icon = "❄️", adj = "Frost", price = 150, level = 1,
+		color = Color3.fromRGB(110, 200, 255), color2 = Color3.fromRGB(230, 245, 255),
+		damageMult = 0.9, manaMult = 1, speedMult = 1,
+		status = { kind = "slow", duration = 3, factor = 0.5 },
+		statusText = "+ slow",
+		blurb = "Chills enemies, slowing their movement.",
+	},
+	Lightning = {
+		name = "Lightning", order = 3, icon = "⚡", adj = "Thunder", price = 250, level = 3,
+		color = Color3.fromRGB(175, 100, 255), color2 = Color3.fromRGB(235, 215, 255),
+		damageMult = 1.3, manaMult = 1.1, speedMult = 2.4,
+		status = { kind = "stun", duration = 0.5 },
+		statusText = "+ stun",
+		blurb = "Strikes almost instantly for high damage and a brief stun.",
+	},
+	Earth = {
+		name = "Earth", order = 4, icon = "🪨", adj = "Stone", price = 400, level = 4,
+		color = Color3.fromRGB(200, 140, 60), color2 = Color3.fromRGB(110, 75, 40),
+		damageMult = 1.15, manaMult = 1.05, speedMult = 0.75,
+		status = { kind = "crack", duration = 4, factor = 1.2 },
+		statusText = "+ crack",
+		blurb = "Heavy and slow. Cracked enemies take 20% more damage.",
+	},
+	Wind = {
+		name = "Wind", order = 5, icon = "🌪️", adj = "Gale", price = 500, level = 5,
+		color = Color3.fromRGB(245, 255, 250), color2 = Color3.fromRGB(150, 235, 190),
+		damageMult = 0.85, manaMult = 0.95, speedMult = 1.6,
+		status = { kind = "knockback", distance = 8 },
+		statusText = "+ knockback",
+		blurb = "Swift and light. Pushes enemies away from the hit.",
+	},
+	Water = {
+		name = "Water", order = 6, icon = "💧", adj = "Tidal", price = 600, level = 6,
+		color = Color3.fromRGB(60, 140, 235), color2 = Color3.fromRGB(60, 215, 205),
+		damageMult = 0.95, manaMult = 1, speedMult = 1.1,
+		status = { kind = "soak", duration = 3, factor = 0.75, lightningMult = 1.5 },
+		statusText = "+ soak",
+		blurb = "Soaks enemies, slowing them. Lightning hits soaked enemies harder.",
+	},
+	Nature = {
+		name = "Nature", order = 7, icon = "🌿", adj = "Thorn", price = 700, level = 7,
+		color = Color3.fromRGB(70, 190, 70), color2 = Color3.fromRGB(190, 240, 80),
+		damageMult = 0.9, manaMult = 1, speedMult = 1,
+		status = { kind = "poison", duration = 5, dpsFraction = 0.2 },
+		statusText = "+ poison",
+		blurb = "Poisons enemies, hurting them every second. Stacks with burn.",
+	},
+	Light = {
+		name = "Light", order = 8, icon = "☀️", adj = "Radiant", price = 900, level = 9,
+		color = Color3.fromRGB(255, 215, 80), color2 = Color3.fromRGB(255, 255, 240),
+		damageMult = 1.1, manaMult = 1.1, speedMult = 1.3,
+		status = { kind = "daze", duration = 2 },
+		statusText = "+ daze",
+		blurb = "Dazes enemies so they cannot attack for a moment. They can still move.",
+	},
+	Shadow = {
+		name = "Shadow", order = 9, icon = "🌑", adj = "Void", price = 1000, level = 10,
+		color = Color3.fromRGB(95, 40, 150), color2 = Color3.fromRGB(15, 10, 25),
+		damageMult = 1.1, manaMult = 1.1, speedMult = 1,
+		status = { kind = "drain", fraction = 0.15 },
+		statusText = "+ drain",
+		blurb = "Drains life from enemies, healing you for part of the damage.",
+	},
+	Arcane = {
+		name = "Arcane", order = 10, icon = "🔮", adj = "Arcane", price = 1200, level = 12,
+		color = Color3.fromRGB(255, 100, 200), color2 = Color3.fromRGB(190, 30, 150),
+		damageMult = 1.25, manaMult = 1.2, speedMult = 1,
+		statusText = "",
+		blurb = "Raw magic with no status effect, just extra damage.",
+	},
+}

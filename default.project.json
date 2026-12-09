@@ -26,13 +26,13 @@
           "Gear": {
             "$className": "RemoteEvent"
           },
+          "Market": {
+            "$className": "RemoteEvent"
+          },
           "Mission": {
             "$className": "RemoteEvent"
           },
           "State": {
-            "$className": "RemoteEvent"
-          },
-          "Unlock": {
             "$className": "RemoteEvent"
           },
           "Fx": {

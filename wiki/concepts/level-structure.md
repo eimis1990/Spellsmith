@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression]
 aliases: [Level structure, Missions, Mission flow, World layout, Gates]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Level structure
@@ -11,7 +11,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 
 ## Current design
 
-- **[[lobby]]**: a safe hub where players spawn, forge spells at the Spells Market and test them on the training dummy. The portal in the [[mission-gate]] at its back leads into Mission 1 (built 2026-12-07 after the [[lobby-layout-plan]]).
+- **[[lobby]]**: a safe hub where players spawn, buy wands and staffs, runes and ready spells at its two markets, and test spells on the training dummy. The portal in the [[mission-gate]] at its back leads into Mission 1 (built 2026-12-07 after the [[lobby-layout-plan]]).
 - **Solo runs**: up to about 20 players share a lobby; each player goes into their own missions, alone. Decided on 2026-12-07; party maps may come later. Today everyone shares the one place.
 - **Missions**: straight, wide corridors, each with its own theme, encounters that get harder along the way, a boss near the end, and an end gate. Mission 1 is [[mission-1-forest-path]].
 - **End gates**: the gate at the end of a mission is meant to lead to the next one. Mission 1's end gate is sealed, because Mission 2 does not exist; the mission ends when its boss falls, and the completion view takes the player back to the lobby ([[missions]]).

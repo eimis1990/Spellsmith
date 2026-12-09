@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local ContentProvider = game:GetService("ContentProvider")
+local UserInputService = game:GetService("UserInputService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Spellsmith"):WaitForChild("Config"))
 local UI = require(script.Parent.UIKit)
 local T = UI.Theme
@@ -16,7 +17,8 @@ local LOBBY = {
 	image = "wallpaper_lobby", sub = "SPELLSMITH", title = "The Lobby",
 	tips = {
 		"Buy wands and staffs at Wands & Staffs. A staff holds a fourth spell.",
-		"Forge spells at the Spells Market: an element, a behavior and a modifier.",
+		-- no "(B)" on a touch screen, as in the HUD's banner
+		"Learn runes at the Spells Market, then forge them into spells in your Spellbook" .. (if UserInputService.TouchEnabled then "." else " (B)."),
 		"Try a new spell on the training dummy before you take it into a mission.",
 	},
 }

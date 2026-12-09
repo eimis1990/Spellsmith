@@ -2,12 +2,12 @@
 type: concept
 tags: [ui, effects, progression]
 aliases: [Item reveal, Item acquired, Item acquisition animation, Acquired screen, ItemReveal]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Item reveal
 
-The moment a player gets something. The screen dims, the item pops up in the middle and turns over a sunburst that spins behind it, with what happened and the item's name above; then it is put away, shrinking down into the hotbar. One sound plays as it appears and another as it is put away. Today it shows for every wand or staff bought; it is built so that things collected in missions can use it later.
+The moment a player gets something. The screen dims, the item pops up in the middle and turns over a sunburst that spins behind it, with what happened and the item's name above; then it is put away, shrinking down into the hotbar. One sound plays as it appears and another as it is put away. Today it shows for every wand or staff bought and for every rune or ready spell bought in the [[spells-market]]; it is built so that things collected in missions can use it later.
 
 ## Current design
 
@@ -23,18 +23,19 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 
 | Part | Content |
 |---|---|
-| Heading | What happened, in small lilac capitals: "WAND ACQUIRED" or "STAFF ACQUIRED" |
+| Heading | What happened, in small lilac capitals: "WAND ACQUIRED", "STAFF ACQUIRED", "RUNE LEARNED" or "SPELL LEARNED" |
 | Name | The item's name in the gold title type, 58 px |
-| Item | The wand's or staff's own model, whole, with nothing under it; or a picture, which floats instead of turning |
-| Detail | What it gives: "Holds 3 spells · Spell damage ×1.16" |
+| Item | The wand's or staff's own model, whole, with nothing under it; or a picture, which floats instead of turning: a rune's icon or a ready spell's painting, or `RuneArt`'s fallback for them ([[gui-art]]) |
+| Detail | What it gives: "Holds 3 spells · Spell damage ×1.16"; for a rune or ready spell, its description |
 | Behind | `fx_rays` twice (gold, 700 px; violet, 900 px), `glow_round`, `orn_sparkle` ([[gui-art]]) |
 
 - It is laid out on a 720 × 720 stage in the middle of the screen, scaled by the smaller of height ÷ 720 and width ÷ 640, limited to 0.45–1.8.
 - Its layer is 60: above the shop (35), below the cinematic (90) and the loading screen (100).
 - While it is up the game takes no input of its own (casts, slot keys, dash), and the screen itself takes every click, so nothing under it can be pressed.
 - Only the game's own screens are hidden (those named `Spellsmith…` and `WandMarket…`); Roblox's touch controls and chat are left alone.
-- **Who shows it**: the server's `bought` event, sent when a purchase succeeds ([[equipment]]). Equipping an item already owned does not.
-- **For later**: `Reveal.show({ heading, name, detail, model, image })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model. Reveals asked for while one is up wait their turn.
+- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), and its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]). Equipping something already owned does not. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
+- While a reveal is up, the Spell Merchant's prompt does not open the shop.
+- **For later**: `Reveal.show({ heading, name, detail, model, image })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model. `Reveal.showImage({ title, name, line, rune or spell })` shows a rune or a built spell through `RuneArt`. Reveals asked for while one is up wait their turn.
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): the reveal for a wand (Suspended Focus) in the lobby and for a staff (Sunwheel) over the open shop, recorded with the MCP's video capture and looked at frame by frame: the flash, the sunbursts opening, the item springing up, the words, the hold, and the item dropping away as the shop returned. The HUD and the shop were hidden during it and back after; the blur and the screen were gone after; Space skipped it; the new sound sheet loaded; no script errors. Both were started by sending the `bought` event from the server, so the owner's save stayed as it was. Not verified: the two sounds by ear, a purchase from the Buy button after this change (the server's side did not change), two reveals in a row, phones.
 
@@ -48,12 +49,13 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - **2026-12-08 — The item is put away into the hotbar.** The owner: a second sound "like we just took this item into our volt". *Why:* the hotbar is where a wand's spells appear, so that is where the item goes. *Instead of:* fading out in place.
 - **2026-12-08 — The other screens step aside.** *Why:* in the first playtest the HUD's banner showed through the dim behind the heading, and the hotbar behind the detail line. *Instead of:* a darker dim, which would also hide the blurred world.
 - **2026-12-08 — The sunburst is drawn by script; the sounds come from sonilo.** *Why:* the sunburst must be white and even, so the game can tint and turn it ([[gui-art]]). `reveal` took the place of `purchase` on the second sound sheet, and `stash` is new ([[audio]]).
+- **2026-12-08 — Runes and ready spells bought get the reveal too.** "RUNE LEARNED" or "SPELL LEARNED" over the picture. *Why:* the design asks for a short reveal in the style of the item reveal after every purchase in the Spells Market ([[spells-market]]). *Instead of:* a toast.
 
 ## Open questions
 
 - Nobody has listened to `reveal` and `stash`.
 - Nothing can be collected in a mission yet. When something can: enemies keep attacking while the reveal is up and the player cannot cast, so a pickup in a fight needs a smaller version or a pause ([[open-questions]]).
-- Whether other gains should use it: a level, a discovered rune, a mission's completion reward.
+- Whether other gains should use it: a level, a mission's completion reward.
 - When the shop comes back, its thumbnails take a few frames to redraw. Not seen on a phone.
 
 ## Related

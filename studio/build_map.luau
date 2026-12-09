@@ -569,8 +569,7 @@ for _, s in ipairs({ -1, 1 }) do
 end
 
 -- The markets: a stall, its goods, a crate stack on its south side and a crate on its north side, both clear of the
--- stall's posts and lanterns. The Spell Forge's prompt is on its counter: the client finds it at
--- Map.Lobby.SpellForge.Anvil.ForgePrompt.
+-- stall's posts and lanterns. Each merchant's prompt opens its shop (Salesmen.server.luau); the forge opens from the HUD.
 for _, m in ipairs(MARKETS) do
 	local stall = Instance.new("Model")
 	stall.Name = m.name
@@ -588,27 +587,6 @@ for _, m in ipairs(MARKETS) do
 	-- crate_stack reaches from 1.2 left of its origin to 3.9 right of it: turned to reach away from the stall
 	Kit.build("crate_stack", m.cf * CFrame.new(south * 10.6, 0, 1.2) * CFrame.Angles(0, math.rad(south > 0 and 8 or 188), 0)).Parent = stall
 	Kit.build("crate", m.cf * CFrame.new(-south * 10.1, 0, -1.2) * CFrame.Angles(0, math.rad(-20), 0)).Parent = stall
-	if m.name == "SpellForge" then
-		local anvil = Instance.new("Part")
-		anvil.Name = "Anvil" -- an invisible part over the counter, holding the forge prompt
-		anvil.Anchored = true
-		anvil.Transparency = 1
-		anvil.CanCollide = false
-		anvil.CanQuery = false
-		anvil.CanTouch = false
-		anvil.Size = Vector3.new(14, 4.4, 2.6)
-		anvil.CFrame = m.cf * CFrame.new(0, 2.2, -2.8)
-		anvil.Parent = stall
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "ForgePrompt"
-		prompt.ActionText = "Forge Spells"
-		prompt.ObjectText = "Spells Market"
-		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 14
-		prompt.RequiresLineOfSight = false
-		prompt.KeyboardKeyCode = Enum.KeyCode.E
-		prompt.Parent = anvil
-	end
 	put(stall, "Lobby")
 	busy(m.x, m.z, 13)
 end
@@ -625,7 +603,7 @@ busy(0, SPAWN_Z, SPAWN_R + 5)
 
 -- The training ground beside the spawn circle: kit.py's fenced, checkered yard without its dummy, its gap facing the
 -- circle. The game's dummy (an enemy record, EnemyService.luau) stands in the middle at the Dummy marker (below).
--- Spells pass through the fence (SpellsPass: SpellService.luau's wall test skips it; CanQuery cannot be switched off
+-- Spells pass through the fence (SpellsPass: SpellService's wall test skips it; CanQuery cannot be switched off
 -- on a part players collide with), so Test Spell reaches the dummy from the forge.
 local yard = kitAt("training_ring", CFrame.new(RING_X, -RING_SINK, RING_Z) * CFrame.Angles(0, math.rad(frontYaw(RING_X, RING_Z, 0, SPAWN_Z)), 0), { scale = RING_SCALE })
 yard.Name = "TrainingGround"

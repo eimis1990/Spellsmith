@@ -1,9 +1,11 @@
--- Where the equipped spell will land, shown while aiming (wiki/concepts/combat-and-controls.md).
--- Area spells (Burst, Vortex) draw a magic circle on the ground at the spot they will hit, as wide as their area and in
--- their element's colour; it dims while the spell cools down or when the cursor is past casting range. Projectiles
--- show a crosshair instead of the mouse cursor: white, red over an enemy within the bolt's range. On touch screens
--- both sit where the aim assist points. Neither shows in the lobby outside the training ground, where spells are off
--- (CastZones). The client only shows the aim; the server still decides where spells land.
+-- Where the equipped spell will land, shown while aiming (wiki/concepts/combat-and-controls.md). Each behavior's data
+-- picks its marker. One with a range or a length (Projectile, Barrage, Wave, Orb, Beam) flies or reaches out from the
+-- caster: a crosshair instead of the mouse cursor, white, red over an enemy within that reach. The others draw a magic
+-- circle on the ground, as wide as their area and in their element's colour: Burst, Vortex, Meteor and Rain where they
+-- will land, Nova round the caster, where its ring forms. The circle dims while the spell cools down or when the cursor
+-- is past casting range, and flashes outward on the cast. On touch screens both sit where the aim assist points.
+-- Neither shows in the lobby outside the training ground, where spells are off (CastZones). The client only shows the
+-- aim; the server still decides where spells land.
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -71,8 +73,12 @@ local function touchOnly()
 	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 end
 
--- The point a Burst or Vortex will land on, as SpellService.targetPoint works it out, and whether it was cut short.
-local function landing(root, aim)
+-- The point a placed spell will land on, as SpellService.targetPoint works it out, and whether it was cut short; round:
+-- the ground under the caster, where a Nova's ring forms.
+local function landing(root, aim, round)
+	if round then
+		return Vector3.new(root.Position.X, GROUND_Y, root.Position.Z), false
+	end
 	local offset = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
 	local dir = offset.Magnitude > 0.1 and offset.Unit or Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
 	local origin = root.Position + dir * 2
@@ -82,6 +88,13 @@ local function landing(root, aim)
 		reach = reach.Unit * Config.MaxCastRange
 	end
 	return Vector3.new(origin.X + reach.X, GROUND_Y, origin.Z + reach.Z), far
+end
+
+-- "cross" for a behavior that reaches out from the caster (a range or a length), else "circle"; and whether the circle
+-- lies round the caster (Nova) rather than at the aimed spot.
+local function marker(spell)
+	local b = spell.behavior
+	return (b.range or b.length) and "cross" or "circle", spell.BehaviorId == "Nova"
 end
 
 local function showCircle(on)
@@ -100,9 +113,9 @@ function Aim.update(dt)
 	local state = ctx.state
 	local spell = state.built[state.slot]
 	local root = ctx.root()
-	local mode = nil
+	local mode, round = nil, false
 	if spell and root and not ctx.forgeOpen() and CastZones.canCast(root.Position) then -- no aim where spells are off
-		mode = spell.BehaviorId == "Projectile" and "cross" or "circle"
+		mode, round = marker(spell)
 	end
 	if not mode then
 		showCircle(false)
@@ -114,7 +127,7 @@ function Aim.update(dt)
 
 	if mode == "circle" then
 		showCross(false)
-		local spot, far = landing(root, point)
+		local spot, far = landing(root, point, round)
 		local d = spell.behavior.radius * 2
 		spin += dt
 		circle[1].Size = Vector3.new(d, 0.05, d)
@@ -144,7 +157,7 @@ function Aim.update(dt)
 	end
 	local locked = false
 	if enemy and enemy.PrimaryPart then
-		locked = (enemy.PrimaryPart.Position - root.Position).Magnitude <= spell.behavior.range + 2
+		locked = (enemy.PrimaryPart.Position - root.Position).Magnitude <= (spell.behavior.range or spell.behavior.length) + 2
 	end
 	local k = math.min(1, dt * 18)
 	color = color:Lerp(locked and RED or WHITE, k)
@@ -157,12 +170,16 @@ function Aim.update(dt)
 	showCross(true)
 end
 
--- On a cast: an area spell's circle flashes outward from where it lands.
+-- On a cast: a circle spell's circle flashes outward from where it lands (a Nova's, round the caster).
 function Aim.cast(spell, root, aim)
-	if not spell or spell.BehaviorId == "Projectile" or not root then
+	if not spell or not root then
 		return
 	end
-	local spot = landing(root, aim)
+	local mode, round = marker(spell)
+	if mode ~= "circle" then
+		return
+	end
+	local spot = landing(root, aim, round)
 	local d = spell.behavior.radius * 2
 	local p, decal = newCircle("AimCircleCast", 1)
 	p.Size = Vector3.new(d, 0.05, d)

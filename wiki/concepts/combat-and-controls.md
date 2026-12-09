@@ -2,7 +2,7 @@
 type: concept
 tags: [combat, ui]
 aliases: [Combat, Controls, Aiming, Dash, Casting gestures, Aim circle, Crosshair]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Combat and controls
@@ -20,7 +20,8 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 | Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spell Forge, the keys pick the slot Create & Equip saves to) | Tap a slot |
 | Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
 | Dash | Q | Dash button |
-| Spellbook | B, the Spellbook button, or E at the forge | Spellbook button or forge prompt |
+| Spellbook | B, the Spellbook button, or an empty slot, anywhere | Spellbook button, or an empty slot |
+| Shops | E at the Wand Merchant (Wands & Staffs) or the Spell Merchant (Spells Market) | Their prompt's button |
 
 **Casting**
 
@@ -61,10 +62,11 @@ While a spell is equipped, the Spell Forge is closed and spells work where the p
 
 | Spell | Shows | Details |
 |---|---|---|
-| Burst, Vortex | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24), in the element's colors: an outer circle and a smaller inner one turning the other way. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
-| Projectile | A crosshair in place of the mouse cursor | White; red and 18% larger over an enemy within the bolt's range (95 studs, plus 2). Faded while the spell cools down. 40 px at a 720 px screen height, scaled 0.7–1.6 with the screen |
+| Burst, Vortex, Meteor, Rain | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24, Meteor 18, Rain 20, or a ready spell's own radius), in the element's colors: an outer circle and a smaller inner one turning the other way. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
+| Nova | The magic circle round the caster, on the ground under them | As wide as the ring (24 studs; Absolute Zero 32), following the caster. It dims while the spell cools down and flashes outward round the caster when cast |
+| Projectile, Barrage, Wave, Orb, Beam (a behavior with a range or a length) | A crosshair in place of the mouse cursor | White; red and 18% larger over an enemy within the spell's reach plus 2 studs: its range (Projectile 95, Barrage 70, Orb 48) or its length (Wave 42, Beam 45; Thornstorm 50, Void Lance 60). Faded while the spell cools down. 40 px at a 720 px screen height, scaled 0.7–1.6 with the screen. No flash on the cast |
 
-On touch screens both sit where the aim assist points. The circle and crosshair images are made by `tools/vfx/aim_textures.py` (the circle generated with fal.ai, the crosshair drawn) and uploaded to Roblox; their working files are in the git-ignored `assets/vfx/`.
+Which marker a spell gets follows from its behavior's data in `AimIndicator.luau`: a range or a length means the crosshair; otherwise the circle, round the caster for Nova. On touch screens both sit where the aim assist points. The circle and crosshair images are made by `tools/vfx/aim_textures.py` (the circle generated with fal.ai, the crosshair drawn) and uploaded to Roblox; their working files are in the git-ignored `assets/vfx/`.
 
 **Dash**
 
@@ -93,6 +95,7 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-07 — A magic circle where area spells land, a crosshair for projectiles.** Owner's request: ground circles where each spell will land, and for shooting spells a crosshair that is white and turns red on an enemy. The circle uses the server's own landing rule, so it never promises a spot the server will not use. *Instead of:* a circle at the raw cursor position, which is wrong past 60 studs.
 - **2026-12-07 — No casting in the lobby outside the training ground.** The owner: "Make so we won't have a target and can't shoot spells inside lobby except once we are inside training circle" ([[feedback-2026-12-07-lobby-wall-and-casting]]). *Why:* the owner's request. The client hides the aim and refuses the click, and the server, which decides casts, checks the same area, so a changed client cannot cast there. *Instead of:* a check only in the client; or an invisible no-cast part, which the spells' raycasts and the aim would have to skip.
 - **2026-12-08 — The lobby's cast area follows the training ground's size.** Its radius is the lawn's (17.3) times the yard's scale, now 1.256: 21.7 ([[training-ground]]). *Why:* the owner scaled the yard up, and the area where spells work had kept the old size. The map script writes both from the same constants. *Instead of:* a radius typed in by hand, which drifted the first time the yard changed.
+- **2026-12-09 — Each behavior gets the marker its data calls for.** A behavior with a range or a length (Projectile, Barrage, Wave, Orb, Beam) shows the crosshair, red over an enemy within that reach plus 2, with no cast flash; Burst, Vortex, Meteor and Rain keep the circle at the landing spot; Nova's circle lies round the caster. *Why:* the aim knew only Projectile and gave every other behavior the circle, sized by a radius that Barrage, Wave and Beam do not have: with one of them selected where spells work, the aim raised an error on every frame, and the frame loop stopped before the music and the tutorial's arrows. Nova's and Orb's circles also showed at the cursor, where neither lands. Claude's ruling (ruling R28). *Instead of:* bespoke markers (a cone for Barrage, a lane for Wave, a line for Beam), which stay an open question ([[open-questions]]).
 
 ## Related
 

@@ -1,0 +1,1263 @@
+-- Cast checks for the Spells Market: casts through Test Spell at the training dummy and reads the Fx events and the
+-- dummy's attributes. Run in the Client datamodel of a playtest, through `execute_luau`, with saving switched off in the
+-- Studio copy of ProgressionService (AGENTS.md; the checks unlock every rune, and the progression section replaces the
+-- player's progress). Returns a pass/fail summary.
+-- Add a section by appending { name, function } to `checks`; inside, cast(element, behavior) returns the damage of the
+-- cast's first direct hit, wait(seconds) lets statuses expire, and `seen` holds the Fx events since it was last reset, by
+-- kind, each stamped with the client's clock on arrival (`_t`). Set ONLY to run just the checks whose name contains it.
+-- Checks marked `alone` run only when ONLY selects them: the Mission 1 section (it ends with the player in the mission)
+-- and the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section).
+local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", or "mission" (nil runs all but alone)
+
+-- A client cannot read the server's log: run this file once more from the Server datamodel after the checks. There it
+-- returns the errors and warnings in the server's log that mention Spellsmith.
+if game:GetService("RunService"):IsServer() then
+	local problems = {}
+	for _, m in game:GetService("LogService"):GetLogHistory() do
+		local bad = m.messageType == Enum.MessageType.MessageError or m.messageType == Enum.MessageType.MessageWarning
+		if bad and string.find(m.message, "Spellsmith", 1, true) and not table.find(problems, m.message) then
+			table.insert(problems, m.message)
+		end
+	end
+	return #problems == 0 and "PASS no server errors mention Spellsmith" or "FAIL server log:\n" .. table.concat(problems, "\n")
+end
+
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Remotes = RS.Spellsmith.Remotes
+
+local player = Players.LocalPlayer
+local dummy
+for _, d in workspace:GetDescendants() do
+	if d.Name == "Stats" and d:IsA("BillboardGui") then
+		dummy = d.Parent.Parent
+	end
+end
+assert(dummy, "no training dummy")
+
+local lastHit -- damage of the newest direct (non-dot) hit
+local dots = {} -- damage of each dot tick since the last reset
+Remotes.Fx.OnClientEvent:Connect(function(kind, data)
+	if kind ~= "hits" or not data.hits[1] then
+		return
+	end
+	if data.dot then
+		table.insert(dots, { element = data.element, dmg = data.hits[1].dmg })
+	else
+		lastHit = data.hits[1].dmg
+	end
+end)
+
+local function cast(element, behavior)
+	lastHit = nil
+	Remotes.TestSpell:FireServer({ ElementId = element, BehaviorId = behavior or "Burst", ModifierId = "None" })
+	local t = os.clock()
+	while not lastHit and os.clock() - t < 3 do
+		task.wait(0.05)
+	end
+	return lastHit
+end
+
+local function near(got, want, what) -- damage rounds once on the server: allow 1 either way
+	assert(got and math.abs(got - want) <= 1, what .. ": got " .. tostring(got) .. ", want " .. want)
+end
+
+local function attr(name)
+	return dummy:GetAttribute(name) == true
+end
+
+local char = player.Character or player.CharacterAdded:Wait()
+local checks = {}
+
+-- status section (Task 2)
+-- First, because it needs the player hurt: run `Players:GetPlayers()[1].Character.Humanoid.Health = 50` from the Server
+-- datamodel just before this script (a client cannot change its own health).
+table.insert(checks, { "drain: Shadow heals the caster by 15% of the damage", function()
+	local hum = char.Humanoid
+	local before = hum.Health
+	assert(before < 80, "hurt the player first (health " .. before .. ")")
+	local dmg = cast("Shadow")
+	task.wait(0.3)
+	local healed = hum.Health - before -- Roblox's natural regeneration may add 1 on top
+	assert(healed >= dmg * 0.15 - 1 and healed <= dmg * 0.15 + 2, "drain heal: got " .. healed .. ", want " .. dmg * 0.15)
+end })
+
+table.insert(checks, { "crack: Earth makes the next Fire hit 1.2x", function()
+	local base = cast("Fire") -- 38 x item damage
+	task.wait(0.7)
+	assert(not attr("Cracked"), "cracked before any Earth hit")
+	cast("Earth")
+	task.wait(0.3) -- the server sets it on its next step, then it replicates
+	assert(attr("Cracked"), "Cracked attribute not set")
+	task.wait(0.7)
+	near(cast("Fire"), base * 1.2, "cracked Fire hit")
+end })
+
+table.insert(checks, { "soak: Water makes the next Lightning hit 1.5x", function()
+	task.wait(4.5) -- crack and burn from the last check have run out
+	assert(not attr("Cracked"), "crack did not expire")
+	local base = cast("Lightning") -- 49 x item damage
+	task.wait(0.7)
+	assert(not attr("Soaked"), "soaked before any Water hit")
+	cast("Water")
+	task.wait(0.3) -- the server sets it on its next step, then it replicates
+	assert(attr("Soaked"), "Soaked attribute not set")
+	task.wait(0.7)
+	near(cast("Lightning"), base * 1.5, "soaked Lightning hit")
+end })
+
+table.insert(checks, { "poison ticks 20% of the hit per second for 5 s", function()
+	task.wait(4) -- Shadow/soak/burn from earlier checks have run out
+	dots = {}
+	local hit = cast("Nature")
+	task.wait(6)
+	local n, total = 0, 0
+	for _, d in dots do
+		if d.element == "Nature" then
+			n += 1
+			near(d.dmg, hit * 0.2 * 0.5, "poison tick") -- ticks every 0.5 s for half the per-second damage
+			total += d.dmg
+		end
+	end
+	-- the ticks keep a 0.5 s schedule (the 0.15 s AI step only catches them up), the last one due as the poison ends
+	assert(n == 10, n .. " poison ticks, want 10")
+	assert(math.abs(total - hit) <= n, "poison total " .. total .. ", want " .. hit) -- 5 s x 20%
+end })
+
+table.insert(checks, { "poison and daze set their attributes and expire", function()
+	task.wait(3.5)
+	assert(not attr("Soaked"), "soak did not expire")
+	cast("Nature")
+	task.wait(0.3) -- the server sets it on its next step, then it replicates
+	assert(attr("Poisoned"), "Poisoned attribute not set")
+	task.wait(0.7)
+	cast("Light")
+	task.wait(0.3) -- the server sets it on its next step, then it replicates
+	assert(attr("Dazed"), "Dazed attribute not set")
+	task.wait(2.3)
+	assert(not attr("Dazed"), "Dazed did not expire after 2 s")
+end })
+
+-- behaviors section (Task 3): each behavior's Fx events and a damaging hit, cast as Fire|<behavior>|None from 25 studs
+local seen = {} -- [kind] = { data of each Fx event since the last reset }
+Remotes.Fx.OnClientEvent:Connect(function(kind, data)
+	seen[kind] = seen[kind] or {}
+	data._t = os.clock()
+	table.insert(seen[kind], data)
+end)
+
+local function fire(behavior, modifier)
+	Remotes.TestSpell:FireServer({ ElementId = "Fire", BehaviorId = behavior, ModifierId = modifier or "None" })
+end
+
+local function count(kind)
+	return #(seen[kind] or {})
+end
+
+local function directHits() -- hits events that did damage, not counting burn ticks
+	local n = 0
+	for _, d in seen.hits or {} do
+		if not d.dot and d.hits[1] and d.hits[1].dmg > 0 then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Moves the character and returns once the server sees it there. The server sees a client's move late, later still
+-- when Studio throttles the window, so a fixed wait flaked: ask it (Market "devWhere", Studio only) until it agrees.
+local function moveTo(cf)
+	char:PivotTo(cf)
+	local t = os.clock()
+	while os.clock() - t < 5 do
+		seen.where = nil
+		Remotes.Market:FireServer("devWhere")
+		repeat
+			task.wait(0.05)
+		until seen.where or os.clock() - t > 5
+		local at, here = seen.where and seen.where[1].pos, char:GetPivot().Position
+		if at and Vector3.new(at.X - here.X, 0, at.Z - here.Z).Magnitude < 1 then
+			return
+		end
+	end
+	error("the server did not see the character move within 5 s")
+end
+
+local function standAt(distance) -- from the dummy, toward +Z
+	moveTo(CFrame.new(dummy:GetPivot().Position + Vector3.new(0, 0, distance)))
+end
+
+-- { behavior, its event, the event's fields besides element and player, what else must hold }
+local behaviors = {
+	{ "Barrage", "projectile", { "id", "origin", "dir", "speed", "range" }, function()
+		assert(count("projectile") == 5 and count("projectileEnd") == 5, count("projectile") .. " bolts, " .. count("projectileEnd") .. " ends, want 5")
+	end },
+	{ "Nova", "nova", { "pos", "radius" }, function()
+		assert(directHits() == 1, "the ring hit the dummy " .. directHits() .. " times, want once")
+	end },
+	{ "Wave", "wave", { "id", "origin", "dir", "width", "length", "speed" }, function()
+		assert(directHits() == 1, "the wave hit the dummy " .. directHits() .. " times, want once")
+	end },
+	{ "Orb", "orb", { "id", "origin", "dir", "speed", "range", "radius", "pulse" }, function()
+		local e = seen.orbEnd and seen.orbEnd[1]
+		assert(e and e.id == seen.orb[1].id and e.pos, "no orbEnd with the orb's id and a pos")
+	end },
+	{ "Beam", "beam", { "id", "dir", "length", "width", "charge", "duration", "tick" }, function()
+		assert(directHits() == 5, directHits() .. " beam ticks hit, want 5")
+		local e = seen.beamEnd and seen.beamEnd[1]
+		assert(e and e.id == seen.beam[1].id, "no beamEnd with the beam's id")
+	end },
+	{ "Meteor", "meteor", { "pos", "radius", "delay" }, function()
+		local b = seen.burst and seen.burst[1]
+		assert(count("burst") == 1 and b.meteor and b.element == "Fire", "no meteor burst")
+		assert(directHits() == 1, "the meteor hit the dummy " .. directHits() .. " times, want once")
+	end },
+	{ "Rain", "rain", { "id", "pos", "radius", "duration", "drops" }, function()
+		assert(count("drop") == 15, count("drop") .. " drops, want 15")
+		local rain = seen.rain[1]
+		for _, d in seen.drop do
+			assert(d.pos and d.radius == 3.2 and d.element == "Fire" and d.player == player, "a drop lacks pos, radius 3.2, element or player")
+			assert(Vector3.new(d.pos.X - rain.pos.X, 0, d.pos.Z - rain.pos.Z).Magnitude <= rain.radius + 0.01, "a drop fell outside the circle")
+		end
+	end, tries = 2 }, -- drops fall at random: about 1 rain in 75 misses the dummy at its centre
+}
+for _, b in behaviors do
+	table.insert(checks, { "behavior " .. b[1] .. ": " .. b[2] .. " event and a damaging hit", function()
+		if b[1] == "Nova" then
+			standAt(6) -- the ring is centred on the caster
+		end
+		for _ = 1, b.tries or 1 do
+			seen = {}
+			fire(b[1])
+			task.wait(5)
+			if directHits() > 0 then
+				break
+			end
+		end
+		if b[1] == "Nova" then
+			standAt(25)
+		end
+		local d = seen[b[2]] and seen[b[2]][1]
+		assert(d, "no " .. b[2] .. " event")
+		for _, field in b[3] do
+			assert(d[field] ~= nil, b[2] .. " lacks " .. field)
+		end
+		assert(d.element == "Fire" and d.player == player, b[2] .. " lacks element or player")
+		assert(directHits() >= 1, "no damaging hit")
+		b[4]()
+	end })
+end
+
+table.insert(checks, { "behavior spam: 6 beams and 3 rains end cleanly", function()
+	seen = {}
+	for _ = 1, 6 do
+		fire("Beam")
+		task.wait(0.7)
+	end
+	for _ = 1, 3 do
+		fire("Rain")
+		task.wait(0.7)
+	end
+	task.wait(3.5)
+	assert(count("beam") == 6 and count("rain") == 3, count("beam") .. " beams and " .. count("rain") .. " rains, want 6 and 3")
+	local ended = {}
+	for _, d in seen.beamEnd or {} do
+		ended[d.id] = (ended[d.id] or 0) + 1
+	end
+	for _, d in seen.beam do
+		assert(ended[d.id] == 1, "beam " .. d.id .. " ended " .. (ended[d.id] or 0) .. " times, want once")
+	end
+	-- one rain at a time: each new rain stops the last after about 3 drops, so only the third drops all 15
+	assert(count("drop") >= 15 and count("drop") <= 23, count("drop") .. " drops, want 15-23")
+	local rained = {} -- every rain, cut short or not, ends with one rainEnd
+	for _, d in seen.rainEnd or {} do
+		rained[d.id] = (rained[d.id] or 0) + 1
+	end
+	for _, d in seen.rain do
+		assert(rained[d.id] == 1, "rain " .. d.id .. " ended " .. (rained[d.id] or 0) .. " times, want once")
+	end
+end })
+
+-- drawn effects section (Task 6): every event kind draws something (a part added to workspace.Effects), and 6 s after
+-- the cast nothing is left but the two permanent children. Earth has no library stages (the plain look); Fire has.
+local effects = workspace:WaitForChild("Effects")
+local drawn = {} -- [part name] = parts of that name added to Effects since the last reset
+effects.ChildAdded:Connect(function(c)
+	drawn[c.Name] = (drawn[c.Name] or 0) + 1
+end)
+-- { behavior, modifier, the event kind that must draw, the name of the part its handler adds (the base Burst adds
+-- others, so a modifier's own part must show up by name) }
+local drawnCases = {
+	{ "Nova", "None", "nova", "Nova" }, { "Wave", "None", "wave", "Wave" }, { "Orb", "None", "orb", "Orb" },
+	{ "Beam", "None", "beam", "BeamBall" }, { "Meteor", "None", "meteor", "Meteor" }, { "Rain", "None", "rain", "RainCircle" },
+	{ "Burst", "Shards", "shards", "Shard" }, { "Burst", "Siphon", "siphon", "SiphonWisp" },
+	{ "Burst", "Gravity", "gravity", "GravitySwirl" }, { "Burst", "Lingering", "pool", "Pool" },
+}
+for _, element in { "Earth", "Fire" } do
+	for _, c in drawnCases do
+		table.insert(checks, { "drawn " .. element .. " " .. c[1] .. "|" .. c[2] .. ": a " .. c[3] .. " event draws and leaves nothing", function()
+			if c[1] == "Nova" then
+				standAt(6) -- the ring is centred on the caster
+			end
+			task.wait(c[1] == "Rain" and 0 or 0.7)
+			seen, drawn = {}, {}
+			Remotes.TestSpell:FireServer({ ElementId = element, BehaviorId = c[1], ModifierId = c[2] })
+			task.wait(6)
+			if c[1] == "Nova" then
+				standAt(25)
+			end
+			assert(count(c[3]) >= 1, "no " .. c[3] .. " event")
+			assert((drawn[c[4]] or 0) > 0, "the " .. c[3] .. " event added no part named " .. c[4])
+			local left = {}
+			for _, e in effects:GetChildren() do
+				table.insert(left, e.Name)
+			end
+			assert(#left == 2, #left .. " children left in Effects: " .. table.concat(left, ", "))
+		end })
+	end
+end
+
+-- Alone: the caster dies mid-beam. A real beam would also end through the server's beamEnd, so the server sends a
+-- beam that never ends and kills the caster. Run this once in the Server datamodel first (it answers an Arcane|Burst
+-- test cast):
+--   local Remotes = game.ReplicatedStorage.Spellsmith.Remotes
+--   Remotes.TestSpell.OnServerEvent:Connect(function(pl, s)
+--     if s.ElementId == "Arcane" and s.BehaviorId == "Burst" then
+--       Remotes.Fx:FireClient(pl, "beam", { id = 7777, dir = Vector3.new(0, 0, -1), length = 30, width = 2, charge = 0.2,
+--         duration = 60, tick = 0.5, element = "Arcane", player = pl })
+--       task.wait(1) pl.Character.Humanoid.Health = 0 end end)
+-- It leaves the player respawning, so it runs only when ONLY selects it.
+table.insert(checks, { "drawn: a beam ends on the client when its caster dies (dead caster)", function()
+	seen = {}
+	Remotes.TestSpell:FireServer({ ElementId = "Arcane", BehaviorId = "Burst", ModifierId = "None" })
+	task.wait(0.7)
+	assert(effects:FindFirstChild("BeamBall"), "no beam ball while the caster lives")
+	local t = os.clock()
+	while char.Humanoid.Health > 0 and os.clock() - t < 3 do
+		task.wait(0.03)
+	end
+	assert(char.Humanoid.Health <= 0, "the caster did not die: run the Server snippet first")
+	t = os.clock()
+	while effects:FindFirstChild("BeamBall") and os.clock() - t < 1 do
+		task.wait(0.03)
+	end
+	assert(not effects:FindFirstChild("BeamBall"), "the beam is still drawn 1 s after the caster died")
+	assert(count("beamEnd") == 0, "a beamEnd arrived: this check must end the beam without one")
+end, alone = true })
+
+-- modifiers section (Task 4): the executors that act after an impact, cast as Fire|<behavior>|<modifier> at the dummy
+local slot = 0
+local function castAt(element, behavior, modifier, target) -- a real cast (Remotes.Cast) from the item in hand
+	slot = slot % 3 + 1 -- every item has 3 slots or more, and each slot keeps its own cooldown
+	Remotes.SaveSpell:FireServer(slot, { ElementId = element, BehaviorId = behavior, ModifierId = modifier })
+	local since = os.clock()
+	Remotes.Cast:FireServer(slot, typeof(target) == "Vector3" and target or target:GetPivot().Position)
+	return since
+end
+
+table.insert(checks, { "modifier Siphon: a hit on one enemy gives back 2 mana", function()
+	-- a real cast spends mana, so the 2 back shows past regeneration; the event is what counts (R6)
+	standAt(12) -- inside the training ground's cast circle
+	seen = {}
+	local sent = {} -- { mana, server time } each time the server sends the mana
+	local conn = player:GetAttributeChangedSignal("ManaT"):Connect(function()
+		table.insert(sent, { player:GetAttribute("Mana"), player:GetAttribute("ManaT") })
+	end)
+	castAt("Fire", "Projectile", "Siphon", dummy)
+	task.wait(1.5)
+	conn:Disconnect()
+	standAt(25)
+	assert(count("siphon") == 1, count("siphon") .. " siphon events, want 1")
+	local s = seen.siphon[1]
+	assert(s.amount == 2 and s.from and s.element == "Fire" and s.player == player, "siphon lacks amount 2, from, element or player")
+	assert(#sent == 2, #sent .. " mana updates, want 2 (the cast, then the siphon)")
+	local want = sent[1][1] + 12 * (sent[2][2] - sent[1][2]) + 2 -- Config.ManaRegen is 12 a second
+	assert(math.abs(sent[2][1] - want) < 0.3, string.format("mana %.2f after the siphon, want %.2f", sent[2][1], want))
+end })
+
+table.insert(checks, { "modifier Siphon: at most 10 mana a cast", function()
+	seen = {}
+	fire("Vortex", "Siphon") -- 8 ticks on the dummy, 2 mana each
+	task.wait(5)
+	local total = 0
+	for _, s in seen.siphon or {} do
+		total += s.amount
+	end
+	assert(total == 10 and count("siphon") == 5, count("siphon") .. " siphons for " .. total .. " mana, want 5 for 10")
+end })
+
+table.insert(checks, { "modifier Lingering: a pool hits for 3 s, then ends", function()
+	seen = {}
+	fire("Burst", "Lingering")
+	task.wait(4)
+	local p = seen.pool and seen.pool[1]
+	assert(p, "no pool event")
+	assert(p.id and p.pos and p.radius == 5 and p.duration == 3 and p.element == "Fire" and p.player == player, "pool lacks id, pos, radius 5, duration 3, element or player")
+	local e = seen.poolEnd and seen.poolEnd[1]
+	assert(e and e.id == p.id, "no poolEnd with the pool's id")
+	assert(math.abs(e._t - p._t - 3) < 0.4, string.format("poolEnd came %.2f s after the pool, want 3", e._t - p._t))
+	assert(directHits() >= 5, (directHits() - 1) .. " pool hits, want at least 4") -- after the burst's own hit
+end })
+
+table.insert(checks, { "modifier Gravity: a gravity event where the burst lands", function()
+	seen = {}
+	fire("Burst", "Gravity")
+	task.wait(1)
+	local g, b = seen.gravity and seen.gravity[1], seen.burst and seen.burst[1]
+	assert(g and b, "no gravity event")
+	assert(g.radius == 10 and g.element == "Fire" and g.player == player, "gravity lacks radius 10, element or player")
+	assert((g.pos - b.pos).Magnitude < 0.1, "the gravity is not where the burst landed")
+end })
+
+table.insert(checks, { "modifier Echo on a Rain echoes one drop (radius 3.2)", function()
+	for _ = 1, 2 do -- drops fall at random: about 1 rain in 75 misses the dummy
+		seen = {}
+		fire("Rain", "Echo")
+		task.wait(4.5)
+		if count("burst") > 0 then
+			break
+		end
+	end
+	assert(count("burst") > 0, "no echo")
+	for _, b in seen.burst do
+		assert(b.echo and b.radius == 3.2, "an echo of radius " .. tostring(b.radius) .. ", want 3.2")
+	end
+end })
+
+table.insert(checks, { "modifier Lingering spam: at most 4 pools at once, each ends once", function()
+	seen = {}
+	local alive, most = 0, 0
+	local conn = Remotes.Fx.OnClientEvent:Connect(function(kind)
+		if kind == "pool" then
+			alive += 1
+			most = math.max(most, alive)
+		elseif kind == "poolEnd" then
+			alive -= 1
+		end
+	end)
+	for _ = 1, 6 do
+		fire("Burst", "Lingering")
+		task.wait(0.7) -- Test Spell allows a cast every 0.6 s
+	end
+	fire("Beam", "Lingering") -- a pool on each of its 5 ticks within a second: the fifth must end an older one early
+	task.wait(5)
+	conn:Disconnect()
+	assert(count("pool") == 11, count("pool") .. " pools, want 11 (6 bursts, 5 beam ticks)")
+	local ended, early = {}, 0
+	for _, d in seen.poolEnd or {} do
+		ended[d.id] = (ended[d.id] or 0) + 1
+	end
+	for _, p in seen.pool do
+		assert(ended[p.id] == 1, "pool " .. p.id .. " ended " .. (ended[p.id] or 0) .. " times, want once")
+		for _, e in seen.poolEnd do
+			if e.id == p.id and e._t - p._t < 2.8 then
+				early += 1
+			end
+		end
+	end
+	assert(most <= 4, most .. " pools at once, want at most 4")
+	assert(early >= 1, "no pool was cut short: the limit was never reached")
+end })
+
+-- progression section (Task 5): ownership, buying, saved progress and the tutorial's new steps, through the Market
+-- remote. Each check starts from a saved table that the server restores as a join would (Market "devRestore"), so the
+-- section leaves the player with test progress: saving must be off. The server answers every request with a State.
+local snapshot, snapshots = nil, 0 -- the newest State, and how many have come
+Remotes.State.OnClientEvent:Connect(function(s)
+	snapshot = s
+	snapshots += 1
+end)
+
+local function answered(send, replies) -- sends requests, waits for the server's State replies, returns the last
+	local n = snapshots
+	send()
+	local t = os.clock()
+	repeat
+		task.wait(0.03)
+	until snapshots >= n + (replies or 1) or os.clock() - t > 3
+	assert(snapshots >= n + (replies or 1), (snapshots - n) .. " State replies, want " .. (replies or 1))
+	return snapshot
+end
+
+local function market(...) -- one Market request; returns the State the server answers with
+	local args = table.pack(...)
+	return answered(function()
+		Remotes.Market:FireServer(table.unpack(args, 1, args.n))
+	end)
+end
+
+local function restored(fields) -- the State after restoring an old save (v = 1): a Set Spark carried, level 1, and fields
+	local saved = { v = 1, unlocked = { "Fire", "Projectile", "None" }, defeats = 0, level = 1, xp = 0, coins = 0,
+		owned = { Wand01 = { spells = { { ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" }, false, false } } },
+		carried = { "Wand01" }, active = 1, tutorial = "done", trainHits = 0, missions = {} }
+	for k, v in fields do
+		saved[k] = v
+	end
+	return market("devRestore", saved)
+end
+
+local function slotOf(s, i) -- slot i of the Set Spark in a State
+	local record = s.owned.Wand01
+	return record and record.spells[i]
+end
+
+local function sorted(set)
+	local ids = {}
+	for id in set do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return table.concat(ids, " ")
+end
+
+local function learned()
+	return seen.learned or {}
+end
+
+local function standBy(name, distance) -- `distance` studs in front of a salesman, on the floor
+	local root = workspace.Salesmen[name].HumanoidRootPart
+	local spot = root.Position + root.CFrame.LookVector * distance
+	moveTo(CFrame.new(spot.X, 4, spot.Z))
+end
+
+table.insert(checks, { "progression: the Spell Merchant has a Browse spells prompt (E, 13 studs)", function()
+	local p = workspace.Salesmen["Spell Merchant"].HumanoidRootPart:FindFirstChild("SpellMarketPrompt")
+	assert(p and p.ActionText == "Browse spells" and p.ObjectText == "Spells Market", "no SpellMarketPrompt saying Browse spells")
+	assert(p.KeyboardKeyCode == Enum.KeyCode.E and p.MaxActivationDistance == 13, "the prompt is not E within 13 studs")
+end })
+
+table.insert(checks, { "progression: an old save keeps its runes, slots, numbers and tutorial step", function()
+	local s = restored({
+		unlocked = { "Fire", "Projectile", "None", "Frost", "Burst", "Nope" }, tutorial = "portal",
+		level = 4, xp = 12, defeats = 9, coins = 37, trainHits = 5, missions = { ["1"] = 2 },
+		owned = { Wand01 = { spells = {
+			{ ElementId = "Frost", BehaviorId = "Burst", ModifierId = "None" },
+			{ ElementId = "Nope", BehaviorId = "Projectile", ModifierId = "None" }, -- a rune that does not exist
+			{ ElementId = "Lightning", BehaviorId = "Projectile", ModifierId = "None" }, -- a rune not owned
+		} } },
+	})
+	assert(sorted(s.unlocked) == "Burst Fire Frost None Projectile", "unlocked: " .. sorted(s.unlocked))
+	local first = slotOf(s, 1)
+	assert(first and first.ElementId == "Frost" and first.BehaviorId == "Burst" and first.ModifierId == "None", "slot 1 (Frost|Burst|None) lost")
+	assert(not slotOf(s, 2), "slot 2 (an unknown rune) kept")
+	assert(not slotOf(s, 3), "slot 3 (Lightning, not owned) kept")
+	assert(s.tutorial == "portal", "tutorial " .. tostring(s.tutorial) .. ", want portal")
+	assert(s.level == 4 and s.xp == 12 and s.defeats == 9 and s.coins == 37 and s.trainHits == 5 and s.missions["1"] == 2, "a number changed")
+	assert(s.carried[1] == "Wand01" and s.spells and #s.spells == 0, "carried or ready spells wrong")
+end })
+
+table.insert(checks, { "progression: a save keeps the ready spells that exist, in slots only when owned", function()
+	local s = restored({
+		level = 5, spells = { "BoulderCrash", "Nope" },
+		owned = { Wand01 = { spells = { { SpellId = "BoulderCrash" }, { SpellId = "TidalBarrage" }, { SpellId = "Nope" } } } },
+	})
+	assert(s.spells and #s.spells == 1 and s.spells[1] == "BoulderCrash", "ready spells: " .. table.concat(s.spells or {}, " ") .. ", want BoulderCrash")
+	local first = slotOf(s, 1)
+	assert(first and first.SpellId == "BoulderCrash", "slot 1 (Boulder Crash, owned) lost")
+	assert(not slotOf(s, 2) and not slotOf(s, 3), "a slot with a ready spell not owned, or unknown, kept")
+end })
+
+table.insert(checks, { "progression: a save keeps its tutorial step; one without a wand goes back to wand with 250", function()
+	for _, step in { "rune", "forge", "train", "portal", "done" } do
+		local got = restored({ tutorial = step, coins = 150 }).tutorial
+		assert(got == step, "step " .. step .. " came back as " .. tostring(got))
+	end
+	local got = restored({ tutorial = "rune", coins = 149 }).tutorial -- no rune within reach: the step could never end
+	assert(got == "train", "a rune step with 149 coins came back as " .. tostring(got) .. ", want train")
+	got = restored({ tutorial = "banana" }).tutorial
+	assert(got == "portal", "an unknown step with a wand came back as " .. tostring(got) .. ", want portal")
+	local s = restored({ owned = {}, carried = {}, coins = 40 })
+	assert(s.tutorial == "wand" and s.coins == 250 and #s.carried == 0, string.format("no wand: %s with %d coins, want wand with 250", tostring(s.tutorial), s.coins))
+	assert(restored({ owned = {}, carried = {}, coins = 900 }).coins == 900, "a purse over 250 shrank")
+end })
+
+table.insert(checks, { "progression: DEV unlock all owns every rune and ready spell; DEV reset is a new player", function()
+	local s = answered(function()
+		Remotes.DevUnlockAll:FireServer()
+	end)
+	local runes = 0
+	for _ in s.unlocked do
+		runes += 1
+	end
+	assert(runes == 30 and s.spells and #s.spells == 10, runes .. " runes and " .. #(s.spells or {}) .. " ready spells, want 30 and 10")
+	s = market("devReset")
+	assert(sorted(s.unlocked) == "Fire None Projectile" and #s.spells == 0, "a new player owns " .. sorted(s.unlocked) .. " and " .. #s.spells .. " ready spells")
+	assert(s.coins == 250 and #s.carried == 0 and s.tutorial == "wand", "a new player has no 250 coins, a wand or the wand step")
+end })
+
+table.insert(checks, { "progression: refused purchases cost nothing (coins, level, unknown id, wrong kind)", function()
+	standBy("Spell Merchant", 8)
+	restored({ coins = 100 })
+	seen = {}
+	local s = market("buy", "Element", "Frost") -- 150 coins
+	assert(s.coins == 100 and not s.unlocked.Frost, "bought Frost with 100 coins")
+	s = market("devCoins")
+	assert(s.coins == 1100, "DEV coins gave " .. s.coins .. ", want 1100")
+	-- Lightning needs level 3; then ids that do not exist, a rune of another kind, kinds that do not exist, nothing
+	for _, ask in { { "Element", "Lightning" }, { "Element", "Nope" }, { "Spell", "Nope" }, { "Behavior", "Frost" }, { "Rune", "Frost" }, { 5, {} }, {} } do
+		s = market("buy", ask[1], ask[2])
+		assert(s.coins == 1100, string.format("buy %s %s took coins", tostring(ask[1]), tostring(ask[2])))
+	end
+	assert(sorted(s.unlocked) == "Fire None Projectile" and #learned() == 0, "a refused purchase granted " .. sorted(s.unlocked))
+end })
+
+table.insert(checks, { "progression: a purchase by the Spell Merchant takes the price once, never from 30 studs", function()
+	restored({ coins = 1000 })
+	seen = {}
+	standBy("Spell Merchant", 30)
+	local s = market("buy", "Element", "Frost")
+	assert(s.coins == 1000 and not s.unlocked.Frost, "bought from 30 studs")
+	assert(count("notice") == 1 and seen.notice[1].text == "Walk back to the Spell Merchant", "the refusal from 30 studs said nothing")
+	standBy("Spell Merchant", 8)
+	s = market("buy", "Element", "Frost")
+	assert(s.coins == 850 and s.unlocked.Frost, "Frost not bought by the merchant: " .. s.coins .. " coins")
+	local l = learned()[1]
+	assert(#learned() == 1 and l.kind == "Element" and l.id == "Frost", "no learned event for Frost")
+	s = market("buy", "Element", "Frost")
+	assert(s.coins == 850 and #learned() == 1, "Frost bought twice")
+	task.wait(0.4) -- past the 0.3 s between two purchases
+	seen = {}
+	s = answered(function() -- in one frame: two buys (one repeated) make one purchase
+		Remotes.Market:FireServer("buy", "Behavior", "Burst")
+		Remotes.Market:FireServer("buy", "Behavior", "Burst")
+		Remotes.Market:FireServer("buy", "Modifier", "Chain")
+	end, 3)
+	assert(s.coins == 700 and #learned() == 1, string.format("%d coins and %d purchases after one frame of buys, want 700 and 1", s.coins, #learned()))
+	task.wait(0.4)
+	s = market("buy", "Modifier", "Chain")
+	assert(s.coins == 550 and s.unlocked.Chain, "the next purchase, 0.4 s later, was refused")
+end })
+
+table.insert(checks, { "progression: a ready spell bought goes into the first empty slot of the item in hand", function()
+	standBy("Spell Merchant", 8)
+	restored({ level = 5, coins = 1600 })
+	seen = {}
+	local s = market("buy", "Spell", "TidalBarrage") -- level 6
+	assert(s.coins == 1600, "bought a level 6 spell at level 5")
+	s = market("buy", "Spell", "BoulderCrash")
+	local l = learned()[1]
+	assert(s.coins == 100 and l and l.kind == "Spell" and l.id == "BoulderCrash", "Boulder Crash not bought: " .. s.coins .. " coins")
+	assert(table.find(s.spells, "BoulderCrash"), "Boulder Crash missing from the ready spells")
+	local first, second = slotOf(s, 1), slotOf(s, 2)
+	assert(first and first.ElementId == "Fire" and second and second.SpellId == "BoulderCrash" and not slotOf(s, 3), "Boulder Crash is not in slot 2 alone")
+end })
+
+table.insert(checks, { "progression: equip puts an owned ready spell in a slot, and it casts", function()
+	local s = restored({ level = 5, spells = { "BoulderCrash" } })
+	-- a spell not owned, one that does not exist, slots 0, 4 (a wand has 3), 1.5 and none
+	for _, ask in { { "TidalBarrage", 2 }, { "Nope", 2 }, { "BoulderCrash", 0 }, { "BoulderCrash", 4 }, { "BoulderCrash", 1.5 }, { "BoulderCrash" } } do
+		s = market("equip", ask[1], ask[2])
+		assert(not slotOf(s, 2) and not slotOf(s, 3) and slotOf(s, 1).ElementId == "Fire", "equip " .. tostring(ask[1]) .. " to " .. tostring(ask[2]) .. " went through")
+	end
+	s = market("equip", "BoulderCrash", 3)
+	assert(slotOf(s, 3) and slotOf(s, 3).SpellId == "BoulderCrash", "Boulder Crash not equipped to slot 3")
+	standAt(12) -- inside the training ground's cast circle
+	seen = {}
+	Remotes.Cast:FireServer(3, dummy:GetPivot().Position)
+	task.wait(1)
+	local c = seen.cast and seen.cast[1]
+	assert(c and c.spell == "BoulderCrash" and c.player == player, "the equipped Boulder Crash did not cast")
+	seen = {}
+	Remotes.TestSpell:FireServer({ SpellId = "TidalBarrage" }) -- not owned
+	task.wait(0.8)
+	Remotes.TestSpell:FireServer({ SpellId = "BoulderCrash" })
+	task.wait(1)
+	assert(count("cast") == 1 and seen.cast[1].spell == "BoulderCrash", count("cast") .. " Test Spell casts, want Boulder Crash's only")
+	standAt(25)
+end })
+
+table.insert(checks, { "progression: a slot whose runes are not owned is dropped on restore and casts nothing (R7)", function()
+	local s = restored({ owned = { Wand01 = { spells = {
+		{ ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" },
+		{ ElementId = "Frost", BehaviorId = "Projectile", ModifierId = "None" }, -- Frost is not in unlocked
+		false,
+	} } } })
+	assert(not s.unlocked.Frost and not slotOf(s, 2), "the Frost slot was kept")
+	standAt(12)
+	seen = {}
+	Remotes.Cast:FireServer(2, dummy:GetPivot().Position)
+	task.wait(1)
+	assert(count("cast") == 0, "the dropped slot cast")
+	Remotes.Cast:FireServer(1, dummy:GetPivot().Position) -- the control: the owned slot casts from the same spot
+	task.wait(1)
+	assert(count("cast") == 1 and seen.cast[1].element == "Fire", "control: slot 1 did not cast")
+	standAt(25)
+end })
+
+table.insert(checks, { "progression: a restored test save never saves (Unsaved attribute)", function()
+	restored({})
+	assert(player:GetAttribute("Unsaved") == true, "after devRestore the session still saves")
+end })
+
+table.insert(checks, { "progression: devRestore without a saved table changes nothing (a plain reset would save)", function()
+	restored({ coins = 37 })
+	Remotes.Market:FireServer("devRestore")
+	local s = answered(function() -- the server takes remote calls in order: this answer comes after the devRestore
+		Remotes.Ready:FireServer()
+	end)
+	assert(s.coins == 37 and s.carried[1] == "Wand01", string.format("devRestore without a table reset the player (%d coins)", s.coins))
+end })
+
+table.insert(checks, { "progression: a first wand that leaves no rune money goes on to the training", function()
+	restored({ owned = {}, carried = {}, coins = 250, tutorial = "wand" })
+	standBy("Wand Merchant", 8)
+	local s = answered(function()
+		Remotes.Gear:FireServer("buy", "Wand02") -- 200 of the 250: every rune at level 1 costs 150
+	end)
+	assert(s.tutorial == "train" and s.coins == 50, "after a 200-coin first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins, want train with 50")
+end })
+
+table.insert(checks, { "progression: the tutorial goes wand, rune, forge, train, and the portal waits for it", function()
+	local s = restored({ owned = {}, carried = {}, coins = 250, tutorial = "wand" })
+	standBy("Spell Merchant", 8)
+	s = market("buy", "Element", "Frost") -- no runes before the first wand: the purse is for both
+	assert(s.coins == 250 and s.tutorial == "wand" and not s.unlocked.Frost, "a rune was sold before the first wand")
+	standBy("Wand Merchant", 8)
+	s = answered(function()
+		Remotes.Gear:FireServer("buy", "Wand01")
+	end)
+	assert(s.tutorial == "rune" and s.coins == 150, "after the first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins, want rune with 150")
+	seen = {}
+	char:PivotTo(CFrame.new(0, 11.5, -32)) -- into the portal's trigger, with a wand
+	local t = os.clock()
+	repeat
+		task.wait(0.1)
+	until count("notice") + count("portal") > 0 or os.clock() - t > 3
+	assert(count("portal") == 0, "the portal let a player at the rune step through")
+	assert(count("notice") == 1 and string.find(seen.notice[1].text, "rune", 1, true), "no notice about the rune step")
+	standBy("Spell Merchant", 8)
+	s = market("buy", "Element", "Frost")
+	assert(s.tutorial == "forge" and s.coins == 0, "after the first rune: " .. tostring(s.tutorial) .. ", want forge")
+	s = answered(function()
+		Remotes.SaveSpell:FireServer(2, { ElementId = "Lightning", BehaviorId = "Projectile", ModifierId = "None" }) -- not owned
+	end)
+	assert(s.tutorial == "forge" and not slotOf(s, 2), "a refused save ended the forge step")
+	s = answered(function()
+		Remotes.SaveSpell:FireServer(2, { ElementId = "Frost", BehaviorId = "Projectile", ModifierId = "None" })
+	end)
+	assert(s.tutorial == "train" and slotOf(s, 2) and slotOf(s, 2).ElementId == "Frost", "after the save: " .. tostring(s.tutorial) .. ", want train")
+	standAt(25)
+end })
+
+-- tutorial section (Task 9): a new player's way from the first wand to the training ground (wand, rune, forge, train)
+-- and what the client shows on it: the banner, the arrows, the shop, the forge and the HUD's nudges ("tutorial:"); the
+-- forge's rows ("forge:"); the Runes popover and a level-up's news ("hud:"). A script cannot click or press a key, so a
+-- check asks for each in the player's CheckInput attribute ("key B", or "click <path under LocalPlayer.PlayerGui>") and
+-- waits until it is cleared. Run it with `python3 tools/run_checks.py <studio id> "tutorial:"`, which polls the attribute
+-- and does each with the Studio MCP's user_keyboard_input or user_mouse_input (the MCP serves those while this script
+-- waits). Every check starts from a test save: saving must be off.
+local pg = player.PlayerGui
+local RUNE = { "Learn your first rune!", "Follow the arrows to the Spells Market" }
+local FORGE = { "Forge a new spell!", "Open your Spellbook (B) and combine your new rune" } -- desktop wording
+
+local function ask(what)
+	player:SetAttribute("CheckInput", what)
+	local t = os.clock()
+	repeat
+		task.wait(0.1)
+	until player:GetAttribute("CheckInput") == nil or os.clock() - t > 30
+	local done = player:GetAttribute("CheckInput") == nil
+	player:SetAttribute("CheckInput", nil)
+	assert(done, "the runner did not do: " .. what)
+	task.wait(0.5) -- what it does, and the server's answer
+end
+
+local function waitFor(test, seconds) -- test() until it holds or the time is up; returns its last result
+	local t, ok = os.clock(), test()
+	while not ok and os.clock() - t < (seconds or 3) do
+		task.wait(0.1)
+		ok = test()
+	end
+	return ok
+end
+
+local function texts(gui) -- what a GUI says: the text of every label in it, joined
+	local all = {}
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextLabel") then
+			table.insert(all, d.Text)
+		end
+	end
+	return table.concat(all, " | ")
+end
+
+local function banner() -- what the banner says while it is in sight, "" while it is out of sight
+	local b = pg.SpellsmithHUD.Banner
+	return if b.Position.Y.Offset >= 0 then texts(b) else ""
+end
+
+local function expectBanner(title, line)
+	assert(waitFor(function()
+		return string.find(banner(), title, 1, true) ~= nil and string.find(banner(), line, 1, true) ~= nil
+	end), "the banner says '" .. banner() .. "', want " .. title .. " · " .. line)
+end
+
+local function arrows() -- the label over the place the arrows lead to, and where it hovers; nil without arrows
+	local holder = workspace:FindFirstChild("GuideArrows")
+	local anchor = holder and holder:FindFirstChild("MarkerAnchor")
+	local label = anchor and anchor:FindFirstChild("TextLabel", true)
+	return label and label.Text, anchor and anchor.Position
+end
+
+local function progress() -- the server's view of the player's progress: a refused purchase answers with it
+	return market("buy", "Element", "Nope")
+end
+
+local function calm() -- no reveal up, the shop and the forge closed: where every check starts
+	waitFor(function()
+		return pg:FindFirstChild("SpellsmithReveal") == nil
+	end, 8)
+	if pg:FindFirstChild("WandMarketControls") then
+		ask("click WandMarketControls.SafeArea.Shop.Header.Close")
+	end
+	if pg.SpellsmithSpellbook.Enabled then
+		ask("click SpellsmithSpellbook.Forge.Close")
+	end
+end
+
+local function openShop() -- E at the Spell Merchant: its prompt, as the key does
+	standBy("Spell Merchant", 8)
+	local prompt = workspace.Salesmen["Spell Merchant"].HumanoidRootPart.SpellMarketPrompt
+	prompt:InputHoldBegin()
+	task.wait(0.1)
+	prompt:InputHoldEnd()
+	assert(waitFor(function()
+		return pg:FindFirstChild("WandMarketControls") ~= nil
+	end), "the Spells Market did not open")
+	return pg.WandMarketControls.SafeArea.Shop
+end
+
+local function openForge()
+	ask("key B")
+	assert(pg.SpellsmithSpellbook.Enabled, "B did not open the forge")
+	return pg.SpellsmithSpellbook.Forge
+end
+
+local function forgeShows() -- the forge's spell name, the target slot, and what its main button says
+	local f = pg.SpellsmithSpellbook.Forge
+	return f.NameRow:FindFirstChildOfClass("TextLabel").Text, f.TargetSlot:FindFirstChildOfClass("TextLabel").Text,
+		f.Create:FindFirstChildOfClass("TextLabel").Text
+end
+
+local function bookNudged() -- the HUD's Spellbook button glows, and bobs: its height on screen changes
+	local menu = pg.SpellsmithHUD.Menu
+	local glow, book = menu:FindFirstChild("SpellbookGlow", true), menu:FindFirstChild("Spellbook", true)
+	if not (glow and glow.Visible) then
+		return false
+	end
+	local low, high = math.huge, -math.huge
+	for _ = 1, 12 do
+		low, high = math.min(low, book.AbsolutePosition.Y), math.max(high, book.AbsolutePosition.Y)
+		task.wait(0.06)
+	end
+	return high - low > 2
+end
+
+local function portalSays() -- steps into the mission portal, which must refuse; returns its notice
+	seen = {}
+	char:PivotTo(CFrame.new(0, 11.5, -32))
+	waitFor(function()
+		return count("notice") + count("portal") > 0
+	end)
+	assert(count("portal") == 0, "the portal let the player through")
+	return seen.notice and seen.notice[1].text
+end
+
+table.insert(checks, { "tutorial: a new player's first wand leads on to the Spells Market (banner and arrows)", function()
+	calm()
+	local s = restored({ owned = {}, carried = {}, coins = 250 }) -- no wand: a new player's step and purse
+	assert(s.tutorial == "wand" and s.coins == 250, "the test player is at " .. tostring(s.tutorial))
+	expectBanner("Get your first wand!", "Follow the arrows to Wands & Staffs")
+	assert(waitFor(function()
+		return arrows() == "Wands & Staffs"
+	end), "no arrows to Wands & Staffs")
+	standBy("Wand Merchant", 8)
+	s = answered(function()
+		Remotes.Gear:FireServer("buy", "Wand01")
+	end)
+	assert(s.tutorial == "rune" and s.coins == 150, "after the first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
+	calm() -- the wand's reveal
+	expectBanner(table.unpack(RUNE))
+	assert(waitFor(function()
+		return arrows() == "Spells Market"
+	end), "the arrows lead to " .. tostring(arrows()) .. ", want the Spells Market")
+	local _, at = arrows()
+	local merchant = workspace.Salesmen["Spell Merchant"].HumanoidRootPart.Position
+	assert(Vector3.new(at.X - merchant.X, 0, at.Z - merchant.Z).Magnitude < 6, "the arrow hovers at " .. tostring(at) .. ", not over the Spell Merchant")
+end, alone = true })
+
+table.insert(checks, { "tutorial: closing the Spells Market without buying keeps the rune step and its banner", function()
+	calm()
+	restored({ coins = 150, tutorial = "rune" }) -- a Set Spark with Fireball and 150 coins, as after the first wand
+	local shop = openShop()
+	assert(shop.Header.Title.Text == "Spells Market" and shop.ItemDetails.ItemName.Text == "Frost", "the shop opened at " .. shop.ItemDetails.ItemName.Text .. ", want Frost")
+	ask("click WandMarketControls.SafeArea.Shop.Header.Close")
+	assert(not pg:FindFirstChild("WandMarketControls"), "the shop did not close")
+	local s = progress()
+	assert(s.tutorial == "rune" and s.coins == 150, "after closing the shop: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
+	expectBanner(table.unpack(RUNE))
+end, alone = true })
+
+table.insert(checks, { "tutorial: opening the forge at the rune step changes nothing; the portal asks for a rune", function()
+	calm()
+	restored({ coins = 150, tutorial = "rune" })
+	standBy("Spell Merchant", 8)
+	openForge()
+	ask("key B")
+	assert(not pg.SpellsmithSpellbook.Enabled, "B did not close the forge")
+	assert(progress().tutorial == "rune", "the forge moved the step on")
+	expectBanner(table.unpack(RUNE))
+	local said = portalSays()
+	assert(said == "Learn a rune at the Spells Market first", "the portal says " .. tostring(said))
+end, alone = true })
+
+table.insert(checks, { "tutorial: the first rune leads on to the forge step (banner, Spellbook nudge, no arrows, notification)", function()
+	calm()
+	restored({ coins = 150, tutorial = "rune" })
+	local shop = openShop()
+	assert(shop.ItemDetails.ItemName.Text == "Frost", "the shop opened at " .. shop.ItemDetails.ItemName.Text .. ", want Frost")
+	ask("click WandMarketControls.SafeArea.Shop.ItemDetails.Action") -- Buy · 150 coins
+	local s = progress()
+	assert(s.tutorial == "forge" and s.unlocked.Frost and s.coins == 0, "after buying Frost: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
+	assert(waitFor(function()
+		return pg:FindFirstChild("WandMarketControls") == nil
+	end), "the shop did not close behind the reveal")
+	calm() -- the rune's reveal
+	expectBanner(table.unpack(FORGE))
+	assert(not arrows(), "arrows at the forge step, to " .. tostring(arrows()))
+	assert(bookNudged(), "the Spellbook button does not glow and bob")
+	local notify = pg.SpellsmithHUD.Top.Notify
+	assert(waitFor(function()
+		return notify.Position.Y.Offset > 0 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
+	end), "no NEW RUNE LEARNED notification: " .. texts(notify))
+	local said = texts(notify)
+	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "Open Spellbook", 1, true), "the notification says " .. said)
+end, alone = true })
+
+table.insert(checks, { "tutorial: at the forge step the forge starts from the new rune, aims at slot 2 and Create & Equip glows", function()
+	calm()
+	restored({ unlocked = { "Fire", "Projectile", "None", "Frost" }, tutorial = "forge" })
+	local f = openForge()
+	local name, slot = forgeShows()
+	assert(name == "Ice Bolt" and slot == "2", "the forge opened at " .. name .. " for slot " .. slot .. ", want Ice Bolt for slot 2")
+	local glow = f:FindFirstChild("CreateGlow")
+	assert(glow and glow.Visible, "Create & Equip does not glow")
+	ask("key B")
+end, alone = true })
+
+table.insert(checks, { "tutorial: a rejoin at the forge step shows the forge banner; the portal asks for the forge", function()
+	calm()
+	local s = restored({ unlocked = { "Fire", "Projectile", "None", "Frost" }, tutorial = "forge" }) -- as a join restores it
+	assert(s.tutorial == "forge", "the save came back at " .. tostring(s.tutorial))
+	expectBanner(table.unpack(FORGE))
+	assert(bookNudged(), "the Spellbook button does not glow and bob")
+	local said = portalSays()
+	assert(said == "Forge your new spell first", "the portal says " .. tostring(said))
+end, alone = true })
+
+table.insert(checks, { "tutorial: a second rune bought at the forge step keeps the forge step", function()
+	calm()
+	market("devCoins")
+	standBy("Spell Merchant", 8)
+	local s = market("buy", "Behavior", "Burst")
+	assert(s.unlocked.Burst and s.tutorial == "forge", "after a second rune: " .. tostring(s.tutorial))
+	calm() -- its reveal
+	expectBanner(table.unpack(FORGE))
+end, alone = true })
+
+table.insert(checks, { "tutorial: Create & Equip at the forge step moves on to the training ground", function()
+	calm()
+	openForge()
+	local name, slot = forgeShows()
+	assert(name == "Flame Nova" and slot == "2", "the forge opened at " .. name .. " for slot " .. slot .. ", want Flame Nova (Burst, the newest rune) for slot 2")
+	ask("click SpellsmithSpellbook.Forge.Create")
+	assert(not pg.SpellsmithSpellbook.Enabled, "the forge stayed open")
+	local s = progress()
+	local second = slotOf(s, 2)
+	assert(s.tutorial == "train" and second and second.BehaviorId == "Burst", "after Create & Equip: " .. tostring(s.tutorial))
+	expectBanner("Learn to cast!", "Follow the arrows to the training ground")
+	assert(waitFor(function()
+		return arrows() == "Training dummy"
+	end), "no arrows to the training dummy")
+end, alone = true })
+
+table.insert(checks, { "forge: ten runes a row inside the rune pane; a rune not owned is dimmed and locked and says where to learn it", function()
+	calm()
+	restored({ unlocked = { "Fire", "Projectile", "None", "Frost" } })
+	local f = openForge()
+	local pane = f.Art.AbsolutePosition.X -- the preview starts right of the runes
+	for _, id in { "Fire", "Arcane", "Projectile", "Rain", "None", "Volatile" } do -- each row's first and last
+		local b = f:FindFirstChild(id)
+		assert(b and b.Visible and b.AbsolutePosition.X >= f.AbsolutePosition.X and b.AbsolutePosition.X + b.AbsoluteSize.X < pane,
+			id .. "'s button is not inside the rune pane")
+	end
+	local locked, owned = f.Arcane.Button, f.Frost.Button
+	assert(locked.Lock.Visible and locked.Shade.Visible and not owned.Lock.Visible and not owned.Shade.Visible, "Arcane is not shown locked, or Frost is")
+	assert(f.NoSpells.Visible, "the empty Ready spells row does not say where to buy them")
+	ask("click SpellsmithSpellbook.Forge.Arcane.Button")
+	local toast = pg.SpellsmithToast.Toast:FindFirstChild("Text").Text
+	assert(toast == "Learn Arcane at the Spells Market  ·  Level 12", "a locked rune's toast: " .. toast)
+	ask("key B")
+end, alone = true })
+
+table.insert(checks, { "forge: a ready spell is chosen in its row, tested, equipped with Equip, and chosen again on its slot", function()
+	calm()
+	restored({ level = 5, spells = { "BoulderCrash" } }) -- Fireball in slot 1; Boulder Crash owned, in no slot
+	standAt(25) -- near the training dummy, for Test Spell
+	local f = openForge()
+	assert(f:FindFirstChild("BoulderCrash") and f.BoulderCrash.Visible and not f.TidalBarrage.Visible and not f.NoSpells.Visible,
+		"the Ready spells row does not show Boulder Crash alone")
+	ask("click SpellsmithSpellbook.Forge.BoulderCrash.Button")
+	local name, slot, button = forgeShows()
+	assert(name == "Boulder Crash" and slot == "2" and button == "Equip", string.format("chosen: %s for slot %s, button %s", name, slot, button))
+	seen = {}
+	ask("click SpellsmithSpellbook.Forge.Test")
+	assert(waitFor(function()
+		return seen.cast ~= nil and seen.cast[1].spell == "BoulderCrash"
+	end), "Test Spell did not cast Boulder Crash")
+	task.wait(2.2) -- the window steps aside while the test is watched
+	ask("click SpellsmithSpellbook.Forge.Create")
+	local s = progress()
+	assert(slotOf(s, 2) and slotOf(s, 2).SpellId == "BoulderCrash", "Equip did not put Boulder Crash in slot 2")
+	openForge() -- on the slot just filled: it holds the ready spell
+	name, slot, button = forgeShows()
+	assert(name == "Boulder Crash" and button == "Equip", "the forge opened on Boulder Crash's slot at " .. name .. " (" .. button .. ")")
+	ask("key B")
+end, alone = true })
+
+table.insert(checks, { "hud: the Runes popover counts the runes and names the next one in the Spells Market", function()
+	calm()
+	restored({ unlocked = { "Fire", "Projectile", "None", "Frost", "Burst" } }) -- level 1
+	local said = texts(pg.SpellsmithHUD.Menu.RuneProgress)
+	assert(string.find(said, "Runes  5 / 30", 1, true) and string.find(said, "Next in the Spells Market: Lightning at level 3", 1, true), "the popover says " .. said)
+end, alone = true })
+
+table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's shelves", function()
+	calm()
+	restored({ tutorial = "train", level = 2, xp = 75 }) -- one training hit (12 XP) short of level 3
+	standAt(12)
+	seen = {}
+	Remotes.Cast:FireServer(1, dummy:GetPivot().Position)
+	assert(waitFor(function()
+		return count("levelUp") > 0
+	end), "no level-up")
+	local notify = pg.SpellsmithHUD.Top.Notify
+	assert(waitFor(function() -- it may wait behind a rune's notification
+		return notify.Position.Y.Offset > 0 and string.find(texts(notify), "Level 3", 1, true) ~= nil
+	end, 12), "no level-up notification: " .. texts(notify))
+	local said, button = texts(notify), notify.Panel.Open
+	assert(string.find(said, "New in the Spells Market: Lightning, Vortex, Echo.", 1, true), "the level-up says " .. said)
+	assert(button.Visible and button:FindFirstChildOfClass("TextLabel").Text == "Spells Market", "its button does not say where: " .. said)
+	standAt(25)
+end, alone = true })
+
+-- Mission 1 section (Task 4): real enemies, which only a mission run has. Selected by ONLY = "mission", and last: the
+-- player steps into the lobby portal and stays in the mission. Like the status section it needs the player hurt just
+-- before (Health = 50, from the Server datamodel). Spells are cast for real from the slots of the item in hand, at the
+-- Green Slimes by the trail head (A-D at their homes in studio/build_map.luau); each check leaves them as the next expects.
+local homes = { A = Vector3.new(-12, 0, -72), B = Vector3.new(6, 0, -76), C = Vector3.new(-4, 0, -90), D = Vector3.new(-16, 0, -98) }
+local slimes = {}
+local shockShows -- the control for the resisted-element check: Lightning's stun shows on the dummy
+
+local function flatDist(a, b)
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function goTo(x, z)
+	moveTo(CFrame.new(x, 3.2, z))
+end
+
+local function nextHit(since) -- the first direct hits event after `since`, or nil after 3 s
+	local t = os.clock()
+	repeat
+		for _, d in seen.hits or {} do
+			if not d.dot and d._t > since then
+				return d
+			end
+		end
+		task.wait(0.03)
+	until os.clock() - t > 3
+	return nil
+end
+
+local function stunned(model) -- Lightning's stun turns on its Status.Shock emitters (EnemyService.statusEmitter)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local pe = root and (root:FindFirstChild("Crackle") or root:FindFirstChild("Shock"))
+	return pe ~= nil and pe.Enabled
+end
+
+local function healthLog(hum) -- every change of the player's health from now on: { amount, t }
+	local log, last = {}, hum.Health
+	local conn = hum.HealthChanged:Connect(function(health)
+		table.insert(log, { amount = health - last, t = os.clock() })
+		last = health
+	end)
+	return log, conn
+end
+
+table.insert(checks, { "mission 1: the portal takes the player to the trail head", function()
+	standAt(25)
+	Remotes.TestSpell:FireServer({ ElementId = "Lightning", BehaviorId = "Projectile", ModifierId = "None" })
+	local t = os.clock()
+	repeat
+		shockShows = stunned(dummy)
+		task.wait()
+	until shockShows or os.clock() - t > 1.5
+	char:PivotTo(CFrame.new(0, 11.5, -32)) -- inside the portal's trigger, on its landing
+	local arrival = Vector3.new(0, 0, -48)
+	t = os.clock()
+	repeat
+		task.wait(0.1)
+	until (player:GetAttribute("Mission") == 1 and flatDist(char:GetPivot().Position, arrival) < 4) or os.clock() - t > 8
+	assert(player:GetAttribute("Mission") == 1, "the portal did not let the player in")
+	assert(flatDist(char:GetPivot().Position, arrival) < 4, "the player is not at the trail head")
+	t = os.clock()
+	repeat
+		for letter, home in homes do
+			for _, m in workspace.Enemies:GetChildren() do
+				if m.Name == "Green Slime" and flatDist(m:GetPivot().Position, home) < 3 then
+					slimes[letter] = m
+				end
+			end
+		end
+		task.wait(0.1)
+	until (slimes.A and slimes.B and slimes.C and slimes.D) or os.clock() - t > 3
+	for letter in homes do
+		assert(slimes[letter], "no Green Slime at home " .. letter)
+	end
+end, alone = true })
+
+table.insert(checks, { "mission 1: a resisted element gives no status (Lightning on a Green Slime)", function()
+	assert(shockShows, "control: a Lightning hit showed no stun on the dummy")
+	goTo(0, -46) -- outside every slime's territory: only the hit brings slime A over
+	seen = {}
+	local a = slimes.A
+	local d = nextHit(castAt("Lightning", "Projectile", "None", a))
+	assert(d and d.hits[1].model == a, "the bolt did not hit slime A")
+	assert(d.hits[1].resisted, "the hit is not marked resisted")
+	local t = os.clock()
+	repeat
+		assert(not stunned(a), "slime A shows the stun")
+		task.wait()
+	until os.clock() - t > 0.8
+end, alone = true })
+
+table.insert(checks, { "mission 1: a Shadow kill heals the caster (drain on a killing blow)", function()
+	local hum = char.Humanoid
+	assert(hum.Health <= hum.MaxHealth - 10, "hurt the player first (health " .. hum.Health .. ")")
+	seen = {}
+	local log, conn = healthLog(hum)
+	local d = nextHit(castAt("Shadow", "Projectile", "None", slimes.A)) -- A has 35 - 15 left; the bolt hits for 24
+	task.wait(0.6)
+	conn:Disconnect()
+	assert(d and d.hits[1].model == nil, "the Shadow bolt did not kill slime A")
+	local want, healed = d.hits[1].dmg * 0.15, false
+	for _, c in log do -- regeneration adds 1 a second besides
+		healed = healed or (c.t >= d._t - 0.2 and math.abs(c.amount - want) <= 1.1)
+	end
+	assert(healed, string.format("no heal of %.1f at the kill", want))
+end, alone = true })
+
+table.insert(checks, { "mission 1: a dazed slime next to the player deals no damage for 2 s", function()
+	local b = slimes.B
+	goTo(6, -52) -- inside slime B's territory only (A is gone): B comes over and bumps the player
+	local log, conn = healthLog(char.Humanoid)
+	local function bumps(from, to) -- how often the player lost health between these times
+		local n = 0
+		for _, c in log do
+			if c.amount < 0 and c.t > from and c.t < to then
+				n += 1
+			end
+		end
+		return n
+	end
+	local t = os.clock()
+	repeat
+		task.wait(0.05)
+	until bumps(t, math.huge) > 0 or os.clock() - t > 10
+	assert(bumps(t, math.huge) > 0, "control: slime B never hurt the player")
+	seen = {}
+	local d = nextHit(castAt("Light", "Projectile", "None", b))
+	assert(d and d.hits[1].model == b, "the Light bolt did not hit slime B")
+	task.wait(0.3)
+	assert(b:GetAttribute("Dazed"), "slime B is not dazed")
+	t = os.clock()
+	repeat
+		task.wait(0.05)
+	until bumps(d._t + 2, math.huge) > 0 or os.clock() - t > 4.5
+	conn:Disconnect()
+	local dazed = bumps(d._t + 0.05, d._t + 1.9)
+	assert(dazed == 0, dazed .. " hits on the player while slime B was dazed")
+	assert(bumps(d._t + 1.9, math.huge) > 0, "slime B did not attack again after the daze")
+end, alone = true })
+
+table.insert(checks, { "mission 1: a slime killed by Fire|Burst|Volatile explodes", function()
+	seen = {}
+	castAt("Fire", "Burst", "Volatile", slimes.B) -- B has 35 - 24 left; the burst hits for 38
+	task.wait(1)
+	local death, blast = seen.death and seen.death[1], nil
+	for _, d in seen.burst or {} do
+		if d.volatile then
+			blast = d
+		end
+	end
+	assert(death, "slime B did not die")
+	assert(blast, "no burst with volatile=true")
+	assert(blast.radius == 7 and blast.element == "Fire" and blast.player == player, "the explosion lacks radius 7, element or player")
+	assert(blast._t >= death._t and flatDist(blast.pos, death.pos) < 1, "the explosion is not where the slime died")
+end, alone = true })
+
+table.insert(checks, { "mission 1: a Wind bolt knocks a slime about 8 studs", function()
+	local c = slimes.C -- idle at home; the player at (6, -52) is outside its territory
+	local before = c:GetPivot().Position
+	seen = {}
+	local d = nextHit(castAt("Wind", "Projectile", "None", c))
+	assert(d and d.hits[1].model == c, "the Wind bolt did not hit slime C")
+	local most, t = 0, os.clock()
+	repeat
+		most = math.max(most, flatDist(c:GetPivot().Position, before))
+		task.wait()
+	until os.clock() - t > 1.2
+	assert(most >= 5 and most <= 11, string.format("slime C went %.1f studs, want about 8 (5-11)", most))
+end, alone = true })
+
+table.insert(checks, { "mission 1: a Fire|Projectile|Shards hit sprays shards at a slime nearby", function()
+	local c, d = slimes.C, slimes.D
+	goTo(-4, -76) -- inside the territories of C (provoked already) and D only: both come for the player
+	local function near(m)
+		return flatDist(m:GetPivot().Position, char:GetPivot().Position)
+	end
+	local t = os.clock()
+	repeat
+		task.wait(0.1)
+	until (near(c) < 6.5 and near(d) < 6.5 and flatDist(c:GetPivot().Position, d:GetPivot().Position) < 11.5) or os.clock() - t > 10
+	assert(near(c) < 6.5 and near(d) < 6.5, "slimes C and D did not both come over")
+	seen = {}
+	castAt("Fire", "Projectile", "Shards", near(c) < near(d) and c or d)
+	task.wait(1)
+	local s = seen.shards and seen.shards[1]
+	assert(s, "no shards event")
+	assert(#s.points >= 1 and s.from and s.element == "Fire" and s.player == player, #s.points .. " shard points, want 1 or more (and from, element, player)")
+end, alone = true })
+
+local report, failed = {}, 0
+Remotes.DevUnlockAll:FireServer()
+task.wait(1)
+standAt(25)
+task.wait(0.5)
+for _, check in checks do
+	local selected = if ONLY then string.find(check[1], ONLY, 1, true) ~= nil else not check.alone
+	if selected then
+		local ok, err = pcall(check[2])
+		if not ok then
+			failed += 1
+		end
+		table.insert(report, (ok and "PASS " or "FAIL ") .. check[1] .. (ok and "" or " -- " .. tostring(err)))
+		task.wait(0.7)
+	end
+end
+if player:GetAttribute("Mission") then
+	Remotes.Mission:FireServer("leave") -- back to the lobby: the run and what is left of its enemies are cleared
+end
+table.insert(report, failed == 0 and "ALL PASS" or failed .. " FAILED")
+return table.concat(report, "\n")

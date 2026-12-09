@@ -163,37 +163,25 @@ function UIKit.bar(props, top, bottom, parent)
 	return frame, fill, channel
 end
 
-local function spellImageName(spell)
-	return "spell_" .. string.lower(spell.ElementId) .. "_" .. string.lower(spell.BehaviorId)
-end
-UIKit.spellImageName = spellImageName
-
--- A spell's icon: the element x behavior picture, with the modifier's rune in a badge when it has one.
--- Call icon.set(spell or nil).
+-- A spell's icon (RuneArt picks the picture or the fallback card), with the modifier's rune in a badge when it has
+-- one. Call icon.set(spell or nil).
 function UIKit.spellIcon(parent, size)
+	local RuneArt = require(script.Parent.RuneArt) -- here, not at the top: RuneArt needs this module
 	local root = UIKit.image("spell_fire_projectile", { Name = "SpellIcon", Size = UDim2.fromOffset(size, size), ZIndex = 3 }, parent)
-	local badgeSize = math.floor(size * 0.42)
-	local badge = UIKit.image("frame_badge", {
-		Name = "Modifier", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, badgeSize * 0.2, 1, badgeSize * 0.15),
-		Size = UDim2.fromOffset(badgeSize, badgeSize), ZIndex = 4, Visible = false,
-	}, root)
-	local rune = UIKit.image("rune_chain", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8), ZIndex = 5 }, badge)
+	local badge = RuneArt.badge(root, math.floor(size * 0.42))
 	local plus = UIKit.label({ Size = UDim2.fromScale(1, 1), Text = "+", FontFace = T.Heavy, TextSize = math.floor(size * 0.6), TextColor3 = T.Lilac, TextTransparency = 0.45, ZIndex = 3, Visible = false }, root, false)
 
 	local icon = { frame = root }
 	function icon.set(spell)
 		if spell then
-			UIKit.setImage(root, spellImageName(spell))
+			RuneArt.show(root, spell, true)
 			root.ImageTransparency = 0
 			plus.Visible = false
-			local hasModifier = spell.ModifierId ~= "None"
-			badge.Visible = hasModifier
-			if hasModifier then
-				UIKit.setImage(rune, "rune_" .. string.lower(spell.ModifierId))
-			end
+			badge.set(spell.ModifierId)
 		else
 			root.ImageTransparency = 1
-			badge.Visible = false
+			RuneArt.hide(root)
+			badge.set(nil)
 			plus.Visible = true
 		end
 	end

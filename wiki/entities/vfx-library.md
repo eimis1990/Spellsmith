@@ -2,7 +2,7 @@
 type: entity
 tags: [effects, spells, workflow]
 aliases: [VFX library, SpellsmithVFX, VFXSource, VFX packs, Particle packs, Item effects, Spell effects library]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # VFX library
@@ -21,6 +21,8 @@ The particle effects on the wands and staffs, on every stage of a spell and on e
 | Who plays it | `Main.server.luau` (items in hand and on the shop's rack), `SpellEffectsController.luau` (spells), `EnemyService.luau` (status effects) | `src/` |
 
 A place without the library (a fresh rebuild) shows no item effects and falls back to the plain spell effects and status sparkles of before.
+
+**What it does not have yet** (as of 2026-12-09): sets for the seven elements added on 2026-12-08 (Earth, Wind, Water, Nature, Light, Shadow, Arcane), the `Beam` and `Wave` stages the new behaviors can use, a `Strike` stage for Fire and Frost, and status sets for Crack, Soak, Poison and Daze. Where a stage is missing the game draws the plain shapes and particles in the element's colours ([[effects-and-audio]]). Checkpoint 2 of the Spells Market adds them ([[feedback-2026-12-08-spells-market]]).
 
 **How a library stage works.** A stage is a Folder. Emitters directly in it fill the volume of the part they are put in; its `Volume` attribute is that part's size. Attachments in it emit from a point. An emitter with an `EmitCount` attribute is played once with `Emit` (after `EmitDelay` seconds, if set); one without runs while its part exists. Burst and Ground are drawn for a radius of 10 and Vortex for 12; the client scales sizes, speeds and attachment offsets by the spell's real radius (an Echo burst by 0.85 more).
 
@@ -78,6 +80,7 @@ A place without the library (a fresh rebuild) shows no item effects and falls ba
 - **2026-12-08 — Lightning in violet.** The packs' lightning is blue. *Why:* Lightning's colour in the game is violet ([[elements]]).
 - **2026-12-08 — The plain effects stay as the fallback.** *Why:* the world must still rebuild from the repo alone; a place without the library falls back to the shapes and sparkles of before. *Instead of:* requiring the library.
 - **2026-12-08 — The ripped flipbooks are not used.** *Why:* most of their textures fail to load outside their place, and a folder named `VFX_IStole` is not something to ship.
+- **2026-12-09 — The Beam and Wave stages, and a ground rune held for a delay, are defined in checkpoint 2.** Until then the beam and wave handlers use such a stage if an element has one and plain parts otherwise; Meteor's falling body and Rain's drops use the element's Strike stage where it has one (Lightning). *Why:* no element has those stages yet, and their format is part of choosing the effects. Claude's ruling during the build (ruling R22). *Instead of:* fixing a format before the effects are chosen.
 
 ## Open questions
 

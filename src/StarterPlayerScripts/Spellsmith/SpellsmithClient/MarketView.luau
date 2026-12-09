@@ -1,6 +1,9 @@
 -- Full-screen celestial shop. Layout is in design pixels, then fitted inside the device's safe area.
+-- The Wands & Staffs shop (MarketController) and the Spells Market (SpellMarketController) are both this view.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local Prompts = game:GetService("ProximityPromptService")
 local UI = require(script.Parent.UIKit)
 local T = UI.Theme
 local View = {}
@@ -12,6 +15,7 @@ local cream = Color3.fromRGB(255, 238, 210)
 local muted = Color3.fromRGB(202, 189, 221)
 local left = Enum.TextXAlignment.Left
 local center = Enum.TextXAlignment.Center
+local right = Enum.TextXAlignment.Right
 local unit = UDim2.fromScale
 
 local function frame(parent, name, x, y, w, h, color)
@@ -91,10 +95,30 @@ local function backdrop(root)
 	end
 end
 
--- rows: how many items a collection lists; stats: the names of the compared numbers, top to bottom.
-function View.new(rows, stats)
+-- The shop takes the screen while it is open: no prompts and no walking. View.destroy gives them back, with the
+-- gamepad's selection. ponytail: walking stays on where PlayerScripts has no PlayerModule (this Studio keeps it in
+-- StarterPlayer, so both shops let the character walk); find the running copy before relying on this.
+local function takeOver(self, player)
+	self.focus = GuiService.SelectedObject
+	self.prompts = Prompts.Enabled
+	Prompts.Enabled = false
+	local module = player.PlayerScripts:FindFirstChild("PlayerModule")
+	self.controls = module and require(module):GetControls()
+	if self.controls then self.controls:Disable() end
+end
+
+-- rows: how many items a collection lists; stats: the names of the numbers, top to bottom. opts, all optional (the
+-- defaults are the Wands & Staffs shop): title; tabs, the collections' names (view.tabs); picture: a picture of the
+-- selected thing instead of the turning 3D model (view.picture, a square for a rune's icon, and view.art, a painting
+-- or RuneArt's card), and a description (view.blurb) over numbers that are shown, not compared with the item in hand
+-- (view.facts[i] = { row, name, value }; their names change with the tab).
+function View.new(rows, stats, opts)
+	opts = opts or {}
+	local tabs = opts.tabs or { "Wands", "Staffs" }
+	local many = #tabs > 2
 	local self = {}
 	local pg = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- both shops keep these names: ItemReveal steps them aside by name while a purchase is shown
 	self.gui = UI.new("ScreenGui", {Name="WandMarket", DisplayOrder=35, ResetOnSpawn=false,
 		ScreenInsets=Enum.ScreenInsets.None, ClipToDeviceSafeArea=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, pg)
 	local root = frame(self.gui, "Backdrop", 0,0,1,1, Color3.new(1,1,1))
@@ -109,11 +133,14 @@ function View.new(rows, stats)
 	shell.AnchorPoint = Vector2.new(.5,.5)
 	local scale = UI.new("UIScale", {}, shell)
 	local header = frame(shell, "Header", 0,0,1,.1)
-	local title = label(header,"Title","Wands & Staffs",0,0,.32,1,T.Title,40,cream)
+	local title = label(header,"Title",opts.title or "Wands & Staffs",0,0,.32,1,T.Title,40,cream)
 	UI.image("orn_sparkle", {Position=unit(0,.27),Size=unit(.042,.46),ScaleType=Enum.ScaleType.Fit}, header)
 	title.Position=unit(.049,0)
-	self.wands = artButton(header, "Wands", "Wands", "frame_button_gold", T.Title,T.ButtonInk,26)
-	self.staffs = artButton(header, "Staffs", "Staffs", "frame_button_purple", T.Title,cream,26)
+	self.tabs = {}
+	for i, name in tabs do
+		self.tabs[i] = artButton(header, name, name, if i==1 then "frame_button_gold" else "frame_button_purple", T.Title,
+			if i==1 then T.ButtonInk else cream,26)
+	end
 	local purse = frame(header, "Purse", .79,.17,.13,.66, ink)
 	UI.corner(purse,UDim.new(.5,0))
 	UI.stroke(purse,gold,1.5,.20)
@@ -129,12 +156,13 @@ function View.new(rows, stats)
 	UI.corner(self.list,12)
 	UI.stroke(self.list,violet,1.6,.15)
 	self.rows={}
+	local pitch=.975/rows -- .195 for five
 	for i=1,rows do
-		local row=UI.button({Name="Item"..i, Position=unit(.018,.014+(i-1)*.195),Size=unit(.964,.186),
+		local row=UI.button({Name="Item"..i, Position=unit(.018,.014+(i-1)*pitch),Size=unit(.964,pitch-.009),
 			BackgroundColor3=Color3.fromRGB(94,57,127), ClipsDescendants=true}, self.list)
 		UI.corner(row,8)
 		if i< rows then
-			local line=frame(self.list,"Divider",.055,.199+(i-1)*.195,.89,.002,violet)
+			local line=frame(self.list,"Divider",.055,.004+i*pitch,.89,.002,violet)
 			line.BackgroundTransparency=.47
 		end
 		local mark=frame(row,"Selection",0,.08,.012,.84,T.Gold)
@@ -144,49 +172,87 @@ function View.new(rows, stats)
 		local status=label(row,"Status","",.27,.59,.70,.30,T.Bold,17,muted)
 		self.rows[i]={button=row,thumbnail=thumbnail,status=status,mark=mark,words=words}
 	end
-	self.stage=frame(shell,"Turntable",0,0,.3,.76)
+	self.stage=frame(shell,if opts.picture then "Showcase" else "Turntable",0,0,.3,.76)
 	astrolabe(self.stage)
-	self.preview=frame(self.stage,"Preview",0,0,1,.89)
-	self.drag=UI.button({Name="DragToInspect",Size=unit(1,.89),Selectable=false,Modal=true},self.stage)
-	self.turnLeft = artButton(self.stage,"TurnLeft","‹","frame_button_purple",T.Title,cream,28)
-	self.turnRight = artButton(self.stage,"TurnRight","›","frame_button_purple",T.Title,cream,28)
-	self.turnLeft.Position,self.turnLeft.Size=unit(.14,.905),unit(.14,.083)
-	self.turnRight.Position,self.turnRight.Size=unit(.72,.905),unit(.14,.083)
-	label(self.stage,"Hint","Drag to rotate",.29,.91,.42,.07,T.Regular,18,muted,center)
+	if opts.picture then
+		self.picture=UI.new("ImageLabel",{Name="Picture",AnchorPoint=Vector2.new(.5,.5),Position=unit(.5,.40),Size=unit(.5,.5),
+			BackgroundTransparency=1},self.stage)
+		UI.new("UIAspectRatioConstraint",{AspectRatio=1},self.picture)
+		self.art=UI.new("ImageLabel",{Name="Art",AnchorPoint=Vector2.new(.5,.5),Position=unit(.5,.40),Size=unit(.8,.6),
+			BackgroundTransparency=1,ScaleType=Enum.ScaleType.Crop},self.stage)
+		UI.new("UIAspectRatioConstraint",{AspectRatio=16/9},self.art)
+		UI.corner(self.art,14)
+		-- frees the mouse, as the turntable's drag area does in the wand shop
+		self.close.Modal=true
+	else
+		self.preview=frame(self.stage,"Preview",0,0,1,.89)
+		self.drag=UI.button({Name="DragToInspect",Size=unit(1,.89),Selectable=false,Modal=true},self.stage)
+		self.turnLeft = artButton(self.stage,"TurnLeft","‹","frame_button_purple",T.Title,cream,28)
+		self.turnRight = artButton(self.stage,"TurnRight","›","frame_button_purple",T.Title,cream,28)
+		self.turnLeft.Position,self.turnLeft.Size=unit(.14,.905),unit(.14,.083)
+		self.turnRight.Position,self.turnRight.Size=unit(.72,.905),unit(.14,.083)
+		label(self.stage,"Hint","Drag to rotate",.29,.91,.42,.07,T.Regular,18,muted,center)
+	end
 
 	self.detail=frame(shell,"ItemDetails",0,0,.33,.8)
 	self.tier=label(self.detail,"Tier","",0,.015,1,.058,T.Bold,20,gold)
 	self.itemName=label(self.detail,"ItemName","",0,.078,1,.14,T.Title,48,cream)
 	local divider=frame(self.detail,"DetailRule",0,.245,1,.003,gold)
 	divider.BackgroundTransparency=.36
-	-- the item in hand against the selected one, a row per number
-	local box=frame(self.detail,"Comparison",0,.272,1,.50,ink)
-	UI.corner(box,10)
-	UI.stroke(box,violet,1.2,.18)
-	local rowH=1/(#stats+1)
-	label(box,"Stat","Bonus",.045,.02,.42,rowH*.8,T.Bold,16,muted)
-	label(box,"Equipped","In hand",.475,.02,.245,rowH*.8,T.Bold,16,muted,center)
-	label(box,"Selected","Selected",.73,.02,.245,rowH*.8,T.Bold,16,muted,center)
-	self.stats={}
-	for i,stat in stats do
-		local y=rowH*i
-		local line=frame(box,"Divider",.04,y-.012,.92,.005,violet)
-		line.BackgroundTransparency=.60
-		label(box,"Stat"..i,stat,.045,y+rowH*.08,.43,rowH*.8,T.Regular,21,cream)
-		local current=label(box,"Current"..i,"",.475,y+rowH*.08,.245,rowH*.8,T.Bold,22,muted,center)
-		local nextValue=label(box,"Candidate"..i,"",.73,y+rowH*.08,.245,rowH*.8,T.Bold,22,cream,center)
-		self.stats[i]={current,nextValue}
+	if opts.picture then
+		-- what the selected thing does, then its numbers, a name and a value a row
+		self.blurb=label(self.detail,"Description","",0,.265,1,.15,T.Regular,19,muted)
+		self.blurb.TextYAlignment=Enum.TextYAlignment.Top
+		local box=frame(self.detail,"Numbers",0,.43,1,.342,ink)
+		UI.corner(box,10)
+		UI.stroke(box,violet,1.2,.18)
+		self.facts={}
+		for i,stat in stats do
+			local row=frame(box,"Row"..i,0,(i-1)/#stats,1,1/#stats)
+			if i>1 then
+				local line=frame(row,"Divider",.04,0,.92,.02,violet)
+				line.BackgroundTransparency=.60
+			end
+			self.facts[i]={row=row,name=label(row,"Name",stat,.045,.15,.34,.7,T.Regular,21,cream),
+				value=label(row,"Value","",.36,.15,.595,.7,T.Bold,22,cream,right)}
+		end
+	else
+		-- the item in hand against the selected one, a row per number
+		local box=frame(self.detail,"Comparison",0,.272,1,.50,ink)
+		UI.corner(box,10)
+		UI.stroke(box,violet,1.2,.18)
+		local rowH=1/(#stats+1)
+		label(box,"Stat","Bonus",.045,.02,.42,rowH*.8,T.Bold,16,muted)
+		label(box,"Equipped","In hand",.475,.02,.245,rowH*.8,T.Bold,16,muted,center)
+		label(box,"Selected","Selected",.73,.02,.245,rowH*.8,T.Bold,16,muted,center)
+		self.stats={}
+		for i,stat in stats do
+			local y=rowH*i
+			local line=frame(box,"Divider",.04,y-.012,.92,.005,violet)
+			line.BackgroundTransparency=.60
+			label(box,"Stat"..i,stat,.045,y+rowH*.08,.43,rowH*.8,T.Regular,21,cream)
+			local current=label(box,"Current"..i,"",.475,y+rowH*.08,.245,rowH*.8,T.Bold,22,muted,center)
+			local nextValue=label(box,"Candidate"..i,"",.73,y+rowH*.08,.245,rowH*.8,T.Bold,22,cream,center)
+			self.stats[i]={current,nextValue}
+		end
 	end
 	self.note=label(self.detail,"Carrying","",0,.782,1,.05,T.Regular,16,muted,center)
 	self.buy,self.actionText=artButton(self.detail,"Action","Buy","frame_button_gold",T.Title,T.ButtonInk,32)
 	self.buy.Position,self.buy.Size=unit(0,.842),unit(1,.15)
 
 	if RunService:IsStudio() then -- development only; the server refuses these outside Studio
-		self.dev=frame(header,"Dev",.64,.06,.16,.88)
-		self.devReset=UI.button({Name="Reset",Size=unit(1,.48)},self.dev)
-		label(self.devReset,"Text","DEV: reset progress",0,0,1,1,T.Regular,13,muted,center)
-		self.devCoins=UI.button({Name="Coins",Position=unit(0,.52),Size=unit(1,.48)},self.dev)
-		label(self.devCoins,"Text","DEV: +1,000 coins",0,0,1,1,T.Regular,13,muted,center)
+		-- in the header; with a picture, in a row under it, where the wand shop has its turn buttons
+		local below=opts.picture
+		self.dev=if below then frame(self.stage,"Dev",.03,.91,.94,.07) else frame(header,"Dev",.64,.06,.16,.88)
+		local function dev(name,text,i)
+			local b=UI.button({Name=name,Position=if below then unit((i-1)*.34,0) else unit(0,(i-1)*.52),
+				Size=if below then unit(.32,1) else unit(1,.48)},self.dev)
+			label(b,"Text",text,0,0,1,1,T.Regular,13,muted,center)
+			return b
+		end
+		self.devReset=dev("Reset","DEV: reset progress",1)
+		self.devCoins=dev("Coins","DEV: +1,000 coins",2)
+		if below then self.devUnlock=dev("Unlock","DEV: unlock all",3) end
 	end
 
 	-- TextScaled clamps in physical pixels, so scale its cap along with the design canvas.
@@ -212,17 +278,19 @@ function View.new(rows, stats)
 		position(rule,0,hh+7,w,1)
 		if portrait then
 			title.Position,title.Size=unit(.05,0),unit(.52,.46)
-			self.wands.Position,self.wands.Size=unit(0,.52),unit(.26,.48)
-			self.staffs.Position,self.staffs.Size=unit(.275,.52),unit(.26,.48)
+			for i,tab in self.tabs do
+				tab.Position,tab.Size=unit((i-1)*(if many then .25 else .275),.52),unit(if many then .24 else .26,.48)
+			end
 			purse.Position,purse.Size=unit(.65,.02),unit(.23,.44)
 			self.close.Position,self.close.Size=unit(.91,0),unit(.09,.5)
 			position(self.list,0,96,238,350)
 			position(self.stage,245,88,245,365)
 			position(self.detail,10,470,470,302)
 		else
-			title.Position,title.Size=unit(.05,0),unit(.29,1)
-			self.wands.Position,self.wands.Size=unit(.366,.10),unit(.125,.80)
-			self.staffs.Position,self.staffs.Size=unit(.50,.10),unit(.125,.80)
+			title.Position,title.Size=unit(.05,0),unit(if many then .22 else .29,1)
+			for i,tab in self.tabs do
+				tab.Position,tab.Size=if many then unit(.285+(i-1)*.128,.10) else unit(.366+(i-1)*.134,.10),unit(if many then .12 else .125,.80)
+			end
 			purse.Position,purse.Size=unit(.81,.17),unit(.12,.66)
 			self.close.Position,self.close.Size=unit(.95,.12),unit(.05,.76)
 			local top=hh+(if compact then 18 else 38)
@@ -234,6 +302,7 @@ function View.new(rows, stats)
 	end
 	self.resized=safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	layout()
+	takeOver(self, Players.LocalPlayer) -- last: a view that fails to build must not leave the prompts and walking off
 	return self
 end
 
@@ -241,6 +310,9 @@ function View.destroy(view)
 	view.resized:Disconnect()
 	view.safe:Destroy()
 	view.gui:Destroy()
+	Prompts.Enabled = view.prompts
+	if view.controls then view.controls:Enable() end
+	if view.focus and view.focus:IsDescendantOf(Players.LocalPlayer.PlayerGui) then GuiService.SelectedObject = view.focus end
 end
 
 return View

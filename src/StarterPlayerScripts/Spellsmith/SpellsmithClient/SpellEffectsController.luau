@@ -21,6 +21,7 @@ folder.Parent = workspace
 Effects.folder = folder
 
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local UP = Vector3.new(0, 1, 0)
 local FLAT = CFrame.Angles(0, 0, math.pi / 2) -- lays a cylinder flat on the ground
 
@@ -41,11 +42,22 @@ local STYLE = {
 	Fire = { texture = "rbxasset://textures/particles/fire_main.dds", accel = Vector3.new(0, 14, 0), speed = NumberRange.new(3, 9), life = NumberRange.new(0.35, 0.8), size = 2.4, pitch = 0.9, spin = 5.5 },
 	Frost = { texture = SPARKLES, accel = Vector3.new(0, -12, 0), speed = NumberRange.new(4, 10), life = NumberRange.new(0.5, 1), size = 1.3, pitch = 1.3, spin = 3.5 },
 	Lightning = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(14, 26), life = NumberRange.new(0.12, 0.3), size = 1, pitch = 1.7, spin = 9 },
+	-- the Spells Market elements: built-in textures only, until the library has stages for them
+	Earth = { texture = SMOKE, accel = Vector3.new(0, -14, 0), speed = NumberRange.new(3, 8), life = NumberRange.new(0.4, 0.9), size = 2, pitch = 0.75, spin = 4 },
+	Wind = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(8, 18), life = NumberRange.new(0.3, 0.6), size = 1.2, pitch = 1.5, spin = 8 },
+	Water = { texture = SPARKLES, accel = Vector3.new(0, -12, 0), speed = NumberRange.new(4, 10), life = NumberRange.new(0.5, 1), size = 1.4, pitch = 1.1, spin = 4 },
+	Nature = { texture = SPARKLES, accel = Vector3.new(0, 3, 0), speed = NumberRange.new(3, 8), life = NumberRange.new(0.5, 1), size = 1.4, pitch = 1, spin = 4.5 },
+	Light = { texture = SPARKLES, accel = Vector3.new(0, 6, 0), speed = NumberRange.new(4, 11), life = NumberRange.new(0.4, 0.8), size = 1.1, pitch = 1.5, spin = 6 },
+	Shadow = { texture = SMOKE, accel = Vector3.new(0, 4, 0), speed = NumberRange.new(2, 7), life = NumberRange.new(0.5, 1), size = 2.2, pitch = 0.7, spin = 3.5 },
+	Arcane = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(5, 12), life = NumberRange.new(0.35, 0.8), size = 1.3, pitch = 1.2, spin = 7 },
 }
 local DEFAULT_STYLE = { texture = SPARKLES, accel = Vector3.zero, speed = NumberRange.new(4, 10), life = NumberRange.new(0.3, 0.7), size = 1.3, pitch = 1, spin = 5 }
 
 local projectiles = {} -- [id] = { part, dir, speed, left }
 local vortexes = {} -- [id] = { hub, disc, base, angle, speed, alive }
+local beams = {} -- [id] = { char, dir, length, ball, a, b }
+local rains = {} -- [id] = ground circle
+local pools = {} -- [id] = { disc, pe }
 local stamps = setmetatable({}, { __mode = "k" })
 local shake = 0
 
@@ -753,6 +765,282 @@ handlers.coins = function(d)
 	sfx("coin", nil, vary(), 0.4)
 end
 
+---------------------------------------------------------------- Spells Market behaviors and modifiers
+-- Plain looks: a library stage where the element has one, otherwise parts and emitter(). Each temporary part is
+-- removed by Debris or by the event that ends its effect (orbEnd, beamEnd, rainEnd, poolEnd).
+
+-- A flat ring on the ground that grows (or, with to < from, closes in) and fades.
+local function ripple(pos, color, from, to, alpha, life, name)
+	local disc = newPart({ Name = name or "Ripple", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, from, from), Color = color, Transparency = alpha, CFrame = CFrame.new(pos + UP * 0.3) * FLAT })
+	tween(disc, life, { Size = Vector3.new(0.2, to, to), Transparency = 1 })
+	Debris:AddItem(disc, life + 0.1)
+end
+
+-- A ground circle that stays until released (rain, pool); the backup Debris covers an end event that never arrives.
+local function heldCircle(pos, radius, color, life, name)
+	local disc = newPart({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = color, Transparency = 0.7, CFrame = CFrame.new(pos + UP * 0.3) * FLAT })
+	tween(disc, 0.3, { Size = Vector3.new(0.2, radius * 2, radius * 2) })
+	Debris:AddItem(disc, life + 2)
+	return disc
+end
+
+local function release(disc)
+	tween(disc, 0.3, { Transparency = 1 })
+	Debris:AddItem(disc, 0.4)
+end
+
+handlers.nova = function(d)
+	local element = elementOf(d.element)
+	ripple(d.pos, element.color, 2, d.radius * 2, 0.3, 0.45, "Nova")
+	ripple(d.pos, element.color2, 1, d.radius * 1.7, 0.5, 0.35)
+	if not play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8) then
+		for i = 1, 5 do
+			puff(d.element, d.pos + ring(i, 5, d.radius, 0.4, 0.9) + UP, 8)
+		end
+	end
+	sfx("burst", d.pos, vary(), 0.6, d.element)
+	Effects.shake(0.5, d.pos, 60)
+end
+
+handlers.wave = function(d)
+	local element = elementOf(d.element)
+	local stage = stageOf(d.element, "Wave")
+	local wall = newPart({ Name = "Wave", Size = Vector3.new(d.width, 4.5, 0.8), Color = element.color, Transparency = stage and 0.85 or 0.6, CFrame = CFrame.lookAt(d.origin, d.origin + d.dir) })
+	if stage then
+		dress(stage, wall, 1) -- the library's wave rides the wall
+	else
+		emitter(wall, d.element, 40)
+	end
+	local time = d.length / d.speed
+	tween(wall, time, { CFrame = CFrame.lookAt(d.origin + d.dir * d.length, d.origin + d.dir * (d.length + 1)) }, Enum.EasingStyle.Linear)
+	task.delay(time, function()
+		tween(wall, 0.25, { Transparency = 1 })
+		for _, e in wall:GetDescendants() do
+			if e:IsA("ParticleEmitter") then
+				e.Enabled = false
+			end
+		end
+	end)
+	Debris:AddItem(wall, time + 1.5)
+	sfx("vortex", d.origin, 1.2, 0.4, d.element)
+end
+
+-- An orb flies like a projectile (the same update loop, keyed "o"..id), and pulses a ring of its radius.
+handlers.orb = function(d)
+	local element = elementOf(d.element)
+	local ball = newPart({ Name = "Orb", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.4, Color = element.color:Lerp(Color3.new(1, 1, 1), 0.3), Position = d.origin, Transparency = 0.1 })
+	local bolt = stageOf(d.element, "Bolt")
+	if bolt then
+		dress(bolt, ball, 1.4)
+	else
+		emitter(ball, d.element, 35)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = element.color
+	light.Range = 14
+	light.Brightness = 2
+	light.Parent = ball
+	local key = "o" .. d.id
+	projectiles[key] = { part = ball, pos = d.origin, offset = Vector3.zero, flown = 0, dir = d.dir, speed = d.speed, left = d.range }
+	sfx("vortex", ball, 1.1, 0.35, d.element)
+	task.spawn(function()
+		while true do
+			task.wait(d.pulse)
+			local o = projectiles[key]
+			if not o then
+				return
+			end
+			local pos = o.part.Position
+			local shell = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color2, Position = pos, Transparency = 0.6 })
+			tween(shell, 0.35, { Size = Vector3.one * d.radius * 2, Transparency = 1 })
+			Debris:AddItem(shell, 0.45)
+			sfx("impact", pos, 1.3, 0.2, d.element)
+		end
+	end)
+end
+
+handlers.orbEnd = function(d)
+	local o = projectiles["o" .. d.id]
+	if o then
+		projectiles["o" .. d.id] = nil
+		o.part.Position = d.pos
+		retireProjectile(o)
+		puff(d.element, d.pos, 10)
+	end
+end
+
+-- The beam is drawn from the caster's wand tip along dir, re-anchored every frame (Effects.update): a Roblox Beam
+-- between two attachments, and a ball at the tip that grows through the charge. ponytail: it does not stop at walls
+-- as the server's ray does; add a raycast in update if a wall shows it passing through.
+local function endBeam(id)
+	local b = beams[id]
+	if not b then
+		return
+	end
+	beams[id] = nil
+	b.a:Destroy()
+	b.b:Destroy()
+	tween(b.ball, 0.2, { Size = Vector3.one * 0.2, Transparency = 1 })
+	Debris:AddItem(b.ball, 0.3)
+end
+
+handlers.beam = function(d)
+	local element = elementOf(d.element)
+	local char = d.player and d.player.Character
+	if not char then
+		return
+	end
+	local function holder()
+		return newPart({ Transparency = 1, Size = Vector3.one * 0.2 })
+	end
+	local a, b = holder(), holder()
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Parent = a
+	a1.Parent = b
+	local line = Instance.new("Beam")
+	line.Attachment0 = a0
+	line.Attachment1 = a1
+	line.Width0 = d.width
+	line.Width1 = d.width
+	line.Color = ColorSequence.new(element.color2, element.color)
+	line.LightEmission = 0.3
+	line.Transparency = NumberSequence.new(0.15)
+	line.FaceCamera = true
+	line.Segments = 1
+	line.Enabled = false
+	line.Parent = a
+	local ball = newPart({ Name = "BeamBall", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.3, Color = element.color:Lerp(Color3.new(1, 1, 1), 0.15), Transparency = 0.25 })
+	tween(ball, d.charge, { Size = Vector3.one * math.max(d.width * 1.1, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local stage = stageOf(d.element, "Beam")
+	if stage then
+		dress(stage, ball, 1) -- the library's muzzle glow rides the charge ball
+	else
+		emitter(ball, d.element, 25)
+	end
+	beams[d.id] = { owner = d.player, char = char, dir = d.dir, length = d.length, ball = ball, a = a, b = b }
+	sfx("cast", ball, 0.7, 0.5, d.element)
+	task.delay(d.charge, function()
+		if not beams[d.id] then
+			return -- an early beamEnd (or a dead caster) came first
+		end
+		line.Enabled = true
+		sfx("burst", ball, 1.3, 0.3, d.element)
+	end)
+	task.delay(d.charge + d.duration + 2, endBeam, d.id) -- backup for a beamEnd that never arrives
+end
+
+handlers.beamEnd = function(d)
+	endBeam(d.id)
+end
+
+-- A circle marks the spot, a meteor falls onto it over `delay`; the server's meteor burst then lands (handlers.burst).
+handlers.meteor = function(d)
+	local element = elementOf(d.element)
+	local base = CFrame.new(d.pos + UP * 0.32) * FLAT
+	local diameter = d.radius * 2
+	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = element.color, Transparency = 0.8 })
+	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = element.color2, Transparency = 0.5 })
+	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	local rock = newPart({ Name = "Meteor", Shape = Enum.PartType.Ball, Size = Vector3.one * math.clamp(d.radius * 0.5, 3, 7), Color = element.color, Position = d.pos + Vector3.new(0, 70, 0) })
+	-- the falling body: the element's Strike stage, else its Bolt stage, else plain particles
+	local strike, bolt = stageOf(d.element, "Strike"), stageOf(d.element, "Bolt")
+	if strike then
+		dress(strike, rock, 1)
+	elseif bolt then
+		dress(bolt, rock, 1.2)
+	else
+		emitter(rock, d.element, 50)
+	end
+	tween(rock, d.delay, { Position = d.pos + UP * 2 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(outer, d.delay + 0.05)
+	Debris:AddItem(inner, d.delay + 0.05)
+	Debris:AddItem(rock, d.delay + 0.05)
+	sfx("cast", d.pos, 0.7, 0.5, d.element)
+end
+
+handlers.rain = function(d)
+	local element = elementOf(d.element)
+	rains[d.id] = heldCircle(d.pos, d.radius, element.color, d.duration, "RainCircle")
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	sfx("cast", d.pos, 0.9, 0.4, d.element)
+end
+
+handlers.rainEnd = function(d)
+	local disc = rains[d.id]
+	if disc then
+		rains[d.id] = nil
+		release(disc)
+	end
+end
+
+handlers.drop = function(d)
+	local element = elementOf(d.element)
+	if not play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4) then -- the library's bolt from the sky
+		local streak = newPart({ Name = "Drop", Size = Vector3.new(0.35, 12, 0.35), Color = element.color2, Position = d.pos + Vector3.new(0, 18, 0), Transparency = 0.2 })
+		tween(streak, 0.14, { Position = d.pos + Vector3.new(0, 6, 0), Transparency = 1 }, Enum.EasingStyle.Linear)
+		Debris:AddItem(streak, 0.2)
+		if not play(d.element, "Impact", CFrame.new(d.pos + UP * 0.5), d.radius / 5) then
+			puff(d.element, d.pos + UP * 0.5, 5)
+		end
+	end
+	ripple(d.pos, element.color, 0.5, d.radius * 2, 0.4, 0.25)
+	sfx("impact", d.pos, vary() * 1.3, 0.2, d.element)
+end
+
+handlers.shards = function(d)
+	local element = elementOf(d.element)
+	ripple(d.from, element.color2, 1, 5, 0.4, 0.25, "Shard")
+	for _, point in d.points do
+		ripple(point, element.color2, 0.5, 3, 0.3, 0.3, "Shard")
+		arc(d.from + UP, point + UP, element.color2, 0.8, 0.35, 0.25)
+		if not play(d.element, "Impact", CFrame.new(point + UP), 0.5) then
+			puff(d.element, point + UP, 8)
+		end
+	end
+	sfx("impact", d.from, 1.4, 0.35, d.element)
+end
+
+handlers.pool = function(d)
+	local element = elementOf(d.element)
+	local disc = heldCircle(d.pos, d.radius, element.color, d.duration, "Pool")
+	local pe = emitter(at(d.pos + UP * 0.5, d.duration + 2), d.element, 12)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	pools[d.id] = { disc = disc, pe = pe }
+end
+
+handlers.poolEnd = function(d)
+	local pool = pools[d.id]
+	if pool then
+		pools[d.id] = nil
+		pool.pe.Enabled = false
+		release(pool.disc)
+	end
+end
+
+handlers.gravity = function(d)
+	local element = elementOf(d.element)
+	ripple(d.pos, element.color2, d.radius * 2, 1, 0.4, 0.5, "GravitySwirl") -- closes in on the point
+	ripple(d.pos, element.color, d.radius * 1.4, 1, 0.6, 0.4, "GravitySwirl")
+	puff(d.element, d.pos + UP, 12)
+	sfx("vortex", d.pos, 1.3, 0.4, d.element)
+end
+
+-- Mana flies back from the hit to the caster.
+handlers.siphon = function(d)
+	local char = d.player and d.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local color = elementOf(d.element).color2
+	for i = 1, 3 do
+		local orb = newPart({ Name = "SiphonWisp", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, Color = color, Position = d.from + UP * 1.5 + ring(i, 3, 1.5, 0.5, 1) })
+		task.delay((i - 1) * 0.08, tween, orb, 0.4, { Position = root.Position + UP, Size = Vector3.one * 0.2 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Debris:AddItem(orb, 0.6)
+	end
+end
+
 function Effects.handle(kind, data)
 	local handler = handlers[kind]
 	if handler and type(data) == "table" then
@@ -780,6 +1068,22 @@ function Effects.update(dt)
 	for _, v in pairs(vortexes) do
 		v.angle += v.speed * dt
 		v.hub.CFrame = v.base * CFrame.Angles(0, v.angle, 0)
+	end
+
+	for id, b in pairs(beams) do
+		local hum = b.char:FindFirstChildOfClass("Humanoid")
+		if not b.char.Parent or b.owner.Character ~= b.char or not hum or hum.Health <= 0 then
+			endBeam(id) -- the caster died or respawned: the server's beamEnd comes at its next tick, this is sooner
+			continue
+		end
+		local tip = b.char:FindFirstChild("Wand") and b.char.Wand:FindFirstChild("Tip")
+		local root = b.char:FindFirstChild("HumanoidRootPart")
+		local from = tip and tip.Position or (root and root.Position + UP + b.dir * 2)
+		if from then
+			b.ball.Position = from
+			b.a.Position = from
+			b.b.Position = from + b.dir * b.length
+		end
 	end
 
 	if shake > 0 then

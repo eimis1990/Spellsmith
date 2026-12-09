@@ -1,7 +1,7 @@
--- Player state: unlocked runes, defeats, XP, coins, the wands and staffs owned and the spells stored in each, mana
--- and cooldowns (wiki/concepts/progression.md, wiki/concepts/equipment.md). Runes, XP, coins and equipment are saved
--- in a DataStore; mana and cooldowns last for the session. The server owns all of it; clients only ever receive
--- snapshots.
+-- Player state: the runes and ready spells owned, defeats, XP, coins, the wands and staffs owned and the spells stored
+-- in each, mana and cooldowns (wiki/concepts/progression.md, wiki/concepts/equipment.md). Runes, spells, XP, coins and
+-- equipment are saved in a DataStore; mana and cooldowns last for the session. The server owns all of it; clients only
+-- ever receive snapshots.
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,18 +31,35 @@ do
 	end
 end
 
+-- The first wand's spell must be made of the free runes: one that is not would never cast and be dropped on the next load.
+assert(Defs.free[Config.Starting[1]] and Defs.free[Config.Starting[2]] and Defs.free[Config.Starting[3]],
+	"Config.Starting must name runes in Defs.free")
+
 local function starterSpell()
 	return { ElementId = Config.Starting[1], BehaviorId = Config.Starting[2], ModifierId = Config.Starting[3] }
 end
 
--- What a new player has: the starting runes, a purse for the first wand, and no wand yet.
-local function fresh()
-	local unlocked = {}
-	for _, id in ipairs(Config.Starting) do
-		unlocked[id] = true
+-- A slot's spell, rebuilt from the ids of a valid config (Factory.isValid): never keep a client-built or saved table.
+local function copy(config)
+	if config.SpellId then
+		return { SpellId = config.SpellId }
 	end
+	return { ElementId = config.ElementId, BehaviorId = config.BehaviorId, ModifierId = config.ModifierId }
+end
+
+local function list(set)
+	local ids = {}
+	for id in pairs(set) do
+		table.insert(ids, id)
+	end
+	return ids
+end
+
+-- What a new player has: the free runes, a purse for the first wand and a rune, and no wand yet.
+local function fresh()
 	return {
-		unlocked = unlocked,
+		unlocked = table.clone(Defs.free), -- [rune id] = true: Fire, Projectile and None, the rest bought
+		spells = {}, -- [ready spell id] = true: bought in the Spells Market
 		defeats = 0,
 		level = 1,
 		xp = 0,
@@ -50,7 +67,9 @@ local function fresh()
 		owned = {}, -- [item id] = { spells = { config or false, ... } }: the spells live in the wand or staff
 		carried = {}, -- ids of the items taken along, at most Config.carryLimit(level)
 		active = 1, -- index in carried of the item in hand
-		tutorial = "wand", -- "wand" (buy the first one), "train" (hit the dummy), "portal" (step into it), "done"
+		-- "wand" (buy the first one), "rune" (buy one in the Spells Market), "forge" (save a spell in the Spellbook),
+		-- "train" (hit the dummy), "portal" (step into it), "done"
+		tutorial = "wand",
 		trainHits = 0, -- casts that hit the training dummy during the "train" step
 		missions = {}, -- [mission id as text] = how many times it was completed
 	}
@@ -60,7 +79,11 @@ function Progression.get(player)
 	return store[player]
 end
 
+-- A forged spell needs its three runes; a ready spell must have been bought.
 function Progression.owns(data, config)
+	if config.SpellId ~= nil then
+		return data.spells[config.SpellId] == true
+	end
 	return data.unlocked[config.ElementId] == true
 		and data.unlocked[config.BehaviorId] == true
 		and data.unlocked[config.ModifierId] == true
@@ -72,15 +95,20 @@ function Progression.item(data)
 	return Config.item(id), data.owned[id]
 end
 
+-- The tutorial's steps after the first wand that come before any mission, and the portal's line for each.
+local NOT_YET = {
+	rune = "Learn a rune at the Spells Market first",
+	forge = "Forge your new spell first",
+	train = string.format("Hit the training dummy %d times first", Config.TrainingHits),
+}
+
 -- Why the mission portal stays shut for this player, as a line to show them, or nil when it lets them through.
 function Progression.portalRefusal(player)
 	local data = store[player]
 	if not data or #data.carried == 0 then
 		return "Buy your first wand at Wands & Staffs"
-	elseif data.tutorial == "train" then
-		return string.format("Hit the training dummy %d times first", Config.TrainingHits)
 	end
-	return nil
+	return NOT_YET[data.tutorial]
 end
 
 -- The session's cooldown ends for an item's slots: each carried item keeps its own.
@@ -108,6 +136,18 @@ function Progression.syncMana(player, data, now)
 	player:SetAttribute("ManaT", workspace:GetServerTimeNow())
 end
 
+-- Mana given back mid-fight (the Siphon modifier): up to the maximum, and the client hears of it at once.
+function Progression.gainMana(player, amount)
+	local data = store[player]
+	if not data then
+		return
+	end
+	local now = os.clock()
+	data.mana = math.min(Progression.maxMana(data), Progression.mana(data, now) + amount)
+	data.manaT = now
+	Progression.syncMana(player, data, now)
+end
+
 -- The share of an enemy's hit that reaches this player: the item in hand takes its defense off.
 function Progression.defense(player)
 	local data = store[player]
@@ -122,6 +162,7 @@ function Progression.push(player)
 	end
 	Remotes.State:FireClient(player, {
 		unlocked = data.unlocked,
+		spells = list(data.spells), -- the ready spells owned
 		defeats = data.defeats,
 		level = data.level,
 		xp = data.xp,
@@ -143,20 +184,32 @@ local function key(player)
 	return "u_" .. player.UserId
 end
 
+-- v = 1 still: spells (a list of ready spell ids) and slots holding { SpellId } are new, and a save without them reads
+-- as one that owns no ready spell.
 local function pack(data)
-	local unlocked = {}
-	for id in pairs(data.unlocked) do
-		table.insert(unlocked, id)
-	end
 	return {
-		v = 1, unlocked = unlocked, defeats = data.defeats, level = data.level, xp = data.xp, coins = data.coins,
-		owned = data.owned, carried = data.carried, active = data.active, tutorial = data.tutorial,
-		trainHits = data.trainHits, missions = data.missions,
+		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), defeats = data.defeats, level = data.level,
+		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
+		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions,
 	}
 end
 
--- Copies a saved table into fresh data, keeping only what the game still knows: a rune, item or spell that no
--- longer exists is dropped instead of breaking the player.
+local STEPS = { wand = true, rune = true, forge = true, train = true, portal = true, done = true }
+
+-- Whether the player could buy a rune now: one not owned, at their level, within their purse.
+local function runeWithin(data)
+	for _, category in ipairs(Defs.Categories) do
+		for id, def in pairs(category.defs) do
+			if not data.unlocked[id] and data.level >= def.level and data.coins >= def.price then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Copies a saved table into fresh data, keeping only what the game still knows: a rune, ready spell, item or slot
+-- that no longer exists is dropped instead of breaking the player. Runes from the old defeat milestones stay owned.
 local function restore(data, saved)
 	if type(saved) ~= "table" then
 		return -- a new player
@@ -164,6 +217,11 @@ local function restore(data, saved)
 	for _, id in ipairs(type(saved.unlocked) == "table" and saved.unlocked or {}) do
 		if Defs.find(id) then
 			data.unlocked[id] = true
+		end
+	end
+	for _, id in ipairs(type(saved.spells) == "table" and saved.spells or {}) do
+		if Defs.Spells[id] then
+			data.spells[id] = true
 		end
 	end
 	data.defeats = math.max(0, tonumber(saved.defeats) or 0)
@@ -176,8 +234,8 @@ local function restore(data, saved)
 			local spells = table.create(item.slots, false)
 			for i = 1, item.slots do
 				local config = type(record.spells) == "table" and record.spells[i]
-				if Factory.isValid(config) then
-					spells[i] = { ElementId = config.ElementId, BehaviorId = config.BehaviorId, ModifierId = config.ModifierId }
+				if Factory.isValid(config) and Progression.owns(data, config) then -- runes and spells are restored first
+					spells[i] = copy(config)
 				end
 			end
 			data.owned[id] = { spells = spells }
@@ -205,8 +263,12 @@ local function restore(data, saved)
 		data.tutorial = "wand"
 		data.coins = math.max(data.coins, Config.StartCoins)
 	else
-		-- a save from before the training step existed has no "train": it goes on to the portal
-		data.tutorial = (saved.tutorial == "train" or saved.tutorial == "portal" or saved.tutorial == "done") and saved.tutorial or "portal"
+		-- a step the game does not know goes on to the portal; a rune step with no rune within reach (prices changed
+		-- since the save) goes on to the training, as after a dearer first wand, or it could never end
+		data.tutorial = STEPS[saved.tutorial] and saved.tutorial or "portal"
+		if data.tutorial == "rune" and not runeWithin(data) then
+			data.tutorial = "train"
+		end
 		data.trainHits = math.clamp(math.floor(tonumber(saved.trainHits) or 0), 0, Config.TrainingHits)
 	end
 end
@@ -279,9 +341,13 @@ function Progression.add(player)
 	end
 	local now = os.clock()
 	data.loaded = loaded
+	if not loaded then
+		player:SetAttribute("Unsaved", true) -- this session's progress is not saved (devReset with a table sets it too)
+	end
 	data.dirty = false
 	data.cooldowns = {}
 	data.swapT = 0
+	data.buyT = 0 -- when the last Spells Market purchase went through
 	data.mana = Progression.maxMana(data)
 	data.manaT = now
 	store[player] = data
@@ -305,7 +371,8 @@ local function gainXp(player, data, amount)
 	end
 	if data.level > level then
 		local now = Config.carryLimit(data.level)
-		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, carry = now > carry and now or nil })
+		-- from: the level before, so the client can name everything the levels passed put on the Spells Market's shelves
+		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, from = level, carry = now > carry and now or nil })
 	end
 end
 
@@ -338,18 +405,7 @@ function Progression.onDefeat(player, enemy)
 	end
 	gainXp(player, data, enemy.def.xp or 0)
 
-	local gained = {}
-	for _, milestone in ipairs(Config.Milestones) do
-		if data.defeats >= milestone.defeats and not data.unlocked[milestone.rune] then
-			data.unlocked[milestone.rune] = true
-			table.insert(gained, milestone.rune)
-		end
-	end
-
 	changed(player, data)
-	for _, rune in ipairs(gained) do
-		Remotes.Unlock:FireClient(player, rune)
-	end
 end
 
 function Progression.unlockAll(player)
@@ -362,10 +418,13 @@ function Progression.unlockAll(player)
 			data.unlocked[id] = true
 		end
 	end
+	for id in pairs(Defs.Spells) do
+		data.spells[id] = true
+	end
 	changed(player, data)
 end
 
--- The forge writes a spell into a slot of the item in hand.
+-- The forge writes a spell into a slot of the item in hand: a forged config, or an owned ready spell { SpellId }.
 function Progression.saveSpell(player, slot, config)
 	local data = store[player]
 	if not data then
@@ -374,28 +433,38 @@ function Progression.saveSpell(player, slot, config)
 	local item, record = Progression.item(data)
 	if item and type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= item.slots
 		and Factory.isValid(config) and Progression.owns(data, config) then
-		-- copy only the three ids; never keep a client-built table
-		record.spells[slot] = {
-			ElementId = config.ElementId,
-			BehaviorId = config.BehaviorId,
-			ModifierId = config.ModifierId,
-		}
+		record.spells[slot] = copy(config)
 		data.dirty = true
+		if data.tutorial == "forge" then
+			data.tutorial = "train" -- next: the training ground
+		end
 	end
 	Progression.push(player) -- also corrects a client that predicted a rejected save
 end
 
+-- The Spells Market's Equip: an owned ready spell into a slot of the item in hand.
+function Progression.equipSpell(player, spellId, slot)
+	Progression.saveSpell(player, slot, { SpellId = spellId })
+end
+
 ---------------------------------------------------------------- wands and staffs
 
-local function atShop(player)
+-- Whether the player stands within range of a market's salesman (workspace.Salesmen), measured from its root, where
+-- its prompt is. A player out of range is told why: the shops do not stop walking, so one can drift away behind them.
+local function atShop(player, merchantName, range)
 	local salesmen = workspace:FindFirstChild("Salesmen")
-	local merchant = salesmen and salesmen:FindFirstChild("Wand Merchant")
+	local merchant = salesmen and salesmen:FindFirstChild(merchantName)
 	if not merchant then
 		return true -- a place without the merchant (a fresh rebuild) still lets the shop be tried
 	end
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	return root ~= nil and (root.Position - merchant:GetPivot().Position).Magnitude <= Config.ShopRange
+	local at = merchant:FindFirstChild("HumanoidRootPart")
+	if root ~= nil and (root.Position - (at and at.Position or merchant:GetPivot().Position)).Magnitude <= range then
+		return true
+	end
+	Remotes.Fx:FireClient(player, "notice", { text = "Walk back to the " .. merchantName })
+	return false
 end
 
 -- Puts an owned item in hand: one already carried is switched to, a free carry slot is filled, otherwise it
@@ -441,7 +510,7 @@ function Progression.gear(player, action, id)
 		return
 	end
 	local item = type(id) == "string" and Config.item(id) or nil
-	if not item or not atShop(player) then
+	if not item or not atShop(player, "Wand Merchant", Config.ShopRange) then
 		return
 	end
 	if action == "buy" and not data.owned[id] and data.coins >= item.price then
@@ -459,7 +528,12 @@ function Progression.gear(player, action, id)
 		data.owned[id] = { spells = spells }
 		equip(data, id)
 		if data.tutorial == "wand" then
-			data.tutorial = "train" -- next: the training ground
+			data.tutorial = "rune" -- next: a rune from the Spells Market
+		end
+		if data.tutorial == "rune" and not runeWithin(data) then
+			-- the purse went on a dearer wand: no rune to buy at this level, so on to the training ground instead of
+			-- a step that could never end (the portal waits for it, and nothing in the lobby pays)
+			data.tutorial = "train"
 		end
 		Remotes.Fx:FireClient(player, "bought", { id = id })
 		gearChanged(player, data)
@@ -469,6 +543,47 @@ function Progression.gear(player, action, id)
 	else
 		Progression.push(player)
 	end
+end
+
+---------------------------------------------------------------- the Spells Market
+
+-- What the Spells Market sells, by the kind a client names. Runes are kept in data.unlocked, ready spells in data.spells.
+local SHELVES = { Element = Defs.Elements, Behavior = Defs.Behaviors, Modifier = Defs.Modifiers, Spell = Defs.Spells }
+local BUY_GAP = 0.3 -- seconds after a purchase before the next goes through: a spammed request buys once
+
+-- The client only names a kind and an id. The level, the price, ownership and the distance are decided here. Nothing
+-- is sold before the first wand: a new player's purse pays for the wand first (a rune bought before it would leave the
+-- tutorial's rune step unpayable, and a purse topped up on every join would buy runes for free).
+function Progression.buy(player, kind, id)
+	local data = store[player]
+	if not data then
+		return
+	end
+	local shelf = SHELVES[kind]
+	local def = shelf and shelf[id]
+	local owned = kind == "Spell" and data.spells or data.unlocked
+	local now = os.clock()
+	if not def or #data.carried == 0 or owned[id] or data.level < def.level or data.coins < def.price
+		or now - data.buyT < BUY_GAP or not atShop(player, "Spell Merchant", Config.SpellShopRange) then
+		Progression.push(player) -- corrects a client that predicted the purchase
+		return
+	end
+	data.buyT = now
+	data.coins -= def.price
+	owned[id] = true
+	local item, record = Progression.item(data)
+	if kind == "Spell" and item then -- a ready spell goes into the first empty slot of the item in hand
+		for i = 1, item.slots do
+			if not record.spells[i] then
+				record.spells[i] = { SpellId = id }
+				break
+			end
+		end
+	elseif kind ~= "Spell" and data.tutorial == "rune" then
+		data.tutorial = "forge" -- next: forge a spell with it
+	end
+	Remotes.Fx:FireClient(player, "learned", { kind = kind, id = id })
+	changed(player, data)
 end
 
 -- A mission's goal was reached. Pays the completion bonus and returns it, and whether this was the first time.
@@ -498,13 +613,22 @@ end
 
 ---------------------------------------------------------------- development (Main refuses these outside Studio)
 
-function Progression.devReset(player)
+-- Back to a new player's progress, which is saved like any progress ("DEV: reset progress"). With a saved table (the
+-- Market's "devRestore", for migration checks), to that table restored as a join restores it; a test's table is
+-- never real progress, so the session stops saving, as after a failed load.
+function Progression.devReset(player, saved)
 	local data = store[player]
 	if not data then
 		return
 	end
-	for field, value in pairs(fresh()) do
+	local new = fresh()
+	restore(new, saved)
+	for field, value in pairs(new) do
 		data[field] = value
+	end
+	if saved ~= nil then
+		data.loaded = false
+		player:SetAttribute("Unsaved", true)
 	end
 	data.cooldowns = {}
 	gearChanged(player, data)

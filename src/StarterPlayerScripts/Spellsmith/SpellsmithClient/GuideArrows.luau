@@ -1,7 +1,8 @@
 -- The tutorial's arrows (wiki/concepts/onboarding.md): a line of gold chevrons that starts at the player, floats
 -- at waist height along the lobby's paths to the place a new player should go, and flows that way; a bobbing
--- arrow hovers over the place itself. Step "wand" leads to Wands & Staffs, step "train" to the training ground's
--- dummy, step "portal" to the mission portal; "done" shows nothing. Only this player sees them.
+-- arrow hovers over the place itself. Step "wand" leads to Wands & Staffs, step "rune" to the Spells Market, step
+-- "train" to the training ground's dummy, step "portal" to the mission portal; "forge" (the HUD's Spellbook button shows
+-- the way) and "done" show nothing. Only this player sees them.
 --
 -- The line is beams. A fixed chain of them follows the route; one more, the lead, runs from the player to the
 -- route just ahead of them, and the chain behind that point is switched off, so the line always begins at the
@@ -17,16 +18,21 @@ local HEIGHT = 2.6 -- the line floats this far above the ground: about waist hei
 local GOLD = Color3.fromRGB(255, 214, 110)
 -- Each step: the route to walk (x, z on the lobby's ground, in the direction of travel), where the arrow hovers,
 -- and what it says. The coordinates follow studio/build_map.luau: the spawn at (0, 58), the bridge and main path
--- along x = 0, the crossroads at (0, -8), the market's path east to its counter, the gate's stairs north, and the
--- training ground at (-39.8, 56.2), whose gap at (-17.8, 57.2) faces the spawn.
+-- along x = 0, the crossroads at (0, -8), the markets' paths east to Wands & Staffs and west to the Spells Market, the
+-- gate's stairs north, and the training ground at (-39.8, 56.2), whose gap at (-17.8, 57.2) faces the spawn.
 local STEPS = {
 	wand = {
 		route = { { 0, 46 }, { 0, -8 }, { 34, -8 } },
 		marker = Vector3.new(39.5, 8.4, -6.5),
 		text = "Wands & Staffs",
 	},
-	train = {
-		route = { { 34, -8 }, { 0, -8 }, { 0, 34 }, { -6, 50 }, { -17, 57 }, { -26, 56.8 } }, -- in through the gap, onto the lawn
+	rune = { -- the wand's way, left at the crossroads; the arrow hovers over the Spell Merchant (x -43.3, z -8)
+		route = { { 0, 46 }, { 0, -8 }, { -34, -8 } },
+		marker = Vector3.new(-39.5, 8.4, -8),
+		text = "Spells Market",
+	},
+	train = { -- from the Spells Market, where the forge step usually ends
+		route = { { -34, -8 }, { 0, -8 }, { 0, 34 }, { -6, 50 }, { -17, 57 }, { -26, 56.8 } }, -- in through the gap, onto the lawn
 		marker = Vector3.new(-39.8, 10, 56.2),
 		text = "Training dummy",
 	},
@@ -175,7 +181,7 @@ local function build(step)
 	holder.Parent = workspace
 end
 
--- Shows the arrows for a tutorial step: "wand", "portal", or anything else for none.
+-- Shows the arrows for a tutorial step: "wand", "rune", "train", "portal", or anything else for none.
 function Guide.set(stepName)
 	local step = STEPS[stepName]
 	if step == current then

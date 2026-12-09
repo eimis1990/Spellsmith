@@ -5,7 +5,8 @@
 -- HUD, the shop) step aside while the item is up and come back as it is put away.
 --
 -- Reveal.show({ heading, name, detail, model, image }): model is a wand or staff on the market's rack, image the
--- name of a UIAssets picture; one of the two. Reveals asked for while one is up wait their turn.
+-- name of a UIAssets picture; one of the two. Reveal.showImage({ title, name, line, rune or spell }) shows a rune
+-- (a Defs entry) or a built spell through RuneArt instead of a model: its art, or the fallback when it has none. Reveals asked for while one is up wait their turn.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local UI = require(script.Parent.UIKit)
 local Preview = require(script.Parent.WandPreview)
 local Effects = require(script.Parent.SpellEffectsController)
+local RuneArt = require(script.Parent.RuneArt)
 local T = UI.Theme
 
 local Reveal = {}
@@ -100,6 +102,15 @@ local function present(info)
 	local item, picture
 	if info.model and info.model.PrimaryPart then
 		item = Preview.new(holder, info.model, "bare")
+	elseif info.rune or info.spell then
+		picture = UI.new("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = info.rune and UDim2.fromOffset(260, 260) or UDim2.fromOffset(360, 240) }, holder)
+		if info.rune then
+			RuneArt.apply(picture, info.rune)
+		else
+			UI.corner(picture, 16)
+			picture.ScaleType = Enum.ScaleType.Crop
+			RuneArt.show(picture, info.spell)
+		end
 	elseif info.image then
 		picture = UI.image(info.image, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(260, 260) }, holder)
 	end
@@ -171,6 +182,10 @@ end
 -- True while a reveal is up: the game takes no input then.
 function Reveal.active()
 	return showing
+end
+
+function Reveal.showImage(info)
+	Reveal.show({ heading = info.title, name = info.name, detail = info.line, rune = info.rune, spell = info.spell })
 end
 
 function Reveal.show(info)

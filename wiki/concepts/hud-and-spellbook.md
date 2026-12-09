@@ -11,6 +11,8 @@ The HUD and the Spell Forge window are built to match the owner's two GUI concep
 
 ## Current design
 
+Studio Play adds an Admin button in the upper-right safe area. It opens Playtest controls with the current coin balance and level, numeric entry with Set or Enter, and buttons for level gates, spell and rune ownership, and mission access. The panel confirms the server result and closes with the same button. See [[progression]].
+
 Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` and `MarketView.luau` (the Wands & Staffs shop), `SpellMarketController.luau` (the [[spells-market]], on the same view), `RuneArt.luau` (every rune and spell picture, and the modifier badge), `UIKit.luau` (theme and helpers), `UIAssets.luau` (the uploaded images, generated: never edit by hand). Fonts: Merriweather Heavy for titles, with a gold gradient and dark outline; Nunito Heavy and ExtraBold for everything else.
 
 **HUD**
@@ -102,6 +104,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 - **2026-12-09 — One helper draws the modifier badge.** `RuneArt.badge` puts the modifier's rune on the forge's preview and on the hotbar's icons, above any card. *Why:* the design asks for the badge on the preview, and the hotbar's fallback card had covered it. Claude's ruling during the build (ruling R23). *Instead of:* two copies of the badge's code.
 - **2026-12-09 — A locked rune's toast names the rune.** "Learn Arcane at the Spells Market · Level 12". *Why:* the buttons are icons only, and on touch there is no hover to say which rune "it" is. Claude's ruling (ruling R25). *Instead of:* "Learn it at the Spells Market · Level N".
 - **2026-12-09 — Toasts show above the shops too.** Their layer moved from display order 20 to 40, over both shops' full-screen view (35 and 36) and under the item reveal (60). *Why:* a purchase refused because the player walked away from the merchant now says so, and the toast must be seen over the open shop ([[spells-market]]). *Instead of:* a message inside each shop's own view.
+- **2026-12-09 — Put the Studio admin toggle at top right.** *Why:* the owner wants direct access while testing anywhere in the game. *Instead of:* walking to a merchant for each change.
 
 ## Open questions
 

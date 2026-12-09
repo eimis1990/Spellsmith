@@ -363,6 +363,9 @@ local ctx = {
 }
 
 HUD.init(ctx)
+if RunService:IsStudio() then
+	require(script:WaitForChild("AdminMenu"))(player, Remotes)
+end
 Book.init(ctx)
 Market.init(ctx, function()
 	holding, assist = false, false

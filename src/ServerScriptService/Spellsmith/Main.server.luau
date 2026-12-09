@@ -175,6 +175,9 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 		return -- the DEV actions are ignored on live servers
 	elseif action == "devReset" or action == "devCoins" then
 		Progression[action](player)
+	elseif action == "studioAdmin" then
+		local message = Progression.studioAdmin(player, a, b)
+		Remotes.Fx:FireClient(player, "adminResult", { text = message })
 	elseif action == "devRestore" and type(a) == "table" then -- without a table it would be a plain reset, which saves
 		Progression.devReset(player, a)
 	elseif action == "devWhere" then

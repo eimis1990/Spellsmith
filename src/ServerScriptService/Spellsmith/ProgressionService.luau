@@ -613,6 +613,65 @@ end
 
 ---------------------------------------------------------------- development (Main refuses these outside Studio)
 
+-- Admin edits are personal to this Studio play session. Use the existing unsaved-profile
+-- path so autosave, leave and shutdown all respect the same boundary.
+function Progression.studioAdmin(player, action, value)
+	local data = store[player]
+	if not data then return "Progress is still loading." end
+	if action == "coins" or action == "level" then
+		local minimum = if action == "level" then 1 else 0
+		if type(value) ~= "number" or value % 1 ~= 0 or value < minimum or value > 2147483647 then
+			return "Enter a whole number from " .. minimum .. " to 2,147,483,647."
+		end
+	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" then
+		return "Unknown admin action."
+	end
+
+	data.loaded = false
+	player:SetAttribute("Unsaved", true)
+	if action == "coins" then
+		data.coins = value
+		changed(player, data)
+		return "Coin balance set to " .. value .. "."
+	elseif action == "spells" then
+		Progression.unlockAll(player)
+		return "All spells and runes are owned."
+	elseif action == "portal" then
+		if #data.carried == 0 then
+			local id = "Wand01"
+			if not data.owned[id] then
+				local slots = table.create(Config.item(id).slots, false)
+				slots[1] = starterSpell()
+				data.owned[id] = { spells = slots }
+			end
+			equip(data, id)
+		end
+		data.tutorial = "done"
+		gearChanged(player, data)
+		return "Mission portal unlocked."
+	end
+
+	if action == "shelves" then
+		value = data.level
+		for _, category in Defs.Categories do
+			for _, def in category.defs do value = math.max(value, def.level) end
+		end
+		for _, def in Defs.Spells do value = math.max(value, def.level) end
+		for _, step in Config.CarrySlots do value = math.max(value, step.level) end
+	end
+	if value ~= data.level then data.xp = 0 end
+	data.level = value
+	local limit = Config.carryLimit(value)
+	if #data.carried > limit then
+		local held = data.carried[data.active]
+		while #data.carried > limit do table.remove(data.carried) end
+		data.active = table.find(data.carried, held) or limit
+		data.carried[data.active] = held
+	end
+	gearChanged(player, data)
+	return if action == "shelves" then "All level gates unlocked." else "Player level set to " .. value .. "."
+end
+
 -- Back to a new player's progress, which is saved like any progress ("DEV: reset progress"). With a saved table (the
 -- Market's "devRestore", for migration checks), to that table restored as a join restores it; a test's table is
 -- never real progress, so the session stops saving, as after a failed load.

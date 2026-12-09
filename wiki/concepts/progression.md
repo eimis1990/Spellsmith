@@ -11,6 +11,8 @@ Progression is earning coins and XP and spending the coins: on runes and [[ready
 
 ## Current design
 
+In Studio Play, the top-right Admin menu can set the exact coin balance (including zero) and player level (1 or higher). Both accept whole numbers up to 2,147,483,647. Changing level resets XP toward the next level. Lowering the carry limit keeps the equipped item and returns excess carried items to inventory. Unlock all level gates raises the player to the highest configured shelf or carry threshold (currently level 20), or keeps a higher level. Unlock all spells and runes grants the ten ready spells and 30 runes. Unlock mission portal finishes the tutorial and equips the starter wand if the player has nothing in hand. The first valid admin edit switches the profile to session-only for the rest of that playtest.
+
 Code: `ProgressionService.luau`; `StartCoins`, `CarrySlots` and `xpNeeded` in `Config.luau`; prices, levels and the free runes (`Defs.free`) in `SpellDefinitions/`; each enemy's `xp` and `coins` in `Types` in `EnemyService.luau`.
 
 **What a player owns**
@@ -88,6 +90,7 @@ The prices and levels of all 40 are on [[spells-market]].
 - **2026-12-08 — The starting purse pays for the first wand and one rune.** 250 coins, and Frost, Burst and Chain cost 150 from level 1. *Why:* the tutorial now has the player buy a rune after the wand ([[onboarding]]). *Instead of:* 100, exactly the first wand's price.
 - **2026-12-09 — No Spells Market purchase without a wand or staff.** *Why:* a rune bought before the first wand left the tutorial's rune step unpayable, and a purse topped up on every join without a wand bought runes for free. Claude's ruling after the review of the build (ruling R20); details on [[spells-market]].
 - **2026-12-09 — A restored test save never saves.** `devRestore` marks the session unsaved, as a failed load does. *Why:* a Studio playtest uses the owner's live save, so a check that restores a made-up save must never be able to write it, even with the manual save-off patch forgotten. Fixed after the review of the build. *Instead of:* relying on that patch alone.
+- **2026-12-09 — Studio admin edits use a session-only profile.** The server applies each edit to the requesting player and disables further saves for that play session. *Why:* Studio shares the live progression store. *Instead of:* saving test balances and unlocks to the regular profile.
 
 ## Open questions
 

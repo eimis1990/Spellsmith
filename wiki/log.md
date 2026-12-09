@@ -701,3 +701,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Built the ten [[ready-spells]] signatures in the [[vfx-library]] using VFX Effects 2, and uploaded ten Mac-source mixes on the expanded [[audio]] sheet.
 - Added temporary surface-matched debris for six impacts in [[effects-and-audio]]. The remaining artwork and listening pass are tracked in [[open-questions]].
+
+## [2026-12-09] build | Studio admin menu for personal playtest progression
+
+- Added top-right [[hud-and-spellbook|playtest controls]] for exact balance, level, level gates, spells, runes and mission access. Confirmed the grants in Studio and the original balance after rejoining ([[progression]]).

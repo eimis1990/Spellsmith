@@ -11,6 +11,8 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 ## Current design
 
+The [[spells-market]] uses five additional Roblox images registered in `MarketBookArt.luau` (the library, two book halves and two sprite atlases). `tools/ui_art/build_market_book.py` rebuilds them from the five original files in the local `assets/ui/market-book/source/` folder. Prices, lock requirements, descriptions and stat values are live UI text.
+
 **What exists** (133 registered images: 86 uploaded on 2026-12-07, six on 2026-12-08 and 41 on 2026-12-09)
 
 | Group | Names | Count |

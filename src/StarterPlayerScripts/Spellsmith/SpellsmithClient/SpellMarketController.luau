@@ -1,7 +1,7 @@
 -- The Spells Market at the Spell Merchant: runes and ready spells for coins, in four tabs. A rune is owned for good
 -- and combined in the Spellbook; a ready spell is bought whole and goes into a slot of the wand or staff in hand.
 -- The server owns the purse, the levels and what is owned (ProgressionService.buy); this only asks it and redraws from
--- the snapshots it sends back. It is the Wands & Staffs view (MarketView) with pictures (RuneArt) instead of models.
+-- the snapshots it sends back. MarketBookView lays out the owner's illustrated book and RuneArt fills its frames.
 local Players = game:GetService("Players")
 local GuiService = game:GetService("GuiService")
 local Input = game:GetService("UserInputService")
@@ -12,7 +12,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Defs = require(Shared:WaitForChild("SpellDefinitions"))
 local Factory = require(Shared:WaitForChild("SpellFactory"))
 local UI = require(script.Parent.UIKit)
-local View = require(script.Parent.MarketView)
+local View = require(script.Parent.MarketBookView)
 local RuneArt = require(script.Parent.RuneArt)
 local Reveal = require(script.Parent.ItemReveal)
 local T = UI.Theme
@@ -157,7 +157,12 @@ end
 
 local function draw()
 	for i, name in TABS do
-		UI.setImage(view.tabs[i], if name == tab then "frame_button_gold" else "frame_button_purple", 12)
+		View.skin(view.tabs[i], if name == tab then "selectedTab" else "tab")
+		if name ~= tab then
+			local rect = view.tabs[i].ImageRectSize
+			view.tabs[i].ImageRectSize = Vector2.new(rect.X, math.floor(rect.Y * .74))
+		end
+		view.tabs[i].Size = UDim2.fromOffset(260, if name == tab then 148 else 112)
 		view.tabs[i].Caption.TextColor3 = if name == tab then T.ButtonInk else T.Text
 	end
 	view.wallet.Text = UI.number(state.coins)
@@ -171,11 +176,15 @@ local function draw()
 			local have, locked = owned(def), state.level < def.level
 			local spell = def.category == "Spell" and Factory.build({ SpellId = def.id }) or nil
 			row.button.Name = def.id
+			row.words.FontFace = UI.Theme.Title
+			row.words.TextSize = if #def.name > 14 then 28 else 31
 			row.words.Text = def.name
-			row.button.BackgroundTransparency = if i == selected then .20 else 1
-			row.mark.Visible = i == selected
+			View.skin(row.button, if i == selected then "chosen" elseif locked and not have then "locked" else "normal")
+			row.seal.Visible = locked and not have
+			row.required.Text = "Req.\nLevel " .. def.level
+			row.words.Size = UDim2.fromOffset(if row.seal.Visible then 309 else 392, 46)
 			row.status.Text = if have then "Owned" elseif locked then "Level " .. def.level else UI.number(def.price) .. " coins"
-			row.status.TextColor3 = if have then T.Lilac elseif locked then T.Muted else T.Gold
+			row.status.TextColor3 = Color3.fromRGB(71, 44, 26)
 			pic.icon.Visible, pic.art.Visible = spell == nil, spell ~= nil
 			if spell then
 				RuneArt.show(pic.art, spell, false, true)
@@ -195,14 +204,24 @@ local function draw()
 	else
 		RuneArt.apply(view.picture, def)
 	end
-	view.tier.Text = if spell then "Ready spell" else def.category .. " rune"
+	view.tier.Text = string.upper(if spell then "Ready spell" else def.category .. " rune")
+	view.detail.TierStar.Visible = spell ~= nil
 	view.itemName.Text = def.name
+	local initial = string.sub(def.name,1,1)
+	View.skin(view.capital, if initial == "B" then "capitalB" else "stats")
+	view.initial.Text = if initial == "B" then "" else initial
+	view.remainder.Text = string.sub(def.name,2)
+	view.remainder.TextSize = if #def.name > 14 then 82 else 100
+
 	view.blurb.Text = if def.blurb ~= "" then def.blurb else def.unlockBlurb or ""
 	local numbers = facts(def, spell)
 	for i, fact in view.facts do
 		fact.row.Visible = numbers[i] ~= nil
 		if numbers[i] then
-			fact.name.Text, fact.value.Text = numbers[i][1], numbers[i][2]
+			local key, value = numbers[i][1], numbers[i][2]
+			fact.name.Text, fact.value.Text = key, value
+			View.skin(fact.icon, if key == "Damage" or key == "Mana" or key == "Cooldown" then key else "Runes")
+			fact.value.TextSize = if #value > 37 then 28 elseif #value > 19 then 33 else 40
 		end
 	end
 	local item = state.item
@@ -211,9 +230,12 @@ local function draw()
 		else ""
 	local text, press = action(def)
 	view.buy.Interactable = press ~= nil
-	UI.setImage(view.buy, if press then "frame_button_gold" else "frame_button_purple", 12)
-	view.actionText.TextColor3 = if press then T.ButtonInk else T.Lilac
-	view.actionText.Text = text
+	View.skin(view.buy, if press then "buy" else "disabled")
+	view.latch.Visible = press == nil and not owned(def)
+	view.actionText.TextColor3 = if press then T.ButtonInk else T.GoldLight
+	view.actionText.FontFace = UI.Theme.Title
+	view.actionText.TextSize = if #text > 25 then 29 else 39
+	view.actionText.Text = string.upper(text)
 end
 
 local function selectTab(nextTab)
@@ -254,15 +276,16 @@ function SpellMarket.open(tabName, selectId)
 			selected = i
 		end
 	end
-	view = View.new(rows, { "Damage", "Mana", "Speed", "Status" }, { title = "Spells Market", tabs = TABS, picture = true })
+	view = View.new(rows, TABS)
 	for i, row in view.rows do
 		local icon = UI.new("ImageLabel", { Name = "Rune", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, row.thumbnail)
 		UI.new("UIAspectRatioConstraint", { AspectRatio = 1 }, icon)
 		local art = UI.new("ImageLabel", { Name = "Spell", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, row.thumbnail)
 		UI.new("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, art)
 		UI.corner(art, 6)
-		local lock = UI.image("icon_lock", { Name = "Lock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.12, 1.12), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 5 }, icon)
-		UI.new("UIAspectRatioConstraint", { AspectRatio = 1 }, lock)
+		local lock = UI.new("ImageLabel", { Name = "Lock", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.12, 1.12), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 5 }, icon)
+		View.skin(lock, "lock")
+		lock.ScaleType = Enum.ScaleType.Fit
 		-- inside the row, under its words: it shows on the selected row too
 		local glow = UI.image("glow_soft", { Name = "Glow", Size = UDim2.fromScale(1, 1), ImageColor3 = T.Gold, ImageTransparency = 0.5, ZIndex = 0 }, row.button, 10)
 		TweenService:Create(glow, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.85 }):Play()

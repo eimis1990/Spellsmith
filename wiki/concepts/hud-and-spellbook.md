@@ -13,7 +13,7 @@ The HUD and the Spell Forge window are built to match the owner's two GUI concep
 
 Studio Play adds an Admin button in the upper-right safe area. It opens Playtest controls with the current coin balance and level, numeric entry with Set or Enter, and buttons for level gates, spell and rune ownership, and mission access. The panel confirms the server result and closes with the same button. See [[progression]].
 
-Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` and `MarketView.luau` (the Wands & Staffs shop), `SpellMarketController.luau` (the [[spells-market]], on the same view), `RuneArt.luau` (every rune and spell picture, and the modifier badge), `UIKit.luau` (theme and helpers), `UIAssets.luau` (the uploaded images, generated: never edit by hand). Fonts: Merriweather Heavy for titles, with a gold gradient and dark outline; Nunito Heavy and ExtraBold for everything else.
+Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` and `MarketView.luau` (the Wands & Staffs shop), `SpellMarketController.luau` and `MarketBookView.luau` (the illustrated [[spells-market]]), `RuneArt.luau` (every rune and spell picture, and the modifier badge), `UIKit.luau` (theme and helpers), `UIAssets.luau` (the uploaded images, generated: never edit by hand). Fonts: Merriweather Heavy for titles, with a gold gradient and dark outline; Nunito Heavy and ExtraBold for everything else.
 
 **HUD**
 
@@ -70,7 +70,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 
 **Wands & Staffs shop.** Use Browse shop at the Wand Merchant to open the full-screen view, titled "Wands & Staffs". Two tabs, Wands and Staffs, list five items each with a thumbnail, the name, and "In hand", "Carried", "Owned" or the price. Drag the central 3D model or use its turn buttons. A table compares the item in hand with the selected one: spell damage, damage taken, spell cooldown, max mana and spell slots, green where the selected one is better, red where it is worse, and "—" in the first column before the first wand. Under it a line says how many items are carried or that level 8 allows two. The button buys (which also puts the item in hand), equips, or says how many coins are missing. The purse shows the player's coins with the coin icon. The server decides every purchase; the window redraws from the state it sends ([[equipment]]). A bought item is presented by the [[item-reveal]], and the shop and the HUD step aside until it is put away. The thumbnails and the selected staff follow the diamond poses on the wall behind the merchant. The close button returns control to the player. In Studio the header has "DEV: reset progress" and "DEV: +1,000 coins".
 
-**Spells Market shop.** Browse spells at the Spell Merchant opens the same full-screen view, titled "Spells Market", with four tabs: Spells, Elements, Behaviors and Modifiers. Its rows, numbers, button states and rules are on [[spells-market]].
+**Spells Market shop.** Browse spells at the Spell Merchant opens a full-screen parchment book in a library, with four tabs: Spells, Elements, Behaviors and Modifiers. Its rows, numbers, button states and rules are on [[spells-market]].
 
 ## Decisions
 

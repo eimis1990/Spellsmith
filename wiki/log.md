@@ -705,3 +705,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-09] build | Studio admin menu for personal playtest progression
 
 - Added top-right [[hud-and-spellbook|playtest controls]] for exact balance, level, level gates, spells, runes and mission access. Confirmed the grants in Studio and the original balance after rejoining ([[progression]]).
+
+## [2026-12-09] build | Illustrated book for the Spells Market
+
+- Installed the owner’s library and book artwork, atlas-backed controls and live catalogue in [[spells-market]]. Updated [[gui-art]], [[architecture]] and [[hud-and-spellbook]].
+- Verified all four tabs, all 40 entries, a purchase and reveal, equip, and the owned-rune shortcut to the forge in Studio.

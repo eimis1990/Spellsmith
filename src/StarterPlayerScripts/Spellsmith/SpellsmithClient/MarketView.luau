@@ -98,7 +98,7 @@ end
 -- The shop takes the screen while it is open: no prompts and no walking. View.destroy gives them back, with the
 -- gamepad's selection. ponytail: walking stays on where PlayerScripts has no PlayerModule (this Studio keeps it in
 -- StarterPlayer, so both shops let the character walk); find the running copy before relying on this.
-local function takeOver(self, player)
+function View.takeOver(self, player)
 	self.focus = GuiService.SelectedObject
 	self.prompts = Prompts.Enabled
 	Prompts.Enabled = false
@@ -302,7 +302,7 @@ function View.new(rows, stats, opts)
 	end
 	self.resized=safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	layout()
-	takeOver(self, Players.LocalPlayer) -- last: a view that fails to build must not leave the prompts and walking off
+	View.takeOver(self, Players.LocalPlayer) -- last: a view that fails to build must not leave the prompts and walking off
 	return self
 end
 

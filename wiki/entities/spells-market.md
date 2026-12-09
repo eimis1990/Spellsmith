@@ -7,15 +7,17 @@ reviewed: true
 ---
 # Spells Market
 
-The shop at the Spells Market stall in the [[lobby]], opened at the Spell Merchant. It sells the 27 runes that are not free and the ten [[ready-spells]] for coins, each once and for good, each from its own level. It is built on the Wands & Staffs view: full screen, a purse, tabs, a list and a detail panel with one button. The server decides every purchase. Built as checkpoint 1 of the owner's request ([[feedback-2026-12-08-spells-market]]).
+The shop at the Spells Market stall in the [[lobby]], opened at the Spell Merchant. It sells the 27 runes that are not free and the ten [[ready-spells]] for coins, each once and for good, each from its own level. The full-screen shop opens an illustrated book in a starlit library. Its pages hold the catalogue, a framed painting or rune, and the details and action for the selected item. The server decides every purchase. Built as checkpoint 1 of the owner's request ([[feedback-2026-12-08-spells-market]]).
 
 ## Current design
 
-Code: `SpellMarketController.luau` (the shop), `MarketView.luau` (the full-screen view, shared with Wands & Staffs), `RuneArt.luau` (the pictures, [[gui-art]]), `Progression.buy` and `Progression.equipSpell` in `ProgressionService.luau` (the server), the `Market` remote in `Main.server.luau`, `SpellMarketPrompt` in `Salesmen.server.luau`, `Config.SpellShopRange`. Prices and levels are in `SpellDefinitions/` (one module per kind).
+Code: `SpellMarketController.luau` (the shop), `MarketBookView.luau` (the book layout and controls), `RuneArt.luau` (the pictures, [[gui-art]]), `Progression.buy` and `Progression.equipSpell` in `ProgressionService.luau` (the server), the `Market` remote in `Main.server.luau`, `SpellMarketPrompt` in `Salesmen.server.luau`, `Config.SpellShopRange`. Prices and levels are in `SpellDefinitions/` (one module per kind).
 
 **Opening.** The Spell Merchant offers "Browse spells" (the prompt reads "Spells Market": E, 13 studs, through the counter). It does not open while an [[item-reveal]] is up. The forge does not open here any more: it opens from the HUD, anywhere ([[hud-and-spellbook]]).
 
 **The view**
+
+The owner’s reference sets the landscape composition. A gold bookmark marks the current tab. The selected row has a gold edge and level-locked entries carry a red seal with the actual required level. The action shows the live price or shortfall. The purse’s plus explains how to earn coins. Short screens scroll the shelf, and portrait moves the details below the list and preview.
 
 | Part | What it shows |
 |---|---|
@@ -23,6 +25,8 @@ Code: `SpellMarketController.luau` (the shop), `MarketView.luau` (the full-scree
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
 | Rows | Each of the 30 runes has a dedicated icon in the row and detail view. Ready spells use their paintings; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
 | Detail | The large picture, the tier ("Element rune", "Ready spell"), the name, the description, a box of numbers, a note and one button |
+
+Studio verification on 2026-12-09 covered all 40 entries across four tabs with no overflowing text labels in the desktop layout. A test profile with 1,650 coins bought Boulder Crash for 1,500, saw its reveal, and equipped it to slot 1. Selecting an owned rune opened the forge.
 
 **Numbers shown**
 
@@ -96,13 +100,15 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 - **2026-12-09 — "In slot N" for a ready spell already in a slot.** *Why:* a spell its purchase put into slot 2 would otherwise offer "Equip to slot 3" and make a duplicate. It mirrors the wand shop's "In hand". Claude's call. *Instead of:* offering Equip again.
 - **2026-12-09 — The shop closes itself after the tutorial's first rune.** *Why:* the forge step's banner and the glowing Spellbook button must be in sight when the reveal ends, and the full-screen shop would hide them. *Instead of:* leaving the shop open behind the reveal.
 - **2026-12-09 — E does not open the shop while a reveal is up.** *Why:* the prompts come back as soon as the shop closes behind the tutorial's reveal, so E reopened it under the reveal. *Instead of:* holding the prompts off until the reveal ends.
-- **2026-12-09 — One view for both shops.** `MarketView` takes a title, tab names and a picture mode, and holds the screen takeover (prompts, controls, gamepad selection) for both. *Why:* one copy of the layout and the takeover. *Instead of:* a second view for the Spells Market.
+- **2026-12-09 — One view for both shops.** `MarketView` takes a title, tab names and a picture mode, and holds the screen takeover (prompts, controls, gamepad selection) for both. *Why:* one copy of the layout and the takeover. *Instead of:* a second view for the Spells Market. Superseded on 2026-12-09 by the illustrated book layout.
 - **2026-12-09 — A purchase refused for distance says so.** The server sends "Walk back to the Spell Merchant" ("…the Wand Merchant" at Wands & Staffs) as a notice, and toasts show above the shops. *Why:* the shops do not stop walking, so a keyboard player could drift past 24 studs behind the full-screen shop and press Buy with nothing happening. Fixed after the final review of the checkpoint. *Instead of:* a refusal with no word, or closing the shop when the player walks away, which needs the walking fixed first.
+
+- **2026-12-09 — Give the Spells Market its own illustrated book.** The owner supplied a layout and four source images. *Why:* reproduce the parchment, celestial frame and catalogue controls while keeping live market data. *Instead of:* sharing the wand shop’s celestial layout.
 
 ## Open questions
 
 - Every price and level is a first guess, to tune by play ([[open-questions]]).
-- The ten half-height rows have not been seen on a phone: in the compact layout a row is about 31 design pixels and its status text 8 to 9 points.
+- Touch usability of the scrolling catalogue still needs a physical phone playtest.
 - The shop does not stop the player walking. In this Studio the `PlayerModule` is not in PlayerScripts, so the controls cannot be switched off (Wands & Staffs has the same problem). A player who walks more than 24 studs away has their purchases refused, with the message "Walk back to the Spell Merchant".
 
 ## Related

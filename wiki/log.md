@@ -692,3 +692,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-09] build | Show dedicated icons for every rune in the market and forge
 
 - Registered the 21 new Roblox images. In a save-disabled Studio playtest all 30 runes loaded the expected icon with no visible letter in market rows and details, forge tiles and the selected formula ([[gui-art]], [[spells-market]], [[hud-and-spellbook]], [[open-questions]]).
+
+## [2026-12-09] ingest | Copy the Mac audio and VFX working folders to Windows
+
+- Verified the original sheet 3 audio and imported the VFX catalogs, casting notes and review reel for checkpoint 3. The working folders stay outside Git ([[build-session-2026-12-09-spells-market-effects]]).

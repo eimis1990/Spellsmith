@@ -46,6 +46,8 @@ On 2026-12-09, AI agents built checkpoint 2 of the [[spells-market]]: every new 
 
 **The owner's reel.** It holds one recording per element with all ten behaviors, real casts and sound; Lingering pools side by side; and side-by-sides of Earth/Fire, Nature/Wind, Water/Frost and Shadow/Lightning. It is in the git-ignored `assets/vfx/review/` on the Mac that made it, with frame sheets named `frames_reel_<Element>.jpg`.
 
+**Windows handoff, 2026-12-09.** The Mac audio and VFX working folders are now in this PC's local `assets/audio/` and `assets/vfx/`. All 38 sheet 3 source WAVs opened successfully. Both pack catalogs, the casting notes and the ten reel frame sheets are present. Studio identified Spellsmith and VFX Effects 2 in Edit mode.
+
 **Before continuing on another PC:**
 
 1. **Push `main` to GitHub first, then pull on the other PC.** After the merge `main` was 25 commits ahead of `origin/main`, holding everything since the item reveal: enemy resistances, item VFX, checkpoint 1 and checkpoint 2. The other PC gets none of it until it is pushed.

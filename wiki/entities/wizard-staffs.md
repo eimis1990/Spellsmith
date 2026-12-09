@@ -2,12 +2,12 @@
 type: entity
 tags: [spells, effects, workflow]
 aliases: [Wizard staffs, Staff library]
-updated: 2026-12-08
+updated: 2026-12-10
 reviewed: true
 ---
 # Wizard staffs
 
-The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. In the game they are the five upper items of [[equipment]]: each stores four spells, adds max mana, and is stronger than every wand. The staff a player equips is cloned from `ServerStorage.Spellsmith.Staffs` and stands upright in their right hand; Walnut Crook was looked at there in a playtest on 2026-12-08, the other four were not. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library.
+The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. In the game they are the five upper items of [[equipment]]: each stores four spells, adds max mana, and is stronger than every wand. The staff a player equips is cloned from `ServerStorage.Spellsmith.Staffs` and attached at its authored grip to the right palm. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library.
 
 ## Current design
 
@@ -39,7 +39,7 @@ In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores
 | Jeweled Crescent | 88728739833183 | 34 |
 | Astral Compass | 125588164849385 | 43 |
 
-The Staffs tab supports inspecting each model. Staff equipment, in-hand scale and combat values remain open.
+The Staffs tab supports inspecting each model. In hand, all five keep their authored scale. Their crowns angle down and out in the safe lobby and lift upright in casting areas. [[equipment|Equipment]] lists the combat bonuses.
 
 **Effects by tier.** Since 2026-12-08 every staff carries effects from the owner's VFX packs round its central diamond, in hand and on the wall, added by the server at run time: Walnut Crook a faint bloom and a few motes, the smallest effect of all; Silver Horns a lilac bloom with silver glitter and twinkles; Sunwheel golden sun rays and a halo behind the wheel; Jeweled Crescent a rose glow with rose arcs and falling dust; Astral Compass a violet core inside wide gold-and-white astral rings, with violet flame and twinkles. They are listed, with their sources, on [[vfx-library]].
 
@@ -52,6 +52,8 @@ The Staffs tab supports inspecting each model. Staff equipment, in-hand scale an
 - **2026-12-08 — Use the same spin centres in Studio.** Import each corrected staff at its authored height and weld each free stone’s facets to one animated pivot. *Why:* the owner requested the [[feedback-2026-12-08-staff-market|Blender motion at the Wands Market]]. *Instead of:* estimating the pivot from the bounds of each separate facet. Superseded on 2026-12-08 for the five outer shards by [[feedback-2026-12-08-staff-wall-display]].
 
 - **2026-12-08 — Turn only the diamond inside the moon arc.** Keep the five outer shards at their authored positions and angles in the Blender source, exports and Roblox rig. *Why:* the owner singled out the round stone inside the arc as the moving focus. *Instead of:* spinning all six floating diamonds on IV.
+
+- **2026-12-10 — Pose all five from the authored grip.** *Why:* the crown and pommel need clearance at both ends while the grip stays in the hand. *Instead of:* moving or shrinking the individual meshes to fit one avatar pose.
 
 ## Related
 

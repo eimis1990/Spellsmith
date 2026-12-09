@@ -2,7 +2,7 @@
 type: log
 tags: [log]
 aliases: [Log, Change log, History]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Log
@@ -716,3 +716,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Installed the owner's [[gameplay-hud-reference-2026-12-09|gameplay sheets]] for the three-slot wand and four-slot staff trays, portrait, resource gauges, menus and parchment tutorial. Recorded the artwork and map bake in [[gui-art]], [[art-style]] and [[architecture]].
 - Moved Studio Admin to the lower left and the wallet below the compass. The mission objective and [[training-dummy]] use the parchment artwork. See [[hud-and-spellbook]], [[progression]] and [[missions]].
 - Checked both trays, fourth-slot selection, HP, mana, XP, wallet, Admin, forge visibility and navigation into Mission 1 and back in desktop Studio Play.
+
+## [2026-12-10] change | Lower staffs in the lobby and raise them for combat
+
+- Applied the owner's [[feedback-2026-12-10-staff-holding-poses|pose references]] to all five [[wizard-staffs]]. The right hand grips the shaft through idle, ready and casting poses. See [[equipment]], [[combat-and-controls]] and [[architecture]].
+- Checked all five through both stance changes in Studio. Checked the largest staff during Projectile, Burst and Vortex, in motion, after a weapon swap and after respawning in Mission 1. Also checked the idle and ready poses on an R6 rig.

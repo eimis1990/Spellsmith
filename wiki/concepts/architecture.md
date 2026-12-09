@@ -2,7 +2,7 @@
 type: concept
 tags: [architecture, workflow]
 aliases: [Architecture, Modules, Client and server, Remotes, Workflow, Checks, check_casts, check_spells, run_checks]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Architecture
@@ -36,7 +36,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith/SpellsmithClient` | `init.client` | Input, prediction, wiring |
 | | | `SpellEffectsController` | All visuals and sound effects |
 | | | `PortalEffects` | The lobby portal's turning swirl, light and particles, and its flash when someone steps through; runs only near the portal ([[mission-gate]]) |
-| | | `CastGestures` | The casting gestures: arm and hand poses blended over the character's animations ([[combat-and-controls]]) |
+| | | `CastGestures` | Poses the arm and hand for casts and for equipped staffs. Each client watches held models tagged `SpellsmithHeldStaff` by `Main`, reads `CastZones` and applies the stance and gesture together after the Animator ([[combat-and-controls]]) |
 | | | `AimIndicator` | The aim marker, picked from the behavior's data: the crosshair for a behavior with a range or a length, the magic circle where a placed spell will land, or round the caster for Nova ([[combat-and-controls]]) |
 | | | `MarketController`, `MarketView`, `WandPreview` | The Wands & Staffs shop: the merchant prompt, the full-screen layout, interactive views of the display's meshes, and the Buy and Equip requests. It draws coins, ownership and the item in hand from the state the server sends and decides nothing itself ([[equipment]]). It creates the viewport cameras while open. `MarketView` provides the shared screen takeover and cleanup. The Spells Market draws its own illustrated layout in `MarketBookView` using `MarketBookArt`. |
 | | | `SpellMarketController` | The Spells Market: the Spell Merchant's prompt, the four tabs, the rows, the one button, the tutorial's opening; it sends only a kind and an id, or a ready spell and a slot ([[spells-market]]) |
@@ -129,6 +129,8 @@ Caps on targets, on the persistent spells each player keeps (vortexes, orbs, bea
 - **2026-12-09 — The `Unlock` remote is gone.** *Why:* nothing fired it after runes stopped coming from defeats, and an unused remote invites code to wait on it. Removed from `default.project.json` and from the place together. Claude's ruling (ruling R26).
 - **2026-12-09 — Checks are scripts run in Studio, and the input-driven ones have a runner in the repo.** `studio/check_spells.luau` and `studio/check_casts.luau` hold the checks the build wrote before each piece of the Spells Market; `tools/run_checks.py` performs the key presses and clicks the tutorial's checks ask for. *Why:* the game runs in Studio, so its checks run there through the MCP, and a committed check that cannot be run from the repo is a gap. Claude's ruling (ruling R26). *Instead of:* a runner kept outside the repo, or checks by eye alone.
 - **2026-12-09 — The checks ask the server where it sees the character.** After moving the character, a check sends the Studio-only `devWhere` until the server's answer matches. *Why:* the server sees a client's move of its own character late, later still when Studio throttles an unfocused window, and three progression checks failed once behind a fixed 0.5 s wait. Fixed after the final review of the checkpoint. *Instead of:* a fixed wait, or waiting for the answer to a harmless request, which need not come after the server has the move: a character's movement reaches the server apart from remote calls.
+
+- **2026-12-10 — Share the staff arm between stance and casting.** Both use the same client joint writer. *Why:* a second writer could overwrite the wrist mid-cast and swing the long staff through the body. *Instead of:* a separate staff animation loop.
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Spellsmith wiki
@@ -115,6 +115,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[feedback-2026-12-07-lobby-spawn-area]] — The owner's feedback on the lobby's spawn area: no random borders, a larger dirt circle instead of paving, the training ground beside it.
 
 - [[gameplay-hud-reference-2026-12-09]] — The owner's gameplay HUD layout, equipment trays and compass artwork.
+
+- [[feedback-2026-12-10-staff-holding-poses]] — The owner’s relaxed and combat-ready staff poses.
 
 ## History
 

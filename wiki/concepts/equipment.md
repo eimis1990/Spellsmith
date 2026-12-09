@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, combat, balance, spells]
 aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Equipment
@@ -62,7 +62,9 @@ The full-screen shop lists five wands and five staffs on two tabs. A row says "I
 
 **In the hand**
 
-The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Staffs`, moves it to the right hand and welds its grip on: a wand points out of the fist, a staff stands upright in it. It is named `Wand` either way, cannot be touched or hit, and carries an invisible `Tip` at its crown where casts flare. Its crystals keep turning ([[effects-and-audio]]). From Wand II up it carries its tier's particle effects on its grip, the same as on the shop's rack and wall: a little more with every tier, Staff I the least ([[vfx-library]]). A place without the models gets a plain wooden stick instead.
+The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Staffs`, attaches its grip to the right hand and points the wand out of the fist. A staff sits in the palm with its crown angled down, forward and to the player's right in the safe lobby. It lifts upright in front of the right shoulder on entering the training ground or a mission. `CastGestures.luau` blends the change over 0.32 s. It is named `Wand` either way, cannot be touched or hit, and carries an invisible `Tip` at its crown where casts flare. Its crystals keep turning ([[effects-and-audio]]). From Wand II up it carries its tier's particle effects on its grip, the same as on the shop's rack and wall: a little more with every tier, Staff I the least ([[vfx-library]]). A place without the models gets a plain wooden stick instead.
+
+**Checked in desktop Studio on 2026-12-10.** All five staff models stayed seated in the palm and clear of the head, torso and legs during the change from idle to ready and back. Astral Compass also cleared those body parts during movement and all three casting gestures. Swapping to a wand and back restored each grip. The staff returned to the ready stance after respawning in Mission 1.
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): buying Set Spark with the starting 100 coins and Walnut Crook with DEV coins, by clicking the shop's button; the staff and the wand in the hand; four slots and 110 mana with the staff, three and 100 with the wand; Fireball hitting the dummy for 31 with the staff; a cast 0.35 s after the last refused; a slime's bite taking 2.58; equipping a second item and swapping with R, with a second R 0.3 s later refused (carrying two was tried with the level temporarily set to 1); the forge saving into slot 4; leaving and joining again with the same items, coins and spells. Not checked: phones, a second player, the shop's layout on small screens after its new rows, reaching level 8 by play.
 
@@ -81,10 +83,11 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 - **2026-12-08 — Better items look more magical.** Every item from Wand II up carries particle effects that grow with its tier, in hand and in the shop; Wand I has none and Staff I very little. *Why:* the owner's request ([[feedback-2026-12-08-vfx-for-items-and-spells]]); an upgrade should be seen as well as felt. The effects themselves are on [[vfx-library]]. *Instead of:* the same look for every tier but the satellites and star of Wands IV and V.
 - **2026-12-08 — The shop lists numbers, not descriptions.** The staff descriptions of the inspection build are gone: both tabs show the comparison. *Why:* staffs now have numbers, and five rows fill the panel.
 
+- **2026-12-10 — Carry staffs low and raise them where spells work.** Use the right palm as the grip and turn the shaft with the arm. *Why:* the owner’s [[feedback-2026-12-10-staff-holding-poses|references]] call for two silhouettes, and the long shaft crossed the body during the ordinary arm swing. *Instead of:* a fixed upright weld.
+
 ## Open questions
 
 - Every price and bonus is a first guess. Mission 1 alone pays for the wands (about 11 runs for all five); the staffs are meant for later missions that pay more ([[open-questions]]).
-- A staff swings with the walking arm, and its foot can dip into the ground. Not looked at in motion.
 - A third carry place, and what else levels should give ([[progression]]).
 - Whether a carried item that is not in hand should show on the character, for example on the back.
 

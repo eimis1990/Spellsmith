@@ -48,8 +48,8 @@ local function stick()
 	return wand, 1.2, 0.9
 end
 
--- Puts the wand or staff in hand into the character's right hand: a copy of its model from ServerStorage, welded
--- on (wiki/concepts/equipment.md). Not a Tool: tools would steal the 1-4 hotkeys and add an animation lock.
+-- Attaches a copy of the equipped model to the right hand (wiki/concepts/equipment.md).
+-- Using a grip joint leaves the 1-4 hotkeys and character animations available.
 -- It is named Wand either way, and its invisible Tip marks the crown, where casts flare.
 local function hold(player, char)
 	local hand = char and (char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm"))
@@ -85,11 +85,16 @@ local function hold(player, char)
 	end
 	held.Name = "Wand"
 
-	-- the models stand along +Y from the grip point: a wand points out of the fist, a staff stands upright in it.
+	-- The models stand along +Y from their grip. Seat a staff in the avatar’s actual palm socket.
 	-- The whole item is moved to the hand before it is welded on: its pieces hang on WeldConstraints, which keep
 	-- whatever offset they find when they wake up, so a grip that snapped to the hand alone would leave them behind.
 	local c0 = CFrame.new(0, hand.Name == "RightHand" and -0.15 or -1, -back)
-		* (item.kind == "Staff" and CFrame.identity or CFrame.Angles(-math.pi / 2, 0, 0))
+		* CFrame.Angles(-math.pi / 2, 0, 0)
+	local isStaff = item.kind == "Staff"
+	if isStaff then
+		local socket = hand:FindFirstChild("RightGripAttachment")
+		if socket then c0 = socket.CFrame end
+	end
 	if held:IsA("Model") then
 		held:PivotTo(hand.CFrame * c0)
 	else
@@ -108,13 +113,14 @@ local function hold(player, char)
 	tipWeld.Parent = tip
 	tip.Parent = held
 
-	local grip = Instance.new("Weld")
+	local grip = Instance.new(isStaff and "Motor6D" or "Weld")
 	grip.Name = "Grip"
 	grip.Part0 = hand
 	grip.Part1 = handle
 	grip.C0 = c0
 	grip.Parent = handle
 	held.Parent = char
+	if isStaff then held:AddTag("SpellsmithHeldStaff") end
 end
 
 local function onPlayer(player)

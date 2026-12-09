@@ -1,0 +1,1 @@
+Please fix how player holds a staff. Currently staffs goes through players body... make it hold smth like this reference image in this kind of position when it's idle, when it's ready to fight it should hold like second image

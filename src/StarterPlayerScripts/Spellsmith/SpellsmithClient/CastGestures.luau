@@ -6,8 +6,10 @@
 -- Poses are blended over Roblox's own animations through each joint's Transform every PreSimulation, after the Animator
 -- has posed the rig, so walking and jumping play on underneath and casting never locks movement. The joints are
 -- AnimationConstraints on current avatars and Motor6Ds on older rigs; both have a Transform the Animator writes.
--- Transform does not replicate: every client animates every caster, from the server's "cast" event (R15 rigs only).
+-- Each client poses visible staff carriers on R15 and R6 and plays remote casts from the server's "cast" event.
 local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local CastZones = require(game:GetService("ReplicatedStorage").Spellsmith.CastZones)
 
 local Gestures = {}
 
@@ -123,7 +125,7 @@ local BEHAVIOR = {
 	},
 }
 
-local active = {} -- [character] = { start, gesture, hand, motors }
+local active = {} -- one joint writer per character for the equipped stance and any cast over it
 -- What each joint's own animation set it to, and what we last wrote, so a joint no animation track drives is blended
 -- from its own pose instead of from our last frame, and put back when the gesture ends.
 local base, written = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
@@ -145,47 +147,142 @@ local function motorsOf(char)
 			motors[name] = motor
 		end
 	end
+	local torso = char:FindFirstChild("Torso")
+	if torso and not motors.RightShoulder then
+		motors.RightShoulder = torso:FindFirstChild("Right Shoulder")
+	end
 	return motors
 end
 
--- Starts the gesture for a cast; a new cast replaces the one still playing.
-function Gestures.play(char, behaviorId, elementId)
-	local gesture = BEHAVIOR[behaviorId] or BEHAVIOR.Projectile
-	if not char or not char:FindFirstChild("RightShoulder", true) then
-		return -- not an R15 rig
+local function rigFor(char)
+	local rig = active[char]
+	if not rig then
+		rig = { motors = motorsOf(char) }
+		active[char] = rig
 	end
-	local g = active[char]
-	active[char] = {
-		start = os.clock(),
-		gesture = gesture,
-		hand = OFFHAND[elementId] or OFFHAND.Fire,
-		motors = g and g.motors or motorsOf(char),
-	}
+	return rig
 end
 
-RunService.PreSimulation:Connect(function()
+local function staffEquipped(model)
+	local char = model.Parent
+	if char and char:IsA("Model") then
+		local rig = rigFor(char)
+		rig.staff = model
+		rig.grip = nil
+	end
+end
+
+local STAFF_TAG = "SpellsmithHeldStaff"
+CollectionService:GetInstanceAddedSignal(STAFF_TAG):Connect(staffEquipped)
+for _, model in CollectionService:GetTagged(STAFF_TAG) do
+	staffEquipped(model)
+end
+
+-- Arm and shaft directions in torso space. Keep the idle crown above the ground even on the longest staff.
+local IDLE_ARM = point(.48, -.95, -.12)
+local READY_ARM = point(.65, -.65, -.59)
+local READY_R6_ARM = point(.48, -.24, -.86)
+local IDLE_SHAFT = Vector3.new(.36, -.31, -.88).Unit
+local READY_SHAFT = Vector3.new(.12, .95, -.25).Unit
+local CAST_SHAFT = Vector3.new(.02, .18, -1).Unit
+local IDLE_ELBOW, READY_ELBOW = bend(14), bend(78)
+
+-- Express a desired child-part rotation in the actual shoulder, elbow or wrist joint basis.
+local function jointRotation(joint, relative)
+	local a, b
+	if joint:IsA("AnimationConstraint") then
+		a, b = joint.Attachment0, joint.Attachment1
+		if not a or not b then return CFrame.identity end
+		a, b = a.CFrame, b.CFrame
+	else
+		a, b = joint.C0, joint.C1
+	end
+	return a.Rotation:Inverse() * relative * b.Rotation
+end
+
+local function staffArm(rig, root, dt, pose, weight)
+	local model = rig.staff
+	if not rig.grip then
+		local handle = if model:IsA("Model") then model.PrimaryPart else model
+		rig.grip = handle and handle:FindFirstChild("Grip")
+	end
+	local grip = rig.grip
+	if not grip or not grip.Part0 then return end
+	local segmented = grip.Part0.Name == "RightHand"
+	local motors = rig.motors
+	if not motors.RightShoulder or (segmented and not (motors.RightElbow and motors.RightWrist)) then
+		rig.motors = motorsOf(root.Parent)
+		return
+	end
+
+	local target = CastZones.canCast(root.Position) and 1 or 0
+	local phase = rig.phase or target
+	phase += math.clamp(target - phase, -dt / .32, dt / .32)
+	rig.phase = phase
+	local blend = phase * phase * (3 - 2*phase)
+	local arm = IDLE_ARM:Lerp(segmented and READY_ARM or READY_R6_ARM, blend)
+	local elbow = IDLE_ELBOW:Lerp(READY_ELBOW, blend)
+	local shaft = IDLE_SHAFT:Lerp(READY_SHAFT, blend).Unit
+	if weight > 0 then
+		-- Carry the wand gesture outboard: a staff has a long pommel behind the fist during a thrust or slam.
+		local gestureDir = pose.RightShoulder:VectorToWorldSpace(DOWN)
+		local reach = point(.55 + .45 * gestureDir.X, .84 * gestureDir.Y, math.min(-.32, gestureDir.Z))
+		arm = arm:Lerp(reach, .8 * weight)
+		elbow = elbow:Lerp(pose.RightElbow, .72 * weight)
+		shaft = shaft:Lerp(CAST_SHAFT, weight).Unit
+	end
+	pose.RightShoulder = jointRotation(motors.RightShoulder, arm)
+	if segmented then
+		pose.RightElbow = jointRotation(motors.RightElbow, elbow)
+		local inForearm = (arm * elbow):VectorToObjectSpace(shaft)
+		local wrist = CFrame.fromRotationBetweenVectors(grip.C0.UpVector, inForearm)
+		pose.RightWrist = jointRotation(motors.RightWrist, wrist)
+	else
+		-- R6 has no wrist. Turn the gripped prop at the palm while its single arm lifts.
+		local inGrip = (arm * grip.C0.Rotation):VectorToObjectSpace(shaft)
+		grip.Transform = CFrame.fromRotationBetweenVectors(Vector3.yAxis, inGrip)
+	end
+end
+
+function Gestures.play(char, behaviorId, elementId)
+	if not char or not (active[char] or char:FindFirstChild("RightShoulder", true)) then return end
+	local rig = rigFor(char)
+	rig.start = os.clock()
+	rig.gesture = BEHAVIOR[behaviorId] or BEHAVIOR.Projectile
+	rig.hand = OFFHAND[elementId] or OFFHAND.Fire
+end
+
+RunService.PreSimulation:Connect(function(dt)
 	local now = os.clock()
-	for char, g in pairs(active) do
-		local t = now - g.start
-		if t >= g.gesture.length or not char.Parent then
-			active[char] = nil
-			for _, motor in pairs(g.motors) do
-				if written[motor] and motor.Transform == written[motor] then
-					motor.Transform = base[motor] or CFrame.identity -- hand the joint back as its animation left it
+	for char, rig in pairs(active) do
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if rig.staff and rig.staff.Parent ~= char then
+			rig.staff, rig.grip, rig.phase, rig.gesture = nil, nil, nil, nil
+		end
+		if rig.gesture and now - rig.start >= rig.gesture.length then rig.gesture = nil end
+		local pose, weight = {}, 0
+		if rig.gesture and root then
+			pose, weight = rig.gesture.pose(now - rig.start, rig.hand)
+		end
+		if rig.staff and root then
+			staffArm(rig, root, dt, pose, weight)
+		end
+		for joint, motor in pairs(rig.motors) do
+			local cf = pose[joint]
+			if cf and motor.Parent then
+				local heldArm = rig.grip and (joint == "RightShoulder" or joint == "RightElbow" or joint == "RightWrist")
+				local locomotion = animated(motor)
+				local out = heldArm and cf or locomotion:Lerp(cf, weight)
+				motor.Transform = out
+				written[motor] = out
+			elseif written[motor] then
+				if motor.Parent and motor.Transform == written[motor] then
+					motor.Transform = base[motor] or CFrame.identity
 				end
 				written[motor] = nil
 			end
-		else
-			local pose, w = g.gesture.pose(t, g.hand)
-			for joint, cf in pairs(pose) do
-				local motor = g.motors[joint]
-				if motor and motor.Parent then
-					local out = animated(motor):Lerp(cf, w)
-					motor.Transform = out
-					written[motor] = out
-				end
-			end
 		end
+		if not char.Parent or (not rig.staff and not rig.gesture) then active[char] = nil end
 	end
 end)
 

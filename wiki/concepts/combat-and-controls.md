@@ -2,7 +2,7 @@
 type: concept
 tags: [combat, ui]
 aliases: [Combat, Controls, Aiming, Dash, Casting gestures, Aim circle, Crosshair]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Combat and controls
@@ -34,7 +34,7 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 - The character turns to face the aim direction on each cast.
 - Feedback is instant and local: the casting gesture, the cast sound, the hotbar cooldown, and a flare at the wand's tip (for a Projectile 0.06 s into the gesture, when the wand points at the target). The spell itself appears when the server confirms.
 - A projectile is seen to leave the tip of the caster's wand, where its crystal is, and eases onto the server's flight line over its first 14 studs. The server's line itself still starts 2 studs in front of the caster's body and 1 below its centre; only what is drawn changed ([[effects-and-audio]]).
-- The wand or staff in hand is the model of the item the player equipped, welded to the right hand: a wand points out of the fist, a staff stands upright ([[equipment]]). The cast's flare and sound come from its crown.
+- The wand or staff in hand is the equipped model. A wand points out of the fist. A staff lifts from beside the right hip into an upright guard in front of the right shoulder wherever casting works ([[equipment]]). The cast's flare and sound come from its crown.
 
 **Casting gestures**
 
@@ -53,7 +53,7 @@ Every cast plays a gesture made in code: the behavior moves the wand arm, and fo
 | Lightning | Raised to the sky, calling the storm down |
 
 - Poses are blended over Roblox's own animations through each joint's `Transform`, every frame after the Animator, so walking and jumping play on underneath and casting never locks movement.
-- Current avatars have `AnimationConstraint` joints and older rigs `Motor6D` joints; both work. R15 only: an R6 character casts without a gesture.
+- Current avatars use `AnimationConstraint` joints and older rigs use `Motor6D`. For staffs, R15 turns the shoulder, elbow and wrist. R6 raises its single right arm and rotates the staff at the palm. Wands use the R15 gestures. During a staff cast the right arm reaches farther to the side so the pommel clears the head on the overhead swing.
 - `Transform` does not replicate, so every client animates every caster: its own at once, other players' from the server's `cast` event, which carries the element and behavior.
 
 **Where a spell will land**
@@ -96,6 +96,8 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-07 — No casting in the lobby outside the training ground.** The owner: "Make so we won't have a target and can't shoot spells inside lobby except once we are inside training circle" ([[feedback-2026-12-07-lobby-wall-and-casting]]). *Why:* the owner's request. The client hides the aim and refuses the click, and the server, which decides casts, checks the same area, so a changed client cannot cast there. *Instead of:* a check only in the client; or an invisible no-cast part, which the spells' raycasts and the aim would have to skip.
 - **2026-12-08 — The lobby's cast area follows the training ground's size.** Its radius is the lawn's (17.3) times the yard's scale, now 1.256: 21.7 ([[training-ground]]). *Why:* the owner scaled the yard up, and the area where spells work had kept the old size. The map script writes both from the same constants. *Instead of:* a radius typed in by hand, which drifted the first time the yard changed.
 - **2026-12-09 — Each behavior gets the marker its data calls for.** A behavior with a range or a length (Projectile, Barrage, Wave, Orb, Beam) shows the crosshair, red over an enemy within that reach plus 2, with no cast flash; Burst, Vortex, Meteor and Rain keep the circle at the landing spot; Nova's circle lies round the caster. *Why:* the aim knew only Projectile and gave every other behavior the circle, sized by a radius that Barrage, Wave and Beam do not have: with one of them selected where spells work, the aim raised an error on every frame, and the frame loop stopped before the music and the tutorial's arrows. Nova's and Orb's circles also showed at the cursor, where neither lands. Claude's ruling (ruling R28). *Instead of:* bespoke markers (a cone for Barrage, a lane for Wave, a line for Beam), which stay an open question ([[open-questions]]).
+
+- **2026-12-10 — Use the casting boundary for the staff stance.** *Why:* stepping into the training circle or a mission is already the point at which the player can fight. Reaching forward on casts from that stance keeps the pommel clear. *Instead of:* another control or waiting until after the first shot.
 
 ## Related
 

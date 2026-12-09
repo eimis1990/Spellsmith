@@ -50,7 +50,7 @@ The bolt speed multiplies the flight speed of Projectile and Barrage bolts; orbs
 
 Roles: Fire deals the most total damage over time, Frost controls movement, Lightning hits hardest up front and almost instantly, and stuns. Earth is heavy and slow and softens a target for the hits that follow. Wind is light and fast and pushes enemies off. Water slows and sets up Lightning. Nature adds poison, which runs beside a burn. Light is quick and stops attacks for a moment. Shadow keeps the caster alive. Arcane has no status and the most damage, and is the dearest.
 
-The seven new elements have no stages in the [[vfx-library]] yet: they are drawn with the plain shapes and particles in their colours and play Fire's sounds re-pitched, until checkpoint 2 ([[effects-and-audio]]).
+Since 2026-12-09 all ten elements have their stages in the [[vfx-library]] ([[effects-and-audio]]): the seven new ones in checkpoint 2, Light, Shadow and Arcane first, then Wind and Water, and last Earth (brown rock and sandy dust) and Nature (leaves, thorns and pollen). Since 2026-12-09 every element has its own four spell sounds (cast, impact, burst and vortex): the seven new elements' are on the third sound sheet ([[audio]]).
 
 ## Decisions
 

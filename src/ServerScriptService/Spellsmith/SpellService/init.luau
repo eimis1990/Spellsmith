@@ -76,10 +76,10 @@ local function impact(cast, pos, targets, power, secondary)
 	for _, e in ipairs(targets) do
 		local at = e.root.Position
 		local dmg, resisted = Enemy.damage(e, spell.damage * power * cast.mult, spell.ElementId, cast.player)
-		Enemy.applyStatus(e, spell.element, dmg, cast.player)
-		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted })
+		local knocked = Enemy.applyStatus(e, spell.element, dmg, cast.player) -- true when its knockback pushed the enemy
+		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted, knocked = knocked })
 	end
-	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits })
+	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits, player = cast.player }) -- the caster, for a drain's wisp
 	if cast.trains then -- a real cast, not a Test Spell: its first hit on the training dummy counts for the tutorial
 		for _, e in ipairs(targets) do
 			if e.def.dummy then

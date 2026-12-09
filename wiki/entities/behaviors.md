@@ -52,7 +52,7 @@ Every behavior that lands several impacts (Barrage's bolts, a Wave's steps, an O
 
 **Known limitations**
 
-- The client draws the beam from the caster's wand without cutting it at walls; the server's ray does stop at the first wall.
+- The client draws the beam from the caster's wand to where the server's ray ends, the first wall included, measured every frame the same way (since 2026-12-09, [[effects-and-audio]]); from right behind the caster the start of the beam is partly hidden by their body.
 - A beam, a bolt or an orb starts 2 studs in front of the caster, so it can start on the far side of a thin wall.
 - A wave's hit test is 2D and ignores map geometry.
 

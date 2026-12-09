@@ -1,8 +1,8 @@
 -- The item reveal (wiki/concepts/item-reveal.md): the moment a player gets something. The screen dims, the item
 -- pops up in the middle and turns over a sunburst that spins behind it, with what happened ("WAND ACQUIRED") and
--- the item's name above; then it is put away, shrinking down into the hotbar. One sound when it appears, one
--- when it is put away. It stays for HOLD seconds, or until a click, tap or key. The game's other screens (the
--- HUD, the shop) step aside while the item is up and come back as it is put away.
+-- the item's name above; then it is put away, shrinking down into the hotbar. One sound when it appears (a rune and
+-- a ready spell have their own), one when it is put away. It stays for HOLD seconds, or until a click, tap or key.
+-- The game's other screens (the HUD, the shop) step aside while the item is up and come back as it is put away.
 --
 -- Reveal.show({ heading, name, detail, model, image }): model is a wand or staff on the market's rack, image the
 -- name of a UIAssets picture; one of the two. Reveal.showImage({ title, name, line, rune or spell }) shows a rune
@@ -122,7 +122,7 @@ local function present(info)
 	local hint = UI.label({ Name = "Hint", AnchorPoint = CENTER, Position = UDim2.fromOffset(360, 676), Size = UDim2.fromOffset(700, 22), Text = if UserInputService.TouchEnabled then "Tap to continue" else "Click to continue", FontFace = T.Regular, TextSize = 15, TextColor3 = T.Muted, ZIndex = 3, Visible = false }, stage, 1.5)
 
 	-- in: the light bursts open, the item springs up out of it, the words follow
-	Effects.ui("reveal")
+	Effects.ui(info.rune and "learned_rune" or info.spell and "learned_spell" or "reveal")
 	tween(dim, 0.25, { BackgroundTransparency = 0.2 })
 	tween(blur, 0.25, { Size = 16 })
 	burst(stage, MIDDLE, Color3.new(1, 1, 1), 160, 1300, 0.55)

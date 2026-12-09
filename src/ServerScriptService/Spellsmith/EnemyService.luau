@@ -359,6 +359,7 @@ function EnemyService.spawn(typeId, position, opts)
 		contributors = {},
 		slowUntil = 0,
 		slowFactor = 1,
+		chillUntil = 0, -- Frost's slow, which shows Chill (a soak slows too, but shows Soak)
 		crackUntil = 0, -- Earth: takes crackFactor times the damage
 		crackFactor = 1,
 		soakUntil = 0, -- Water: Lightning hits for soakMult times the damage
@@ -496,7 +497,8 @@ function EnemyService.damage(e, amount, elementId, player)
 	return dmg, mult < 1
 end
 
--- Applies an element's status. Status kinds are generic, so a new element only needs data.
+-- Applies an element's status. Status kinds are generic, so a new element only needs data. Returns true when its
+-- knockback pushed the enemy (EnemyService.knock), which the hit's event tells the clients: they puff a gust only then.
 function EnemyService.applyStatus(e, element, hitDamage, player)
 	local status = element.status
 	if not status or (e.dead and status.kind ~= "drain") then
@@ -521,6 +523,7 @@ function EnemyService.applyStatus(e, element, hitDamage, player)
 	elseif kind == "slow" then
 		e.slowFactor = status.factor
 		e.slowUntil = now + ccTime
+		e.chillUntil = e.slowUntil
 	elseif kind == "stun" then
 		e.stunUntil = math.max(e.stunUntil, now + ccTime)
 	elseif kind == "crack" then
@@ -539,7 +542,7 @@ function EnemyService.applyStatus(e, element, hitDamage, player)
 		if from then
 			local away = flat(e.root.Position - from.Position)
 			if away.Magnitude > 0.1 then
-				EnemyService.knock(e, away.Unit, status.distance)
+				return EnemyService.knock(e, away.Unit, status.distance)
 			end
 		end
 	elseif kind == "drain" then
@@ -577,16 +580,16 @@ end
 -- the push's speed, facing where the enemy faced, and the push sets that speed itself at the start and the end (in the
 -- air, mid-hop, the walk alone would reach it and stop too slowly). The AI step leaves it alone until it has stopped.
 -- An enemy being pulled is not pushed, and a push that would end sooner than the one under way is ignored, so a bolt's
--- 1-stud shove never cuts a Nova's push short.
+-- 1-stud shove never cuts a Nova's push short. Returns whether it pushed.
 function EnemyService.knock(e, dir, distance)
 	local now = os.clock()
 	if not e.hum or e.def.pullable == false or e.dead or now < e.pullUntil then
-		return
+		return false
 	end
 	local seconds = (distance or SHOVE) * (e.def.ccMult or 1) / KNOCK_SPEED
 	local untilT = now + seconds + 0.05 -- a few frames past the stop
 	if untilT < e.knockUntil then
-		return
+		return false
 	end
 	local root, hum = e.root, e.hum
 	local v = root.AssemblyLinearVelocity
@@ -600,6 +603,7 @@ function EnemyService.knock(e, dir, distance)
 			halt(e)
 		end
 	end)
+	return true
 end
 
 -- Enemies whose body overlaps the circle, nearest first. ponytail: 2D test, assumes a flat arena.
@@ -761,7 +765,7 @@ local function step()
 		end
 
 		local active = {
-			burn = e.burn ~= nil, slow = now < e.slowUntil, stun = now < e.stunUntil, crack = now < e.crackUntil,
+			burn = e.burn ~= nil, slow = now < e.chillUntil, stun = now < e.stunUntil, crack = now < e.crackUntil,
 			soak = now < e.soakUntil, poison = e.poison ~= nil, daze = now < e.dazeUntil,
 		}
 		for name, flag in { Cracked = active.crack, Soaked = active.soak, Poisoned = active.poison, Dazed = active.daze } do

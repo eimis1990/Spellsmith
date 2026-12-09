@@ -9,6 +9,10 @@ Run from the git-ignored working folder assets/audio/ (FAL_KEY must be set in th
     python ../../tools/audio/make_audio.py sheet          # trim, level and pack the effects into sfx_sheet.wav + sheet.json
     python ../../tools/audio/make_audio.py sfx2           # the same for the second sheet's effects (SFX2)
     python ../../tools/audio/make_audio.py sheet2         # pack them into sfx_sheet2.wav + sheet2.json
+                                                          # (build_audio_module.py keeps sheets 1 and 2 as they are in
+                                                          # AudioAssets.luau and does not read sheet.json or sheet2.json)
+    python ../../tools/audio/make_audio.py sfx3           # and the third's (SFX3)
+    python ../../tools/audio/make_audio.py sheet3         # pack them into sfx_sheet3.wav + sheet3.json
 
 Then loop the music in Blender (tools/audio/music_loop.py), upload with tools/audio/upload_audio.py and write the
 Luau module with tools/audio/build_audio_module.py.
@@ -68,6 +72,51 @@ SFX2 = {
     "stash": (0.9, "a treasure whisked away into a magic satchel: a fast airy swoosh that ends in a soft, satisfying pop and one tiny bell"),
 }
 
+# The third sheet (2026-12-09), made on the Mac like the second: the seven elements of the Spells Market get their own
+# spell sounds, the new behaviors one sound each (played with the element's), and the reveal one for a rune and one
+# for a ready spell. The names in LOOPS play looped until their spell ends, so they are written as seamless loops.
+SFX3 = {
+    "cast_Earth": (1.0, "a magic wand launching a chunk of rock: a quick heavy whoosh with a gritty stony crunch"),
+    "cast_Wind": (1.0, "a magic wand launching a gust of wind: a quick sharp airy whoosh with a soft breezy whistle"),
+    "cast_Water": (1.0, "a magic wand launching a ball of water: a quick wet whoosh with a bubbly splashy gurgle"),
+    "cast_Nature": (1.0, "a magic wand launching a thorny seed: a quick leafy rustling whoosh with a crisp woody snap"),
+    "cast_Light": (1.0, "a magic wand launching a bolt of holy light: a quick bright shimmering whoosh with a clear radiant chime"),
+    "cast_Shadow": (1.0, "a magic wand launching a bolt of dark shadow: a quick low eerie whoosh with a soft hollow hiss"),
+    "cast_Arcane": (1.0, "a magic wand launching an arcane bolt: a quick sparkling magical whoosh with a bright twinkly zing"),
+    "impact_Earth": (1.0, "a small rock hitting a creature: a solid dull stony thud with a short gravel crumble"),
+    "impact_Wind": (1.0, "a gust of wind hitting a creature: a quick puffy whump of air with a short breezy swish"),
+    "impact_Water": (1.0, "a ball of water hitting a creature: a short wet splash with a few scattering droplets"),
+    "impact_Nature": (1.0, "a thorny seed hitting a creature: a crisp woody thwack with a short rustle of leaves"),
+    "impact_Light": (1.0, "a bolt of light hitting a creature: a short bright sparkling ping with a soft glowing shimmer"),
+    "impact_Shadow": (1.0, "a bolt of shadow hitting a creature: a short muffled dark thump with a ghostly hiss"),
+    "impact_Arcane": (1.0, "an arcane bolt hitting a creature: a short crisp magical zap with a sparkly twinkle"),
+    "burst_Earth": (2.0, "a magic earth explosion bursting from the ground: a deep punchy rocky boom with stones cracking and gravel scattering that fades fast"),
+    "burst_Wind": (2.0, "a magic wind blast bursting on the ground: a deep punchy whoomp of air with a rushing gust blowing outward that fades fast"),
+    "burst_Water": (2.0, "a magic water explosion on the ground: a big punchy splash with a deep watery whoosh and a spray of falling droplets that fades fast"),
+    "burst_Nature": (2.0, "a magic burst of thorny vines from the ground: a punchy woody crack with vines whipping up and leaves rustling that fades fast"),
+    "burst_Light": (2.0, "a magic burst of holy light on the ground: a bright punchy radiant blast with a ringing bell-like shimmer that fades fast"),
+    "burst_Shadow": (2.0, "a magic shadow explosion on the ground: a deep hollow punchy boom with a dark rushing whoosh that fades fast"),
+    "burst_Arcane": (2.0, "a magic arcane explosion on the ground: a punchy shimmering boom with a swirl of sparkling twinkles that fades fast"),
+    "vortex_Earth": (3.0, "a swirling vortex of rocks and dust: a rumbling whirlwind of grinding stones and gravel spinning round and round"),
+    "vortex_Wind": (3.0, "a swirling tornado vortex: a howling whooshing whirlwind of air spinning round and round"),
+    "vortex_Water": (3.0, "a swirling whirlpool vortex: a churning rushing whirl of water spinning round and round with bubbling splashes"),
+    "vortex_Nature": (3.0, "a swirling vortex of leaves and thorns: a rustling whirlwind of leaves and creaking vines spinning round and round"),
+    "vortex_Light": (3.0, "a swirling vortex of radiant light: a humming whirl of bright shimmering chimes and sparkles spinning round and round"),
+    "vortex_Shadow": (3.0, "a swirling vortex of dark shadow: a low eerie rushing whirl with a hollow ghostly drone spinning round and round"),
+    "vortex_Arcane": (3.0, "a swirling vortex of arcane energy: a humming pulsing magical whirl with twinkling sparkles spinning round and round"),
+    "beam_charge": (0.7, "a magic beam charging up: a quick rising whine of gathering energy that swells brighter and brighter"),
+    "beam_loop": (3.0, "a magic energy beam firing steadily: a continuous bright humming roar of pure energy with a soft crackle, a seamless loop at one constant level, no start and no end"),
+    "meteor_fall": (1.2, "a magic meteor falling from the sky: a rising whistling whoosh that rushes in louder and lower as it plunges down, stopping right before the impact"),
+    "rain": (3.5, "steady magical rainfall: a continuous even shower of pattering drops and soft sparkles, like heavy rain on leaves, a seamless loop at one constant level, no start and no end"),
+    "nova": (1.5, "a magic shockwave ring bursting outward from the caster: a punchy whoomp with a bright whoosh sweeping outward that fades fast"),
+    "wave": (1.6, "a magic wall of force rolling forward: a big rushing surge that sweeps past and rolls away into the distance"),
+    "orb": (3.0, "a magic orb of energy floating along: a steady low humming throb of swirling energy with soft sparkles, a seamless loop at one constant level, no start and no end"),
+    "barrage": (1.0, "a volley of magic bolts fired at once: a quick burst of several rapid whooshes fanning out together"),
+    "learned_rune": (2.0, "a glowing magic rune awakening: a deep mystical hum that rises into a resonant bright chime with sparkling glints"),
+    "learned_spell": (2.4, "a powerful new spell mastered: a grand magical swell of rising chimes that bursts into a triumphant shimmering chord"),
+}
+LOOPS = {"beam_loop", "rain", "orb"}
+
 MUSIC = {
     "lobby": (90, "Cozy whimsical fantasy village theme for the hub of a cartoon magic adventure game: warm plucked harp "
                   "and pizzicato strings, soft flute melody, light hand percussion and glockenspiel sparkles, playful and "
@@ -80,6 +129,9 @@ MUSIC_SAMPLES = 2  # two takes of each track, so the owner can pick by ear
 
 RATE = 44100
 GAP = 0.3  # seconds of silence between effects in the sheet, so a region never bleeds into its neighbour
+XFADE = 0.4  # seconds of a loop's end crossfaded into its start
+SEARCH = 0.3  # seconds of lengths a loop's length is chosen from, so its end meets its start in step
+PAD = 0.05  # seconds of a loop's wrap written on each side of its region: a play head a little off either end still hears the loop
 
 
 def first_audio(result):
@@ -136,6 +188,12 @@ def read_wav(path):
     return data
 
 
+def level(data):
+    """RMS of the loudest 100 ms towards -14 dBFS, never peaking above -1 dBFS."""
+    rms = np.sqrt(np.convolve(data ** 2, np.ones(4410) / 4410, mode="same")).max()
+    return data * min(10 ** (-14 / 20) / max(rms, 1e-6), 10 ** (-1 / 20) / max(np.abs(data).max(), 1e-6))
+
+
 def tidy(data, name):
     """Trim silence, take out DC, level to a common loudness, and fade the tail so nothing clicks."""
     data = data - data.mean()
@@ -146,12 +204,7 @@ def tidy(data, name):
         raise ValueError(f"{name} is silent")
     start = max(0, loud[0] - 220)  # keep 5 ms before the onset
     end = min(len(data), loud[-1] + 2205)  # and 50 ms of tail
-    data = data[start:end].copy()
-    # level: RMS of the loudest 100 ms towards -14 dBFS, never peaking above -1 dBFS
-    win = 4410
-    rms = np.sqrt(np.convolve(data ** 2, np.ones(win) / win, mode="same")).max()
-    gain = min(10 ** (-14 / 20) / max(rms, 1e-6), 10 ** (-1 / 20) / max(np.abs(data).max(), 1e-6))
-    data *= gain
+    data = level(data[start:end])
     fade_in = min(110, len(data) // 4)
     data[:fade_in] *= np.linspace(0, 1, fade_in)
     fade = min(int(0.08 * RATE), len(data) // 3)
@@ -159,18 +212,51 @@ def tidy(data, name):
     return data
 
 
+def seamless(data, name):
+    """A loop: DC out, the ends the generator fades in and out cut off, and what follows its end crossfaded into its
+    start over XFADE seconds (equal power), so its end runs on into its start; levelled like the others, with no fades.
+    Of the longest lengths it could have (SEARCH seconds of them) it takes the one where what follows its end runs most
+    like its start, since a hum crossfaded out of step with itself cancels."""
+    data = data - data.mean()
+    data = data[int(0.15 * RATE):len(data) - int(0.15 * RATE)]
+    n = int(XFADE * RATE)
+    most = len(data) - n
+    if most - int(SEARCH * RATE) < 2 * n:
+        raise ValueError(f"{name} is too short to loop")
+    head = data[:n] / np.linalg.norm(data[:n])
+    size = max(range(most - int(SEARCH * RATE), most + 1),
+               key=lambda k: np.dot(head, data[k:k + n]) / (np.linalg.norm(data[k:k + n]) + 1e-9))
+    t = np.linspace(0, np.pi / 2, n)
+    body = data[:size].copy()
+    body[:n] = data[:n] * np.sin(t) + data[size:size + n] * np.cos(t)
+    return level(body)
+
+
+def spread(body):
+    """How far apart in dB the loudest and quietest 100 ms of a loop are, its wrap included: a loop that swells or
+    sags each time round shows here."""
+    ring = np.concatenate([body[-2205:], body, body[:2205]])
+    rms = np.sqrt(np.convolve(ring ** 2, np.ones(4410) / 4410, mode="valid"))
+    return 20 * np.log10(rms.max() / max(rms.min(), 1e-6))
+
+
 def build_sheet(table, wav, book):
-    clips, regions, t = [], {}, GAP
     silence = np.zeros(int(GAP * RATE), dtype=np.float32)
-    clips.append(silence)
+    clips, regions, at = [silence], {}, len(silence)  # at: samples so far
     for name in table:
-        data = tidy(read_wav(Path("sfx/raw") / f"{name}.wav"), name)
-        start = t
-        t += len(data) / RATE
-        regions[name] = [round(start, 4), round(t, 4)]
-        clips += [data, silence]
-        t += GAP
-        print(f"{name:18s} {start:7.3f} - {regions[name][1]:7.3f}  ({len(data) / RATE:.2f} s)")
+        data = read_wav(Path("sfx/raw") / f"{name}.wav")
+        note = ""
+        if name in LOOPS:
+            data, pad = seamless(data, name), int(PAD * RATE)
+            clip, start = np.concatenate([data[-pad:], data, data[:pad]]), at + pad
+            note = f", loop, level within {spread(data):.1f} dB"
+        else:
+            clip = data = tidy(data, name)
+            start = at
+        regions[name] = [round(start / RATE, 6), round((start + len(data)) / RATE, 6)]  # to the sample, for the loops
+        clips += [clip, silence]
+        at += len(clip) + len(silence)
+        print(f"{name:18s} {regions[name][0]:7.3f} - {regions[name][1]:7.3f}  ({len(data) / RATE:.2f} s{note})")
     sheet = np.concatenate(clips)
     pcm = (np.clip(sheet, -1, 1) * 32767).astype("<i2")
     with wave.open(wav, "wb") as w:
@@ -196,5 +282,9 @@ if __name__ == "__main__":
         build_sheet(SFX, "sfx_sheet.wav", "sheet.json")
     elif cmd == "sheet2":
         build_sheet(SFX2, "sfx_sheet2.wav", "sheet2.json")
+    elif cmd == "sfx3":
+        gen_sfx(SFX3, redo)
+    elif cmd == "sheet3":
+        build_sheet(SFX3, "sfx_sheet3.wav", "sheet3.json")
     else:
         print(__doc__)

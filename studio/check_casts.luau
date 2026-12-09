@@ -5,9 +5,11 @@
 -- Add a section by appending { name, function } to `checks`; inside, cast(element, behavior) returns the damage of the
 -- cast's first direct hit, wait(seconds) lets statuses expire, and `seen` holds the Fx events since it was last reset, by
 -- kind, each stamped with the client's clock on arrival (`_t`). Set ONLY to run just the checks whose name contains it.
--- Checks marked `alone` run only when ONLY selects them: the Mission 1 section (it ends with the player in the mission)
--- and the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section).
-local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", or "mission" (nil runs all but alone)
+-- Checks marked `alone` run only when ONLY selects them: the Mission 1 section (it ends with the player in the mission),
+-- the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section), the vfx
+-- section (it wants two more training dummies; see that section) and the sound section (a minute of casts, for when the
+-- sounds change).
+local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:" or "mission" (nil runs all but alone)
 
 -- A client cannot read the server's log: run this file once more from the Server datamodel after the checks. There it
 -- returns the errors and warnings in the server's log that mention Spellsmith.
@@ -27,9 +29,10 @@ local Players = game:GetService("Players")
 local Remotes = RS.Spellsmith.Remotes
 
 local player = Players.LocalPlayer
-local dummy
+local dummy -- the one at the Dummy marker, which Test Spell aims at (the vfx section's patch to Main.server.luau spawns two more beside it)
+local marker = workspace.EnemySpawns.Dummy.Position
 for _, d in workspace:GetDescendants() do
-	if d.Name == "Stats" and d:IsA("BillboardGui") then
+	if d.Name == "Stats" and d:IsA("BillboardGui") and (not dummy or (d.Parent.Position - marker).Magnitude < (dummy:GetPivot().Position - marker).Magnitude) then
 		dummy = d.Parent.Parent
 	end
 end
@@ -279,7 +282,8 @@ table.insert(checks, { "behavior spam: 6 beams and 3 rains end cleanly", functio
 end })
 
 -- drawn effects section (Task 6): every event kind draws something (a part added to workspace.Effects), and 6 s after
--- the cast nothing is left but the two permanent children. Earth has no library stages (the plain look); Fire has.
+-- the cast nothing is left but the two permanent children. Earth and Fire both draw with the library's stages (since
+-- checkpoint 2); the plain looks of a place without the library are checked by "vfx: bare".
 local effects = workspace:WaitForChild("Effects")
 local drawn = {} -- [part name] = parts of that name added to Effects since the last reset
 effects.ChildAdded:Connect(function(c)
@@ -1051,10 +1055,342 @@ table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's
 	standAt(25)
 end, alone = true })
 
+-- vfx section (checkpoint 2, Task 2): the client playing the effect library's stages (wiki/entities/vfx-library.md),
+-- through Test Spell at the training dummy. Alone: `python3 tools/run_checks.py <studio id> "vfx:"`. "vfx: leftovers"
+-- wants three dummies, so that Shards find more than one target: before the playtest, make the Studio copy of
+-- Main.server.luau spawn two more beside the training dummy (in its loop over the Dummy markers, before the
+-- Enemy.spawn line, so the marker's dummy stays the one Test Spell aims at), and run tools/push_src.py afterwards:
+--   for _, dx in { -7, 7 } do Enemy.spawn("Dummy", marker.Position + marker.CFrame.RightVector * dx) end
+-- Every cast of "vfx: leftovers" comes from the one player, so the effects of two casters at once are not covered.
+local Defs = require(RS.Spellsmith.SpellDefinitions)
+
+local function test(element, behavior, modifier) -- a Test Spell, then the 0.6 s it allows between two
+	Remotes.TestSpell:FireServer({ ElementId = element, BehaviorId = behavior, ModifierId = modifier })
+	task.wait(0.65)
+end
+
+local function clientErrors(since) -- errors in this client's log that mention Spellsmith, logged from os.time() `since`
+	local found = {}
+	for _, m in game:GetService("LogService"):GetLogHistory() do
+		if m.messageType == Enum.MessageType.MessageError and m.timestamp >= since and string.find(m.message, "Spellsmith", 1, true) and not table.find(found, m.message) then
+			table.insert(found, m.message)
+		end
+	end
+	return found
+end
+
+local function firingBeam() -- the Roblox Beam a beam spell shows while it fires
+	for _, d in effects:GetDescendants() do
+		if d:IsA("Beam") and d.Enabled and d.Attachment1 then
+			return d
+		end
+	end
+	return nil
+end
+
+table.insert(checks, { "vfx: bare: with the library's Spells, Modifiers and Status hidden, every behavior and modifier casts and the client logs no error", function()
+	standAt(10) -- inside the Nova's ring
+	local vfx, hidden = RS:WaitForChild("SpellsmithVFX"), {}
+	for _, name in { "Spells", "Modifiers", "Status" } do -- renamed on this client only: the plain looks draw
+		local set = vfx:FindFirstChild(name)
+		if set then
+			set.Name = "Hidden" .. name
+			table.insert(hidden, set)
+		end
+	end
+	local since = os.time()
+	local ok, err = pcall(function()
+		-- each behavior with an element of its own, so Wind's knockback and Shadow's drain are among them
+		local elements, behaviors, modifiers = Defs.sorted(Defs.Elements), Defs.sorted(Defs.Behaviors), Defs.sorted(Defs.Modifiers)
+		for i, b in behaviors do
+			test(elements[i].id, b.id, "None")
+		end
+		for i, m in modifiers do
+			test(elements[i].id, "Burst", m.id)
+		end
+		task.wait(6)
+	end)
+	for _, set in hidden do
+		set.Name = string.sub(set.Name, #"Hidden" + 1)
+	end
+	standAt(25)
+	assert(ok, err)
+	local errors = clientErrors(since)
+	assert(#errors == 0, #errors .. " client errors:\n" .. table.concat(errors, "\n"))
+end, alone = true })
+
+table.insert(checks, { "vfx: leftovers: every behavior cast twice with each of Echo, Shards, Lingering and Gravity, then a Meteor Storm and a Thornstorm, at three dummies leaves Effects as it was 12 s later", function()
+	local dummies = 0
+	for _, d in workspace:GetDescendants() do
+		if d.Name == "Stats" and d:IsA("BillboardGui") then
+			dummies += 1
+		end
+	end
+	assert(dummies >= 3, dummies .. " dummies: spawn two more first (this section's note)")
+	standAt(10) -- inside the Nova's ring, so every behavior hits and its modifier acts
+	task.wait(8) -- what earlier checks drew is gone
+	local children, all = #effects:GetChildren(), #effects:GetDescendants()
+	local since = os.time()
+	local elements, n = Defs.sorted(Defs.Elements), 0
+	for _, b in Defs.sorted(Defs.Behaviors) do
+		for _, m in { "Echo", "Shards", "Lingering", "Gravity" } do
+			for _ = 1, 2 do
+				n += 1
+				test(elements[(n - 1) % #elements + 1].id, b.id, m)
+			end
+		end
+	end
+	for _, id in { "MeteorStorm", "Thornstorm" } do -- the densest casts: 24 drops, each a Strike and an Impact; a 16-wide wave leaving pools
+		n += 1
+		Remotes.TestSpell:FireServer({ SpellId = id })
+		task.wait(0.65)
+	end
+	task.wait(12)
+	standAt(25)
+	local left = {}
+	for _, e in effects:GetChildren() do
+		table.insert(left, e.Name)
+	end
+	assert(#effects:GetChildren() == children and #effects:GetDescendants() == all, string.format("Effects held %d children (%d in all) before %d casts and %d (%d) 12 s after: %s",
+		children, all, n, #left, #effects:GetDescendants(), table.concat(left, ", ")))
+	local errors = clientErrors(since)
+	assert(#errors == 0, #errors .. " client errors:\n" .. table.concat(errors, "\n"))
+end, alone = true })
+
+table.insert(checks, { "vfx: beam wall: a beam cast at a wall ends within 1 stud of its face", function()
+	standAt(25)
+	local here, target = char:GetPivot().Position, dummy:GetPivot().Position
+	local dir = Vector3.new(target.X - here.X, 0, target.Z - here.Z).Unit
+	-- a wall of the map 10 studs ahead, on this client only: the client's beam sees it, the server's ray does not
+	local face = here + dir * 10
+	local wall = Instance.new("Part")
+	wall.Name = "CheckWall"
+	wall.Anchored = true
+	wall.Size = Vector3.new(16, 14, 1)
+	wall.CFrame = CFrame.lookAt(face + dir * 0.5, face + dir)
+	wall.Parent = workspace.Map
+	local ok, err = pcall(function()
+		Remotes.TestSpell:FireServer({ ElementId = "Fire", BehaviorId = "Beam", ModifierId = "None" })
+		assert(waitFor(function()
+			return firingBeam() ~= nil
+		end), "no beam fired")
+		task.wait(0.2)
+		local beam = assert(firingBeam(), "the beam stopped")
+		local off = (beam.Attachment1.WorldPosition - face):Dot(dir) -- past the face (+) or short of it (-)
+		assert(math.abs(off) <= 1, string.format("the beam ends %.1f studs %s the wall's face", math.abs(off), off > 0 and "past" or "short of"))
+	end)
+	wall:Destroy()
+	assert(ok, err)
+	task.wait(2) -- the beam ends
+end, alone = true })
+
+table.insert(checks, { "vfx: beam early: a beamEnd before the charge ends leaves no beam enabled and no beam part 1 s later", function()
+	standAt(25)
+	for _ = 1, 3 do -- the second cast must reach the server inside the first's 0.9 s charge: Studio's frame rate can miss
+		task.wait(3) -- no beam alive
+		local added = {}
+		local conn = effects.ChildAdded:Connect(function(c)
+			table.insert(added, c)
+		end)
+		seen = {}
+		Remotes.TestSpell:FireServer({ SpellId = "RadiantCannon" }) -- a beam with a 0.9 s charge
+		assert(waitFor(function()
+			return seen.beam ~= nil
+		end), "no beam event")
+		local first = seen.beam[1]
+		while os.clock() - first._t < 0.62 do -- Test Spell takes one cast in 0.6 s
+			task.wait()
+		end
+		conn:Disconnect()
+		Remotes.TestSpell:FireServer({ ElementId = "Fire", BehaviorId = "Beam", ModifierId = "None" }) -- one beam a caster: it ends the first
+		local ended
+		assert(waitFor(function()
+			for _, e in seen.beamEnd or {} do
+				if e.id == first.id then
+					ended = e
+				end
+			end
+			return ended ~= nil
+		end), "the first beam never ended")
+		if ended._t - first._t < first.charge then
+			local lines = {}
+			for _, p in added do
+				for _, d in p:GetDescendants() do
+					if d:IsA("Beam") then
+						table.insert(lines, d)
+					end
+				end
+			end
+			local lit, t = false, os.clock()
+			repeat
+				for _, line in lines do
+					lit = lit or line.Enabled
+				end
+				task.wait()
+			until os.clock() - t > 1
+			assert(#added > 0, "the first beam drew nothing")
+			assert(not lit, "the first beam fired after it had ended")
+			for _, p in added do
+				assert(p.Parent == nil, "the first beam's " .. p.Name .. " is still there 1 s after its end")
+			end
+			task.wait(2) -- the second beam ends
+			return
+		end
+	end
+	error("in three tries the first beam's end never came inside its charge")
+end, alone = true })
+
+-- sound section (checkpoint 2, Task 6): the third sound sheet (wiki/concepts/audio.md), with the seven new elements'
+-- spell sounds and the new behaviors' own. Alone: `python3 tools/run_checks.py <studio id> "sound:"`. The client plays
+-- a sound as a Sound on its sheet with the sound's PlaybackRegion: each sheet-3 Sound started is caught as it is added,
+-- and named by its region.
+local Audio = require(player.PlayerScripts:WaitForChild("Spellsmith"):WaitForChild("SpellsmithClient"):WaitForChild("AudioAssets"))
+local heard = {} -- [sheet-3 sound] = the Sounds started playing it since the last reset
+local listener -- what fills heard: connected by the sound checks that read it, disconnected after the checks (below)
+
+local function regionOf(sound)
+	local r = sound.PlaybackRegion
+	for name, span in Audio.regions3 or {} do
+		if math.abs(r.Min - span[1]) < 1e-3 and math.abs(r.Max - span[2]) < 1e-3 then
+			return name
+		end
+	end
+	return nil
+end
+
+local function listen()
+	listener = listener or game.DescendantAdded:Connect(function(d)
+		if d:IsA("Sound") and Audio.sheet3 and d.SoundId == Audio.sheet3 then
+			task.defer(function() -- by then the client has started it
+				local name = d.Playing and regionOf(d)
+				if name then
+					heard[name] = heard[name] or {}
+					table.insert(heard[name], d)
+				end
+			end)
+		end
+	end)
+end
+
+table.insert(checks, { "sound: sheet: the third sheet has its 38 sounds, loads, and is as long as its last sound's end", function()
+	assert(Audio.sheet3 and Audio.regions3, "AudioAssets has no third sheet")
+	local want = { "beam_charge", "beam_loop", "meteor_fall", "rain", "nova", "wave", "orb", "barrage", "learned_rune", "learned_spell" }
+	for _, element in { "Earth", "Wind", "Water", "Nature", "Light", "Shadow", "Arcane" } do
+		for _, kind in { "cast", "impact", "burst", "vortex" } do
+			table.insert(want, kind .. "_" .. element)
+		end
+	end
+	for _, name in want do
+		assert(Audio.regions3[name], "no " .. name .. " on the third sheet")
+	end
+	local last, n = 0, 0
+	for _, span in Audio.regions3 do
+		last, n = math.max(last, span[2]), n + 1
+	end
+	assert(n == #want, n .. " sounds on the third sheet, want " .. #want)
+	local sheet -- the copy the client preloads at start
+	for _, s in game:GetService("SoundService"):GetChildren() do
+		if s:IsA("Sound") and s.SoundId == Audio.sheet3 then
+			sheet = s
+		end
+	end
+	assert(sheet, "the client does not preload the third sheet")
+	assert(waitFor(function()
+		return sheet.IsLoaded
+	end, 15), "the third sheet did not load within 15 s")
+	assert(sheet.TimeLength >= last, string.format("the sheet is %.2f s long, its last sound ends at %.2f", sheet.TimeLength, last))
+end, alone = true })
+
+-- { behavior, the new element it is cast with, the sheet-3 sounds the cast must start }: the behavior's own, and the
+-- element's own where the cast plays one (a hit, an orb's pulse, a drop, the meteor's landing) instead of Fire's
+local played = {
+	{ "Barrage", "Earth", { "barrage", "impact_Earth" } },
+	{ "Nova", "Wind", { "nova" } },
+	{ "Wave", "Water", { "wave" } },
+	{ "Orb", "Nature", { "orb", "impact_Nature" } },
+	{ "Beam", "Light", { "beam_charge", "beam_loop" } },
+	{ "Meteor", "Shadow", { "meteor_fall", "burst_Shadow" } },
+	{ "Rain", "Arcane", { "rain", "impact_Arcane" } },
+}
+table.insert(checks, { "sound: plays: each new behavior cast with a new element starts its sounds on the third sheet", function()
+	assert(Audio.regions3, "AudioAssets has no third sheet")
+	listen()
+	local missing = {}
+	for _, p in played do
+		heard = {}
+		test(p[2], p[1], "None")
+		task.wait(4.4) -- the longest, a rain, lasts 3 s
+		for _, name in p[3] do
+			if not heard[name] then
+				table.insert(missing, p[2] .. " " .. p[1] .. ": " .. name)
+			end
+		end
+	end
+	assert(#missing == 0, "not started: " .. table.concat(missing, ", "))
+end, alone = true })
+
+-- { behavior, element, its loop, its end event, the casts it takes to end the first one early (a caster has one beam,
+-- two orbs and one rain at a time), how long one lasts uncut }
+local looped = {
+	{ "Beam", "Light", "beam_loop", "beamEnd", 2, Defs.Behaviors.Beam.charge + Defs.Behaviors.Beam.duration },
+	{ "Orb", "Nature", "orb", "orbEnd", 3, Defs.Behaviors.Orb.range / Defs.Behaviors.Orb.speed },
+	{ "Rain", "Arcane", "rain", "rainEnd", 2, Defs.Behaviors.Rain.duration },
+}
+table.insert(checks, { "sound: loops: a beam, orb or rain ended early, or at its end, leaves none of its loops playing 0.5 s later", function()
+	assert(Audio.regions3, "AudioAssets has no third sheet")
+	listen()
+	local function ending(kind, id) -- the end event of the spell `id`, once it has come
+		local found
+		waitFor(function()
+			for _, e in seen[kind] or {} do
+				found = found or (e.id == id and e)
+			end
+			return found
+		end, 6)
+		return found
+	end
+	local function playing(sounds)
+		local n = 0
+		for _, s in sounds or {} do
+			if s.Parent and s.IsPlaying then
+				n += 1
+			end
+		end
+		return n
+	end
+	for _, l in looped do
+		local kind, loop, stop, casts = string.lower(l[1]), l[3], l[4], l[5]
+		task.wait(3) -- the last one is over
+		seen, heard = {}, {}
+		test(l[2], l[1], "None")
+		assert(waitFor(function()
+			return heard[loop] ~= nil
+		end), "no " .. loop .. " loop for a " .. kind)
+		local first = heard[loop][1]
+		for _ = 2, casts do
+			test(l[2], l[1], "None")
+		end
+		local starts = seen[kind]
+		assert(#starts == casts, #starts .. " " .. kind .. " events, want " .. casts)
+		local early = ending(stop, starts[1].id)
+		assert(early, "the first " .. kind .. " never ended")
+		assert(early._t - starts[1]._t < l[6] - 0.2, string.format("the first %s ended %.2f s after it began: not cut short", kind, early._t - starts[1]._t))
+		task.wait(math.max(0, early._t + 0.5 - os.clock()))
+		assert(not (first.Parent and first.IsPlaying), "the first " .. kind .. "'s " .. loop .. " still plays 0.5 s after it was cut short")
+		local last = ending(stop, starts[casts].id)
+		assert(last, "the last " .. kind .. " never ended")
+		task.wait(math.max(0, last._t + 0.5 - os.clock()))
+		assert(playing(heard[loop]) == 0, playing(heard[loop]) .. " " .. loop .. " loops still play 0.5 s after the last " .. kind .. " ended")
+	end
+end, alone = true })
+
 -- Mission 1 section (Task 4): real enemies, which only a mission run has. Selected by ONLY = "mission", and last: the
 -- player steps into the lobby portal and stays in the mission. Like the status section it needs the player hurt just
 -- before (Health = 50, from the Server datamodel). Spells are cast for real from the slots of the item in hand, at the
 -- Green Slimes by the trail head (A-D at their homes in studio/build_map.luau); each check leaves them as the next expects.
+-- It wants a test save past the tutorial (devRestore with tutorial = "done") with Wand I in hand: its numbers assume
+-- Wand I's x1.0 damage ("the bolt hits for 24"), and with a stronger item (Staff V's x2.0) the Light and Wind bolts kill
+-- the slimes they must leave alive, and four checks fail.
 local homes = { A = Vector3.new(-12, 0, -72), B = Vector3.new(6, 0, -76), C = Vector3.new(-4, 0, -90), D = Vector3.new(-16, 0, -98) }
 local slimes = {}
 local shockShows -- the control for the resisted-element check: Lightning's stun shows on the dummy
@@ -1255,6 +1591,9 @@ for _, check in checks do
 		table.insert(report, (ok and "PASS " or "FAIL ") .. check[1] .. (ok and "" or " -- " .. tostring(err)))
 		task.wait(0.7)
 	end
+end
+if listener then
+	listener:Disconnect() -- each run in a playtest would otherwise leave one more behind
 end
 if player:GetAttribute("Mission") then
 	Remotes.Mission:FireServer("leave") -- back to the lobby: the run and what is left of its enemies are cleared

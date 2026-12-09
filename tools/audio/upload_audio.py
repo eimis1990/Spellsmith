@@ -16,8 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ui_art"))
 from studio_mcp import call  # noqa: E402
 
-NAMES = {"sfx_sheet.wav": "Spellsmith sound effects", "lobby.ogg": "Spellsmith lobby music",
-         "mission1.ogg": "Spellsmith Mission 1 music"}
+NAMES = {"sfx_sheet.wav": "Spellsmith sound effects", "sfx_sheet3.wav": "Spellsmith SFX sheet 3",
+         "lobby.ogg": "Spellsmith lobby music", "mission1.ogg": "Spellsmith Mission 1 music"}
 
 
 def text_of(reply):

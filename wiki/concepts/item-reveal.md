@@ -11,11 +11,11 @@ The moment a player gets something. The screen dims, the item pops up in the mid
 
 ## Current design
 
-Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `WandPreview.luau` (the turning item), the `bought` event in `init.client.luau` (what shows it), `rays` in `tools/ui_art/add_icons.py` (the sunburst), `SFX2` in `tools/audio/make_audio.py` (the sounds).
+Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `WandPreview.luau` (the turning item), the `bought` event in `init.client.luau` (what shows it), `rays` in `tools/ui_art/add_icons.py` (the sunburst), `SFX2` and `SFX3` in `tools/audio/make_audio.py` (the sounds).
 
 | Moment | What happens | Timing |
 |---|---|---|
-| In | The game's other screens (the HUD, the shop) are hidden. The screen dims to a dark purple at 0.2 transparency and the world blurs (size 16). A white flash swells from the middle; the sunbursts and the glow pop open; the item springs up out of them; the heading and the name pop in, then the detail line. Sound: `reveal` | Dim and blur 0.25 s; flash 0.55 s; light 0.5 s; item 0.9 s (elastic) from 0.05 s; words 0.4 s from 0.25 s; detail 0.35 s from 0.45 s |
+| In | The game's other screens (the HUD, the shop) are hidden. The screen dims to a dark purple at 0.2 transparency and the world blurs (size 16). A white flash swells from the middle; the sunbursts and the glow pop open; the item springs up out of them; the heading and the name pop in, then the detail line. Sound: `reveal` for a wand or staff, `learned_rune` for a rune, `learned_spell` for a ready spell | Dim and blur 0.25 s; flash 0.55 s; light 0.5 s; item 0.9 s (elastic) from 0.05 s; words 0.4 s from 0.25 s; detail 0.35 s from 0.45 s |
 | Held | Two sunbursts turn against each other: gold in front at 24° a second, violet behind at 14° a second the other way. The glow breathes, 14 sparkles twinkle, and the item turns once in about 4.8 s, its crystals moving as they do on the rack. After 0.9 s "Click to continue" shows ("Tap to continue" on touch) | 3.6 s (`HOLD`), or until a click, a tap, Space, Enter or gamepad A, but not before 0.9 s (`SKIP_AFTER`) |
 | Out | The other screens come back. The words shrink away, the light closes, and the item shrinks to a tenth of its size and drops to the bottom centre of the screen, where the hotbar is; a gold puff shows where it lands. Sound: `stash` | 0.5 s (`OUT`), then 0.3 s for the puff |
 
@@ -50,10 +50,11 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - **2026-12-08 — The other screens step aside.** *Why:* in the first playtest the HUD's banner showed through the dim behind the heading, and the hotbar behind the detail line. *Instead of:* a darker dim, which would also hide the blurred world.
 - **2026-12-08 — The sunburst is drawn by script; the sounds come from sonilo.** *Why:* the sunburst must be white and even, so the game can tint and turn it ([[gui-art]]). `reveal` took the place of `purchase` on the second sound sheet, and `stash` is new ([[audio]]).
 - **2026-12-08 — Runes and ready spells bought get the reveal too.** "RUNE LEARNED" or "SPELL LEARNED" over the picture. *Why:* the design asks for a short reveal in the style of the item reveal after every purchase in the Spells Market ([[spells-market]]). *Instead of:* a toast.
+- **2026-12-09 — A rune and a ready spell have their own sound as they appear.** `learned_rune` and `learned_spell`, on the third sound sheet; a wand or staff keeps `reveal`, and everything is put away with `stash`. Checked in a playtest by sending the `learned` and `bought` events from the server. From the plan of checkpoint 2 ([[audio]]). *Instead of:* `reveal` for everything.
 
 ## Open questions
 
-- Nobody has listened to `reveal` and `stash`.
+- Nobody has listened to `reveal`, `stash`, `learned_rune` and `learned_spell`.
 - Nothing can be collected in a mission yet. When something can: enemies keep attacking while the reveal is up and the player cannot cast, so a pickup in a fight needs a smaller version or a pause ([[open-questions]]).
 - Whether other gains should use it: a level, a mission's completion reward.
 - When the shop comes back, its thumbnails take a few frames to redraw. Not seen on a phone.

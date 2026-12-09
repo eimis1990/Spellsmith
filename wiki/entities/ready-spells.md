@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Ready spells
 
-Ten spells sold whole in the [[spells-market]] and never forged. Each is a recipe of three runes, with a damage bonus over the same forged combination and its own shape numbers (its signature numbers) laid over the behavior's. Each costs more than its three runes together, and the bigger its effect and damage, the more it costs. They cast through the same executors as every forged spell ([[spell-system]]). For now they look and sound like their recipe; the ten signature paintings and hotbar crops have been created on the Windows PC, with signature effects and sounds still pending ([[feedback-2026-12-08-spells-market]]).
+Ten spells sold whole in the [[spells-market]] and never forged. Each is a recipe of three runes, with a damage bonus over the same forged combination and its own shape numbers (its signature numbers) laid over the behavior's. Each costs more than its three runes together, and the bigger its effect and damage, the more it costs. They cast through the same executors as every forged spell ([[spell-system]]). For now they look and sound like their recipe; the ten signature paintings and hotbar crops are in the game, with signature effects and sounds still pending ([[feedback-2026-12-08-spells-market]]).
 
 ## Current design
 
@@ -48,7 +48,7 @@ Damage, cooldown and mana are the factory's, before the item in hand: in a cast 
 - Signature numbers are laid over a copy of the behavior's numbers (and the modifier's, for Absolute Zero's pool and Thunder Judgement's jumps) for that spell alone; the runes' own data never changes. `studio/check_spells.luau` checks both.
 - The data allows a mana and a cooldown factor for each spell (default 1). None of the ten sets one, so each costs and recovers like its recipe.
 - `SpellDefinitions` refuses to load if a ready spell names an unknown rune or does not cost more than its three runes.
-- Every cast and effect event carries the ready spell's id, for the effects of its own that checkpoint 3 adds. Until then it is drawn and heard like its recipe, and while the local paintings and icons await upload its picture is the card that `RuneArt` draws in its element's colours ([[gui-art]]).
+- Every cast and effect event carries the ready spell's id, for the effects of its own that checkpoint 3 adds. Until then it is drawn and heard like its recipe, and its UI uses its own uploaded painting and square icon ([[gui-art]]).
 
 **Checked in Studio playtests on 2026-12-09**: all ten build and cast ("ok: 1010 spells" from `studio/check_spells.luau`); Boulder Crash bought, put into the first empty slot, equipped, cast for real and by Test Spell; Gale Sphere and Meteor Storm equipped from the shop and the forge; Gale Sphere cast at Green Slimes in Mission 1, where its Wind pushed them out of its own pull. After the fix (a pull beats a push, [[status-effects]]), cast again at a fresh slime 28.6 studs off, with the slime's position and speed read on the server every frame: three pulses hit it, after each it walked towards that pulse's centre (6.8 to 3.3, 3.9 to 0.2, 6.5 to 2.0 studs in 0.3 s), it never moved faster than the pull's 15 studs a second (a push drives at 30), and it stayed within 10 studs of the orb while the pulses lasted, dragged along behind it to at most 36.2 studs from the caster (before the fix: pushed out to 61.6, ahead of the orb). The damage lines of Meteor Storm, Tidal Barrage and Gale Sphere are checked by `studio/check_spells.luau`. The others were not cast at enemies.
 

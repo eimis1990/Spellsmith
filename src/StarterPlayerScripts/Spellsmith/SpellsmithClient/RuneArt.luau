@@ -1,5 +1,5 @@
 -- Where every rune and spell picture comes from. The art that exists is used; anything without art yet (the new
--- runes, the ready spells, most element x behavior pairs) gets a fallback that looks meant: a rune is the octagon
+-- runes, most element x behavior pairs) gets a fallback that looks meant: a rune is the octagon
 -- frame tinted with its element's colour (gold for a behavior, lilac for a modifier) with its first letter on it;
 -- a spell is a card, a gradient in its element's colours with its three runes and its name.
 -- When the real paintings arrive they are picked up by name (rune_<id>, spell_<id>, paint_<element>_<behavior>).
@@ -58,7 +58,9 @@ function RuneArt.picture(spell, small)
 	local function named(name)
 		return image(name) and image(name).id
 	end
-	return (spell.SpellId and named("spell_" .. string.lower(spell.SpellId)))
+	local readyId = spell.SpellId and string.lower(spell.SpellId)
+	return (small and readyId and named("icon_" .. readyId))
+		or (readyId and named("spell_" .. readyId))
 		or (small and named("spell_" .. e .. "_" .. b))
 		or Assets.Previews[spell.key]
 		or named("paint_" .. e .. "_" .. b)

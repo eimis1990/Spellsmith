@@ -30,18 +30,18 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 - 12 frames are 9-slice: `UIAssets` stores their slice margins, and `UIKit.setImage` sets `SliceCenter` and `SliceScale`, so one image fits any size.
 - Glows are drawn as siblings behind their target (one ZIndex lower), because children always draw above their parent.
 
-**What has no art yet** (since 2026-12-08). The 21 runes added that day, the ten [[ready-spells]] and most pairs of an element and a behavior have no image. `RuneArt.luau` decides every rune and spell picture, so the game shows art where it exists and a fallback that looks meant where it does not:
+**What has no art yet** (since 2026-12-08). The 21 runes added that day and most pairs of an element and a behavior have no image. `RuneArt.luau` decides every rune and spell picture, so the game shows art where it exists and a fallback that looks meant where it does not:
 
 | Picture | Uses, in this order | Fallback |
 |---|---|---|
 | A rune | `rune_<id>` | The `frame_octagon` tinted in the element's colour (gold for a behavior, lilac for a modifier) with the rune's first letter on it |
 | A spell's painting (the forge's preview, the shop) | a ready spell's `spell_<id>`; the original preview of the exact combination (the 27); `paint_<element>_<behavior>` | A card: a gradient in the element's two colours, the spell's runes on it, and its name |
-| A spell's icon (the hotbar) | a ready spell's `spell_<id>`; `spell_<element>_<behavior>` (the 9 of before); the preview; the painting | The same card, smaller and without the name |
+| A spell's icon (the hotbar) | a ready spell's `icon_<id>`, then its painting; `spell_<element>_<behavior>` (the 9 of before); the preview; the painting | The same card, smaller and without the name |
 | The modifier | `RuneArt.badge`: the modifier's rune in a round badge on the picture's corner, drawn above any card; none for None | |
 
 New art is picked up by these names without code changes. The design plans 21 rune icons, 100 paintings (one per element and behavior, the modifier shown as the badge), and ten ready-spell paintings with their icons, for checkpoint 3 ([[feedback-2026-12-08-spells-market]]).
 
-The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a 256 × 256 icon for each ready spell. The square crops were reviewed at 42 px alongside the paintings in `review.jpg`. The masters and generation prompts are in the same folder. Studio still uses the existing cards.
+The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a 256 × 256 icon for each ready spell. The square crops were reviewed at 42 px alongside the paintings in `review.jpg`. The masters and generation prompts are in the same folder. Studio uses the uploaded paintings in market rows and both large previews. The forge tiles and hotbar use the square crops.
 
 **Pipeline** (scripts in `tools/ui_art/`, run from the git-ignored working folder `assets/ui/`)
 
@@ -76,10 +76,12 @@ The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a
 - **2026-12-08 — One painting per element and behavior, with the modifier as a badge.** With 1,000 combinations, a picture for each is not possible; 100 paintings and a badge for the modifier cover them all, and the 27 original previews stay for their own combinations. *Why:* Claude's advice to the owner's question of limiting the combinations, which the owner took ([[feedback-2026-12-08-spells-market]]). *Instead of:* a painting per combination, or fewer combinations. Painted in checkpoint 3.
 - **2026-12-09 — Fallbacks that look meant, in one module.** `RuneArt` draws a tinted octagon with a letter for a rune and a card in the element's colours for a spell, wherever art is missing; the modifier's badge is drawn by one helper for the forge's preview and the hotbar. *Why:* the 21 new runes made the HUD fail on a missing image ("unknown UI image"), and a blank or a lock where a spell should be reads as broken. The badge rule is Claude's ruling during the build (ruling R23). *Instead of:* a lock icon for every missing image.
 
+- **2026-12-09 — Match ready-spell art to the slot shape.** Market rows and previews use the landscape painting. Forge tiles and the hotbar use its square crop. *Why:* this keeps the spell recognizable at small sizes. *Instead of:* fitting one landscape image into every slot.
+
 ## Open questions
 
 - The play icon on Test Spell is slightly soft at large sizes.
-- The 21 rune icons and 100 element-behavior paintings are outstanding. Ready-spell art awaits Roblox upload and separate icon lookup in the hotbar. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
+- The 21 rune icons and 100 element-behavior paintings are outstanding. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
 
 ## Related
 

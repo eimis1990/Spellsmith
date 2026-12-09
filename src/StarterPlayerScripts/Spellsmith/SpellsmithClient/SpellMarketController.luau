@@ -178,7 +178,7 @@ local function draw()
 			row.status.TextColor3 = if have then T.Lilac elseif locked then T.Muted else T.Gold
 			pic.icon.Visible, pic.art.Visible = spell == nil, spell ~= nil
 			if spell then
-				RuneArt.show(pic.art, spell, true)
+				RuneArt.show(pic.art, spell, false, true)
 			else
 				RuneArt.apply(pic.icon, def)
 			end

@@ -21,7 +21,7 @@ Code: `SpellMarketController.luau` (the shop), `MarketView.luau` (the full-scree
 |---|---|
 | Header | "Spells Market", the four tabs, the purse (a coin and the player's coins), the close button |
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
-| Rows | The rune's icon, or a ready spell's card; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
+| Rows | The rune's icon, or a ready spell's painting; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
 | Detail | The large picture, the tier ("Element rune", "Ready spell"), the name, the description, a box of numbers, a note and one button |
 
 **Numbers shown**
@@ -76,7 +76,7 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 - On success it takes the coins and the item is owned for good: a rune joins the player's runes, a ready spell their ready spells. A ready spell goes into the first empty slot of the item in hand, if there is one. A rune bought at the tutorial's `rune` step moves it on to `forge` ([[onboarding]]). The server sends `learned`, then the new state.
 - `equip` (a ready spell's id and a slot) goes through the forge's save: any slot of the item in hand, an owned ready spell, from anywhere, as the forge saves.
 
-**After buying.** The [[item-reveal]] shows "RUNE LEARNED" with the rune's icon or "SPELL LEARNED" with the spell's card, its name and description, and its two sounds. After a rune's reveal the HUD's notification says "NEW RUNE LEARNED" with Open Spellbook ([[hud-and-spellbook]]). A ready spell bought into a slot then reads "In slot N".
+**After buying.** The [[item-reveal]] shows "RUNE LEARNED" with the rune's icon or "SPELL LEARNED" with the spell's painting, its name and description, and its two sounds. After a rune's reveal the HUD's notification says "NEW RUNE LEARNED" with Open Spellbook ([[hud-and-spellbook]]). A ready spell bought into a slot then reads "In slot N".
 
 **Selection.** Each visit opens on the last tab used (Spells the first time). A tab starts at the first entry the player can buy, else its first entry, and keeps its pick while the shop stays open. At the tutorial's `rune` step the shop opens on Elements at the first rune the player can buy (Frost for a new player), and the rows of the runes they can buy now pulse with a gold glow (Frost, Burst and Chain); buying one closes the shop behind its reveal.
 

@@ -37,7 +37,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 |---|---|
 | Title | "Spell Forge" on a gold-framed plaque with a crest; close X top right |
 | Rune rows | Element, Behavior and Modifier, each a row of ten 34-pixel buttons with the runes' icons, in shop order. The chosen one has a gold frame and a glow, and one line under the row names it, or the button under the mouse. A rune not owned is dimmed by a shade and has a lock: hovering it says "<rune> · Spells Market · Level N" under the row, and clicking it gives the toast "Learn <rune> at the Spells Market · Level N"; it cannot be chosen |
-| Ready spells | A fourth row with the [[ready-spells]] the player owns, packed from the left in shop order, each a small card; "Buy ready spells at the Spells Market" while there are none. Choosing one shows its recipe in the formula and its picture, badge, name, description and numbers in the preview, and the main button becomes "Equip" |
+| Ready spells | A fourth row with the [[ready-spells]] the player owns, packed from the left in shop order, each with its square spell icon; "Buy ready spells at the Spells Market" while there are none. Choosing one shows its recipe in the formula and its picture, badge, name, description and numbers in the preview, and the main button becomes "Equip" |
 | Formula | The three chosen runes as octagons joined by gold "+" signs |
 | Preview | The spell's picture: a ready spell's own painting, the original painting of the exact combination for the 27 that have one, a painting of its element and behavior, or else `RuneArt`'s card in its element's colours ([[gui-art]]); the modifier's rune sits on it in a badge. Then the spell name between sparkles, its description, and a gold damage line: the runes' damage with a multi-hit spell's count, as the Spells Market writes it ("Damage 24 x 24 drops + burn", `SpellFactory.hits`), and "(×1.42 with Walnut Crook)" when the item in hand has a multiplier |
 | Stats | Mana Cost and Cooldown boxes; the cooldown is the one the item in hand gives |
@@ -59,7 +59,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 - Opening from a rune's notification preselects that rune. When several runes are bought in a row, only the newest one's notification waits its turn.
 - The default save target is the first empty slot, so nothing is overwritten by accident.
 - Pressing an empty slot opens the forge for that slot.
-- A spell's hotbar icon is the small picture for its element and behavior (a ready spell's own once it has one), or else `RuneArt`'s card, with the modifier's rune in a badge drawn above it.
+- A spell's hotbar icon is the small picture for its element and behavior (a dedicated square crop for each ready spell), or else `RuneArt`'s card, with the modifier's rune in a badge drawn above it.
 - The cast hint and the training banner say "an" before a spell name that starts with a vowel ("an Ice Bolt").
 
 **Decided, not built** (the owner, 2026-12-07, [[feedback-2026-12-07-lobby-decisions]])
@@ -110,7 +110,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 - The HUD does not name the item in hand: a toast names it on a swap, and the hand shows it. The forge does not say which item it writes into either.
 - The shop's five comparison rows, the purse and the Swap button have not been seen on a phone.
 - On a phone the forge window is scaled to about 0.49 to 0.52, so its 34-pixel rune tiles are about 17 points square, against about 53 × 33 for the old buttons. A known phone regression, deferred to checkpoint 3; the owner decides the touch layout ([[open-questions]], ruling R32). Not tried on a real device or with touch.
-- Ready spells in the forge's row show `RuneArt`'s small card until their paintings come (checkpoint 3): colour only, their runes unreadable at 34 pixels. Their names show on hover and when chosen.
+- The forge row now shows the ten square spell icons. Their readability on a physical phone remains unverified. Their names show on hover and when chosen.
 - The Spellbook button's glow in the forge step reads soft on bright backgrounds; the bob makes it read in motion. A round glow or a brighter tint would be louder.
 - The level-up's "Spells Market" button only closes the panel. Should it lead the way there, as the tutorial's arrows do?
 - A staff's fourth slot has not been tried with the new forge.

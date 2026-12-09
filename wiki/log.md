@@ -679,3 +679,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Generated ten paintings from the original Forge art reference and exported ten square hotbar crops on the Windows PC. The review sheet shows each crop at 42 px ([[gui-art]], [[ready-spells]]).
 - The files are in the ignored local art folder. Upload and in-game verification are pending.
+
+## [2026-12-09] build | Show the ten ready spells' paintings and hotbar icons in game
+
+- Uploaded twenty images. Market rows and details and forge previews use the paintings. Forge tiles and hotbar slots use the square icons ([[gui-art]], [[spells-market]], [[hud-and-spellbook]], [[ready-spells]]).
+- In a save-disabled Studio playtest, all ten spells loaded the expected Roblox image in each of those five controls. Device readability remains open ([[open-questions]]).

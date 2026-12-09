@@ -11,13 +11,15 @@ The particle effects on the wands and staffs, on every stage of a spell and on e
 
 ## Current design
 
+Checkpoint 3 adds `Signatures.<SpellId>.<stage>` for all ten [[ready-spells]]. The builder copies the appropriate elemental stage and outfits it with the signature mesh, pack emitter or beam texture. V2-96 supplies the scrolling beam texture for Void Lance and Radiant Cannon. The rebuilt library contains 622 emitters.
+
 **Where things are**
 
 | What | Where | Made by |
 |---|---|---|
 | The two source places | "VFX Effects 1" (place 82408213269659: a folder "Particle effects", 100 effects, 235 emitters) and "VFX Effects 2" (place 76432408234165: "THE ULTRA VFX AND PARTICLES PACK", 313 effects, 736 emitters, with meshes and texture boards) | The owner |
-| The chosen effects, unchanged | `ServerStorage.Spellsmith.VFXSource`: one Model per effect, named after its place and place in that place's list as catalogued on 2026-12-08, then its own name ("V1-37 J - ELECTRIC ORB"); its `Source` attribute is that code | Copied through the Studio MCP, scripts left out: 45 on 2026-12-08, 34 on 2026-12-09 (79 models, 208 emitters) |
-| Working files: contact sheets, the two catalogs, checkpoint 2's casting list, the copy tools | `assets/vfx/` on the Mac that made them, git-ignored: `sheets_2026-12-08/`, `sheets2/`, `casting.md`, `tools/` (`cat1.json`, `cat2.json`, `transfer.py`, `review.py`) | Claude |
+| The chosen effects, unchanged | `ServerStorage.Spellsmith.VFXSource`: one Model per effect, named after its place and place in that place's list as catalogued on 2026-12-08, then its own name ("V1-37 J - ELECTRIC ORB"); its `Source` attribute is that code | Copied through the Studio MCP, scripts left out: 45 on 2026-12-08, 34 for checkpoint 2 and nine more from VFX Effects 2 for checkpoint 3 (88 source models) |
+| Working files: contact sheets, the two catalogs, checkpoint 2's casting list, the copy tools | `assets/vfx/` on the Mac and this PC, git-ignored: `sheets_2026-12-08/`, `sheets2/`, `casting.md`, `tools/` (`cat1.json`, `cat2.json`, `transfer.py`, `review.py`) | Claude |
 | The library the game uses | `ReplicatedStorage.SpellsmithVFX`: `Items`, `Spells`, `Modifiers`, `Status` (below) | `studio/build_vfx.luau`, run in Edit mode |
 | Who plays it | `Main.server.luau` (items in hand and on the shop's rack), `SpellEffectsController.luau` (spells, modifiers, the knock puff and drain wisp), `EnemyService.luau` (status effects on enemies) | `src/` |
 | Its checks and contact sheets | `studio/check_vfx.luau` checks the library against the stage format (Edit mode); `studio/preview_vfx.luau` lays one set out on a plate for contact sheets (Edit mode); the "vfx:" section of `studio/check_casts.luau` checks the client playing it in a playtest | the repo |
@@ -26,7 +28,7 @@ A place without the library (a fresh rebuild) shows no item effects and falls ba
 
 **What it has** (as of 2026-12-09): every stage of all ten elements, the nine statuses and the three Modifiers sets; `studio/check_vfx.luau` run on the whole library returns "ok: vfx library", with the 17 notes on the stages of 2026-12-08. Where a stage is missing (a place without the library) the game draws the plain shapes and particles in the element's colours ([[effects-and-audio]]). Checkpoint 2 of the Spells Market added them ([[feedback-2026-12-08-spells-market]]): Fire, Frost and Lightning got their Beam and Wave and the Modifiers sets on 2026-12-09, Light, Shadow and Arcane all their stages with Daze and DrainWisp the same day, then Wind and Water with Soak and Knock, and last Earth and Nature with Crack and Poison (below). `assets/vfx/casting.md` names at least two candidates for every stage, Modifier set and status the checkpoint adds, most already in `VFXSource` and some still in place 2. It flags as gaps the looks that nothing in the place gives, or only a weak stand-in does:
 
-- every Beam's body, since `VFXSource` holds no beam yet (Fire, Frost and Lightning's are drawn with textures of pack emitters; Light's, Shadow's, Wind's, Water's and Earth's are plain bands with no texture; Arcane's is a stretched lens and Nature's V1-73's swoosh repeated, below);
+- the checkpoint 2 elemental Beam bodies (Fire, Frost and Lightning's are drawn with textures of pack emitters; Light's, Shadow's, Wind's, Water's and Earth's are plain bands with no texture; Arcane's is a stretched lens and Nature's V1-73's swoosh repeated, below);
 - Earth's rocks, spikes and cracks;
 - Nature's thorns, leaves and vine;
 - Water's orb, wall and falling column;

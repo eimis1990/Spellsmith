@@ -1632,6 +1632,80 @@ fill(folder("Siphon", modifiers, CORE), {
 	take("V2-199", 1, { name = "Twinkles", scale = 0.25, Rate = 20, color = colors(MANA1), Lifetime = NumberRange.new(0.4, 0.6), SpreadAngle = Vector2.new(180, 180) }),
 })
 
+-- Ready spells inherit their recipe stage and add a distinct moving silhouette or impact.
+do
+	local signatures = folder("Signatures", library)
+	local function stage(id, element, name)
+		local group = signatures:FindFirstChild(id) or folder(id, signatures)
+		local result = spells[element][name]:Clone()
+		result:SetAttribute("SignatureId", id)
+		result.Parent = group
+		return result
+	end
+	local function accent(parent, pack, emitter, color, rate, count, size)
+		if parent:IsA("Folder") and not parent:GetAttribute("Volume") then
+			parent:SetAttribute("Volume", Vector3.one)
+		end
+		take(pack, emitter, { name = "SignatureAccent", color = colors(color), Rate = rate,
+			count = count, Size = NumberSequence.new(size, 0), Lifetime = NumberRange.new(0.25, 0.55),
+			Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(150, 150) }).Parent = parent
+	end
+
+	local boulder = stage("BoulderCrash", "Earth", "Bolt")
+	put(boulder, rock({}, "Faultstone", 3.6, Vector3.zero, { Life = 0, Spin = 220 }))
+	accent(boulder, "V2-148", "Earth", SAND, 12, nil, 1)
+	local tidal = stage("TidalBarrage", "Water", "Bolt")
+	for _, side in { -1, 1 } do
+		local wake = point("FoamCrest", Vector3.new(side * 0.48, 0.35, 0), {})
+		wake.Parent = tidal
+		accent(wake, "V2-25", "Droplets", Color3.fromRGB(177, 251, 255), 8, nil, 0.8)
+	end
+	local gale = stage("GaleSphere", "Wind", "Bolt")
+	for i = 1, 4 do
+		local angle = i * math.pi / 2
+		put(gale, rock({}, "OrbitStone" .. i, 0.67, Vector3.new(math.cos(angle)*1.9, (i%2)-0.5, math.sin(angle)*1.9), { Life = 0, Spin = 185 }))
+	end
+	accent(gale, "V2-81", "Singular Rays", Color3.fromRGB(181, 255, 227), 7, nil, 2.4)
+	local hedge = stage("Thornstorm", "Nature", "Wave")
+	for i = -2, 2 do
+		spike("BriarSpire", Vector3.new(0.95, 4.9 - math.abs(i)*0.45, 1), Vector3.new(i*2, -1.7, 0), 0.32, THORN, PLANT, { Life = 0 }).Parent = hedge
+	end
+	accent(hedge, "V2-148", "Glow", LIME, 12, nil, 1.1)
+
+	local texture = assert(piecesOf("V2-96", function(d) return d:IsA("Beam") and d.Texture ~= "" end)[1]).Texture
+	for _, beam in { { "VoidLance", "Shadow", Color3.fromRGB(159, 78, 255), -4, 3 },
+		{ "RadiantCannon", "Light", Color3.fromRGB(255, 222, 127), 2, 8 } } do
+		local set = stage(beam[1], beam[2], "Beam")
+		set.Body.Texture, set.Body.TextureSpeed, set.Body.TextureLength = texture, beam[4], beam[5]
+		set.Muzzle:SetAttribute("SignatureId", beam[1])
+		accent(set.Muzzle, "V2-81", "Shining Circle", beam[3], 8, nil, beam[5])
+	end
+	local frost = stage("AbsoluteZero", "Frost", "Burst")
+	local ice = Color3.fromRGB(133, 226, 255)
+	for i = 1, 12 do
+		local a = i * math.pi / 6
+		spike("GlacierTooth", Vector3.new(1, 3.8, 1.25), Vector3.new(math.cos(a)*7, -0.5, math.sin(a)*7), 0.45, ice, Enum.Material.Ice, { Life = 0.85 }).Parent = frost
+	end
+	accent(frost, "V2-64", "Animated Hits", ice, 0, 3, 5)
+	local hail = stage("MeteorStorm", "Fire", "Strike")
+	put(hail, rock({}, "Cinder", 2.4, Vector3.new(0, 12, 0), { Life = 0.22, Rise = -11, Spin = 200, FadeTo = 0 }))
+	accent(hail, "V2-251", "Sparks", Color3.fromRGB(255, 164, 40), 0, 5, 1.4)
+	local thunder = stage("ThunderJudgement", "Lightning", "Strike")
+	for i = 1, 3 do
+		local node = point("Fork", Vector3.new(math.cos(i*2.1)*1.5, i*1.6, math.sin(i*2.1)*1.5), {})
+		node.Parent = thunder
+		accent(node, "V2-69", "Bolts", Color3.fromRGB(172, 190, 255), 0, 2, 5.2)
+	end
+	local rune = stage("ArcaneCataclysm", "Arcane", "Ground")
+	for i = 1, 6 do
+		local a = i * math.pi / 3
+		shape(BRICK, "SealEdge", Vector3.new(6, 0.16, 0.24), Color3.fromRGB(255, 109, 238), Enum.Material.Neon, 0.12,
+			{ Life = 1.6, Offset = Vector3.new(math.sin(a)*5.2, 0.1, math.cos(a)*5.2) }, CFrame.Angles(0, a, 0)).Parent = rune
+	end
+	local blast = stage("ArcaneCataclysm", "Arcane", "Burst")
+	accent(blast, "V2-81", "Singular Rays", Color3.fromRGB(255, 102, 237), 0, 5, 14)
+end
+
 ---------------------------------------------------------------- install
 
 local old = ReplicatedStorage:FindFirstChild("SpellsmithVFX")

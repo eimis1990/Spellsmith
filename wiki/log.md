@@ -696,3 +696,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 ## [2026-12-09] ingest | Copy the Mac audio and VFX working folders to Windows
 
 - Verified the original sheet 3 audio and imported the VFX catalogs, casting notes and review reel for checkpoint 3. The working folders stay outside Git ([[build-session-2026-12-09-spells-market-effects]]).
+
+## [2026-12-09] build | Signature effects and audio for the ten ready spells
+
+- Built the ten [[ready-spells]] signatures in the [[vfx-library]] using VFX Effects 2, and uploaded ten Mac-source mixes on the expanded [[audio]] sheet.
+- Added temporary surface-matched debris for six impacts in [[effects-and-audio]]. The remaining artwork and listening pass are tracked in [[open-questions]].

@@ -11,6 +11,8 @@ Effects are composed the same way spells are, so a player can read a spell's run
 
 ## Current design
 
+For the ten [[ready-spells]], a confirmed cast plays one positional signature cue. Behavior stages select a spell-specific override where available. Boulder Crash, Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement and Arcane Cataclysm also throw local surface fragments. `GroundImpact.luau` samples solid map or terrain surfaces for colour and material, animates up to 80 noncolliding chips per client within 175 studs, and retires each within 0.9 seconds.
+
 Code: `SpellEffectsController.luau` (client only), one handler per `Fx` event. The server sends one `Fx` event per thing that happens ([[architecture]]). The library's stages per element (Cast, Bolt, Impact, Burst, Ground, Vortex, Strike, Beam, Wave), its Modifiers and Status sets, the stage format the client plays them by, and which pack effect each is made of, are on [[vfx-library]]. All ten elements have stages since 2026-12-09, Earth and Nature last ([[feedback-2026-12-08-spells-market]]). Every handler keeps its plain look where a stage is missing.
 
 **Behavior shapes**

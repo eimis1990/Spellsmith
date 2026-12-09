@@ -1,5 +1,4 @@
-"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3.json (make_audio.py
-sheet3), the music from uploaded.json, and the first two sheets as the module already has them.
+"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3_signatures.json (build_signature_sheet.py), the music from uploaded.json, and the first two sheets as the module already has them.
 
     cd assets/audio
     python ../../tools/audio/build_audio_module.py
@@ -17,7 +16,7 @@ OUT = Path(__file__).resolve().parents[2] / "src/StarterPlayerScripts/Spellsmith
 old = OUT.read_text(encoding="utf-8")
 kept = re.search(r"\tsheet = .*?\tregions2 = \{\n.*?\n\t\},\n", old, re.S).group(0)  # sheet, sheetLength, regions, sheet2, regions2
 ids = json.loads(Path("uploaded.json").read_text(encoding="utf-8"))
-sheet3 = json.loads(Path("sheet3.json").read_text(encoding="utf-8"))
+sheet3 = json.loads(Path("sheet3_signatures.json").read_text(encoding="utf-8"))
 music = {name: ids.get(f"{name}.ogg") or re.search(rf'\t\t{name} = "([^"]+)"', old).group(1) for name in ("lobby", "mission1")}
 
 text = "".join([
@@ -27,7 +26,7 @@ text = "".join([
     "-- regions belong to sheet, regions2 to sheet2, regions3 to sheet3.\n",
     "return {\n",
     kept,
-    f'\tsheet3 = "{ids["sfx_sheet3.wav"]}",\n',
+    f'\tsheet3 = "{ids["sfx_sheet3_signatures.wav"]}",\n',
     "\tregions3 = {\n",
     *(f"\t\t{name} = {{ {a}, {b} }},\n" for name, (a, b) in sheet3["regions"].items()),
     "\t},\n",

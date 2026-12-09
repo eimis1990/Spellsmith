@@ -11,6 +11,7 @@ local Defs = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("
 local Gestures = require(script.Parent:WaitForChild("CastGestures"))
 local player = Players.LocalPlayer
 
+local GroundImpact = require(script.Parent:WaitForChild("GroundImpact"))
 local Effects = {}
 
 local TIP_JOIN = 14 -- studs over which a projectile that left the wand's tip eases onto the server's line
@@ -270,8 +271,8 @@ local function library(...)
 	return node
 end
 
-local function stageOf(elementId, name)
-	return library("Spells", elementId, name)
+local function stageOf(elementId, name, spellId)
+	return (spellId and library("Signatures", spellId, name)) or library("Spells", elementId, name)
 end
 
 local function scaleEmitter(e, k)
@@ -332,6 +333,9 @@ end
 -- that attribute are copied (a Lingering pool takes a Vortex's Floor). Returns how long the one-shots and the meshes
 -- with a life take to finish.
 local function dress(stage, part, k, elementId, only)
+	if stage:GetAttribute("SignatureId") then
+		part:SetAttribute("SignatureId", stage:GetAttribute("SignatureId"))
+	end
 	local tint = stage:GetAttribute("Tint") and elementId and elementOf(elementId)
 	local longest = 0
 	for _, child in stage:GetChildren() do
@@ -391,8 +395,8 @@ local function playStage(stage, cf, k, elementId, name)
 	return true
 end
 
-local function play(elementId, name, cf, k)
-	return playStage(stageOf(elementId, name), cf, k, elementId)
+local function play(elementId, name, cf, k, spellId)
+	return playStage(stageOf(elementId, name, spellId), cf, k, elementId)
 end
 
 -- Stops what a dressed part shows: its emitters and lights go out and its meshes go. Returns how long the particles
@@ -609,6 +613,10 @@ handlers.cast = function(d)
 	end
 	-- a Barrage's volley is heard as its bolts appear, when the server sends them: for the caster too
 	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and d.spell then
+		local cue = sfx("sig_" .. d.spell, root, 1, 0.65)
+		if cue then cue.Name = "Signature_" .. d.spell end
+	end
 	if d.behavior == "Barrage" and root then -- without a root, nil would play it flat for everyone
 		sfx("barrage", root, vary(), 0.5)
 	end
@@ -632,7 +640,7 @@ handlers.projectile = function(d)
 	if offset.Magnitude > 8 then
 		offset = Vector3.zero -- a tip that far from the cast is not where this cast came from
 	end
-	local bolt = stageOf(d.element, "Bolt")
+	local bolt = stageOf(d.element, "Bolt", d.spell)
 	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (fast and 1.1 or 1.7), Color = element.color, Position = d.origin + offset })
 	if bolt then
 		-- the library's fire, wisp or crackling orb is the body; the solid ball shrinks to a hot core inside it
@@ -673,7 +681,8 @@ handlers.projectileEnd = function(d)
 		retireProjectile(p)
 	end
 	if d.hit then
-		if not play(d.element, "Impact", CFrame.new(d.pos)) then
+		if d.spell == "BoulderCrash" then GroundImpact.emit(folder, d.pos, 3, 7) end
+		if not play(d.element, "Impact", CFrame.new(d.pos), 1, d.spell) then
 			local element = elementOf(d.element)
 			local pop = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = element.color2, Position = d.pos, Transparency = 0.2 })
 			tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
@@ -687,11 +696,14 @@ end
 -- Also used for Echo impacts (d.echo), drawn slightly smaller and higher pitched.
 handlers.burst = function(d)
 	local element = elementOf(d.element)
+	if d.spell == "ArcaneCataclysm" or d.spell == "ThunderJudgement" then
+		GroundImpact.emit(folder, d.pos, d.radius * 0.65, d.echo and 6 or (d.spell == "ArcaneCataclysm" and 18 or 13))
+	end
 	local scale = d.echo and 0.85 or 1
 	-- the library's explosion and a rune flashing on the ground, both drawn for a radius of 10
 	local k = d.radius / 10 * scale
-	local drawn = play(d.element, "Burst", CFrame.new(d.pos + UP), k)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), k)
+	local drawn = play(d.element, "Burst", CFrame.new(d.pos + UP), k, d.spell)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), k, d.spell)
 	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = d.pos + UP, Transparency = drawn and 1 or 0.25 })
 	tween(sphere, 0.32, { Size = Vector3.one * d.radius * 2 * scale, Transparency = 1 })
 	Debris:AddItem(sphere, 0.4)
@@ -739,7 +751,7 @@ handlers.vortex = function(d)
 	local r = d.radius
 	-- where the library has the element's storm it draws the vortex, and the plain disc and ribbons under it draw
 	-- fainter: they still show the storm's edge and its spin, without a bright disc in the element's colour
-	local storm, host = stageOf(d.element, "Vortex"), nil
+	local storm, host = stageOf(d.element, "Vortex", d.spell), nil
 	local disc = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = element.color, Transparency = storm and 0.95 or 0.8, CFrame = CFrame.new(d.pos + UP * 0.3) * FLAT })
 	tween(disc, 0.3, { Size = Vector3.new(0.2, r * 2, r * 2) })
 
@@ -777,7 +789,7 @@ handlers.vortex = function(d)
 		local k = r / 12
 		host = newPart({ Name = "Storm", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(d.pos + UP * 0.2) })
 		dress(storm, host, k, d.element)
-		play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), r / 10)
+		play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), r / 10, d.spell)
 	else
 		emitter(hub, d.element, 30)
 	end
@@ -806,7 +818,7 @@ handlers.chain = function(d)
 	local element = elementOf(d.element)
 	for i = 1, #d.points - 1 do
 		arc(d.points[i] + UP, d.points[i + 1] + UP, element.color2, 1.3, 0.5, 0.28)
-		if not play(d.element, "Impact", CFrame.new(d.points[i + 1] + UP), 0.6) then
+		if not play(d.element, "Impact", CFrame.new(d.points[i + 1] + UP), 0.6, d.spell) then
 			puff(d.element, d.points[i + 1] + UP, 8)
 		end
 	end
@@ -960,10 +972,11 @@ local function release(disc)
 end
 
 handlers.nova = function(d)
+	if d.spell == "AbsoluteZero" then GroundImpact.emit(folder, d.pos, d.radius * 0.7, 12) end
 	local element = elementOf(d.element)
 	ripple(d.pos, element.color, 2, d.radius * 2, 0.3, 0.45, "Nova")
 	ripple(d.pos, element.color2, 1, d.radius * 1.7, 0.5, 0.35)
-	if not play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8) then
+	if not play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8, d.spell) then
 		for i = 1, 5 do
 			puff(d.element, d.pos + ring(i, 5, d.radius, 0.4, 0.9) + UP, 8)
 		end
@@ -978,7 +991,7 @@ end
 -- is the wall's size, and its Wall attribute the wall's own transparency), else a translucent wall with particles.
 handlers.wave = function(d)
 	local element = elementOf(d.element)
-	local stage = stageOf(d.element, "Wave")
+	local stage = stageOf(d.element, "Wave", d.spell)
 	local volume = stage and stage:GetAttribute("Volume") or Vector3.new(12, 4.5, 0.8)
 	local k = d.width / volume.X
 	local wall = newPart({ Name = "Wave", Size = stage and volume * k or Vector3.new(d.width, 4.5, 0.8), Color = element.color, Transparency = stage and (stage:GetAttribute("Wall") or 1) or 0.6, CFrame = CFrame.lookAt(d.origin, d.origin + d.dir) })
@@ -1002,7 +1015,7 @@ end
 handlers.orb = function(d)
 	local element = elementOf(d.element)
 	local ball = newPart({ Name = "Orb", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.4, Color = element.color:Lerp(Color3.new(1, 1, 1), 0.3), Position = d.origin, Transparency = 0.1 })
-	local bolt = stageOf(d.element, "Bolt")
+	local bolt = stageOf(d.element, "Bolt", d.spell)
 	if bolt then
 		dress(bolt, ball, 1.4, d.element)
 	else
@@ -1126,7 +1139,7 @@ handlers.beam = function(d)
 	if not char then
 		return
 	end
-	local set = stageOf(d.element, "Beam")
+	local set = stageOf(d.element, "Beam", d.spell)
 	local body = set and set:FindFirstChild("Body")
 	local k = d.width / (body and body:GetAttribute("Width") or 3)
 	local function holder(name)
@@ -1176,6 +1189,7 @@ handlers.beam = function(d)
 			return -- an early beamEnd (or a dead caster) came first
 		end
 		line.Enabled = true
+		if d.spell == "RadiantCannon" then GroundImpact.emit(folder, b.Position, 3, 7) end
 		local stretch, ending = set and set:FindFirstChild("Line"), set and set:FindFirstChild("End")
 		if stretch then
 			beam.across = (stretch:GetAttribute("Volume") or Vector3.one) * k
@@ -1217,10 +1231,10 @@ handlers.meteor = function(d)
 	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = element.color, Transparency = 0.8 })
 	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = element.color2, Transparency = 0.5 })
 	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
 	local size = math.clamp(d.radius * 0.5, 3, 7)
 	local rock = newPart({ Name = "Meteor", Shape = Enum.PartType.Ball, Size = Vector3.one * size, Color = element.color, Position = d.pos + Vector3.new(0, 70, 0) })
-	local bolt = stageOf(d.element, "Bolt")
+	local bolt = stageOf(d.element, "Bolt", d.spell)
 	if bolt then
 		rock.Size *= 0.55
 		rock.Color = element.color:Lerp(Color3.new(1, 1, 1), 0.35)
@@ -1234,7 +1248,7 @@ handlers.meteor = function(d)
 	task.delay(d.delay, function()
 		rock.Transparency = 1
 		Debris:AddItem(rock, stop(rock) + 0.05) -- its trail fades in the air
-		play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4)
+		play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4, d.spell)
 	end)
 	-- the fall, heard where it will land, lasts the delay; the element's burst is heard as it lands (handlers.burst)
 	if not sfx("meteor_fall", d.pos, fit("meteor_fall", d.delay), 0.6) then
@@ -1251,7 +1265,7 @@ handlers.rain = function(d)
 		sfx("cast", d.pos, 0.9, 0.4, d.element) -- the element's, borrowed should the sheets lack the rain's own
 	end
 	rains[d.id] = { disc = disc, loop = patter }
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
 end
 
 handlers.rainEnd = function(d)
@@ -1265,13 +1279,14 @@ end
 
 -- Each drop: the element's Strike from the sky (drawn for a radius of 4; else a falling streak) and a small Impact.
 handlers.drop = function(d)
+	if d.spell == "MeteorStorm" then GroundImpact.emit(folder, d.pos, 1.6, 3) end
 	local element = elementOf(d.element)
-	if not play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4) then
+	if not play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4, d.spell) then
 		local streak = newPart({ Name = "Drop", Size = Vector3.new(0.35, 12, 0.35), Color = element.color2, Position = d.pos + Vector3.new(0, 18, 0), Transparency = 0.2 })
 		tween(streak, 0.14, { Position = d.pos + Vector3.new(0, 6, 0), Transparency = 1 }, Enum.EasingStyle.Linear)
 		Debris:AddItem(streak, 0.2)
 	end
-	if not play(d.element, "Impact", CFrame.new(d.pos + UP * 0.5), d.radius / 5) then
+	if not play(d.element, "Impact", CFrame.new(d.pos + UP * 0.5), d.radius / 5, d.spell) then
 		puff(d.element, d.pos + UP * 0.5, 5)
 	end
 	ripple(d.pos, element.color, 0.5, d.radius * 2, 0.4, 0.25)
@@ -1291,7 +1306,7 @@ handlers.shards = function(d)
 			ripple(point, element.color2, 0.5, 3, 0.3, 0.3, "Shard")
 		end
 		arc(d.from + UP, point + UP, element.color2, 0.8, 0.35, 0.25)
-		if not play(d.element, "Impact", CFrame.new(point + UP), 0.5) then
+		if not play(d.element, "Impact", CFrame.new(point + UP), 0.5, d.spell) then
 			puff(d.element, point + UP, 8)
 		end
 	end
@@ -1303,7 +1318,7 @@ end
 -- fainter, as a storm's does, still marking where the pool hurts.
 handlers.pool = function(d)
 	local element = elementOf(d.element)
-	local storm, host, pe = stageOf(d.element, "Vortex"), nil, nil
+	local storm, host, pe = stageOf(d.element, "Vortex", d.spell), nil, nil
 	if storm then
 		local k = d.radius / 12
 		host = newPart({ Name = "PoolFloor", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(d.pos + UP * 0.2) })
@@ -1314,7 +1329,7 @@ handlers.pool = function(d)
 	end
 	local floored = host ~= nil and #host:GetChildren() > 0 -- the Vortex had Floor children to dress
 	local disc = heldCircle(d.pos, d.radius, element.color, d.duration, "Pool", floored and 0.93 or nil)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10)
+	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
 	pools[d.id] = { disc = disc, pe = pe, host = host }
 end
 
@@ -1365,6 +1380,7 @@ end
 
 -- Called once per frame by the client script.
 function Effects.update(dt)
+	GroundImpact.update(dt)
 	for id, p in pairs(projectiles) do
 		local step = p.speed * dt
 		p.left -= step

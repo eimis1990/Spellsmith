@@ -120,7 +120,6 @@ RunService.Heartbeat:Connect(function(dt)
 	for i = #projectiles, 1, -1 do
 		local p = projectiles[i]
 		local step = math.min(p.speed * dt, p.left)
-		local elementId = p.cast.spell.ElementId
 
 		-- first enemy whose body the segment passes through (ponytail: 2D test, assumes a flat arena)
 		local hitEnemy, hitT = nil, step
@@ -137,10 +136,10 @@ RunService.Heartbeat:Connect(function(dt)
 		local wall = wallHit(p.pos, p.dir * step)
 		if wall and (wall.Position - p.pos).Magnitude < hitT then
 			table.remove(projectiles, i)
-			Fx:FireAllClients("projectileEnd", { id = p.id, pos = wall.Position, element = elementId, hit = true })
+			send("projectileEnd", p.cast, { id = p.id, pos = wall.Position, hit = true })
 		elseif hitEnemy then
 			table.remove(projectiles, i)
-			Fx:FireAllClients("projectileEnd", { id = p.id, pos = p.pos + p.dir * hitT, element = elementId, hit = true })
+			send("projectileEnd", p.cast, { id = p.id, pos = p.pos + p.dir * hitT, hit = true })
 			Enemy.knock(hitEnemy, p.dir)
 			impact(p.cast, hitEnemy.root.Position, { hitEnemy }, 1)
 		else
@@ -148,7 +147,7 @@ RunService.Heartbeat:Connect(function(dt)
 			p.left -= step
 			if p.left <= 0 then
 				table.remove(projectiles, i)
-				Fx:FireAllClients("projectileEnd", { id = p.id, pos = p.pos, element = elementId, hit = false })
+				send("projectileEnd", p.cast, { id = p.id, pos = p.pos, hit = false })
 			end
 		end
 	end

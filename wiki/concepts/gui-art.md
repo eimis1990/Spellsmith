@@ -7,13 +7,15 @@ reviewed: true
 ---
 # GUI art
 
-The art in the HUD and the Spell Forge window is generated images, not hand-drawn. It covers icons, runes, frames, buttons and the 27 spell preview pictures ([[hud-and-spellbook]]). The original set was made with fal.ai from crops of the owner's two GUI concepts ([[gui-concepts-2026-12-07]]), cut out and cleaned by script, and uploaded to Roblox. The scripts are in `tools/ui_art/`. The images themselves are not in git: they live on Roblox, and their asset ids are in `UIAssets.luau`.
+The art in the HUD and the Spell Forge window is generated images, not hand-drawn. It covers icons, runes, frames, buttons and the 27 spell preview pictures ([[hud-and-spellbook]]). The original set was made with fal.ai from crops of the owner's two GUI concepts ([[gui-concepts-2026-12-07]]), cut out and cleaned by script, and uploaded to Roblox. The scripts are in `tools/ui_art/`. The images themselves are not in git: they live on Roblox, and their asset IDs are registered in `UIAssets.luau`, `MarketBookArt.luau` and `HUDArt.luau`.
 
 ## Current design
 
+The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode. After a layout change, rebake the chart, upload it and update its asset ID. The client shows a 104-stud square of the chart through the compass and updates position and heading five times per second.
+
 The [[spells-market]] uses five additional Roblox images registered in `MarketBookArt.luau` (the library, two book halves and two sprite atlases). `tools/ui_art/build_market_book.py` rebuilds them from the five original files in the local `assets/ui/market-book/source/` folder. Prices, lock requirements, descriptions and stat values are live UI text.
 
-**What exists** (133 registered images: 86 uploaded on 2026-12-07, six on 2026-12-08 and 41 on 2026-12-09)
+**Original UIAssets registry** (133 registered images: 86 uploaded on 2026-12-07, six on 2026-12-08 and 41 on 2026-12-09)
 
 | Group | Names | Count |
 |---|---|---|
@@ -82,6 +84,8 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-09 — Fallbacks that look meant, in one module.** `RuneArt` draws a tinted octagon with a letter for a rune and a card in the element's colours for a spell, wherever art is missing; the modifier's badge is drawn by one helper for the forge's preview and the hotbar. *Why:* the 21 new runes made the HUD fail on a missing image ("unknown UI image"), and a blank or a lock where a spell should be reads as broken. The badge rule is Claude's ruling during the build (ruling R23). *Instead of:* a lock icon for every missing image.
 
 - **2026-12-09 — Match ready-spell art to the slot shape.** Market rows and previews use the landscape painting. Forge tiles and the hotbar use its square crop. *Why:* this keeps the spell recognizable at small sizes. *Instead of:* fitting one landscape image into every slot.
+
+- **2026-12-09 — Use the supplied sheets for the gameplay HUD.** Pack the interface pieces into atlases and bake the chart from the place. *Why:* the reference provides both equipment frames, and the map must match the playable ground. *Instead of:* a static screenshot behind the compass or a second live 3D world.
 
 ## Open questions
 

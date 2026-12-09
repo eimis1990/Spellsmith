@@ -14,7 +14,7 @@ A target that cannot die, for measuring spells. It stands in the middle of the [
 Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 
 - Takes damage from every spell and status but has no health, no AI and does not move. It cannot be pulled.
-- A sign above it shows the last hit, damage per second and total damage, in the GUI's style: Nunito Heavy in pale gold on a dark rounded plate with a gold outline ([[art-style]]).
+- A sign above it shows the last hit, damage per second and total damage, in the GUI's style: dark Nunito Heavy on an illustrated parchment card with gold corners ([[art-style]]).
 - Damage per second is total damage divided by the time since the first hit of the current measurement. After 6 s without a hit the next hit starts a new measurement.
 - Hitting it gives no XP and no progress toward runes.
 - "Test Spell" in the spellbook casts the unsaved spell at it for free when the player is within 80 studs (`Config.TestRange`; the client and the server both check it) ([[hud-and-spellbook]]). It is not a cast, so it also works where the lobby allows no casting ([[lobby]]).
@@ -32,6 +32,8 @@ Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 - **2026-12-07 — Test Spell reaches 60 studs.** `Config.TestRange` went from 45 to 60. *Why:* the training ground moved south of the lobby's new stream ([[lobby]]), and the dummy is now 54 to 56 studs from a player at the forge's counter; players test spells from the forge. Verified in playtest: Test Spell from in front of the counter, 54.3 studs away, flew over the stream and hit the dummy. *Instead of:* keeping 45, which would make players walk to the training ground from the forge; or a training ground north of the stream, where there is no room. Superseded on 2026-12-07 by "Test Spell reaches 75 studs" below.
 - **2026-12-07 — Test Spell reaches 75 studs.** `Config.TestRange` went from 60 to 75, and the dummy moved with the training ground to (−44, 51). *Why:* the markets moved out to x ±43.4 to face their paths ([[lobby]]). The forge's anvil is now 59.1 studs from the dummy, and the forge opens from up to 14 studs away, so 60 left much of the counter out of reach. Verified in playtest: Test Spell from in front of the counter, 59.8 studs away, hit the dummy. *Instead of:* 66, enough for the front of the counter but not for every spot the forge opens from. Superseded on 2026-12-08 by "Test Spell reaches 80 studs" below.
 - **2026-12-08 — Test Spell reaches 80 studs.** `Config.TestRange` went from 75 to 80, and the dummy moved with the training ground to (−39.8, 56.2), the centre the owner gave it ([[training-ground]]). *Why:* the anvil is now 64.2 studs from the dummy and the forge opens up to 14 from the anvil, 78.2 at most. Verified in playtest: Test Spell from 77.7 studs, 13.5 from the anvil on its far side, was cast. *Instead of:* 79, which leaves no margin.
+
+- **2026-12-09 — Use the HUD parchment for training feedback.** The same sign switches from the idle instruction to last hit, DPS and total damage. *Why:* the owner’s gameplay reference uses a paper sign above the dummy. *Instead of:* the dark rounded plate.
 
 ## Related
 

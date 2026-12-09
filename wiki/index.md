@@ -114,6 +114,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[feedback-2026-12-07-map-pack-lobby]] — The owner's request to use the bought map pack in the lobby: a path, a water corner, a bridge over the water, nicer stairs for the portal.
 - [[feedback-2026-12-07-lobby-spawn-area]] — The owner's feedback on the lobby's spawn area: no random borders, a larger dirt circle instead of paving, the training ground beside it.
 
+- [[gameplay-hud-reference-2026-12-09]] — The owner's gameplay HUD layout, equipment trays and compass artwork.
+
 ## History
 
 - [[log]] — Every change to the game and this wiki, oldest first.

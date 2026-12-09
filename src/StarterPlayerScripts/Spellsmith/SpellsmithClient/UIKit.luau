@@ -165,11 +165,11 @@ end
 
 -- A spell's icon (RuneArt picks the picture or the fallback card), with the modifier's rune in a badge when it has
 -- one. Call icon.set(spell or nil).
-function UIKit.spellIcon(parent, size)
+function UIKit.spellIcon(parent, size, emptyIcon)
 	local RuneArt = require(script.Parent.RuneArt) -- here, not at the top: RuneArt needs this module
 	local root = UIKit.image("spell_fire_projectile", { Name = "SpellIcon", Size = UDim2.fromOffset(size, size), ZIndex = 3 }, parent)
 	local badge = RuneArt.badge(root, math.floor(size * 0.42))
-	local plus = UIKit.label({ Size = UDim2.fromScale(1, 1), Text = "+", FontFace = T.Heavy, TextSize = math.floor(size * 0.6), TextColor3 = T.Lilac, TextTransparency = 0.45, ZIndex = 3, Visible = false }, root, false)
+	local plus = if emptyIcon then emptyIcon(root) else UIKit.label({ Size = UDim2.fromScale(1, 1), Text = "+", FontFace = T.Heavy, TextSize = math.floor(size * 0.6), TextColor3 = T.Lilac, TextTransparency = 0.45, ZIndex = 3, Visible = false }, root, false)
 
 	local icon = { frame = root }
 	function icon.set(spell)

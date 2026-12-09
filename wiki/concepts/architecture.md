@@ -19,6 +19,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `SpellDefinitions` | Data for all runes and ready spells: a folder module, `init` (the free runes, the signature names, `find`, `byKind`) with one child per kind, `Elements`, `Behaviors`, `Modifiers` and `Spells` ([[spell-system]]) |
 | | | `SpellFactory` | Derives a spell's name and stats from its three runes, or from a ready spell's recipe and signature numbers |
 | | | `CastZones` | Whether a character may cast where it stands: in the lobby only on the training ground, from attributes on `Map.Lobby`; used by the client and `SpellService` ([[combat-and-controls]]) |
+| | | `HUDArt` | Shared atlas rectangles and the terrain chart used by the gameplay HUD, mission objective and training dummy sign ([[gui-art]]) |
 | | | `Remotes` (folder) | The RemoteEvents listed below |
 | ServerScriptService.Spellsmith | `src/ServerScriptService/Spellsmith` | `Main` | Wires remotes and the services' hooks, spawns enemies, puts the wand or staff in hand (`hold`), starts the portal |
 | | | `Salesmen` (Script) | Loops the R15 idle on each tagged salesman and attaches Browse shop ("Wands & Staffs") to the Wand Merchant and Browse spells ("Spells Market") to the Spell Merchant ([[lobby]]) |
@@ -45,7 +46,7 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `MissionController`, `LoadingScreen`, `Cutscene` | The client's side of a mission run: the loading screen with its wallpaper and progress line, the arrival cinematic, the objective panel and the completion view ([[missions]]) |
 | | | `MusicController` | The lobby and Mission 1 music, crossfaded by where the player is ([[audio]]) |
 | | | `AudioAssets` | Generated list of the uploaded audio: the three sound sheets with each sound's region, and the music. Never edit by hand ([[audio]]) |
-| | | `HUDController` | HUD |
+| | | `HUDController` | Draws the equipped item’s tray, player vitals, tutorial controls and a north-up minimap from the character’s position and facing ([[hud-and-spellbook]]) |
 | | | `SpellbookController` | Forging window |
 | | | `UIKit` | Shared UI helpers and theme |
 | | | `UIAssets` | Generated list of the GUI images on Roblox, with sizes and 9-slice margins ([[gui-art]]). Never edit by hand |

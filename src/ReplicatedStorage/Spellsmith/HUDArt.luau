@@ -1,0 +1,38 @@
+-- Gameplay HUD sprite rectangles from tools/ui_art/build_hud.py.
+local pages = { [0] = "rbxassetid://114600746628270", [1] = "rbxassetid://99443103444719" }
+local sprites = {
+	HPEmpty = { 1, 2, 519, 510, 72 },
+	HPFull = { 1, 2, 595, 510, 72 },
+	MPEmpty = { 1, 2, 671, 480, 67 },
+	MPFull = { 1, 486, 671, 480, 67 },
+	Quests = { 1, 625, 422, 88, 91 },
+	Runes = { 1, 717, 422, 88, 88 },
+	Spellbook = { 1, 809, 422, 92, 83 },
+	XPEmpty = { 1, 66, 742, 380, 36 },
+	XPFull = { 1, 450, 742, 380, 36 },
+	cast = { 1, 306, 225, 160, 159 },
+	compass = { 0, 2, 2, 325, 378 },
+	dash = { 1, 586, 2, 200, 200 },
+	heart = { 1, 2, 742, 60, 55 },
+	mana = { 1, 905, 422, 40, 75 },
+	menu = { 1, 470, 225, 145, 147 },
+	nameplate = { 1, 306, 422, 315, 92 },
+	parchment = { 1, 2, 225, 300, 193 },
+	plus = { 1, 516, 595, 68, 68 },
+	portrait = { 0, 331, 2, 230, 284 },
+	scroll = { 1, 2, 2, 580, 219 },
+	selected = { 1, 619, 225, 142, 141 },
+	staff = { 0, 2, 384, 680, 242 },
+	wallet = { 1, 2, 422, 300, 93 },
+	wand = { 0, 2, 630, 520, 241 },
+}
+
+local Art = { minimap = "rbxassetid://100954490597398" }
+function Art.set(image, name)
+	local rect = sprites[name]
+	image.Image = pages[rect[1]]
+	image.ImageRectOffset = Vector2.new(rect[2], rect[3])
+	image.ImageRectSize = Vector2.new(rect[4], rect[5])
+	image.ScaleType = Enum.ScaleType.Stretch
+end
+return Art

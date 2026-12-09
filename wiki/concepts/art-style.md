@@ -2,7 +2,7 @@
 type: concept
 tags: [map, effects, workflow]
 aliases: [Art style, Stud style, Stud texture, Studs MaterialVariant, Glow rule, Lantern Court look, Palette, Colours, Look, Scale, Sizes]
-updated: 2026-12-08
+updated: 2026-12-09
 reviewed: true
 ---
 # Art style
@@ -34,8 +34,9 @@ Forest Path enemies use smooth, faceted creature meshes. Translucent jelly revea
 
 **GUI** ([[hud-and-spellbook]], [[gui-art]])
 
-- Follows the owner's GUI concepts ([[gui-concepts-2026-12-07]]): dark purple panels with gold frames, glossy cartoon icons, gold-framed buttons (gold for the main action, purple for the second).
-- Titles in Merriweather Heavy with a pale-to-deep gold gradient and a dark purple outline; everything else in Nunito Heavy or ExtraBold with a thin dark outline.
+- The Spell Forge follows the owner's original GUI concepts ([[gui-concepts-2026-12-07]]): dark purple panels with gold frames, glossy cartoon icons, gold-framed buttons (gold for the main action, purple for the second).
+- The gameplay HUD uses painted wood, brass, parchment, ruby HP, sapphire MP and gold XP. Dark lettering sits on parchment and light lettering sits on leather or wax. The market uses an illustrated open book ([[gui-art]]).
+- Original forge titles in Merriweather Heavy with a pale-to-deep gold gradient and a dark purple outline; everything else in Nunito Heavy or ExtraBold with a thin dark outline.
 - Theme colours are in `UIKit.Theme`: panel 34,24,52 · gold 255,205,90 · lilac 196,178,236 · health 110,214,64 · mana 80,150,255.
 - The Spell Forge sign above the forge and the enemy and dummy plates use the same fonts.
 
@@ -124,6 +125,8 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 - **2026-12-08 — Crystals are glass round a glowing core.** A Neon part is lit evenly, so a Neon crystal reads as a flat shape. Glass shows its faces, and the core glows through it. The owner: "Those crystals should look more like crystals and not just glow max should glow but also be visible that they're crystals" ([[feedback-2026-12-08-clean-gate-wall-crystals]]). *Why:* the owner's call; Glass at 15% transparency was clearest of the variants tried in Studio. *Instead of:* all-Neon crystals; or half-transparent SmoothPlastic, which hid the core.
 
 - **2026-12-08 — Model the staff diamonds as cut gemstones.** Give the violet stones refraction and thickness, and distinguish mounted stones from free ones through their settings and motion. *Why:* the owner identified the violet parts as diamonds in [[art-reference-wizard-staffs-2026-12-08]]. *Instead of:* using opaque violet enamel for both the stones and the crown.
+
+- **2026-12-09 — Carry the illustrated book style into play.** The portrait seal, parchment, compass rim and jewelled trays come from the supplied gameplay sheets. *Why:* the owner wants the gameplay controls to match the new market. *Instead of:* the earlier purple panel skin for those controls.
 
 ## Related
 

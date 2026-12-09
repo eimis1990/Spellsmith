@@ -20,7 +20,7 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 | 1. The portal | A player with a wand or staff steps into the lobby's portal ([[lobby]]). The portal sounds and flares, and the server starts the trip |
 | 2. Loading screen | The mission's wallpaper covers the view in 0.35 s, with "MISSION 1", the mission's name, its goal, and a gold progress line. 0.8 s after the trip starts, the server begins the run and puts the player at the trail head. The screen stays for at least 2.6 s |
 | 3. Cinematic | Three shots of what lies ahead, about 10 s, between black bars. Any key, click or tap skips it. The HUD is hidden and the player cannot move or cast meanwhile |
-| 4. The run | The mission's enemies spawned when the run began: one per marker, 14 in Mission 1. A defeated enemy is gone for the rest of the run. An objective panel in the top right shows the mission, the goal and "Enemies defeated N / 14" |
+| 4. The run | The mission's enemies spawned when the run began: one per marker, 14 in Mission 1. A defeated enemy is gone for the rest of the run. The compass ribbon switches to the mission number. A parchment objective panel below the top-right minimap and wallet shows the mission, the goal and "Enemies defeated N / 14" |
 | 5. Falling | A player who dies comes back at the trail head after Roblox's respawn time, with everything they defeated still defeated. A boss that is still standing is back at full health |
 | 6. The goal | When the Crystal Guardian falls the run is complete. 2.5 s later the completion view opens |
 | 7. Completion | "Mission Complete!" with the time, enemies defeated, coins and XP from enemies, and the completion bonus: 150 coins the first time, 50 after ([[progression]]). "Return to the lobby" goes back; so does the view by itself after 20 s |
@@ -77,6 +77,8 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 - **2026-12-08 — The loading screen stays at least 2.6 s on a trip and 1.5 s on joining.** *Why:* inside one place nothing needs loading, and a screen that flashes by reads as a glitch; the owner asked for a wallpaper and a progress line. *Instead of:* showing it only as long as loading takes.
 - **2026-12-08 — The cinematic is skippable and client-side.** *Why:* a player on their fifth run should not sit through it, and a camera move concerns nobody else. *Instead of:* a cinematic the server times.
 - **2026-12-08 — The run's state is on the server, shown through attributes.** `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace. *Why:* the client only draws; attributes replicate by themselves.
+
+- **2026-12-09 — Place the objective under the compass.** The mission goal, tally and Leave action travel together. *Why:* navigation stays visible while following the run objective. *Instead of:* drawing both panels in the same corner.
 
 ## Open questions
 

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
+local HUDArt = require(ReplicatedStorage.Spellsmith:WaitForChild("HUDArt"))
 local Defs = require(ReplicatedStorage.Spellsmith:WaitForChild("SpellDefinitions"))
 local storage = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 local Kit = require(storage:WaitForChild("Kit"))
@@ -113,32 +114,29 @@ local function buildDummy(model, root, def)
 	gui.StudsOffset = Vector3.new(0, 5.2, 0) -- its lower edge about 1.2 over the dummy's head
 	gui.MaxDistance = 90
 	gui.LightInfluence = 0
+	local paper = Instance.new("ImageLabel")
+	paper.Name = "Parchment"
+	paper.Size = UDim2.fromScale(1, 1)
+	paper.BackgroundTransparency = 1
+	HUDArt.set(paper, "parchment")
+	paper.Parent = gui
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundColor3 = Color3.fromRGB(30, 22, 48)
-	label.BackgroundTransparency = 0.08
+	label.ZIndex = 2
+	label.BackgroundTransparency = 1
 	label.BorderSizePixel = 0
 	label.FontFace = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Heavy)
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromRGB(255, 226, 150)
+	label.TextColor3 = Color3.fromRGB(65, 38, 21)
 	label.Text = "TRAINING DUMMY\nHit me to measure damage"
 	label.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.22, 0)
-	corner.Parent = label
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0.1, 0)
 	padding.PaddingBottom = UDim.new(0.1, 0)
 	padding.PaddingLeft = UDim.new(0.06, 0)
 	padding.PaddingRight = UDim.new(0.06, 0)
 	padding.Parent = label
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(214, 160, 70)
-	stroke.Thickness = 2
-	stroke.Transparency = 0.2
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = label
 	gui.Parent = root
 end
 

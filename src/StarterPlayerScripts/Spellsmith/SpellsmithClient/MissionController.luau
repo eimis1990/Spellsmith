@@ -4,8 +4,8 @@
 local Players = game:GetService("Players")
 local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
-local GuiService = game:GetService("GuiService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Spellsmith"):WaitForChild("Config"))
+local HUDArt = require(game:GetService("ReplicatedStorage").Spellsmith.HUDArt)
 local UI = require(script.Parent.UIKit)
 local Loading = require(script.Parent.LoadingScreen)
 local Cutscene = require(script.Parent.Cutscene)
@@ -56,15 +56,17 @@ end
 
 local function buildPanel()
 	local gui = UI.new("ScreenGui", { Name = "SpellsmithMission", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
-	panel = UI.image("frame_hotbar", { Name = "Objective", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(292, 132) }, gui, 18)
+	panel = UI.new("ImageLabel", { Name = "Objective", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(292, 132) }, gui)
+	HUDArt.set(panel, "parchment")
+	local ink = Color3.fromRGB(66, 39, 20)
 	local scale = UI.new("UIScale", {}, panel)
-	UI.label({ Name = "Header", Position = UDim2.fromOffset(18, 12), Size = UDim2.fromOffset(200, 16), FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
-	UI.title({ Name = "Title", Position = UDim2.fromOffset(18, 28), Size = UDim2.fromOffset(256, 30), TextSize = 23, TextXAlignment = LEFT }, panel, 2)
+	UI.label({ Name = "Header", Position = UDim2.fromOffset(18, 12), Size = UDim2.fromOffset(200, 16), FontFace = T.Heavy, TextSize = 13, TextColor3 = ink, TextXAlignment = LEFT }, panel, false)
+	UI.label({ Name = "Title", Position = UDim2.fromOffset(18, 28), Size = UDim2.fromOffset(256, 30), TextSize = 23, TextColor3 = ink, FontFace = T.Title, TextXAlignment = LEFT }, panel, false)
 	UI.image("orn_gem", { Position = UDim2.fromOffset(16, 62), Size = UDim2.fromOffset(22, 22) }, panel)
-	UI.label({ Name = "Objective", Position = UDim2.fromOffset(44, 60), Size = UDim2.fromOffset(234, 26), FontFace = T.Heavy, TextSize = 16, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, panel, 1.5)
-	tally = UI.label({ Name = "Tally", Position = UDim2.fromOffset(18, 92), Size = UDim2.fromOffset(180, 22), FontFace = T.Bold, TextSize = 13, TextColor3 = T.Muted, TextXAlignment = LEFT }, panel, 1)
+	UI.label({ Name = "Objective", Position = UDim2.fromOffset(44, 60), Size = UDim2.fromOffset(234, 26), FontFace = T.Heavy, TextSize = 16, TextColor3 = ink, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, panel, false)
+	tally = UI.label({ Name = "Tally", Position = UDim2.fromOffset(18, 92), Size = UDim2.fromOffset(180, 22), FontFace = T.Bold, TextSize = 13, TextColor3 = ink, TextXAlignment = LEFT }, panel, false)
 	-- leaving takes two clicks, so a stray one does not end a run
-	leave = UI.button({ Name = "Leave", Position = UDim2.fromOffset(186, 92), Size = UDim2.fromOffset(92, 22), Text = "Leave", FontFace = T.Bold, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = RIGHT }, panel)
+	leave = UI.button({ Name = "Leave", Position = UDim2.fromOffset(186, 92), Size = UDim2.fromOffset(92, 22), Text = "Leave", FontFace = T.Bold, TextSize = 13, TextColor3 = Color3.fromRGB(102, 43, 79), TextXAlignment = RIGHT }, panel)
 	local armed = 0
 	leave.Activated:Connect(function()
 		if os.clock() < armed then
@@ -78,12 +80,13 @@ local function buildPanel()
 		end
 	end)
 
-	local camera = workspace.CurrentCamera
+	local compass = player.PlayerGui:WaitForChild("SpellsmithHUD"):WaitForChild("Minimap")
 	local function place()
-		scale.Scale = math.clamp(camera.ViewportSize.Y / 720, 0.6, 1.7)
-		panel.Position = UDim2.new(1, -12, 0, GuiService:GetGuiInset().Y + 8)
+		scale.Scale = compass.UIScale.Scale
+		panel.Position = UDim2.new(1, -12, 0, compass.Position.Y.Offset + compass.AbsoluteSize.Y + 4)
 	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	compass:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	compass:GetPropertyChangedSignal("Position"):Connect(place)
 	place()
 
 	player:GetAttributeChangedSignal("Mission"):Connect(refreshPanel)

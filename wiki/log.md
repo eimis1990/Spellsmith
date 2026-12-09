@@ -710,3 +710,9 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Installed the owner’s library and book artwork, atlas-backed controls and live catalogue in [[spells-market]]. Updated [[gui-art]], [[architecture]] and [[hud-and-spellbook]].
 - Verified all four tabs, all 40 entries, a purchase and reveal, equip, and the owned-rune shortcut to the forge in Studio.
+
+## [2026-12-09] build | Illustrated gameplay HUD and live minimap
+
+- Installed the owner's [[gameplay-hud-reference-2026-12-09|gameplay sheets]] for the three-slot wand and four-slot staff trays, portrait, resource gauges, menus and parchment tutorial. Recorded the artwork and map bake in [[gui-art]], [[art-style]] and [[architecture]].
+- Moved Studio Admin to the lower left and the wallet below the compass. The mission objective and [[training-dummy]] use the parchment artwork. See [[hud-and-spellbook]], [[progression]] and [[missions]].
+- Checked both trays, fourth-slot selection, HP, mana, XP, wallet, Admin, forge visibility and navigation into Mission 1 and back in desktop Studio Play.

@@ -1,9 +1,4 @@
--- Gameplay HUD, laid out after the owner's concept (raw/2026-12-07-gui-concept-hud.webp):
--- portrait, name, HP and MP with the coin purse beside them (top left); Spellbook, Runes and Quests (left); the
--- banner (top): the tutorial's next step, then "Cast your spell!"; the hotbar with the slots of the wand or staff in
--- hand and the swap button (bottom centre); Dash (bottom right; on touch, Cast and Dash beside the jump button);
--- boss bar and rune and level notifications (top, when needed). During the tutorial's forge step the Spellbook button
--- glows and bobs. While the Spell Forge is open only a compact level bar stays.
+-- Illustrated gameplay HUD. The server supplies progression, equipment and mission state.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -11,6 +6,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
+local HUDArt = require(Shared.HUDArt)
 local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
@@ -28,8 +24,9 @@ local castHint = true -- "Cast your spell!" is still owed: until the first cast
 local bannerMode = nil -- what the banner says: a tutorial step ("wand", "rune", "forge", "train", "portal"), "practice"
 -- (the training step, standing on the training ground), "cast" (the first-cast hint), or nil when out of sight
 local bannerY = 10
+local bannerX = .5
 local function bannerPosition()
-	return UDim2.new(0.5, 0, 0, bannerMode and bannerY or -200)
+	return UDim2.new(bannerX, 0, 0, bannerMode and bannerY or -200)
 end
 local BANNER = {
 	wand = { "Get your first wand!", "Follow the arrows to Wands & Staffs" },
@@ -41,7 +38,7 @@ local BANNER = {
 local forgeOpen = false
 local toastStamp = 0
 local slowTimer = 0
-local lastHealth, lastMana = -1, -1
+local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
 local notifyQueue, notifying, notifyEntry = {}, false, nil
 
 local NOTIFY_SHOWN = UDim2.new(0.5, 0, 0, 84)
@@ -76,69 +73,128 @@ end
 
 ---------------------------------------------------------------- player panel (top left)
 
-local function buildPlayer(gui)
-	local panel = container({ Name = "Player", Size = UDim2.fromOffset(340, 136) }, gui)
-	refs.player = panel
+local INK = Color3.fromRGB(66, 39, 20)
+local CREAM = Color3.fromRGB(255, 232, 183)
+local FULL = UDim2.fromScale(1, 1)
 
-	local back = UI.new("Frame", { Name = "Back", Position = UDim2.fromOffset(56, 34), Size = UDim2.fromOffset(284, 86), BackgroundColor3 = T.Panel, BackgroundTransparency = 0.3, ZIndex = 1 }, panel)
-	UI.corner(back, 16)
-	UI.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.85, 0.1), NumberSequenceKeypoint.new(1, 0.6) }) }, back)
+local function sprite(key, props, parent, interactive)
+	props.BackgroundTransparency = 1
+	local image = UI.new(interactive and "ImageButton" or "ImageLabel", props, parent)
+	HUDArt.set(image, key)
+	return image
+end
 
-	local portrait = UI.new("Frame", { Name = "Portrait", Size = UDim2.fromOffset(112, 112), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, panel)
-	UI.corner(portrait, UDim.new(0.5, 0))
-	UI.gradient(portrait, Color3.fromRGB(132, 168, 240), Color3.fromRGB(86, 58, 140))
-	local face = UI.new("ImageLabel", { Name = "Avatar", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92), ZIndex = 3 }, portrait)
-	UI.corner(face, UDim.new(0.5, 0))
-	task.spawn(function()
-		local ok, url = pcall(function()
-			return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
-		end)
-		if ok then
-			face.Image = url
-		end
-	end)
-	UI.image("frame_portrait_ring", { Name = "Ring", Size = UDim2.fromOffset(112, 112), ZIndex = 4 }, panel)
-
-	local badge = UI.image("frame_level", { Name = "Level", Position = UDim2.fromOffset(20, 92), Size = UDim2.fromOffset(72, 34), ZIndex = 5 }, panel, 12)
-	refs.level = UI.title({ Size = UDim2.fromScale(1, 1), TextSize = 18, Text = "Lv. 1", ZIndex = 6 }, badge, 2)
-
-	UI.label({ Name = "Name", Position = UDim2.fromOffset(124, 2), Size = UDim2.fromOffset(208, 32), Text = player.DisplayName, FontFace = T.Title, TextSize = 24, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2 }, panel, 2.5)
-
-	local function statBar(name, iconName, y, top, bottom)
-		UI.image(iconName, { Name = name .. "Icon", Position = UDim2.fromOffset(114, y - 1), Size = UDim2.fromOffset(36, 36), ZIndex = 3 }, panel)
-		local frame, fill = UI.bar({ Name = name, Position = UDim2.fromOffset(148, y), Size = UDim2.fromOffset(188, 34), ZIndex = 2 }, top, bottom, panel)
-		UI.label({ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0, 34, 1, 0), Text = name, FontFace = T.Heavy, TextSize = 18, TextXAlignment = LEFT, ZIndex = 4 }, frame, 2)
-		local value = UI.label({ Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -56, 1, 0), FontFace = T.Heavy, TextSize = 18, ZIndex = 4 }, frame, 2)
-		return fill, value
+local function caption(parent, name, text, x, y, width, height, size, color, font)
+	local label = UI.label({
+		Name = name, Text = text, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height),
+		TextColor3 = color, FontFace = font or T.Title, TextScaled = true, ZIndex = 5,
+	}, parent, false)
+	local cap = UI.new("UITextSizeConstraint", { MinTextSize = 5, MaxTextSize = size }, label)
+	-- Roblox caps scaled text in physical pixels, even inside a scaled HUD.
+	local function fit()
+		cap.MaxTextSize = math.max(5, math.round(size * label.AbsoluteSize.Y / height))
 	end
-	refs.healthFill, refs.healthText = statBar("HP", "icon_heart", 38, T.Health, T.Health2)
-	refs.manaFill, refs.manaText = statBar("MP", "icon_mana", 76, T.Mana, T.Mana2)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+	return label
+end
 
-	local xp = UI.new("Frame", { Name = "XP", Position = UDim2.fromOffset(156, 113), Size = UDim2.fromOffset(172, 6), BackgroundColor3 = Color3.fromRGB(18, 12, 30), BackgroundTransparency = 0.2, ZIndex = 2 }, panel)
-	UI.corner(xp, UDim.new(1, 0))
-	refs.xpFill = UI.new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(190, 130, 255), ZIndex = 3 }, xp)
-	UI.corner(refs.xpFill, UDim.new(1, 0))
+-- Clip only the jewel channel. The frame and its end caps stay visible at zero.
+local function gauge(parent, key, x, y, w, h)
+	local empty = sprite(key .. "Empty", {
+		Name = key, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+	}, parent)
+	local inset = math.round(w * (key == "XP" and .05 or .08))
+	local channel = UI.new("Frame", { Name = "Channel", BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(inset, 0), Size = UDim2.fromOffset(w-2*inset, h) }, empty)
+	local clip = UI.new("Frame", { Name = "Fill", BackgroundTransparency = 1, ClipsDescendants = true,
+		Size = UDim2.fromScale(0, 1) }, channel)
+	sprite(key .. "Full", { Position = UDim2.fromOffset(-inset, 0), Size = UDim2.fromOffset(w, h) }, clip)
+	return empty, clip
+end
 
-	-- the coin purse, beside the bars
-	local purse = UI.new("Frame", { Name = "Purse", Position = UDim2.fromOffset(348, 41), Size = UDim2.fromOffset(132, 40), BackgroundColor3 = T.Panel, BackgroundTransparency = 0.25, ZIndex = 2 }, panel)
-	UI.corner(purse, UDim.new(0.5, 0))
-	UI.stroke(purse, T.GoldDeep, 1.5, 0.25)
-	UI.image("icon_coin", { Position = UDim2.fromOffset(2, 1), Size = UDim2.fromOffset(38, 38), ZIndex = 3 }, purse)
-	refs.coins = UI.label({ Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -52, 1, 0), FontFace = T.Heavy, TextSize = 21, TextColor3 = T.GoldLight, TextXAlignment = LEFT, ZIndex = 3 }, purse, 2)
+local function buildPlayer(gui)
+	local panel = container({ Name = "Player", Size = UDim2.fromOffset(375, 158) }, gui)
+	refs.player = panel
+	local name = sprite("nameplate", { Name = "Nameplate", Position = UDim2.fromOffset(78, 4), Size = UDim2.fromOffset(166, 42) }, panel)
+	caption(name, "Name", player.DisplayName, 36, 7, 116, 27, 21, INK)
 
-	local chilled = row({ Name = "Chilled", Position = UDim2.fromOffset(152, 122), Size = UDim2.fromOffset(110, 18), Visible = false }, panel, 3)
+	local function stat(key, icon, y, w)
+		local bar, fill = gauge(panel, key, 86, y, w, 33)
+		sprite(icon, { Name = key .. "Icon", Position = UDim2.fromOffset(43, 6), Size = UDim2.fromOffset(icon == "heart" and 20 or 13, 21), ZIndex = 4 }, bar)
+		caption(bar, "Unit", key, 65, 3, 25, 26, 15, CREAM, T.Heavy)
+		return fill, caption(bar, "Value", "", 93, 3, 87, 26, 15, Color3.new(1,1,1), T.Heavy)
+	end
+	refs.healthFill, refs.healthText = stat("HP", "heart", 42, 281)
+	refs.manaFill, refs.manaText = stat("MP", "mana", 72, 254)
+	local xp
+	xp, refs.xpFill = gauge(panel, "XP", 141, 108, 160, 19)
+	local tag = sprite("scroll", { Name = "XPTag", Position = UDim2.fromOffset(-31, -2), Size = UDim2.fromOffset(40, 23), ZIndex = 3 }, xp)
+	caption(tag, "Unit", "XP", 4, 1, 32, 20, 13, INK)
+
+	local portrait = UI.new("Frame", { Name = "Portrait", Position = UDim2.fromOffset(20, 20),
+		Size = UDim2.fromOffset(85, 85), BackgroundColor3 = Color3.fromRGB(63, 43, 84), ZIndex = 3 }, panel)
+	UI.corner(portrait, UDim.new(.5, 0))
+	local face = UI.new("ImageLabel", { Name = "Avatar", Size = FULL, BackgroundTransparency = 1 }, portrait)
+	UI.corner(face, UDim.new(.5, 0))
+	task.spawn(function()
+		local ok, url = pcall(Players.GetUserThumbnailAsync, Players, player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+		if ok then face.Image = url end
+	end)
+	local ring = sprite("portrait", { Name = "Ring", Size = UDim2.fromOffset(128, 158), ZIndex = 4 }, panel)
+	caption(ring, "LevelLabel", "LV.", 48, 101, 30, 12, 10, CREAM)
+	refs.level = caption(ring, "Level", "", 44, 111, 39, 23, 21, CREAM)
+
+	local chilled = row({ Name = "Chilled", Position = UDim2.fromOffset(132, 130), Size = UDim2.fromOffset(100, 19), Visible = false }, panel, 3)
 	UI.image("rune_frost", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, chilled)
 	autoText({ Text = "Chilled", TextSize = 13, TextColor3 = Defs.Elements.Frost.color, LayoutOrder = 2 }, chilled)
 	refs.chilled = chilled
 end
 
+-- The north-up chart is sampled from workspace.Map. One texture pixel represents one world stud.
+local MAP_SPAN = 104
+local function buildCompass(gui)
+	local box = container({ Name = "Minimap", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(192, 269) }, gui)
+	refs.compass = box
+	local chart = UI.new("ImageLabel", { Name = "Chart", Position = UDim2.fromOffset(18, 52),
+		Size = UDim2.fromOffset(155, 155), BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(61, 79, 58),
+		Image = HUDArt.minimap, ImageRectSize = Vector2.new(MAP_SPAN, MAP_SPAN) }, box)
+	UI.corner(chart, UDim.new(.5, 0))
+	refs.chart = chart
+	local marker = UI.label({ Name = "PlayerArrow", Text = "▲", TextSize = 18, FontFace = T.Heavy, TextColor3 = Color3.fromRGB(255, 246, 202),
+		AnchorPoint = CENTER, Position = UDim2.fromScale(.5,.5), Size = UDim2.fromOffset(22,22), ZIndex = 2 }, chart, 2)
+	refs.marker = marker
+	local compass = sprite("compass", { Name = "Bezel", Size = UDim2.fromOffset(192, 223), ZIndex = 3 }, box)
+	refs.area = caption(compass, "Area", "LOBBY", 30, 4, 132, 26, 17, INK)
+	for _, mark in { {"N", 96, 42}, {"E", 180, 127}, {"S", 96, 211}, {"W", 12, 127} } do
+		caption(compass, mark[1], mark[1], mark[2]-8, mark[3]-9, 16, 18, 12, INK)
+	end
+	local wallet = sprite("wallet", { Name = "Wallet", Position = UDim2.fromOffset(17, 222), Size = UDim2.fromOffset(158, 46) }, box, true)
+	refs.coins = caption(wallet, "Coins", "", 40, 11, 78, 22, 15, CREAM)
+	wallet.Activated:Connect(function()
+		HUD.toast("Earn coins by defeating enemies and completing missions.", CREAM)
+	end)
+end
+
+local function updateCompass(root)
+	local x, y = root.Position.X + 256, root.Position.Z + 768
+	local left = math.clamp(math.round(x - MAP_SPAN/2), 0, 512-MAP_SPAN)
+	local top = math.clamp(math.round(y - MAP_SPAN/2), 0, 1024-MAP_SPAN)
+	refs.chart.ImageRectOffset = Vector2.new(left, top)
+	refs.marker.Position = UDim2.fromScale(math.clamp((x-left)/MAP_SPAN,0,1), math.clamp((y-top)/MAP_SPAN,0,1))
+	local heading = root.CFrame.LookVector
+	refs.marker.Rotation = math.deg(math.atan2(heading.X, -heading.Z))
+	local mission = player:GetAttribute("Mission")
+	refs.area.Text = mission and ("MISSION " .. mission) or "LOBBY"
+end
+
 -- Compact level and XP bar shown instead of the player panel while the Spell Forge is open.
 local function buildCompact(gui)
 	local compact = container({ Name = "Compact", Size = UDim2.fromOffset(280, 40), Visible = false }, gui)
-	local _, fill = UI.bar({ Name = "XP", Position = UDim2.fromOffset(62, 8), Size = UDim2.fromOffset(200, 24) }, Color3.fromRGB(200, 140, 255), Color3.fromRGB(120, 60, 210), compact)
+	local _, fill = gauge(compact, "XP", 62, 9, 200, 22)
 	refs.compactFill = fill
-	local badge = UI.image("frame_level", { Name = "Level", Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(72, 36), ZIndex = 3 }, compact, 12)
-	refs.compactLevel = UI.title({ Size = UDim2.fromScale(1, 1), TextSize = 18, Text = "Lv. 1", ZIndex = 4 }, badge, 2)
+	local badge = sprite("scroll", { Name = "Level", Size = UDim2.fromOffset(80, 38), ZIndex = 3 }, compact)
+	refs.compactLevel = caption(badge, "Value", "", 8, 4, 64, 30, 17, INK)
 	refs.compact = compact
 end
 
@@ -147,14 +203,14 @@ end
 local function buildMenu(gui)
 	local menu = container({ Name = "Menu", Size = UDim2.fromOffset(320, 280) }, gui)
 	refs.menu = menu
-	local function menuButton(name, iconName, y, onClick)
-		local button = UI.imageButton("frame_button_square", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(88, 86) }, menu, 24)
-		UI.image(iconName, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 7), Size = UDim2.fromOffset(48, 48) }, button)
-		UI.label({ Position = UDim2.fromOffset(0, 55), Size = UDim2.new(1, 0, 0, 22), Text = name, FontFace = T.Heavy, TextSize = 16 }, button)
+	local function menuButton(name, y, onClick)
+		local button = sprite("menu", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(76, 76) }, menu, true)
+		sprite(name, { Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(40, 40) }, button)
+		caption(button, "Caption", name, 5, 47, 66, 22, 14, CREAM)
 		button.Activated:Connect(onClick)
 		return button
 	end
-	local book = menuButton("Spellbook", "icon_spellbook", 0, function()
+	local book = menuButton("Spellbook", 0, function()
 		ctx.toggleSpellbook()
 	end)
 	-- during the tutorial's forge step the Spellbook glows and bobs (HUD.refresh): both ride in a frame of their own
@@ -164,64 +220,44 @@ local function buildMenu(gui)
 	refs.bookGlow.Visible = false
 	local beat = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 	refs.nudge = { TweenService:Create(refs.bob, beat, { Position = UDim2.fromOffset(0, -9) }), TweenService:Create(refs.bookGlow, beat, { ImageTransparency = 0.6 }) }
-	menuButton("Runes", "icon_runes", 95, function()
+	menuButton("Runes", 80, function()
 		refs.runes.Visible = not refs.runes.Visible
 		ctx.click()
 	end)
-	menuButton("Quests", "icon_quests", 190, function()
+	menuButton("Quests", 160, function()
 		ctx.click()
 		HUD.toast("Quests are coming soon", T.Lilac)
 	end)
 
 	-- rune progress, opened from the Runes button
-	local runes = UI.image("frame_hotbar", { Name = "RuneProgress", Position = UDim2.fromOffset(98, 100), Size = UDim2.fromOffset(214, 92), Visible = false }, menu, 16)
-	refs.runeCount = UI.title({ Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(186, 20), TextSize = 16, TextXAlignment = LEFT }, runes, 2)
-	local _, fill = UI.bar({ Position = UDim2.fromOffset(12, 30), Size = UDim2.fromOffset(190, 18) }, Color3.fromRGB(255, 214, 110), Color3.fromRGB(226, 146, 44), runes)
+	local runes = sprite("parchment", { Name = "RuneProgress", Position = UDim2.fromOffset(80, 84), Size = UDim2.fromOffset(214, 92), Visible = false }, menu)
+	refs.runeCount = caption(runes, "Count", "", 14, 7, 186, 21, 16, INK)
+	local _, fill = gauge(runes, "XP", 12, 30, 190, 18)
 	refs.runeFill = fill
-	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 34), TextSize = 13, TextColor3 = T.Lilac, FontFace = T.Bold, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, runes, 1)
+	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 34), TextSize = 13, TextColor3 = INK, FontFace = T.Bold, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, runes, false)
 	refs.runes = runes
 end
 
 ---------------------------------------------------------------- tutorial banner (top)
 
 local function buildBanner(gui)
-	local banner = container({ Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(580, 88) }, gui)
+	local banner = container({ Name = "Banner", AnchorPoint = Vector2.new(.5, 0), Size = UDim2.fromOffset(400, 98) }, gui)
 	refs.banner = banner
-	local fade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0.1), NumberSequenceKeypoint.new(0.84, 0.1), NumberSequenceKeypoint.new(1, 1) })
-	local bg = UI.new("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, banner)
-	UI.new("UIGradient", { Transparency = fade, Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 20, 74)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(96, 48, 160)), ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 20, 74)),
-	}) }, bg)
-	for _, y in ipairs({ 0, 1 }) do
-		local line = UI.new("Frame", { AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = T.Gold }, banner)
-		UI.new("UIGradient", { Transparency = fade }, line)
-	end
-
-	local top = row({ Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 46) }, banner, 8)
-	UI.image("icon_wand", { Size = UDim2.fromOffset(44, 44), LayoutOrder = 1 }, top)
-	refs.bannerTitle = autoText({ Text = "Cast your spell!", TextSize = 32, LayoutOrder = 2 }, top, true)
-
-	local sub = row({ Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 0, 24) }, banner, 6)
-	refs.bannerClick = {} -- "Click" and the mouse: only part of the cast hint on desktop
-	if not touch then
-		refs.bannerClick[1] = autoText({ Text = "Click", TextSize = 16, FontFace = T.Heavy, LayoutOrder = 1 }, sub)
-		refs.bannerClick[2] = UI.image("icon_mouse", { Size = UDim2.fromOffset(18, 22), LayoutOrder = 2 }, sub)
-	end
-	refs.bannerText = autoText({ TextSize = 16, FontFace = T.Heavy, LayoutOrder = 3 }, sub)
+	local paper = sprite("scroll", { Name = "Parchment", Size = FULL }, banner)
+	refs.bannerTitle = caption(paper, "Title", "", 48, 12, 304, 40, 28, INK)
+	refs.bannerText = caption(paper, "Instruction", "", 47, 50, 306, 32, 15, INK, T.Bold)
+	refs.bannerText.TextWrapped = true
 end
 
 -- Fills the banner for its mode: a tutorial step, or the cast hint with the equipped spell's name.
 local function bannerTexts()
 	local step = BANNER[bannerMode]
-	for _, piece in ipairs(refs.bannerClick) do
-		piece.Visible = step == nil
-	end
 	if step then
 		refs.bannerTitle.Text, refs.bannerText.Text = step[1], step[2]
 	else
 		local spell = state.built[state.slot]
 		local name = spell and spell.name or "spell"
-		local throw = (touch and "Hold the round button to throw " or "to throw ") .. (string.find(name, "^[AEIOU]") and "an " or "a ") .. name
+		local throw = (touch and "Hold the round button to throw " or "Click to throw ") .. (string.find(name, "^[AEIOU]") and "an " or "a ") .. name
 		if bannerMode == "practice" then -- the tutorial's training: the hits so far
 			refs.bannerTitle.Text = "Hit the training dummy!"
 			refs.bannerText.Text = string.format("%s   ·   %d / %d", throw, state.trainHits or 0, Config.TrainingHits)
@@ -235,17 +271,22 @@ end
 ---------------------------------------------------------------- hotbar (bottom centre)
 
 local function buildSlot(parent, index, x)
-	local holder = UI.new("Frame", { Name = "Slot" .. index, BackgroundTransparency = 1, Position = UDim2.fromOffset(x, 32), Size = UDim2.fromOffset(92, 86) }, parent)
-	local button = UI.imageButton("frame_slot", { Name = "Frame", Size = UDim2.fromScale(1, 1), ZIndex = 2 }, holder)
-	local glow = UI.glowBehind(button, Color3.fromRGB(255, 150, 40), 16, 0.25)
-	local icon = UI.spellIcon(button, 66)
+	local holder = UI.new("Frame", { Name = "Slot" .. index, BackgroundTransparency = 1, Position = UDim2.fromOffset(x, 39), Size = UDim2.fromOffset(75, 75) }, parent)
+	local button = UI.button({ Name = "Frame", Size = FULL, ZIndex = 2 }, holder)
+	local glow = sprite("selected", { Name = "Selected", Size = FULL }, button)
+	local icon = UI.spellIcon(button, 58, function(root)
+		return sprite("plus", { Name = "Empty", AnchorPoint = CENTER, Position = UDim2.fromScale(.5,.5), Size = UDim2.fromOffset(24,24) }, root)
+	end)
 	icon.frame.AnchorPoint = CENTER
 	icon.frame.Position = UDim2.fromScale(0.5, 0.5)
 	local cooldown = UI.new("Frame", { Name = "Cooldown", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, -5), Size = UDim2.new(1, -10, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, ZIndex = 6 }, button)
 	UI.corner(cooldown, 12)
 	local cooldownText = UI.label({ Size = UDim2.fromScale(1, 1), FontFace = T.Heavy, TextSize = 24, ZIndex = 7 }, button, 2)
-	local badge = UI.image("frame_badge", { Name = "Number", Position = UDim2.fromOffset(-9, -9), Size = UDim2.fromOffset(30, 30), ZIndex = 8 }, holder)
-	UI.label({ Size = UDim2.fromScale(1, 1), Text = tostring(index), FontFace = T.Heavy, TextSize = 17, ZIndex = 9 }, badge)
+	local badge = caption(holder, "Number", tostring(index), -3, -4, 19, 19, 15, CREAM)
+	badge.BackgroundColor3 = Color3.fromRGB(66, 39, 23)
+	badge.BackgroundTransparency = 0
+	UI.corner(badge, UDim.new(.5, 0))
+	badge.ZIndex = 9
 	button.Activated:Connect(function()
 		ctx.slotPressed(index)
 	end)
@@ -255,14 +296,13 @@ end
 local function buildHotbar(gui)
 	local bottom = container({ Name = "Hotbar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(334, 134) }, gui)
 	refs.hotbar = bottom
-	refs.tray = UI.image("frame_hotbar", { Name = "Panel", Position = UDim2.fromOffset(0, 16), Size = UDim2.fromOffset(334, 118), ZIndex = 1 }, bottom, 22)
-	refs.gem = UI.image("orn_gem", { Name = "Gem", AnchorPoint = CENTER, Position = UDim2.fromOffset(167, 15), Size = UDim2.fromOffset(34, 34), ZIndex = 3 }, bottom)
+	refs.tray = sprite("wand", { Name = "Panel", Size = FULL, ZIndex = 0 }, bottom)
 	for i = 1, 4 do -- a wand shows three slots, a staff four (HUD.refresh)
-		refs.slots[i] = buildSlot(bottom, i, 17 + (i - 1) * 104)
+		refs.slots[i] = buildSlot(bottom, i, 22 + (i - 1) * 87)
 	end
 
 	-- swap to the other carried wand or staff: left of the tray, shown once two are carried
-	local swap = UI.imageButton("frame_button_square", { Name = "Swap", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -8, 1, -6), Size = UDim2.fromOffset(74, 72), Visible = false, ZIndex = 2 }, bottom, 20)
+	local swap = sprite("menu", { Name = "Swap", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -8, 1, -6), Size = UDim2.fromOffset(74, 72), Visible = false, ZIndex = 2 }, bottom, true)
 	UI.image("icon_wand", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromOffset(40, 40) }, swap)
 	UI.label({ Position = UDim2.fromOffset(0, 45), Size = UDim2.new(1, 0, 0, 20), Text = "Swap", FontFace = T.Heavy, TextSize = 15 }, swap)
 	if not touch then
@@ -279,7 +319,7 @@ end
 
 local function roundButton(gui, name, size, position, anchor)
 	local box = container({ Name = name, AnchorPoint = anchor, Position = position, Size = UDim2.fromOffset(size, size) }, gui)
-	local button = UI.imageButton("frame_dash", { Name = "Button", Size = UDim2.fromScale(1, 1) }, box)
+	local button = sprite(name == "Cast" and "cast" or "dash", { Name = "Button", Size = FULL }, box, true)
 	return box, button
 end
 
@@ -307,14 +347,14 @@ local function buildDash(gui)
 			end)
 		end)
 		local dashBox, dash = roundButton(gui, "Dash", 70, UDim2.new(1, -76, 1, -182), CENTER)
-		refs.dashIcon = UI.image("icon_dash", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.58, 0.58) }, dash)
+		refs.dashIcon = dash
 		refs.dashBox = dashBox
 		dash.Activated:Connect(function()
 			ctx.dash()
 		end)
 	else
 		local dashBox, dash = roundButton(gui, "Dash", 118, UDim2.new(1, -14, 1, -14), Vector2.new(1, 1))
-		refs.dashIcon = UI.image("icon_dash", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), Size = UDim2.fromOffset(58, 58) }, dash)
+		refs.dashIcon = dash
 		UI.label({ Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 24), Text = "Dash", FontFace = T.Heavy, TextSize = 21 }, dash, 2)
 		refs.dashBox = dashBox
 		dash.Activated:Connect(function()
@@ -370,6 +410,7 @@ function HUD.init(context)
 	refs.gui = gui
 	refs.vignette = UI.new("Frame", { Name = "Vignette", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 40, 50), BackgroundTransparency = 1 }, gui)
 	buildPlayer(gui)
+	buildCompass(gui)
 	buildCompact(gui)
 	buildMenu(gui)
 	buildBanner(gui)
@@ -395,8 +436,27 @@ function HUD.init(context)
 		local inset = GuiService:GetGuiInset().Y -- Roblox's top bar
 		refs.player.Position = UDim2.fromOffset(10, inset + 6)
 		refs.compact.Position = UDim2.fromOffset(10, inset + 6)
-		refs.menu.Position = UDim2.fromOffset(10, inset + 6 + 150 * scale)
-		bannerY = math.max(10, inset - 30 * scale)
+		refs.compass.Position = UDim2.new(1, -8, 0, inset + 2)
+		local portrait = size.X < size.Y
+		local headerScale = math.min(scale, size.X / (portrait and 640 or 1180))
+		refs.player.UIScale.Scale = headerScale
+		refs.compass.UIScale.Scale = headerScale
+		refs.menu.UIScale.Scale = headerScale
+		refs.banner.UIScale.Scale = portrait and math.min(scale, size.X / 670) or headerScale
+		bannerX = portrait and .31 or .5
+		bannerY = portrait and inset + 160*headerScale or math.max(8, inset - 25*scale)
+		local menuY = portrait and bannerY + 100*refs.banner.UIScale.Scale or inset + 9 + 158*headerScale
+		refs.menu.Position = UDim2.fromOffset(10, menuY)
+		refs.hotbar.UIScale.Scale = math.min(scale, size.X / 570)
+		refs.hotbar.Position = UDim2.new(.5, 0, 1, portrait and -64 or -10)
+		if touch and portrait then
+			local trayTop = 64 + 134*refs.hotbar.UIScale.Scale
+			refs.castBox.Position = UDim2.new(1, -56, 1, -trayTop-56)
+			refs.dashBox.Position = UDim2.new(1, -54, 1, -trayTop-150)
+		elseif touch then
+			refs.castBox.Position = UDim2.new(1, -172, 1, -100)
+			refs.dashBox.Position = UDim2.new(1, -76, 1, -182)
+		end
 		refs.banner.Position = bannerPosition()
 		refs.top.Position = UDim2.new(0.5, 0, 0, inset + 4)
 		-- above the hotbar in play; at the bottom edge, under the window, while the forge is open
@@ -411,7 +471,7 @@ end
 -- Redraws everything that only changes when the server sends new state or the slot changes.
 function HUD.refresh()
 	local levelText = "Lv. " .. state.level
-	refs.level.Text = levelText
+	refs.level.Text = tostring(state.level)
 	refs.compactLevel.Text = levelText
 	local xp = math.clamp(state.xp / state.xpNeed, 0, 1)
 	refs.xpFill.Size = UDim2.fromScale(xp, 1)
@@ -449,21 +509,19 @@ function HUD.refresh()
 		refs.bob.Position = UDim2.new()
 	end
 
-	refs.coins.Text = UI.number(state.coins)
+	refs.coins.Text = UI.number(state.coins) .. utf8.char(160) .. "Coins"
 
 	-- the hotbar is the item in hand: three slots on a wand, four on a staff, none before the first wand
 	local count = #state.spells
-	local width = 22 + math.max(count, 3) * 104
+	local width = count == 4 and 382 or 293
 	refs.hotbar.Visible = state.item ~= nil and not forgeOpen
 	refs.hotbar.Size = UDim2.fromOffset(width, 134)
-	refs.tray.Size = UDim2.fromOffset(width, 118)
-	refs.gem.Position = UDim2.fromOffset(width / 2, 15)
+	HUDArt.set(refs.tray, count == 4 and "staff" or "wand")
 	refs.swap.Visible = #state.carried >= 2
 	for i, slot in ipairs(refs.slots) do
 		slot.button.Parent.Visible = i <= math.max(count, 3)
 		slot.icon.set(state.built[i])
 		local selected = i == state.slot and state.built[i] ~= nil
-		UI.setImage(slot.button, selected and "frame_slot_selected" or "frame_slot")
 		slot.glow.Visible = selected
 	end
 
@@ -479,6 +537,7 @@ local function slowUpdate(char)
 	-- boss bar only while the player is near the Crystal Guardian
 	local boss = ctx.enemies:FindFirstChild("Crystal Guardian")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and refs.compass.Visible then updateCompass(root) end
 	local bossPart = boss and boss.PrimaryPart
 	local show = false
 	if bossPart and root and (bossPart.Position - root.Position).Magnitude < 80 then
@@ -515,8 +574,8 @@ function HUD.update(dt)
 	local now = os.clock()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum and hum.Health ~= lastHealth then
-		lastHealth = hum.Health
+	if hum and (hum.Health ~= lastHealth or hum.MaxHealth ~= lastMaxHealth) then
+		lastHealth, lastMaxHealth = hum.Health, hum.MaxHealth
 		refs.healthFill.Size = UDim2.fromScale(math.clamp(hum.Health / hum.MaxHealth, 0, 1), 1)
 		refs.healthText.Text = math.ceil(hum.Health) .. " / " .. math.floor(hum.MaxHealth)
 	end
@@ -568,7 +627,7 @@ end
 -- While the Spell Forge is open the HUD steps back to a compact level bar.
 function HUD.setForgeMode(open)
 	forgeOpen = open
-	for _, key in ipairs({ "player", "menu", "dashBox", "castBox", "top" }) do
+	for _, key in ipairs({ "player", "compass", "menu", "dashBox", "castBox", "top" }) do
 		if refs[key] then
 			refs[key].Visible = not open
 		end

@@ -1,0 +1,1 @@
+Nice work! Now please do the same for GUI. We have 3 slots for wand carrying and 4 slots view for staffs as you can see, also not sure if our progress line under mana line is xp or not but adapt what needed and update all please. You can also noticed that we now have mini map (move our admin button bottom left corner.

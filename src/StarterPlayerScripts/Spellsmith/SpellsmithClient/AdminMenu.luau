@@ -12,9 +12,9 @@ return function(player, remotes)
 		UI.stroke(b, T.GoldDeep, 1, 0.4)
 		return b
 	end
-	local toggle = button(gui, "Toggle", "Admin", UDim2.new(1, -92, 0, 6), UDim2.fromOffset(82, 34))
+	local toggle = button(gui, "Toggle", "Admin", UDim2.new(0, 10, 1, -42), UDim2.fromOffset(82, 34))
 	local panel = UI.new("Frame", { Name = "Panel", Visible = false, Active = true,
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 46),
+		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -49),
 		Size = UDim2.fromOffset(270, 279), BackgroundColor3 = T.Panel }, gui)
 	UI.corner(panel, 10)
 	UI.stroke(panel, T.GoldDeep)

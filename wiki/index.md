@@ -96,6 +96,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[poc-brief]] — The owner's original brief, 2026-12-07.
 - [[poc-build-session-2026-12-07]] — What the first build verified, changed and left open.
+- [[build-session-2026-12-09-spells-market-effects]] — Checkpoint 2 of the Spells Market: what was built and verified, what waits on the owner, the rulings, and what to do before continuing on another PC.
 - [[art-references-2026-12-07]] — The four art reference images and the first-map request.
 - [[feedback-2026-12-07-deep-forest]] — Owner feedback: walk in a deep forest, sensible sizes.
 - [[feedback-2026-12-07-explorable-forest]] — Owner feedback: layout B, a forest to wander in, built from the new assets, no neon.

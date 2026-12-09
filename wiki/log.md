@@ -666,3 +666,11 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Ruling ids: checkpoint 1 and checkpoint 2 of the Spells Market numbered their rulings separately, so this checkpoint's are now cited as "checkpoint 2's ruling RN" on [[vfx-library]] (which says so at the head of its Decisions), [[effects-and-audio]], [[status-effects]], [[open-questions]] and in this log's checkpoint 2 entries above; checkpoint 1's are cited as before.
 - [[open-questions]]: four more looks for the owner's eye (the drain wisp near Siphon's blue, Shadow's purple drifting pink by day, Daze's stars sitting as a crown, Arcane's Burst motes not seen), and the Knock puff under a Gravity pull.
 - Checked in Studio, in two test sessions restored with `devRestore` (the owner's save, read without writing at the start and the end of each, stayed last written 2026-12-08 18:22:17 UTC): `check_vfx` "ok: vfx library" with the 17 notes of checkpoint 2's ruling R5; the plain `check_casts` 53 of 53 and the server's log clean; "sound:" 3 of 3; "vfx:" 4 of 4 with the three dummies and the two new casts; on a Green Slime a Wind bolt puffed and pushed it 8.1 studs, on the Training Dummy no puff; `src/` equals the place.
+
+## [2026-12-09] build | Checkpoint 2's build session recorded
+
+- New source page [[build-session-2026-12-09-spells-market-effects]]: what checkpoint 2 built and verified, what waits on the owner, the 27 rulings taken on the owner's behalf with what each costs if wrong, the checkpoint 3 preparation the final review asked for, and what to do before continuing on another PC (push `main`, copy the git-ignored `assets/audio/` and `assets/vfx/`).
+- [[audio]]: sheet 3's sources exist only on the Mac that made them.
+- [[open-questions]]: two rows, the solid meteor and rain circles and the beam bodies without a texture.
+- [[index]] lists the new page.
+

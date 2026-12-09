@@ -81,7 +81,7 @@ The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a
 ## Open questions
 
 - The play icon on Test Spell is slightly soft at large sizes.
-- The 21 rune icons and 100 element-behavior paintings are outstanding. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
+- All 21 newer runes now have local 256 × 256 transparent PNG exports in `assets/ui/rune-icons/icons/`. Roblox upload and the 100 element-behavior paintings are outstanding. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
 
 ## Related
 

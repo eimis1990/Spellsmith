@@ -684,3 +684,7 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Uploaded twenty images. Market rows and details and forge previews use the paintings. Forge tiles and hotbar slots use the square icons ([[gui-art]], [[spells-market]], [[hud-and-spellbook]], [[ready-spells]]).
 - In a save-disabled Studio playtest, all ten spells loaded the expected Roblox image in each of those five controls. Device readability remains open ([[open-questions]]).
+
+## [2026-12-09] build | Generate the 21 missing rune icons
+
+- Generated seven element, seven behavior and seven modifier icons against the Fire, Burst and Vortex art. The transparent exports and review sheet are on the Windows PC, pending upload ([[gui-art]]).

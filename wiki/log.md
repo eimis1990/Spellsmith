@@ -674,3 +674,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - [[open-questions]]: two rows, the solid meteor and rain circles and the beam bodies without a texture.
 - [[index]] lists the new page.
 
+
+## [2026-12-09] build | Paint the ten ready spells and crop their hotbar icons
+
+- Generated ten paintings from the original Forge art reference and exported ten square hotbar crops on the Windows PC. The review sheet shows each crop at 42 px ([[gui-art]], [[ready-spells]]).
+- The files are in the ignored local art folder. Upload and in-game verification are pending.

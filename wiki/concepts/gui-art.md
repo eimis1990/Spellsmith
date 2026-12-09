@@ -41,6 +41,8 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 New art is picked up by these names without code changes. The design plans 21 rune icons, 100 paintings (one per element and behavior, the modifier shown as the badge), and ten ready-spell paintings with their icons, for checkpoint 3 ([[feedback-2026-12-08-spells-market]]).
 
+The Windows art set in `assets/ui/ready-spells/` has a 768 × 429 painting and a 256 × 256 icon for each ready spell. The square crops were reviewed at 42 px alongside the paintings in `review.jpg`. The masters and generation prompts are in the same folder. Studio still uses the existing cards.
+
 **Pipeline** (scripts in `tools/ui_art/`, run from the git-ignored working folder `assets/ui/`)
 
 | Step | Script | What it does |
@@ -77,7 +79,7 @@ New art is picked up by these names without code changes. The design plans 21 ru
 ## Open questions
 
 - The play icon on Test Spell is slightly soft at large sizes.
-- The 21 rune icons, the 100 paintings and the ready spells' art are still to be made (checkpoint 3); until then the fallbacks show. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
+- The 21 rune icons and 100 element-behavior paintings are outstanding. Ready-spell art awaits Roblox upload and separate icon lookup in the hotbar. An Earth rune's tinted octagon reads grey, because the frame's own grey multiplies the tint.
 
 ## Related
 

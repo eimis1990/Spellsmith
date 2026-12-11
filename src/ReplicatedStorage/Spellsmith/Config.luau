@@ -14,6 +14,7 @@ local Config = {
 	ShieldDuration = 5, -- seconds it lasts
 	ShieldCooldown = 10, -- seconds from raising it until it can be raised again
 	ShieldReduction = 0.5, -- share of every enemy hit it takes off while up
+	GuideHoldMax = 30, -- seconds at most that Mission 1's first-run guide keeps enemies off a player while it explains
 
 	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
 	MaxBurstTargets = 12,

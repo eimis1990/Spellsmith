@@ -38,6 +38,7 @@ local BANNER = {
 local forgeOpen = false
 local toastStamp = 0
 local slowTimer = 0
+local guideCard = nil -- MissionGuide's card, set by HUD.setGuideCard
 local touchPortrait = false -- set by the layout, read by placeAbilities
 local placeAbilities -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
@@ -160,7 +161,6 @@ end
 local MINIMAP_PX_PER_STUD = 1.6
 local MINIMAPS = {
 	lobby = { image = HUDArt.minimapLobby, x0 = -128, x1 = 128, z0 = -100, z1 = 156 },
-	mission1 = { image = HUDArt.minimapMission1, x0 = -160, x1 = 160, z0 = -3580, z1 = -2940 },
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
 }
@@ -202,7 +202,7 @@ local function buildCompass(gui)
 end
 
 local function updateCompass(root)
-	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b" elseif root.Position.Z < -1500 then "mission1" else "lobby"
+	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b" else "lobby"
 	local m = MINIMAPS[key]
 	if activeMinimapKey ~= key then
 		activeMinimapKey = key
@@ -644,7 +644,9 @@ local function slowUpdate(char)
 	-- your spell!" until the first cast.
 	local casting = state.item ~= nil and ctx.canCast()
 	local mode = nil
-	if state.tutorial == "train" then
+	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then
+		mode = nil -- Mission 1's first-run guide has the top of the screen: its card says what the banner would
+	elseif state.tutorial == "train" then
 		mode = casting and "practice" or "train"
 	elseif BANNER[state.tutorial] and player:GetAttribute("Mission") == nil then
 		mode = state.tutorial
@@ -771,6 +773,25 @@ placeAbilities = function()
 	refs.shieldBox.Position = UDim2.fromOffset(jx - w - gap, ty - w / 2)
 end
 
+-- The HUD's element for a control, for Mission 1's first-run guide to point at: "cast" (the hotbar, or the Cast button
+-- on touch), "teleport", "shield".
+function HUD.target(name)
+	if name == "cast" then
+		return touch and refs.castBox or refs.hotbar
+	elseif name == "teleport" then
+		return refs.dashBox
+	elseif name == "shield" then
+		return refs.shieldBox
+	end
+	return nil
+end
+
+-- Mission 1's first-run guide's card at the top of the screen (MissionGuide.luau): while its gui shows, the banner
+-- steps out and the shield bar sits below it.
+function HUD.setGuideCard(frame)
+	guideCard = frame
+end
+
 function HUD.shieldUsed(cooldown)
 	local icon = refs.shieldIcon
 	if icon then
@@ -793,6 +814,9 @@ function HUD.shieldLeft(left, duration)
 	refs.shieldFill.Size = UDim2.fromScale(math.clamp(left / duration, 0.08, 1), 1)
 	refs.shieldTime.Text = string.format("%.1f", left)
 	local y = 8 + GuiService:GetGuiInset().Y
+	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then -- below the guide's card at the top
+		y = math.max(y, guideCard.AbsolutePosition.Y + guideCard.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
+	end
 	if refs.banner and refs.banner.Visible and refs.banner.AbsoluteSize.Y > 0 then
 		y = math.max(y, refs.banner.AbsolutePosition.Y + refs.banner.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
 	end

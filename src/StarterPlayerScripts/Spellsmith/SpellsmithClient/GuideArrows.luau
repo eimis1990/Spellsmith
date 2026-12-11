@@ -4,20 +4,20 @@
 -- "train" to the training ground's dummy, step "portal" to the mission portal; "forge" (the HUD's Spellbook button shows
 -- the way) and "done" show nothing. Only this player sees them.
 --
--- The line is beams. A fixed chain of them follows the route; one more, the lead, runs from the player to the
--- route just ahead of them, and the chain behind that point is switched off, so the line always begins at the
--- player and shortens as they walk.
+-- The line is one beam of chevrons, straight from the player's waist to the place, the shortest way, redrawn every
+-- frame as they move (since 2026-12-11, at the owner's request: a fixed route along the paths broke up into odd bends
+-- when the player strayed from it). Near the place the line goes and the hovering arrow takes over.
 local Players = game:GetService("Players")
 local Images = require(script.Parent:WaitForChild("UIAssets")).Images
 
 local Guide = {}
 local player = Players.LocalPlayer
 
-local SPACING = 4 -- studs between the route's points, and the length of one chevron
+local SPACING = 4 -- studs: the length of one chevron
 local HEIGHT = 2.6 -- the line floats this far above the ground: about waist height
 local GOLD = Color3.fromRGB(255, 214, 110)
--- Each step: the route to walk (x, z on the lobby's ground, in the direction of travel), where the arrow hovers,
--- and what it says. The coordinates follow studio/build_map.luau: the spawn at (24, 64) on the loam ground east of the
+-- Each step: where the line leads (the last point of `route`, x and z on the lobby's ground; the earlier points are
+-- the walk it used to follow, kept for reference), where the arrow hovers, and what it says. The coordinates follow studio/build_map.luau: the spawn at (24, 64) on the loam ground east of the
 -- training ground, the bridge and main path along x = 0, the crossroads at (0, -8), the markets' paths east to Wands &
 -- Staffs and west to the Spells Market, the gate's stairs north, and the square training ground at (-36.5, 64), whose
 -- gap in its east fence (x -14, z 58.5 to 69.5) faces the spawn.
@@ -48,40 +48,7 @@ local holder, marker, lead = nil, nil, nil
 local points, beams = {}, {} -- the route's attachments, and beams[i] from points[i] to points[i + 1]
 local first = 0 -- the route point the lead beam runs to; the chain before it is off
 local current = nil -- the STEPS entry on show
-
--- Rounds a polyline's corners (two passes of corner cutting), then steps along it every SPACING studs.
-local function sample(route)
-	local line = {}
-	for _, p in ipairs(route) do
-		table.insert(line, Vector2.new(p[1], p[2]))
-	end
-	for _ = 1, 2 do
-		local cut = { line[1] }
-		for i = 1, #line - 1 do
-			local a, b = line[i], line[i + 1]
-			if i > 1 then
-				table.insert(cut, a:Lerp(b, 0.25))
-			end
-			if i < #line - 1 then
-				table.insert(cut, a:Lerp(b, 0.75))
-			end
-		end
-		table.insert(cut, line[#line])
-		line = cut
-	end
-	local out, carry = { line[1] }, 0
-	for i = 1, #line - 1 do
-		local a, b = line[i], line[i + 1]
-		local length = (b - a).Magnitude
-		local at = SPACING - carry
-		while at <= length do
-			table.insert(out, a:Lerp(b, at / length))
-			at += SPACING
-		end
-		carry = length - (at - SPACING)
-	end
-	return out
-end
+local custom = false -- a step shown by Guide.show (Mission 1's first-run guide): the lobby tutorial's steps wait
 
 -- A beam of chevrons from behind to ahead. The texture's top, the chevron's tip, is at Attachment0, so that is the
 -- end ahead; a negative speed runs the texture from Attachment1 to Attachment0, the way the chevrons point.
@@ -138,17 +105,13 @@ local function build(step)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { map }
-	for i, p in ipairs(sample(step.route)) do
-		local hit = workspace:Raycast(Vector3.new(p.X, 13, p.Y), Vector3.new(0, -20, 0), params)
-		local attachment = Instance.new("Attachment")
-		attachment.Position = Vector3.new(p.X, (hit and hit.Position.Y or 0) + HEIGHT, p.Y)
-		attachment.Parent = holder
-		points[i] = attachment
-		if i > 1 then
-			beams[i - 1] = chevrons(points[i - 1], attachment)
-		end
-	end
-	lead = chevrons(points[1], points[1]) -- Guide.update ties its ends to the player and the route
+	local goal = step.route[#step.route]
+	local hit = workspace:Raycast(Vector3.new(goal[1], 13, goal[2]), Vector3.new(0, -20, 0), params) -- under awnings and arches
+	local attachment = Instance.new("Attachment")
+	attachment.Position = Vector3.new(goal[1], (hit and hit.Position.Y or 0) + HEIGHT, goal[2])
+	attachment.Parent = holder
+	points[1] = attachment
+	lead = chevrons(attachment, attachment) -- Guide.update ties its far end to the player
 	lead.Enabled = false
 
 	local anchor = holder:Clone() -- an invisible part of its own for the arrow to hover on
@@ -184,10 +147,27 @@ end
 
 -- Shows the arrows for a tutorial step: "wand", "rune", "train", "portal", or anything else for none.
 function Guide.set(stepName)
+	if custom then
+		return
+	end
 	local step = STEPS[stepName]
 	if step == current then
 		return
 	end
+	current = step
+	clear()
+	if step then
+		task.spawn(build, step)
+	end
+end
+
+-- Shows a route of one's own, { route = { {x, z}, ... }, marker = Vector3, text = "..." }, in place of the tutorial's
+-- (Mission 1's first-run guide); nil takes it away and lets the tutorial's steps show again.
+function Guide.show(step)
+	if step == current then
+		return
+	end
+	custom = step ~= nil
 	current = step
 	clear()
 	if step then
@@ -219,24 +199,10 @@ function Guide.update()
 		lead.Attachment1 = start
 	end
 
-	local nearest, best = 1, math.huge
-	for i, point in ipairs(points) do
-		local offset = point.Position - root.Position
-		local distance = offset.X * offset.X + offset.Z * offset.Z
-		if distance < best then
-			nearest, best = i, distance
-		end
-	end
-	local ahead = math.min(nearest + 1, #points)
-	if ahead ~= first then
-		first = ahead
-		lead.Attachment0 = points[ahead]
-		for i, beam in ipairs(beams) do
-			beam.Enabled = i >= ahead
-		end
-	end
-	-- at the very end of the route there is nothing left to point along: the hovering arrow takes over
-	lead.Enabled = not (nearest == #points and best < 9)
+	local offset = points[1].WorldPosition - root.Position
+	lead.Attachment0 = points[1]
+	-- close to the place there is nothing left to point along: the hovering arrow takes over
+	lead.Enabled = offset.X * offset.X + offset.Z * offset.Z > 81
 end
 
 return Guide

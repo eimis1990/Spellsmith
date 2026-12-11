@@ -830,3 +830,19 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Their positions now follow the HUD's scale. On touch screens in landscape they sit round Roblox's jump button; in portrait, side by side above Cast ([[combat-and-controls]]).
 - Checked in Studio: desktop at scale 1.56 (a 22 px gap), and an emulated iPhone XR in landscape and portrait (no overlaps). The simulator was switched off afterwards.
 
+## [2026-12-11] ingest | Mission 1 first-run guide request
+
+- The owner's request and follow-up are saved in `raw/2026-12-11-feedback-mission-1-guide.md`; summary: [[feedback-2026-12-11-mission-1-guide]].
+
+## [2026-12-11] change | Old Mission 1 deleted; build_map builds only the lobby
+
+- Today's work was committed (`2b6bf63`, branch `lobby-abilities-2026-12-11`) and the place saved as version 265.
+- The first Mission 1 map, far north at z -3000, was deleted from the place ([[mission-1-forest-path]], [[missions]]).
+- `studio/build_map.luau` now builds only the lobby and its forest belt. It leaves the mission folders and markers alone and sets the portal's arrival to Mission1B's. It was checked in a throwaway playtest server ([[architecture]], [[open-questions]]). The minimap's old `mission1` chart entry is gone.
+
+## [2026-12-11] build | Mission 1's first-run guide; straight guide arrows
+
+- `MissionGuide.luau` walks a new player through cast, teleport and shield with the action held, then the first key's chest and the second key's slot. It is saved as `guideM1` and held off enemies by `GuideHold` ([[onboarding]], [[progression]], [[enemy-behavior]], [[architecture]], [[hud-and-spellbook]]).
+- The guide arrows now run straight from the player to the place, everywhere, and the cards sit at the top, both at the owner's word ([[onboarding]]).
+- Checked in Studio playtests, which the owner played through: every step, and no errors. Not checked: touch screens, two players.
+

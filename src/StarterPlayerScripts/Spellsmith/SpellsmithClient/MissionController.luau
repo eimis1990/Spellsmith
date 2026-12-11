@@ -45,6 +45,15 @@ local function setControls(on)
 	end
 end
 
+-- For Mission 1's first-run guide (MissionGuide.luau): freezing the player's movement, and the key slots to point at.
+Mission.setControls = function(on)
+	setControls(on)
+end
+function Mission.keySlot(index)
+	local slot = keySlots and keySlots.Slots[index]
+	return slot and slot.Box
+end
+
 -- True while a loading screen, cinematic, mission selector or completion view has the screen: the game takes no input then.
 function Mission.busy()
 	return traveling or Loading.active() or Cutscene.active() or complete ~= nil or selector ~= nil
@@ -819,6 +828,9 @@ function handlers.travel(d)
 	end
 	setControls(true)
 	traveling = false
+	if d.to == "mission" and ctx.arrived then
+		ctx.arrived(d.mission) -- the cinematic is over: Mission 1's first-run guide may begin
+	end
 end
 
 function handlers.travelFailed()
@@ -833,6 +845,9 @@ function handlers.missionComplete(d)
 end
 
 function handlers.chestUnlocked(d)
+	if ctx.missionEvent then
+		ctx.missionEvent("chestUnlocked", d)
+	end
 	ctx.sound("shatter")
 	local color = d.keyIndex == 2 and Color3.fromRGB(196, 98, 255) or Color3.fromRGB(96, 210, 255)
 	if typeof(d.pos) == "Vector3" then
@@ -843,6 +858,9 @@ function handlers.chestUnlocked(d)
 end
 
 function handlers.keyCollected(d)
+	if ctx.missionEvent then
+		ctx.missionEvent("keyCollected", d)
+	end
 	local idx = d.index or 1
 	local total = d.total or 2
 	ctx.sound("unlock")

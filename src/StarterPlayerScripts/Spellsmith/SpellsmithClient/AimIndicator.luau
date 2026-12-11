@@ -28,7 +28,7 @@ local TEX = {
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 64, 64)
 local GROUND_LIFT = 0.08 -- floats cleanly above the highest walkable floor tile under the circle
-local IGNORE_GUI = { SpellsmithAim = true, SpellsmithToast = true }
+local IGNORE_GUI = { SpellsmithAim = true, SpellsmithToast = true, SpellsmithGuideDim = true, SpellsmithGuideRing = true }
 
 local player = Players.LocalPlayer
 local ctx

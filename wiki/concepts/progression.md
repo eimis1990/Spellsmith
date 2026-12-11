@@ -2,7 +2,7 @@
 type: concept
 tags: [progression]
 aliases: [Progression, Rune unlocks, Runes owned, Levels, XP, Coins, Currency, Economy, Saving, DataStore, Shelves]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Progression
@@ -68,6 +68,7 @@ The prices and levels of all 40 are on [[spells-market]].
 **Checked in a Studio playtest on 2026-12-08** (one player): nine slimes paying 4 coins each, with the purse rising from 1,000 to 1,036; the level-up event at level 2; progress loaded on the next join (coins, items, spells, tutorial step); DEV reset giving a new player, and that surviving a rejoin. Not checked: a failed load, two servers at once, the autosave, the look of the coin popup and the level notification (Studio's capture did not show them), the sounds by ear.
 
 **Checked in Studio playtests on 2026-12-08 and 2026-12-09** (one player, saving switched off in the place's copy of `ProgressionService`, test saves restored with `devRestore`): the progression section of `studio/check_casts.luau`, 13 checks then and 14 since the final review's fixes. An old save keeps its runes, slots, numbers and step; ready spells and their slots are kept only when owned; a save without a wand goes back to `wand` with 250; DEV unlock all and DEV reset; refused purchases cost nothing (too few coins, too low a level, unknown ids, a wrong kind, no wand); a purchase within 24 studs of the Spell Merchant takes the price once and never works from 30; a ready spell goes into the first empty slot, equips and casts; a slot whose runes are not owned is dropped and casts nothing; a restored test save never saves; a first wand that leaves no rune money goes on to the training; the tutorial's order. Added with the final review's fixes on 2026-12-09, and passed: a save at the `rune` step with 149 coins comes back at `train` (with 150 it stays at `rune`); the refusal from 30 studs comes with "Walk back to the Spell Merchant"; `devRestore` without a table changes nothing. The owner's real save was read before and after the change: under the new code it loads with every field equal, plus an empty list of ready spells, and it was never written.
+- **Saved since 2026-12-11**: `guideM1`, `"done"` once the player has finished Mission 1's first-run guide, so it plays only until then ([[onboarding]]).
 
 ## Decisions
 

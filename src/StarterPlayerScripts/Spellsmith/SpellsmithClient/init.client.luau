@@ -28,6 +28,7 @@ local Reveal = require(script:WaitForChild("ItemReveal"))
 local Gestures = require(script:WaitForChild("CastGestures"))
 local Teleport = require(script:WaitForChild("Teleport"))
 local ShieldEffects = require(script:WaitForChild("ShieldEffects"))
+local MissionGuide = require(script:WaitForChild("MissionGuide"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -203,6 +204,7 @@ local function tryCast()
 	state.cooldownEnd[slot] = now + cooldown
 	state.cooldownLen[slot] = cooldown
 	Remotes.Cast:FireServer(slot, aim)
+	MissionGuide.on("cast")
 
 	-- instant local feedback; the spell itself appears when the server confirms
 	local dir = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
@@ -252,6 +254,7 @@ local function dash()
 	if Teleport.go(char, hum, root, Gestures, Effects) then
 		dashReady = now + Config.TeleportCooldown
 		HUD.dashUsed(Config.TeleportCooldown)
+		MissionGuide.on("teleport")
 	else
 		HUD.toast("No room to teleport", UI.Theme.Muted)
 	end
@@ -269,6 +272,7 @@ local function shield()
 	shieldReady = now + Config.ShieldCooldown
 	Remotes.Shield:FireServer()
 	HUD.shieldUsed(Config.ShieldCooldown)
+	MissionGuide.on("shield")
 end
 
 local function nearDummy()
@@ -393,7 +397,25 @@ Market.init(ctx, function()
 	if Book.isOpen() then Book.close() end
 end)
 SpellMarket.init(ctx)
+-- Mission 1's first-run guide: it starts after the cinematic (ctx.arrived) and follows the chests and keys
+-- (ctx.missionEvent) that MissionController reports
+ctx.arrived = function(missionId)
+	MissionGuide.start(missionId)
+end
+ctx.missionEvent = MissionGuide.on
 Mission.init(ctx)
+MissionGuide.init({
+	state = state,
+	remote = function(what)
+		Remotes.Mission:FireServer("guide", what)
+	end,
+	target = HUD.target,
+	keySlot = Mission.keySlot,
+	setControls = Mission.setControls,
+	arrows = Guide.show,
+	sound = Effects.ui,
+	topCard = HUD.setGuideCard,
+})
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
@@ -422,7 +444,7 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1" }) do
 		state[field] = snapshot[field]
 	end
 	state.forged = state.forged or {}

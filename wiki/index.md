@@ -46,7 +46,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn (and, in the lobby since 2026-12-11, a square one), two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
 - [[star-staff]] — The purple and gold staff with a floating star, built from the owner's image with the `blender-image-to-3d` skill: 9 meshes, 6,052 triangles, 1.50 m. It is the first mesh asset and is not in the game.
 - [[wands-staffs-market-stall]] — The Wands & Staffs shop building mesh asset built in headless Blender from the owner's three-view turnaround: 11 meshes, 25,332 triangles, 5.04 m (18 studs), 10 packed PBR textures, GLB exported and roundtrip-verified; not yet imported into Studio.
-- [[mission-1-forest-path]] — The first mission: an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
+- [[mission-1-forest-path]] — The first Mission 1 map, deleted 2026-12-11 (history; Mission 1 is now the Studio-made Mission1B): an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
 - [[spells-market]] — The shop of runes and ready spells at the Spell Merchant: tabs, rows, the button, prices and levels, the server's rules for buying.
 - [[ready-spells]] — The ten ready spells: recipes, signature numbers, damage, cost, levels and prices.
 - [[elements]] — The ten elements, Fire to Arcane: numbers, statuses, colours, prices and levels.
@@ -61,6 +61,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-11-mission-1-guide]] — The owner's request to save, delete the old Mission 1, and guide a new player through their first Mission 1; with the follow-up for straight arrows and top cards.
 - [[feedback-2026-12-11-shield-ability]] — The owner's request for a shield beside the teleport (half damage for 5 s, 10 s cooldown) with a reference image of a hexagon bubble.
 - [[feedback-2026-12-11-magic-circles-and-portal]] — The owner's request for ten detailed magic circles with particles, after a reference sheet, and a black-hole or galaxy portal.
 - [[feedback-2026-12-08-spells-market]] — The owner's request to make the Spells Market a shop of runes and ready spells, with seven new elements, behaviors and modifiers and ten ready spells, and their answers to Claude's questions.

@@ -2,10 +2,12 @@
 type: entity
 tags: [map, enemies]
 aliases: [Mission 1, Forest Path, First mission, First level, Deep forest, Magical forest]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Mission 1: Forest Path
+
+**This map was deleted on 2026-12-11.** Mission 1 is now the Studio-made map in `Map.Mission1B` at x 3000 (arrival (3000, 3.5, −2952), two Golden Key chests, the Boss Gate), which the wiki does not yet describe ([[open-questions]]); its first-run guide is on [[onboarding]]. This page keeps the first map's design for history: it was built by `studio/build_map.luau` north of the lobby, later moved to z −3000 in Studio, and no longer used. `build_map.luau` builds only the lobby since then ([[feedback-2026-12-11-mission-1-guide]]).
 
 The first mission: a magical forest to explore, from the trail head behind the [[lobby]]'s portal to a sealed end wall. It is played as a run ([[missions]]): its 14 enemies are there once, the goal is to defeat the [[crystal-guardian]] in its court, and that completes the mission. Trails lead the way through it. They fork round an old grove, pass dead-end pockets, split round a ruined keep and wind through a rocky gorge to the boss. The big trees stand apart on open meadow, so players can also leave the trail and wander. The forest scenery is built from the Lantern Court library ([[asset-kit]]).
 
@@ -107,6 +109,7 @@ The 14 spawn markers use the animated Blender enemies, including the crystal cra
 - **2026-12-07 — A walled end instead of a gate arch.** Crenellated bays run right across the strip; the bannered bay in the middle is the sealed gate. *Why:* the library has no gate piece, and a wall reads clearly as the end of the mission.
 - **2026-12-07 — Mission 1 starts behind the lobby's portal.** The mission gate stands at the back of the rebuilt [[lobby]]; a wall at z = -41 behind it closes the lobby, and the portal puts players at the trail head, (0, -48). The old garden-wall gateway and the circular lobby walls are gone. *Why:* the lobby plan puts the portal at the back of the lobby, and Mission 1 will be a place of its own, reached only through the portal ([[level-structure]]). *Instead of:* walking out of the lobby through an open gateway. The first slimes are no longer seen from the spawn; the nearest is about 27 studs from the arrival point.
 - **2026-12-07 — The random forest was redrawn once.** Ground tiles now draw their variants from their own seeds, which changed the shared random sequence the trees draw from: 269 trees instead of 293, 86 instead of 97 in play. Trails, clearings, landmarks and enemy homes are unchanged, and the lobby draws from its own sequence. *Why:* accepted once so that later changes to the lobby or the ground no longer reshuffle the forest. *Instead of:* keeping the old draw order, which any new lobby piece would have broken again. Checked from the trail head and from above: the forest still reads as open stands of big trees.
+- **2026-12-11 — The first Mission 1 map is deleted.** Its 2,337 ground tiles, 265 trees, foliage, rocks, stonework, cliffs, 4 invisible walls and old enemy markers went from the place (saved first as version 265), and its sections from `studio/build_map.luau`. *Why:* the owner: "Delete old mission 1 map which is not used anymore"; Mission1B replaced it. *Instead of:* keeping it far off in the place.
 
 ## Open questions
 

@@ -92,6 +92,7 @@ local function fresh()
 		tutorial = "wand",
 		trainHits = 0, -- casts that hit the training dummy during the "train" step
 		missions = {}, -- [mission id as text] = how many times it was completed
+		guideM1 = nil, -- "done" once the player has finished Mission 1's first-run guide (MissionGuide.luau)
 	}
 end
 
@@ -202,6 +203,7 @@ function Progression.push(player)
 		tutorial = data.tutorial,
 		trainHits = data.trainHits,
 		missions = data.missions,
+		guideM1 = data.guideM1,
 	})
 end
 
@@ -217,7 +219,7 @@ local function pack(data)
 	return {
 		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
-		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions,
+		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
 	}
 end
 
@@ -304,6 +306,9 @@ local function restore(data, saved)
 			data.tutorial = "train"
 		end
 		data.trainHits = math.clamp(math.floor(tonumber(saved.trainHits) or 0), 0, Config.TrainingHits)
+	end
+	if saved.guideM1 == "done" then
+		data.guideM1 = "done"
 	end
 end
 
@@ -637,6 +642,36 @@ function Progression.completeMission(player, id)
 	return bonus, first
 end
 
+-- Mission 1's first-run guide (MissionGuide.luau on the client) asks: "hold" while it waits for the player to press a
+-- button, so enemies leave them alone (EnemyService skips players whose GuideHold attribute is set), "release" when
+-- it lets them go, "done" when it has finished, which is saved so it never plays again. A hold is refused once the
+-- guide is done and lifts by itself after Config.GuideHoldMax seconds, so it cannot be used to hide from enemies.
+local holdToken = {}
+function Progression.guide(player, what)
+	local data = store[player]
+	if not data then
+		return
+	end
+	if what == "hold" and data.guideM1 ~= "done" then
+		local token = {}
+		holdToken[player] = token
+		player:SetAttribute("GuideHold", true)
+		task.delay(Config.GuideHoldMax, function()
+			if holdToken[player] == token and player.Parent then
+				player:SetAttribute("GuideHold", nil)
+				holdToken[player] = nil
+			end
+		end)
+	elseif what == "release" or what == "done" then
+		holdToken[player] = nil
+		player:SetAttribute("GuideHold", nil)
+		if what == "done" and data.guideM1 ~= "done" then
+			data.guideM1 = "done"
+			changed(player, data)
+		end
+	end
+end
+
 -- The first trip through the portal ends the tutorial.
 function Progression.portalUsed(player)
 	local data = store[player]
@@ -658,7 +693,7 @@ function Progression.studioAdmin(player, action, value)
 		if type(value) ~= "number" or value % 1 ~= 0 or value < minimum or value > 2147483647 then
 			return "Enter a whole number from " .. minimum .. " to 2,147,483,647."
 		end
-	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" then
+	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" and action ~= "guide" then
 		return "Unknown admin action."
 	end
 
@@ -671,6 +706,10 @@ function Progression.studioAdmin(player, action, value)
 	elseif action == "spells" then
 		Progression.unlockAll(player)
 		return "All spells and runes are owned."
+	elseif action == "guide" then
+		data.guideM1 = nil
+		changed(player, data)
+		return "Mission 1's first-run guide will play again on the next trip (this session only)."
 	elseif action == "portal" then
 		if #data.carried == 0 then
 			local id = "Wand01"

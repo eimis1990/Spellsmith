@@ -250,6 +250,8 @@ Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 			return
 		end
 		Mission.enter(player, tonumber(missionId) or 1)
+	elseif action == "guide" then -- Mission 1's first-run guide: "hold", "release", "done" (ProgressionService)
+		Progression.guide(player, missionId)
 	end
 end)
 

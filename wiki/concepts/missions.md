@@ -63,6 +63,8 @@ While a player's `Mission` attribute names a mission whose `Config.Missions` ent
 
 Checked in Studio playtests on 2026-12-11 by setting and clearing the `Mission` attribute from the server: the sky, clock, ambient, haze and grade switched both ways and back to the lobby's exactly, looked at upwards in both states. Not checked: a full trip through the portal.
 
+**Mission 1's map** is `Map.Mission1B` at x 3000, made in Studio; the first map, built by `build_map.luau`, was deleted on 2026-12-11 ([[mission-1-forest-path]]). A new player's first Mission 1 trip gets a step-by-step guide after the cinematic ([[onboarding]]).
+
 **Built in Studio, not yet written up here** (synced into `src/` on 2026-12-11; see [[open-questions]]): `Config.Missions` now holds Mission 2 "Whispering Mire" (folder `Mission2`, 3 Golden Keys, 300 / 120 coins) beside Mission 1 (folder `Mission1B`, 2 Golden Keys); the portal opens a Mission Select when there is more than one mission (`Mission.portalUsed`, the `Mission` remote's `enter` action); key boxes and a Boss Gate that needs the mission's keys, opens with a cutscene and seals behind the player in the boss arena; enemies stand down once the boss falls and its summoned slimes vanish.
 
 **The loading screen**

@@ -2,7 +2,7 @@
 type: concept
 tags: [enemies, combat]
 aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
-updated: 2026-12-08
+updated: 2026-12-11
 reviewed: true
 ---
 # Enemy behavior
@@ -67,6 +67,7 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 - A kill credits every player who damaged the enemy ([[progression]]).
 - Enemies move with a Roblox Humanoid owned by the server. Slow and stun are applied through walk speed ([[status-effects]]).
 - A plate floats above each enemy: its name on a dark rounded pill, and under it a rounded bar (red; purple for the boss) with "hp / max", and under the bar what the enemy resists, in that element's colour ("Resists Frost"). It scales with the enemy's size and hides beyond 110 studs (`healthBar` in `EnemyService.luau`). Enemies have no levels, so the concept's "Lv. 1" is not shown ([[gui-concepts-2026-12-07]]).
+- **The first-run guide's hold** (since 2026-12-11): enemies neither notice nor hurt a player whose `GuideHold` attribute is set, while Mission 1's first-run guide waits for them to press a button; the server sets it for at most 30 s at a time and never once the guide is done ([[onboarding]]).
 
 ## Decisions
 

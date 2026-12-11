@@ -44,8 +44,10 @@ local placeAbilities -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
 local notifyQueue, notifying, notifyEntry = {}, false, nil
 
-local NOTIFY_SHOWN = UDim2.new(0.5, 0, 0, 84)
-local NOTIFY_HIDDEN = UDim2.new(0.5, 0, 0, -240)
+-- the notification toast slides out beside the Spellbook button, in the menu's frame (since 2026-12-11; a big card in
+-- the top middle before, which covered Mission 1's guide)
+local NOTIFY_SHOWN = UDim2.fromOffset(94, -8) -- beside the Spellbook button
+local NOTIFY_HIDDEN = UDim2.fromOffset(-520, -8)
 local CENTER = Vector2.new(0.5, 0.5)
 local LEFT = Enum.TextXAlignment.Left
 
@@ -267,6 +269,7 @@ local function buildMenu(gui)
 	local book = menuButton("Spellbook", 0, function()
 		ctx.toggleSpellbook()
 	end)
+	refs.bookButton = book
 	-- during the tutorial's forge step the Spellbook glows and bobs (HUD.refresh): both ride in a frame of their own
 	refs.bob = UI.new("Frame", { Name = "SpellbookBob", BackgroundTransparency = 1, Size = book.Size }, menu)
 	book.Parent = refs.bob
@@ -381,8 +384,10 @@ end
 -- leaping arc) and Shield (blue, a shield). While the player's shield is up a bar at the top of the screen, as in the
 -- owner's reference, drains over its five seconds. Their places are worked out in the layout from the HUD's scale, so
 -- they sit side by side (desktop) or one above the other (touch) at any size.
-local TELEPORT_BUTTON = "rbxassetid://81610834276832"
-local SHIELD_BUTTON = "rbxassetid://134861813822362"
+-- generated with Nano Banana 3 in the HUD sheet's style on 2026-12-11 (tools/ui_art/gen_ui.py guide); before that drawn
+-- in code by tools/vfx/ability_buttons.py
+local TELEPORT_BUTTON = "rbxassetid://109880245344231"
+local SHIELD_BUTTON = "rbxassetid://78993566939325"
 local SHIELD_EMBLEM = "rbxassetid://107977870758216"
 local BUTTON_GAP = 14 -- pixels between the two, at scale 1
 local function abilityButton(gui, name, image, size, label, onActivate)
@@ -462,26 +467,26 @@ local function buildTop(gui)
 end
 
 local function buildNotify()
-	local box = UI.new("Frame", { Name = "Notify", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = NOTIFY_HIDDEN, Size = UDim2.fromOffset(384, 130) }, refs.top)
-	local panel = UI.image("frame_hotbar", { Name = "Panel", Size = UDim2.fromScale(1, 1), Active = true }, box, 20)
-	local tile = UI.image("frame_octagon", { Position = UDim2.fromOffset(16, 24), Size = UDim2.fromOffset(80, 80) }, panel)
-	refs.notifyIcon = UI.image("rune_fire", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.68) }, tile)
-	refs.notifyHeader = UI.label({ Position = UDim2.fromOffset(108, 12), Size = UDim2.fromOffset(260, 16), Text = "NEW RUNE LEARNED", FontFace = T.Heavy, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, panel, 1)
-	refs.notifyName = UI.title({ Position = UDim2.fromOffset(108, 28), Size = UDim2.fromOffset(264, 30), TextSize = 24, TextXAlignment = LEFT }, panel)
-	-- shrinks to fit when a level-up has a lot to say
-	refs.notifyBlurb = UI.label({ Position = UDim2.fromOffset(108, 58), Size = UDim2.fromOffset(264, 34), FontFace = T.Regular, TextScaled = true, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top }, panel, 1)
-	UI.new("UITextSizeConstraint", { MaxTextSize = 13 }, refs.notifyBlurb)
-	-- a rune's "Open Spellbook"; on a level-up that put things on the Spells Market's shelves, it says where they are
-	local open = UI.imageButton("frame_button_gold", { Name = "Open", Position = UDim2.fromOffset(108, 92), Size = UDim2.fromOffset(160, 30) }, panel, 12)
-	refs.notifyOpenText = UI.label({ Size = UDim2.fromScale(1, 1), Text = "Open Spellbook", FontFace = T.Title, TextSize = 14, TextColor3 = T.ButtonInk }, open, false)
-	open.Activated:Connect(function()
+	-- a compact toast on the HUD's parchment nameplate (the player name's plaque), in ink like the objective banner:
+	-- icon, header, name and one line, the whole toast a button when it leads somewhere
+	local box = sprite("nameplate", { Name = "Notify", AutoButtonColor = false, Position = NOTIFY_HIDDEN, Size = UDim2.fromOffset(380, 111), ZIndex = 8 }, refs.menu, true)
+	local tile = UI.image("frame_octagon", { Position = UDim2.fromOffset(34, 27), Size = UDim2.fromOffset(57, 57), ZIndex = 9 }, box)
+	refs.notifyIcon = UI.image("rune_fire", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.68), ZIndex = 10 }, tile)
+	local plum, ink, muted = Color3.fromRGB(120, 58, 112), INK, Color3.fromRGB(104, 72, 46)
+	refs.notifyHeader = UI.label({ Position = UDim2.fromOffset(100, 27), Size = UDim2.fromOffset(120, 15), Text = "NEW RUNE LEARNED", FontFace = T.Heavy, TextSize = 12, TextColor3 = plum, TextXAlignment = LEFT, ZIndex = 9 }, box, false)
+	refs.notifyName = UI.label({ Position = UDim2.fromOffset(100, 41), Size = UDim2.fromOffset(244, 26), Text = "", FontFace = T.Title, TextSize = 22, TextColor3 = ink, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, box, false)
+	refs.notifyBlurb = UI.label({ Position = UDim2.fromOffset(100, 67), Size = UDim2.fromOffset(234, 16), Text = "", FontFace = T.Bold, TextSize = 13, TextColor3 = muted, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, box, false)
+	-- where it leads: "OPEN ›" for a rune (the Spellbook), "AT THE MARKET" for a level-up's new shelves
+	refs.notifyOpen = UI.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -58, 0, 27), Size = UDim2.fromOffset(150, 15), Text = "", TextTruncate = Enum.TextTruncate.None,
+		FontFace = T.Heavy, TextSize = 12, TextColor3 = Color3.fromRGB(142, 80, 22), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 9 }, box, false)
+	refs.notifyOpenText = refs.notifyOpen
+	box.Activated:Connect(function()
 		local rune = notifyEntry and notifyEntry.rune
 		HUD.hideNotify()
 		if rune then
 			ctx.openSpellbook(rune)
 		end
 	end)
-	refs.notifyOpen = open
 	refs.notify = box
 end
 
@@ -782,6 +787,8 @@ function HUD.target(name)
 		return refs.dashBox
 	elseif name == "shield" then
 		return refs.shieldBox
+	elseif name == "spellbook" then
+		return refs.bookButton
 	end
 	return nil
 end
@@ -868,12 +875,12 @@ local function showNextNotify()
 		refs.notifyHeader.Text = "LEVEL UP"
 		refs.notifyName.Text = "Level " .. entry.level
 		local carry = entry.carry and string.format("You can now carry %d wands or staffs.", entry.carry)
-		refs.notifyBlurb.Text = if #news > 0 then (carry and carry .. " " or "") .. "New in the Spells Market: " .. table.concat(news, ", ") .. "."
-			elseif carry then carry .. " Equip another at Wands & Staffs."
+		refs.notifyBlurb.Text = if #news > 0 then "New in the Spells Market: " .. table.concat(news, ", ")
+			elseif carry then carry
 			else "Your magic grows stronger."
 	end
 	refs.notifyOpen.Visible = entry.rune ~= nil or #news > 0
-	refs.notifyOpenText.Text = if entry.rune then "Open Spellbook" else "Spells Market"
+	refs.notifyOpenText.Text = if entry.rune then "OPEN ›" else "AT THE MARKET"
 	TweenService:Create(refs.notify, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = NOTIFY_SHOWN }):Play()
 	task.delay(entry.rune and 8 or ((entry.carry or #news > 0) and 6 or 3.5), function()
 		if notifyEntry == entry then

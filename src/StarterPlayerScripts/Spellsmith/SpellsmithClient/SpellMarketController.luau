@@ -156,15 +156,7 @@ local function facts(def, spell)
 end
 
 local function draw()
-	for i, name in TABS do
-		View.skin(view.tabs[i], if name == tab then "selectedTab" else "tab")
-		if name ~= tab then
-			local rect = view.tabs[i].ImageRectSize
-			view.tabs[i].ImageRectSize = Vector2.new(rect.X, math.floor(rect.Y * .74))
-		end
-		view.tabs[i].Size = UDim2.fromOffset(260, if name == tab then 148 else 112)
-		view.tabs[i].Caption.TextColor3 = if name == tab then T.ButtonInk else T.Text
-	end
+	View.paintTabs(view.tabs, table.find(TABS, tab), view.tabW)
 	view.wallet.Text = UI.number(state.coins)
 	local list = lists[tab]
 	for i, row in view.rows do

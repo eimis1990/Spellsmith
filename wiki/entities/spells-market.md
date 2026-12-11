@@ -2,7 +2,7 @@
 type: entity
 tags: [ui, progression, spells, balance]
 aliases: [Spells Market, Spell shop, Rune shop, Browse spells, SpellMarketController, Spell Merchant's shop]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Spells Market
@@ -17,7 +17,7 @@ Code: `SpellMarketController.luau` (the shop), `MarketBookView.luau` (the book l
 
 **The view**
 
-The owner’s reference sets the landscape composition. A gold bookmark marks the current tab. The selected row has a gold edge and level-locked entries carry a red seal with the actual required level. The action shows the live price or shortfall. The purse’s plus explains how to earn coins. Short screens scroll the shelf, and portrait moves the details below the list and preview.
+The owner’s reference sets the landscape composition. The tabs hang from a leather band with brass ends along the book's top edge (since 2026-12-11, generated art, [[gui-art]]): the current tab is a gold bookmark that hangs over the page, the others are purple and end at the page's edge. With four tabs the band is centred between the title and the purse (tabs 246 wide, 258 apart, centre x 1428); with two, on the spine. Until 2026-12-11 the tabs stood over a thin rail whose sprite carried a piece of a gold tab at its left end, which showed under the first tab when it was not selected. The selected row has a gold edge and level-locked entries carry a red seal with the actual required level. The action shows the live price or shortfall. The purse’s plus explains how to earn coins. Short screens scroll the shelf, and portrait moves the details below the list and preview.
 
 | Part | What it shows |
 |---|---|
@@ -104,6 +104,8 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 - **2026-12-09 — A purchase refused for distance says so.** The server sends "Walk back to the Spell Merchant" ("…the Wand Merchant" at Wands & Staffs) as a notice, and toasts show above the shops. *Why:* the shops do not stop walking, so a keyboard player could drift past 24 studs behind the full-screen shop and press Buy with nothing happening. Fixed after the final review of the checkpoint. *Instead of:* a refusal with no word, or closing the shop when the player walks away, which needs the walking fixed first.
 
 - **2026-12-09 — Give the Spells Market its own illustrated book.** The owner supplied a layout and four source images. *Why:* reproduce the parchment, celestial frame and catalogue controls while keeping live market data. *Instead of:* sharing the wand shop’s celestial layout.
+
+- **2026-12-11 — The tabs hang from a leather band.** *Why:* the owner: the tabs looked "hanging in the air" and the unselected first tab still showed a selected tab's bottom (a piece of a gold tab baked into the rail's sprite); the owner's Wands & Staffs mock-up hangs them from a band ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* the rail.
 
 ## Open questions
 

@@ -851,3 +851,19 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - New `studio/terrain_water.luau` turns the map pack's water slabs in a Studio-made map into Terrain water. It was run on Mission1B: 20 river pieces and 21 slabs, covering the snow river, its corner and the river past the Boss Gate. Bridges and banks were kept ([[missions]]).
 - Checked in Studio: views of both bridges, and a player put into each reach wades (Running) with no errors. AGENTS.md lists the new script and says `build_map.luau` builds only the lobby.
 
+
+## [2026-12-11] change | Compact notification, Mission 1 tidy, first-forge walkthrough, generated UI art
+
+- The level-up and new-rune notification is a compact parchment toast beside the Spellbook button ([[hud-and-spellbook]]).
+- New `studio/mission1_tidy.luau` cleaned Mission 1's paths (cobblestones put back after the first run took them), moved the river wall back to the Rune Bridge and joined the walls and cliffs to the bridge and the Boss Gate. The locked gate's bars are gold, not neon ([[missions]]).
+- New first-forge walkthrough at the tutorial's forge step: six guide cards from opening the book to Forge & Equip, with the action stopped ([[onboarding]]).
+- The guide cards, key chip and "Got it" button, and the Teleport and Shield buttons, are generated with Nano Banana 3 by the new `tools/ui_art/gen_guide_ui.py` ([[gui-art]], [[combat-and-controls]]).
+- Source: [[feedback-2026-12-11-notifications-gate-forge-guide]]. Checked in Studio playtests (desktop, an unsaved test session).
+
+## [2026-12-11] change | Book tabs, the Spellbook's size, Wands & Staffs as a book
+
+- The tabs of the Spells Market, the Spellbook and Wands & Staffs hang from a generated leather band; the old rail (with a stray piece of a gold tab) is gone ([[spells-market]]).
+- The Spellbook uses the market's book with blank pages, at the same size and fit ([[hud-and-spellbook]]).
+- Wands & Staffs moved from `MarketView` to `MarketBookView`: item cards, a star chart and pedestal in the astrolabe with the turning model, and an "In hand / Selected" table ([[equipment]]).
+- New pieces generated with Nano Banana 3; `tools/ui_art/gen_guide_ui.py` became `tools/ui_art/gen_ui.py` with the sets `guide` and `book` ([[gui-art]]).
+- Source: [[feedback-2026-12-11-book-tabs-wands-shop]]. Checked in a Studio playtest on desktop: all three books and their tabs, no errors.

@@ -415,7 +415,10 @@ MissionGuide.init({
 	arrows = Guide.show,
 	sound = Effects.ui,
 	topCard = HUD.setGuideCard,
+	bookOpen = Book.isOpen, -- the first-forge walkthrough (also in MissionGuide)
+	bookTargets = Book.guideTargets,
 })
+Book.setGuideHook(MissionGuide.on)
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
@@ -459,6 +462,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	Market.refresh()
 	SpellMarket.refresh()
 	Guide.set(state.tutorial)
+	MissionGuide.forgeStep(state.tutorial)
 end)
 
 Remotes.Fx.OnClientEvent:Connect(function(kind, data)

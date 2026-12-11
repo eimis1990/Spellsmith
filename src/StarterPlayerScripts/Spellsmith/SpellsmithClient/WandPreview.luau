@@ -1,6 +1,7 @@
 -- Viewport copies use the rack's finished materials and the same pose as the moving crystals.
 -- Preview.new(host, source, thumbnail): false is the shop's large view on its plinth, true a row's thumbnail of the
--- item's head, "bare" the whole item with nothing under it (ItemReveal).
+-- item's head, "bare" the whole item with nothing under it (ItemReveal), "pedestal" the whole item standing with its
+-- base at the bottom of the view, on the Wands & Staffs book's painted pedestal (since 2026-12-11).
 local UI = require(script.Parent.UIKit)
 local Preview = {}
 Preview.__index = Preview
@@ -48,7 +49,11 @@ function Preview.new(host, source, thumbnail)
 		viewport = viewport, camera = camera, origin = grip, moving = moving,
 		target = bounds.Position, height = h, width = size.X, yaw = 0, tilt = .035,
 	}, Preview)
-	if thumbnail == "bare" then
+	if thumbnail == "pedestal" then
+		self.target = Vector3.new(0, bottom + h * .5, 0)
+		self.height, self.width = h * 1.12, math.max(size.X, size.Z) * 1.3
+		self.tilt = .06
+	elseif thumbnail == "bare" then
 		self.height, self.width = h * 1.1, math.max(size.X, size.Z) * 1.25 -- room for it to turn
 	elseif thumbnail then
 		self.height = h * .49

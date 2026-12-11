@@ -54,8 +54,28 @@ It plays on a player's Mission 1 trips, after the cinematic, until they have fin
 | 5. The second key | 1.7 s later, when the key has flown into its slot: the world dims again, movement and enemies stop, and a card "One more key to find": the Boss Gate opens only with both keys; the second chest is guarded by Armored Golems; the ring on the second key slot; a "Got it" button | the player presses "Got it": the guide is done and saved |
 
 - The cards sit at the top of the screen, under Roblox's bar (moved there at the owner's request the same day); while one shows, the HUD's banner steps out and the shield bar sits below it.
+- Since the evening of 2026-12-11 a card is generated art ([[gui-art]]): a parchment panel in a slim gold frame with a purple gem, ink lettering (the step count in plum, the title in the title font, the text in bold), and the key on a line of its own under the text, cream letters on a plum key-cap (nine-sliced, so "B" and "TAP TELEPORT" both fit); the "Got it" button is a gold button with ink letters. A card with no key line is shorter (the panel is nine-sliced too). Until then the key chip sat beside the text and covered its end, on a dark purple panel.
 - The server refuses a hold once the guide is done and lifts one by itself after 30 s (`Config.GuideHoldMax`), so it cannot be used to hide from enemies. The arrows, cards and rings are this player's only.
 - Studio's admin action `guide` (the `Market` remote's `studioAdmin`) clears the flag for a replay; like every admin action it makes the session unsaved.
+
+**The first forge's walkthrough** (`MissionGuide.luau` with `SpellbookController.luau`'s guide hook, since 2026-12-11; [[feedback-2026-12-11-notifications-gate-forge-guide]])
+
+At the tutorial's `forge` step (the first rune bought), the same cards, dimming and ring walk the player through the Spellbook. Movement stops (the controls are off; enemies are not involved in the lobby, so there is no server hold), and the world dims under the book.
+
+| Step | Card | Ringed | It moves on when |
+|---|---|---|---|
+| 1 / 6 | "Open your Spellbook", key B (on touch, TAP) | the HUD's Spellbook button | the book opens |
+| 2 / 6 | "Choose an Element" | the Element row | an Element is clicked |
+| 3 / 6 | "Choose a Behavior" | the Behavior row | a Behavior is clicked |
+| 4 / 6 | "Choose a Modifier" | the Modifier row | a Modifier is clicked |
+| 5 / 6 | "Choose a slot" | the target slot cards | a slot is clicked |
+| 6 / 6 | "Forge it!" | Forge & Equip | the spell is saved |
+
+- The guide's layers draw above the book (DisplayOrder 40 and 41 against the book's 35 and 36). A row is ringed as one box round its tiles.
+- Closing the book goes back to step 1; saving a spell at any step ends the walkthrough. The server ends the `forge` step as before, and the banner moves on to "Learn to cast!".
+- It starts whenever the client sees the step become `forge`, also after a rejoin at that step.
+
+**The first forge's walkthrough, checked in Studio playtests on 2026-12-11** (one player, desktop, a test save at the `forge` step loaded with the Studio-only `devRestore`, the session unsaved): the card and the ring on the Spellbook button; B opening the book and the Element row ringed; clicks (through the Studio MCP) on Frost, Projectile, None, slot 2 and Forge & Equip, each moving the card on; after the save the card, ring and dimming gone, walking speed 16, Ice Bolt in slot 2, the banner at "Learn to cast!", no errors. Done twice, the second time with the generated art. Not checked: touch, closing the book mid-way, a real new player.
 
 **Checked in Studio playtests on 2026-12-11** (one player, desktop, the session unsaved): the guide started after the cinematic with the world dimmed, the hold set and the hotbar ringed; the owner then played it through in the same playtest: a cast, the teleport (ring on its button) and the shield, the arrows to the ice cavern, the guards beaten, the key taken, the popup and "Got it"; afterwards the hold was off, key 1 was in its slot and the run went on; no errors from the game's scripts. The first version's arrows followed a pathfinding route, which bent oddly when the player left it, and its cards sat a third of the way down the screen: both changed at the owner's word. Not checked: touch screens, a second player in the same run, leaving mid-guide.
 
@@ -85,6 +105,8 @@ It plays on a player's Mission 1 trips, after the cinematic, until they have fin
 - **2026-12-09 — A first wand that leaves no affordable rune skips to the training.** *Why:* with Bound Amethyst as the first wand, 50 coins are left, every level-1 rune costs 150, the portal waits at the rune step and nothing in the lobby pays: the player would be stuck for good. *Instead of:* opening the portal at the rune step, which would leave the market's lesson unreachable anyway. That rare player skips the market and forge lessons. Claude's ruling (ruling R21).
 - **2026-12-09 — A save at the rune step with no rune within reach goes on to the training when it loads.** *Why:* the step is checked for a payable rune only when the first wand is bought; a later price rise could leave a saved player at a step no purchase can end, with the portal shut for good. The same rule as R21, applied on load. Fixed after the final review of the checkpoint. *Instead of:* checking only at the wand purchase.
 - **2026-12-11 — A first-run guide for Mission 1.** Three controls one at a time with the action stopped and the button ringed, then the first key's chest, then the second key's slot, saved once done. *Why:* the owner asked for proper guidance for new players on their first mission. The first key is the Frost Slimes' because they are easier. *Instead of:* toasts only.
+- **2026-12-11 — A walkthrough for the first forge.** At the `forge` step the Spellbook's lesson is six cards with the action stopped: open the book, Element, Behavior, Modifier, slot, Forge & Equip, each button or row ringed. *Why:* the owner: "it should stop the action and guide us to open a book and choose element, behaviour and modifier and slot to forge a new spell". It reuses Mission 1's guide cards. *Instead of:* only the banner and the glowing Spellbook button, which stay as well.
+- **2026-12-11 — Guide cards are generated art in the HUD's style, with the key under the text.** *Why:* the owner: the purple cards "don't look like our theme and style", the key chip hid the text and its letter was unclear; a parchment-scroll version made from the HUD's banner was "poor quality", and the owner asked for the missing UI to be generated with fal.ai's Nano Banana 3. *Instead of:* a flat purple panel with the chip beside the text, then the HUD's objective scroll stretched to a card.
 - **2026-12-11 — Guide arrows go straight to the place.** *Why:* the owner: the fixed route "broken path" when a player strays; "always in a straight shortest distance". *Instead of:* a chain of beams along the paths (the lobby's) and pathfinding routes (the first version of Mission 1's guide).
 
 ## Open questions

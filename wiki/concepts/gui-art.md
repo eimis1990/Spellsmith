@@ -11,7 +11,30 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 ## Current design
 
-The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two ability buttons, Teleport and Shield, are separate images since 2026-12-11, drawn by `tools/vfx/ability_buttons.py` from the atlas's dash button frame (its gold ring and purple gems) with new glossy faces and icons, and uploaded; their ids are in `HUDController.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode; with `--region x0 z0 x1 z1 --out <name>.png` it bakes any area at one sample per stud and 2 pixels a stud, for the per-area charts `HUDController`'s `MINIMAPS` lists (`minimapLobby`, `minimapMission1B`, `minimapMission2`). After a layout change, rebake the chart, upload it (Studio's `upload_image` takes only http URLs: serve `assets/ui/hud/out/` on localhost first) and update its asset ID in `HUDArt.luau`. The baker also samples Terrain (drawn in the water's colour, lightened). The lobby's chart was rebaked twice on 2026-12-11, for the square training ground and then for the concrete wall and Terrain water (`--region -128 -100 128 156`, 512 × 512, now `rbxassetid://76238458370754`), and seen in the HUD in a playtest. The client shows a 104-stud square of the chart through the compass and updates position and heading every frame, placing the chart by its AnchorPoint for sub-pixel movement (since 2026-12-11).
+The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two ability buttons, Teleport and Shield, are separate images since 2026-12-11; that evening they were generated (below), replacing the ones `tools/vfx/ability_buttons.py` draws from the atlas's dash button frame; their ids are in `HUDController.luau`.
+
+**Generated pieces** (since 2026-12-11): `tools/ui_art/gen_ui.py <set>` (sets `guide` and `book`) asks fal.ai's Nano Banana 3 (`google/nano-banana-3/edit`, `FAL_KEY` in the environment) for each piece on a transparent background, two takes each, with a board of the HUD's own sprites (cast, dash, menu, selected, scroll, nameplate from `hud1.png`) as the style reference and a system prompt for the style (gold filigree frames, small purple gems, parchment and brown leather, no text). `--finish name=take …` trims the chosen takes and sizes them; they were uploaded through Studio's `upload_image`. Working files are in the git-ignored `assets/ui/gen/guide/`.
+
+| Piece | Size | Asset | Used in |
+|---|---|---|---|
+| Guide card: parchment in a slim gold frame, a purple gem on top | 1024 × 417 | `rbxassetid://98724278280310` | `MissionGuide.luau`, nine-sliced (centre 130, 100 to 894, 317) |
+| Key chip: plum key-cap, gold rim | 384 × 261 | `rbxassetid://99425166800103` | `MissionGuide.luau`, nine-sliced (centre 70, 70 to 314, 191; scale 0.2) |
+| "Got it" button: gold and amber | 768 × 157 | `rbxassetid://87392550445044` | `MissionGuide.luau` |
+| Teleport button | 512 × 512 | `rbxassetid://109880245344231` | `HUDController.luau` |
+| Shield button | 512 × 512 | `rbxassetid://78993566939325` | `HUDController.luau` |
+
+The `book` set takes the owner's Wands & Staffs mock-up (`raw/2026-12-11-art-wands-staffs-book-reference.webp`) and the market book's sprites as references; its ids are in `MarketBookArt.luau`. Two of its pieces are edits of the market's own pages (`blankLeft`, `blankRight`: the list frame and astrolabe painted out, scaled back to the page's 1024 × 979). The title is the one piece asked for with words.
+
+| Piece | Size | Asset | Used for |
+|---|---|---|---|
+| Tab band: brown tooled leather, brass ends | 1024 × 100 | `rbxassetid://70515974763593` | all three books' tabs, nine-sliced (centre 64, 28 to 960, 72) |
+| Item card / selected card (gold-tinted in the shop) | 768 × 167 / 768 × 179 | `rbxassetid://85851768454342` / `rbxassetid://95629008817509` | Wands & Staffs rows |
+| Star chart disc | 768 round | `rbxassetid://84878669657710` | the turntable, 624 across |
+| Astrolabe ring, hollow (hole radius 300 of 1024) | 1024 round | `rbxassetid://114047173229493` | over the page's ring, 1012 across at (1360, 800) |
+| Pedestal | 640 × 327 | `rbxassetid://135926553020093` | under the turning model |
+| Turn arrows (the right one mirrored) | 192 square | `rbxassetid://138104754719093`, `rbxassetid://134995200086736` | the turntable |
+| "Wands & Staffs" lettering | 768 × 267 | `rbxassetid://86280139586840` | the shop's title |
+| Blank pages, left and right | 1024 × 979 each | `rbxassetid://90559532693478`, `rbxassetid://113088813604677` | the Spellbook | The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode; with `--region x0 z0 x1 z1 --out <name>.png` it bakes any area at one sample per stud and 2 pixels a stud, for the per-area charts `HUDController`'s `MINIMAPS` lists (`minimapLobby`, `minimapMission1B`, `minimapMission2`). After a layout change, rebake the chart, upload it (Studio's `upload_image` takes only http URLs: serve `assets/ui/hud/out/` on localhost first) and update its asset ID in `HUDArt.luau`. The baker also samples Terrain (drawn in the water's colour, lightened). The lobby's chart was rebaked twice on 2026-12-11, for the square training ground and then for the concrete wall and Terrain water (`--region -128 -100 128 156`, 512 × 512, now `rbxassetid://76238458370754`), and seen in the HUD in a playtest. The client shows a 104-stud square of the chart through the compass and updates position and heading every frame, placing the chart by its AnchorPoint for sub-pixel movement (since 2026-12-11).
 
 The [[spells-market]] uses five additional Roblox images registered in `MarketBookArt.luau` (the library, two book halves and two sprite atlases). `tools/ui_art/build_market_book.py` rebuilds them from the five original files in the local `assets/ui/market-book/source/` folder. Prices, lock requirements, descriptions and stat values are live UI text.
 
@@ -86,6 +109,10 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-09 — Match ready-spell art to the slot shape.** Market rows and previews use the landscape painting. Forge tiles and the hotbar use its square crop. *Why:* this keeps the spell recognizable at small sizes. *Instead of:* fitting one landscape image into every slot.
 
 - **2026-12-09 — Use the supplied sheets for the gameplay HUD.** Pack the interface pieces into atlases and bake the chart from the place. *Why:* the reference provides both equipment frames, and the map must match the playable ground. *Instead of:* a static screenshot behind the compass or a second live 3D world.
+
+- **2026-12-11 — Missing UI pieces are generated with Nano Banana 3 in the HUD sheet's style.** The guide card, its key chip and button, and the Teleport and Shield buttons. *Why:* the owner, after the guide card was rebuilt from the HUD's scroll: "poor quality … use our fal.ai api key to generate missing UI elements", naming Nano Banana 3. *Instead of:* panels built from flat frames in code, the HUD scroll stretched to a card, and buttons drawn by `ability_buttons.py`.
+
+- **2026-12-11 — The book shops' missing pieces are generated too.** *Why:* the owner wanted Wands & Staffs in the Spells Market's style after a mock-up, and the Spellbook with the market's look; the market's sheets have neither blank pages nor the mock-up's pieces. *Instead of:* cutting them from the mock-up image, which is a single flat picture.
 
 ## Open questions
 

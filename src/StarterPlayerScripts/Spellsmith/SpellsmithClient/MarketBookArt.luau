@@ -6,6 +6,19 @@ return {
 		bookLeft = "rbxassetid://115189294904915",
 		bookRight = "rbxassetid://130490513507474",
 		library = "rbxassetid://107105020192489",
+		-- generated with Nano Banana 3 on 2026-12-11 from the owner's Wands & Staffs mock-up (tools/ui_art/gen_ui.py book)
+		band = "rbxassetid://70515974763593", -- the leather tab band with brass ends, 1024 x 100, nine-sliced
+		card = "rbxassetid://85851768454342", -- an item card with an icon box, 768 x 167
+		cardChosen = "rbxassetid://95629008817509", -- the same, glowing gold, 768 x 179
+		disc = "rbxassetid://84878669657710", -- the astrolabe's star chart, 768 round
+		ring = "rbxassetid://114047173229493", -- the astrolabe ring, hollow (hole radius 300 of 1024)
+		pedestal = "rbxassetid://135926553020093", -- the display pedestal, 640 x 327
+		arrowLeft = "rbxassetid://138104754719093", -- turn buttons, 192 square
+		arrowRight = "rbxassetid://134995200086736",
+		titleWands = "rbxassetid://86280139586840", -- "Wands & Staffs" lettering, 768 x 267
+		-- the two pages with the list frame and astrolabe painted out, for the Spellbook (same size as bookLeft/Right)
+		blankLeft = "rbxassetid://90559532693478",
+		blankRight = "rbxassetid://113088813604677",
 	},
 	rects = {
 		stats = { "atlas0", 2, 2, 602, 383 },

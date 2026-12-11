@@ -62,6 +62,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 ## Sources
 
 - [[feedback-2026-12-11-mission-1-guide]] — The owner's request to save, delete the old Mission 1, and guide a new player through their first Mission 1; with the follow-up for straight arrows and top cards.
+- [[feedback-2026-12-11-notifications-gate-forge-guide]] — The owner's requests for a compact notification, a clean Mission 1 path and Boss Gate, a first-forge walkthrough, and generated guide-card and ability-button art.
+- [[feedback-2026-12-11-book-tabs-wands-shop]] — The owner's request to fix the book shops' tabs, give the Spellbook the Spells Market's look and size, and move Wands & Staffs to the book style after a mock-up.
 - [[feedback-2026-12-11-shield-ability]] — The owner's request for a shield beside the teleport (half damage for 5 s, 10 s cooldown) with a reference image of a hexagon bubble.
 - [[feedback-2026-12-11-magic-circles-and-portal]] — The owner's request for ten detailed magic circles with particles, after a reference sheet, and a black-hole or galaxy portal.
 - [[feedback-2026-12-08-spells-market]] — The owner's request to make the Spells Market a shop of runes and ready spells, with seven new elements, behaviors and modifiers and ten ready spells, and their answers to Claude's questions.

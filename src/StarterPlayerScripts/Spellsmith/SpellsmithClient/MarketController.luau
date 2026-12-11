@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Spellsmith"):WaitForChild("Config"))
 local UI = require(script.Parent.UIKit)
-local View = require(script.Parent.MarketView)
+local View = require(script.Parent.MarketBookView) -- the book, like the Spells Market, since 2026-12-11
 local Preview = require(script.Parent.WandPreview)
 
 local Market = {}
@@ -37,8 +37,9 @@ local tab, selected = "Wands", 1
 local lastSelection = { Wands = 1, Staffs = 1 }
 local thumbnails, connections = {}, {}
 local dragInput, lastPoint
-local mint = Color3.fromRGB(153, 233, 193)
-local rose = Color3.fromRGB(245, 174, 181)
+local better = Color3.fromRGB(36, 128, 64) -- on parchment
+local worse = Color3.fromRGB(168, 44, 44)
+local ink = Color3.fromRGB(57, 34, 20)
 
 -- The item's model on display at the market: the shop shows copies of those meshes.
 local function rackModel(item)
@@ -58,7 +59,7 @@ local function showHero()
 	clearHero()
 	local source = rackModel(lists[tab][selected])
 	if source and source.PrimaryPart then
-		hero = Preview.new(view.preview, source, false)
+		hero = Preview.new(view.preview, source, "pedestal")
 	end
 end
 
@@ -66,31 +67,40 @@ local function draw()
 	local wands = tab == "Wands"
 	local items = lists[tab]
 	local item, hand = items[selected], state.item
-	UI.setImage(view.tabs[1], if wands then "frame_button_gold" else "frame_button_purple", 12)
-	UI.setImage(view.tabs[2], if wands then "frame_button_purple" else "frame_button_gold", 12)
-	view.tabs[1].Caption.TextColor3 = if wands then UI.Theme.ButtonInk else UI.Theme.Text
-	view.tabs[2].Caption.TextColor3 = if wands then UI.Theme.Text else UI.Theme.ButtonInk
+	View.paintTabs(view.tabs, if wands then 1 else 2, 260)
 	view.wallet.Text = UI.number(state.coins)
 	for i, row in view.rows do
 		local entry = items[i]
 		local inHand = hand ~= nil and hand.id == entry.id
 		local carried = table.find(state.carried, entry.id) ~= nil
+		local chosen = i == selected
 		row.button.Name = entry.id
 		row.words.Text = entry.name
-		row.button.BackgroundTransparency = if i == selected then .20 else 1
-		row.mark.Visible = i == selected
-		row.status.Text = if inHand then "In hand" elseif carried then "Carried" elseif state.owned[entry.id] then "Owned"
-			else UI.number(entry.price) .. " coins"
-		row.status.TextColor3 = if inHand or carried then mint elseif state.owned[entry.id] then UI.Theme.Lilac else UI.Theme.Gold
+		View.skin(row.button, if chosen then "cardChosen" else "card")
+		row.button.ImageColor3 = if chosen then Color3.fromRGB(255, 214, 128) else Color3.new(1, 1, 1) -- gold, as in the mock-up
+		row.button.Position = UDim2.fromOffset(0, (i - 1) * 176 + (if chosen then 2 else 8))
+		row.button.Size = UDim2.fromOffset(550, if chosen then 128 else 120)
+		-- a pill for the one in hand or carried, as in the mock-up; otherwise owned or the price
+		row.pill.Visible = inHand or carried
+		row.pill.Text.Text = if inHand then "◆ In hand" else "◆ Carried"
+		row.status.Visible = not row.pill.Visible
+		row.status.Text = if state.owned[entry.id] then "Owned" else UI.number(entry.price) .. " Coins"
 	end
 	view.tier.Text = item.kind .. " " .. item.tier
+	local tierWidth = game:GetService("TextService"):GetTextSize(view.tier.Text, 40, Enum.Font.Merriweather, Vector2.new(600, 80)).X
+	view.detail.TierStar.Position = UDim2.fromOffset(10 + tierWidth + 14, 15)
 	view.itemName.Text = item.name
+	local initial = string.sub(item.name, 1, 1)
+	View.skin(view.capital, if initial == "B" then "capitalB" else "stats")
+	view.initial.Text = if initial == "B" then "" else initial
+	view.remainder.Text = string.sub(item.name, 2)
+	view.remainder.TextSize = if #item.name > 14 then 82 else 96
 	for i, stat in STATS do
 		local field, text = stat[1], stat[3]
 		local before, after = view.stats[i][1], view.stats[i][2]
 		before.Text = if hand then text(hand[field]) else "—"
 		after.Text = text(item[field])
-		after.TextColor3 = if not hand or item[field] == hand[field] then UI.Theme.Text elseif item[field] > hand[field] then mint else rose
+		after.TextColor3 = if not hand or item[field] == hand[field] then ink elseif item[field] > hand[field] then better else worse
 	end
 	view.note.Text = if state.carry > 1
 		then string.format("Carrying %d of %d. Equipping fills a free place, or replaces the one in hand.", #state.carried, state.carry)
@@ -100,11 +110,15 @@ local function draw()
 	local inHand = hand ~= nil and hand.id == item.id
 	local canAct = not inHand and (owned or state.coins >= item.price)
 	view.buy.Interactable = canAct
-	UI.setImage(view.buy, if canAct then "frame_button_gold" else "frame_button_purple", 12)
-	view.actionText.TextColor3 = if canAct then UI.Theme.ButtonInk else UI.Theme.Lilac
-	view.actionText.Text = if inHand then "In hand" elseif owned then "Equip"
+	View.skin(view.buy, if canAct then "buy" else "disabled")
+	view.latch.Visible = not canAct and not owned
+	view.actionText.TextColor3 = if canAct then UI.Theme.ButtonInk else UI.Theme.GoldLight
+	view.actionText.FontFace = UI.Theme.Title
+	local text = if inHand then "In hand" elseif owned then "Equip"
 		elseif state.coins < item.price then "Need " .. UI.number(item.price - state.coins) .. " more coins"
 		else "Buy  ·  " .. UI.number(item.price) .. " coins"
+	view.actionText.TextSize = if #text > 25 then 29 else 39
+	view.actionText.Text = string.upper(text)
 end
 
 local function clearThumbnails()
@@ -163,7 +177,20 @@ local function open()
 	end
 	local names = {}
 	for i, stat in STATS do names[i] = stat[2] end
-	view = View.new(#lists.Wands, names)
+	view = View.new(math.max(#lists.Wands, #lists.Staffs), { "Wands", "Staffs" },
+		{ cards = true, turntable = true, compare = names, title = "Wands & Staffs", lettering = "titleWands" })
+	view.detail.TierStar.Visible = true
+	view.tier.FontFace = UI.Theme.Title -- Garamond draws "II" as one barred letter
+	view.tier.TextSize = 40
+	for _, row in view.rows do
+		local pill = UI.new("Frame", { Name = "Pill", Position = UDim2.fromOffset(118, 68), Size = UDim2.fromOffset(132, 36),
+			BackgroundColor3 = Color3.fromRGB(46, 84, 52), Visible = false }, row.button)
+		UI.corner(pill, 8)
+		UI.stroke(pill, Color3.fromRGB(122, 178, 110), 1.5, 0.2)
+		UI.label({ Name = "Text", Size = UDim2.fromScale(1, 1), Text = "◆ In hand", FontFace = UI.Theme.Bold, TextSize = 24,
+			TextColor3 = Color3.fromRGB(232, 246, 222) }, pill, false)
+		row.pill = pill
+	end
 	for i, row in view.rows do
 		row.button.Activated:Connect(function()
 			if selected ~= i then selected = i; showHero(); draw() end
@@ -175,6 +202,7 @@ local function open()
 	view.buy.Activated:Connect(act)
 	view.close.Activated:Connect(close)
 	if view.dev then
+		view.devUnlock.Visible = false -- runes: the Spells Market's
 		view.devReset.Activated:Connect(function() ctx.gear("devReset") end)
 		view.devCoins.Activated:Connect(function() ctx.gear("devCoins") end)
 	end

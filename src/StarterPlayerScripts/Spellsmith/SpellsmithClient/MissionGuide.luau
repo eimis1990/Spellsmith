@@ -12,6 +12,11 @@
 --
 -- Leaving the mission stops it; it starts over on the next trip. Nothing here decides anything: the server owns the
 -- run, the keys and the hold.
+--
+-- The same cards and rings also walk a new player through forging their first spell (since 2026-12-11), during the
+-- lobby tutorial's "forge" step (after the first rune): open the Spellbook, pick an Element, a Behavior, a Modifier,
+-- a target slot, then Forge & Equip, each step's button or row ringed, movement stopped; closing the book goes back
+-- to the first step. The server ends the "forge" step when the spell is saved, as before.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -26,8 +31,14 @@ local MissionGuide = {}
 local player = Players.LocalPlayer
 local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local GOLD = Color3.fromRGB(255, 214, 110)
-local CREAM = Color3.fromRGB(255, 246, 226)
-local PANEL = Color3.fromRGB(38, 22, 62)
+local INK = Color3.fromRGB(66, 39, 20) -- the HUD's ink on parchment
+local PLUM = Color3.fromRGB(120, 58, 112)
+local CHIP_TEXT = Color3.fromRGB(255, 236, 190) -- cream letters on the plum key chip
+-- Generated art (tools/ui_art/gen_ui.py guide, Nano Banana 3, 2026-12-11), in the HUD sheet's style
+local CARD_ART = "rbxassetid://98724278280310" -- a parchment panel in a slim gold frame, 1024 x 417
+local CHIP_ART = "rbxassetid://99425166800103" -- a plum key-cap plate with a gold rim, 384 x 261, nine-sliced
+local OK_ART = "rbxassetid://87392550445044" -- a gold button, 768 x 157
+local CARD_W, CARD_H = 640, 261 -- the panel's own shape; 204 high with no key line
 local NEAR_CHEST = 34 -- studs: closer than this, the route gives way to "beat the guards"
 
 -- ctx: state, remote(what), target(name) -> GuiObject, keySlot(i) -> GuiObject, setControls(on), arrows(step|nil),
@@ -35,6 +46,7 @@ local NEAR_CHEST = 34 -- studs: closer than this, the route gives way to "beat t
 local ctx
 local pulse = Instance.new("BindableEvent") -- what the player did: "cast", "teleport", "shield", mission events
 local running = false
+local mode = nil -- "mission" or "forge" while running
 local dimGui, ringGui, cardGui
 local dim, card, ring, pointer
 local ringTarget = nil
@@ -64,17 +76,11 @@ local INTRO = {
 
 ---------------------------------------------------------------- the look
 
-local function label(parent, props)
-	local l = UI.label(props, parent)
-	l.TextWrapped = true
-	return l
-end
-
 local function build()
 	dimGui = UI.new("ScreenGui", { Name = "SpellsmithGuideDim", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 4, Enabled = false }, player.PlayerGui)
 	dim = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, BorderSizePixel = 0 }, dimGui)
 
-	ringGui = UI.new("ScreenGui", { Name = "SpellsmithGuideRing", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 32, Enabled = false }, player.PlayerGui)
+	ringGui = UI.new("ScreenGui", { Name = "SpellsmithGuideRing", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 41, Enabled = false }, player.PlayerGui) -- above the Spellbook (35, 36)
 	ring = UI.new("Frame", { Name = "Ring", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Size = UDim2.fromOffset(100, 100) }, ringGui)
 	UI.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ring)
 	UI.new("UIStroke", { Color = GOLD, Thickness = 5, Transparency = 0 }, ring)
@@ -82,30 +88,42 @@ local function build()
 		Text = "▼", TextColor3 = GOLD, TextSize = 54, Font = Enum.Font.GothamBlack, TextStrokeTransparency = 0,
 		TextStrokeColor3 = Color3.fromRGB(40, 20, 60) }, ringGui)
 
-	cardGui = UI.new("ScreenGui", { Name = "SpellsmithGuide", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 31, Enabled = false }, player.PlayerGui)
-	card = UI.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(560, 150), BackgroundColor3 = PANEL, BackgroundTransparency = 0.06 }, cardGui)
-	UI.new("UICorner", { CornerRadius = UDim.new(0, 16) }, card)
-	UI.new("UIStroke", { Color = GOLD, Thickness = 3 }, card)
+	-- Since 2026-12-11 the card is a generated parchment panel with ink lettering, and the key or "Got it" sits on a
+	-- line of its own under the text, never over it.
+	cardGui = UI.new("ScreenGui", { Name = "SpellsmithGuide", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 40, Enabled = false }, player.PlayerGui)
+	card = UI.new("ImageLabel", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(CARD_W, CARD_H), BackgroundTransparency = 1, Image = CARD_ART,
+		-- nine-sliced at its own scale (640 / 1024), so a card with no key line is shorter, not squashed
+		ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(130, 100, 894, 317), SliceScale = CARD_W / 1024 }, cardGui)
 	UI.new("UIScale", { Name = "Scale" }, card)
-	label(card, { Name = "Count", Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -40, 0, 22), Text = "",
-		FontFace = T.Heavy, TextSize = 16, TextColor3 = T.Lilac, TextXAlignment = Enum.TextXAlignment.Left })
-	label(card, { Name = "Title", Position = UDim2.fromOffset(20, 30), Size = UDim2.new(1, -40, 0, 38), Text = "",
-		FontFace = T.Title, TextSize = 30, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left })
-	label(card, { Name = "Body", Position = UDim2.fromOffset(20, 70), Size = UDim2.new(1, -170, 0, 66), Text = "",
-		FontFace = T.Regular, TextSize = 19, TextColor3 = CREAM, TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top })
-	local key = UI.new("Frame", { Name = "Key", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0, 100),
-		Size = UDim2.fromOffset(130, 54), BackgroundColor3 = Color3.fromRGB(255, 236, 190) }, card)
-	UI.new("UICorner", { CornerRadius = UDim.new(0, 10) }, key)
-	UI.new("UIStroke", { Color = Color3.fromRGB(150, 98, 40), Thickness = 3 }, key)
-	label(key, { Name = "Text", Size = UDim2.fromScale(1, 1), Text = "", FontFace = T.Heavy, TextSize = 24,
-		TextColor3 = Color3.fromRGB(70, 40, 20) }).TextScaled = false
-	local ok = UI.new("TextButton", { Name = "Ok", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -20, 0, 100),
-		Size = UDim2.fromOffset(130, 54), BackgroundColor3 = Color3.fromRGB(246, 178, 44), Text = "Got it",
-		FontFace = T.Heavy, TextSize = 24, TextColor3 = Color3.fromRGB(60, 30, 10), AutoButtonColor = true, Visible = false }, card)
-	UI.new("UICorner", { CornerRadius = UDim.new(0, 10) }, ok)
-	UI.new("UIStroke", { Color = Color3.fromRGB(255, 240, 200), Thickness = 3 }, ok)
+	local function text(name, y, h, size, color, font)
+		local l = UI.label({ Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y),
+			Size = UDim2.fromOffset(540, h), Text = "", FontFace = font, TextColor3 = color, TextScaled = true,
+			TextWrapped = true, ZIndex = 2 }, card, false)
+		local cap = UI.new("UITextSizeConstraint", { MinTextSize = 10, MaxTextSize = size }, l)
+		-- Roblox caps scaled text in physical pixels (as the HUD's captions note): keep the cap in step with the size
+		local function fit()
+			cap.MaxTextSize = math.max(10, math.round(size * l.AbsoluteSize.Y / l.Size.Y.Offset))
+		end
+		l:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+		return l
+	end
+	text("Count", 36, 20, 17, PLUM, T.Heavy)
+	text("Title", 56, 40, 36, INK, T.Title)
+	text("Body", 100, 58, 22, INK, T.Bold)
+	local key = UI.new("ImageLabel", { Name = "Key", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 168),
+		Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Image = CHIP_ART,
+		ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(70, 70, 314, 191), SliceScale = 0.2, ZIndex = 2 }, card)
+	UI.new("UIPadding", { PaddingLeft = UDim.new(0, 22), PaddingRight = UDim.new(0, 22) }, key)
+	UI.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center }, key)
+	UI.new("UISizeConstraint", { MinSize = Vector2.new(68, 46) }, key)
+	UI.label({ Name = "Text", Size = UDim2.new(0, 0, 1, -2), AutomaticSize = Enum.AutomaticSize.X, Text = "",
+		FontFace = T.Heavy, TextSize = 24, TextColor3 = CHIP_TEXT, ZIndex = 3 }, key, false)
+	local ok = UI.new("ImageButton", { Name = "Ok", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 166),
+		Size = UDim2.fromOffset(220, 45), BackgroundTransparency = 1, Image = OK_ART, Visible = false, ZIndex = 2 }, card)
+	UI.label({ Name = "Text", Size = UDim2.new(1, 0, 1, -2), Text = "Got it", FontFace = T.Heavy, TextSize = 24,
+		TextColor3 = INK, ZIndex = 3 }, ok, false)
 	ok.Activated:Connect(function()
 		pulse:Fire("ok")
 	end)
@@ -122,11 +140,12 @@ local function showCard(count, title, body, key, ok, compact)
 	card.Key.Visible = key ~= nil and not ok
 	card.Key.Text.Text = key or ""
 	card.Ok.Visible = ok == true
-	card.Body.Size = UDim2.new(1, (key or ok) and -170 or -40, 0, 66)
-	card.Size = UDim2.fromOffset(560, compact and 132 or 150)
+	-- with nothing under it, the body takes the footer's room too
+	card.Size = UDim2.fromOffset(CARD_W, (key or ok) and CARD_H or 204)
+	local fit = math.min(1, (workspace.CurrentCamera.ViewportSize.X - 24) / CARD_W) -- narrow phones
 	cardGui.Enabled = true
-	card.Scale.Scale = 0.85
-	TweenService:Create(card.Scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	card.Scale.Scale = 0.85 * fit
+	TweenService:Create(card.Scale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
 end
 
 local function hideCard()
@@ -149,8 +168,18 @@ end
 local function step()
 	local inset = GuiService:GetGuiInset().Y
 	card.Position = UDim2.new(0.5, 0, 0, inset + 8) -- at the top, under Roblox's bar
-	if ringTarget and ringTarget.Parent then
-		local pos, size = ringTarget.AbsolutePosition, ringTarget.AbsoluteSize
+	local pos, size
+	if typeof(ringTarget) == "Instance" and ringTarget.Parent then
+		pos, size = ringTarget.AbsolutePosition, ringTarget.AbsoluteSize
+	elseif type(ringTarget) == "table" and #ringTarget > 0 then -- a group (a row of runes): the box round them all
+		local lo, hi = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
+		for _, g in ipairs(ringTarget) do
+			lo = Vector2.new(math.min(lo.X, g.AbsolutePosition.X), math.min(lo.Y, g.AbsolutePosition.Y))
+			hi = Vector2.new(math.max(hi.X, g.AbsolutePosition.X + g.AbsoluteSize.X), math.max(hi.Y, g.AbsolutePosition.Y + g.AbsoluteSize.Y))
+		end
+		pos, size = lo, hi - lo
+	end
+	if pos then
 		local t = os.clock()
 		local grow = 1 + 0.08 * (0.5 + 0.5 * math.sin(t * 6))
 		local w = (math.max(size.X, size.Y) + 18) * grow
@@ -164,7 +193,7 @@ end
 ---------------------------------------------------------------- waiting
 
 local function inMission()
-	return player:GetAttribute("Mission") == 1
+	return mode ~= "mission" or player:GetAttribute("Mission") == 1
 end
 
 -- Waits until the player does one of `kinds` (a set), or leaves the mission. Returns the kind and its data, or nil.
@@ -195,6 +224,7 @@ end
 
 local function finish(done)
 	running = false
+	mode = nil
 	highlight(nil)
 	setDim(false)
 	hideCard()
@@ -294,6 +324,66 @@ local function run()
 	finish(true)
 end
 
+---------------------------------------------------------------- the first forge
+
+local FORGE = {
+	{ step = "open", title = "Open your Spellbook",
+		body = "Spells are forged from three runes in your Spellbook. " .. (touch and "Tap the Spellbook button." or "Press B or click the Spellbook button."),
+		key = touch and "TAP" or "B" },
+	{ step = "Element", title = "Choose an Element",
+		body = "What the spell is made of: fire burns, frost slows. Your new rune is lit; click it, or any rune you own." },
+	{ step = "Behavior", title = "Choose a Behavior",
+		body = "How the spell travels: a projectile, a burst on the ground, a beam and more." },
+	{ step = "Modifier", title = "Choose a Modifier",
+		body = "An extra twist on top, like chaining between enemies or splitting in three." },
+	{ step = "slots", title = "Choose a slot",
+		body = "Which slot of your hotbar the new spell goes into." },
+	{ step = "forge", title = "Forge it!",
+		body = "Click Forge & Equip to make the spell and put it in that slot." },
+}
+
+local function runForge()
+	ctx.setControls(false)
+	setDim(true)
+	local i = ctx.bookOpen() and 2 or 1
+	while i <= #FORGE do
+		if i > 1 and not ctx.bookOpen() then
+			i = 1
+		end
+		local s = FORGE[i]
+		showCard("FORGE YOUR FIRST SPELL · " .. i .. " / " .. #FORGE, s.title, s.body, s.key)
+		if s.step == "open" then
+			highlight(ctx.target("spellbook"), false)
+		else
+			highlight(ctx.bookTargets(s.step), false)
+		end
+		local kind, data = waitFor({ bookOpen = true, bookClosed = true, pick = true, slot = true, forged = true })
+		if not kind then
+			break
+		end
+		if kind == "bookClosed" and s.step ~= "open" then
+			i = 1
+		elseif s.step == "open" and kind == "bookOpen" then
+			i = 2
+		elseif kind == "pick" and data == s.step .. "Id" then
+			i += 1
+		elseif kind == "slot" and s.step == "slots" then
+			i += 1
+		elseif kind == "forged" then
+			i = #FORGE + 1 -- forged: done, whatever step it was on
+		end
+		if i ~= #FORGE + 1 then
+			ctx.sound("click")
+		end
+	end
+	running = false
+	mode = nil
+	highlight(nil)
+	setDim(false)
+	hideCard()
+	ctx.setControls(true)
+end
+
 ---------------------------------------------------------------- hooks
 
 function MissionGuide.init(context)
@@ -305,7 +395,7 @@ function MissionGuide.init(context)
 		end
 	end)
 	player:GetAttributeChangedSignal("Mission"):Connect(function()
-		if running and not inMission() then
+		if running and mode == "mission" and not inMission() then
 			pulse:Fire("abort")
 		end
 	end)
@@ -313,10 +403,11 @@ end
 
 -- After a mission's cinematic: starts the guide on Mission 1 if this player has not finished it yet.
 function MissionGuide.start(missionId)
-	if missionId ~= 1 or running or ctx.state.guideM1 == "done" or not inMission() then
+	if missionId ~= 1 or running or ctx.state.guideM1 == "done" or player:GetAttribute("Mission") ~= 1 then
 		return
 	end
 	running = true
+	mode = "mission"
 	task.spawn(function()
 		local ok, err = pcall(run)
 		if not ok then
@@ -324,6 +415,26 @@ function MissionGuide.start(missionId)
 			if running then
 				finish(false)
 			end
+		end
+	end)
+end
+
+-- The lobby tutorial's step changed: on "forge" (the first rune bought), the first-forge walkthrough begins.
+function MissionGuide.forgeStep(step)
+	if step ~= "forge" or running then
+		return
+	end
+	running = true
+	mode = "forge"
+	task.spawn(function()
+		local ok, err = pcall(runForge)
+		if not ok then
+			warn("[Spellsmith] first-forge guide stopped: " .. tostring(err))
+			running, mode = false, nil
+			highlight(nil)
+			setDim(false)
+			hideCard()
+			ctx.setControls(true)
 		end
 	end)
 end

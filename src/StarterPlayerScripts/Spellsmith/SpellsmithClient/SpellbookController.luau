@@ -17,6 +17,7 @@ local Defs = require(Shared.SpellDefinitions)
 local Factory = require(Shared.SpellFactory)
 local UI = require(script.Parent.UIKit)
 local Art = require(script.Parent.SpellbookArt)
+local BookView = require(script.Parent.MarketBookView) -- the shops' book: its pages, size and tabs (since 2026-12-11)
 local RuneArt = require(script.Parent.RuneArt)
 local T = UI.Theme
 
@@ -52,6 +53,12 @@ local selectedSpellEntry = nil
 local spellEntries = {}
 local hovered = nil
 local targetSlot = 1
+local guideHook = nil -- the first-forge walkthrough's listener (MissionGuide.luau): "bookOpen", "bookClosed", "pick", "slot", "forged"
+local function guide(kind, data)
+	if guideHook then
+		guideHook(kind, data)
+	end
+end
 local isOpen = false
 
 local function place(gui, x, y, w, h)
@@ -395,17 +402,7 @@ function Book.refresh()
 
 	-- Header tabs (centred symmetrically over the book spine) & wallet
 	refs.wallet.Text = UI.number(state.coins)
-	for i, name in ipairs(TABS) do
-		local tabBtn = refs.tabs[i]
-		local active = activeTab == name
-		Art.skin(tabBtn, if active then "selectedTab" else "tab")
-		if not active then
-			local rect = tabBtn.ImageRectSize
-			tabBtn.ImageRectSize = Vector2.new(rect.X, math.floor(rect.Y * 0.74))
-		end
-		tabBtn.Size = UDim2.fromOffset(290, if active then 148 else 112)
-		tabBtn.Caption.TextColor3 = if active then T.ButtonInk else GOLD_TEXT
-	end
+	BookView.paintTabs(refs.tabs, table.find(TABS, activeTab), 290)
 
 	refs.forgePane.Visible = activeTab == "Forge"
 	refs.spellsPane.Visible = activeTab == "Spells"
@@ -610,6 +607,7 @@ function Book.open(slot, runeId)
 	refs.safe.Enabled = true
 	ctx.forgeChanged(true)
 	Book.refresh()
+	guide("bookOpen")
 end
 
 function Book.close()
@@ -620,6 +618,34 @@ function Book.close()
 	refs.gui.Enabled = false
 	refs.safe.Enabled = false
 	ctx.forgeChanged(false)
+	guide("bookClosed")
+end
+
+-- For the first-forge walkthrough: who listens, and the buttons to ring: "Element", "Behavior", "Modifier" (that
+-- row's rune tiles), "slots" (the target slot cards), "forge" (Forge & Equip), "forgeTab" (the Forge tab's button).
+function Book.setGuideHook(fn)
+	guideHook = fn
+end
+function Book.guideTargets(name)
+	local list = {}
+	if name == "slots" then
+		for i = 1, #state.spells do
+			if refs.slots[i] and refs.slots[i].card.Visible then
+				table.insert(list, refs.slots[i].card)
+			end
+		end
+	elseif name == "forge" then
+		table.insert(list, refs.primary)
+	else
+		for _, row in ipairs(refs.rows) do
+			if row.key == name .. "Id" then
+				for _, e in ipairs(row.entries) do
+					table.insert(list, e.button)
+				end
+			end
+		end
+	end
+	return list
 end
 
 function Book.toggle()
@@ -641,6 +667,7 @@ function Book.setTarget(slot)
 	targetSlot = slot
 	ctx.click()
 	Book.refresh()
+	guide("slot", slot)
 end
 
 function Book.init(context)
@@ -679,10 +706,11 @@ function Book.init(context)
 	local shellScale = UI.new("UIScale", {}, shell)
 	refs.shell = shell
 
-	-- Open leather-bound spread symmetrically centred around SPINE_X = 1360
+	-- The Spells Market's open book with its pages left blank, at the same place and size (since 2026-12-11; until
+	-- then the Spellbook's own, smaller pages at 95 % of the fit)
 	local spread = make("Frame", shell, "Spread", 0, 0, 2720, 1530)
-	sprite(spread, "LeftPage", "bookLeft", 266, 264, 1094, 1188)
-	sprite(spread, "RightPage", "bookRight", 1360, 264, 1180, 1188)
+	BookView.skin(make("ImageLabel", spread, "LeftPage", 138, 262, 1268, 1212), "blankLeft")
+	BookView.skin(make("ImageLabel", spread, "RightPage", 1406, 262, 1268, 1212), "blankRight")
 
 	-- Portrait single-page parchment backdrop (shown only when screen is taller than wide, e.g. portrait mobile)
 	local mobileBg = sprite(shell, "MobileParchment", "stats", 16, 232, 948, 1740)
@@ -691,14 +719,12 @@ function Book.init(context)
 	-- Header: gold "Spellbook" calligraphy, spine-centred Forge/Spells tabs, coin purse, Close X
 	local header = make("Frame", shell, "Header", 0, 0, 2720, 270)
 	local headerScale = UI.new("UIScale", {}, header)
-	local titleSpr = sprite(header, "Title", "title", 276, 44, 480, 216)
-	local tabRail = sprite(header, "TabRail", "rail", SPINE_X - 360, 216, 720, 44)
-
+	local titleSpr = sprite(header, "Title", "title", 300, 50, 480, 216)
+	-- the tabs hang from the shops' leather band, centred on the spine
+	local tabs, tabRail, tabX = BookView.tabStrip(header, TABS, 290, 318)
 	for i, name in ipairs(TABS) do
-		local tx = (SPINE_X - 304) + (i - 1) * 318 -- Forge: 1056..1346, Spells: 1374..1664 -> centred exactly on 1360!
-		local tabBtn = sprite(header, name .. "Tab", "tab", tx, 116, 290, 148, true)
-		local cap = words(tabBtn, "Caption", name, 10, 12, 270, 84, 42, CENTER_X, GOLD_TEXT)
-		cap.FontFace = T.Title
+		local tabBtn = tabs[i]
+		tabBtn.Name = name .. "Tab"
 		tabBtn.Activated:Connect(function()
 			if activeTab ~= name then
 				activeTab = name
@@ -710,9 +736,9 @@ function Book.init(context)
 		refs.tabs[i] = tabBtn
 	end
 
-	local purse = sprite(header, "Purse", "wallet", 1978, 122, 298, 93)
+	local purse = sprite(header, "Purse", "wallet", 2016, 118, 298, 93)
 	refs.wallet = words(purse, "Balance", "0", 72, 22, 126, 50, 42, RIGHT, INK)
-	local close = sprite(header, "Close", "close", 2306, 114, 105, 106, true)
+	local close = sprite(header, "Close", "close", 2347, 109, 107, 109, true)
 	close.Modal = true
 	close.Activated:Connect(Book.close)
 
@@ -773,6 +799,7 @@ function Book.init(context)
 					selection[category.key] = def.id
 					ctx.click()
 					Book.refresh()
+					guide("pick", category.key)
 				else
 					ctx.toast(string.format("Learn %s at the Spells Market  ·  Level %d", def.name, def.level), T.Gold)
 				end
@@ -1090,6 +1117,7 @@ function Book.init(context)
 			return
 		end
 		ctx.saveSpell(targetSlot, cfg)
+		guide("forged")
 		if activeTab == "Forge" then
 			Book.close()
 		else
@@ -1131,8 +1159,8 @@ function Book.init(context)
 			headerScale.Scale = 0.56
 			place(header, 0, 8, 1750, 260)
 			place(titleSpr, 30, 10, 480, 216)
-			place(refs.tabs[1], 560, 46, 290, 148)
-			place(refs.tabs[2], 876, 46, 290, 148)
+			refs.tabs[1].Position = UDim2.fromOffset(560, 46)
+			refs.tabs[2].Position = UDim2.fromOffset(876, 46)
 			place(purse, 1210, 62, 298, 93)
 			place(close, 1554, 54, 105, 106)
 			place(mobileBg, 16, 166, 948, 1878)
@@ -1146,22 +1174,22 @@ function Book.init(context)
 		else
 			local w, h = 2720, 1530
 			shell.Size = UDim2.fromOffset(w, h)
-			-- 93% viewport margin so the candlelit library frames the open book comfortably on every PC screen!
-			shellScale.Scale = math.min((size.X - 48) / w, (size.Y - 36) / h) * 0.95
+			-- the same fit as the Spells Market's book
+			shellScale.Scale = math.min(size.X / w, size.Y / h)
 			headerScale.Scale = 1
 			place(header, 0, 0, 2720, 270)
-			place(titleSpr, 276, 44, 480, 216)
-			place(refs.tabs[1], SPINE_X - 304, 116, 290, 148)
-			place(refs.tabs[2], SPINE_X + 14, 116, 290, 148)
-			place(purse, 1978, 122, 298, 93)
-			place(close, 2306, 114, 105, 106)
+			place(titleSpr, 300, 50, 480, 216)
+			refs.tabs[1].Position = UDim2.fromOffset(tabX, 150)
+			refs.tabs[2].Position = UDim2.fromOffset(tabX + 318, 150)
+			place(purse, 2016, 118, 298, 93)
+			place(close, 2347, 109, 107, 109)
 			forgeScale.Scale = 1
 			spellsScale.Scale = 1
 			rightScale.Scale = 1
-			place(forgePane, 382, 342, 920, 1020)
-			place(spellsPane, 382, 342, 920, 1020)
+			place(forgePane, 362, 342, 920, 1020)
+			place(spellsPane, 362, 342, 920, 1020)
 			scroller.Size = UDim2.fromOffset(916, 944)
-			place(rightPane, 1418, 342, 920, 1020)
+			place(rightPane, 1460, 342, 920, 1020)
 		end
 	end
 	safeArea:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)

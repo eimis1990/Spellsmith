@@ -1,0 +1,211 @@
+"""Generates missing GUI art with fal.ai's Nano Banana 3 (google/nano-banana-3/edit), in the style of the owner's sheets
+(wiki/concepts/gui-art.md). Each piece comes on a transparent background, two takes each, with a reference board.
+
+    cd assets/ui                                            (git-ignored working folder; FAL_KEY in the environment)
+    python ../../tools/ui_art/gen_ui.py <set> [piece ...]    -> gen/<set>/<piece>_<n>.png and gen/<set>/refs.png
+    python ../../tools/ui_art/gen_ui.py <set> --finish piece=take ...  -> gen/<set>/final/<piece>.png
+
+Sets:
+  guide  the guide card, its key chip and "Got it" button (MissionGuide.luau), and the Teleport and Shield buttons
+         (HUDController.luau); referenced on the HUD sheet's sprites. Owner's request of 2026-12-11.
+  book   the book shops' tab band, the item cards, the astrolabe's star disc and pedestal and the turn arrow
+         (MarketBookView.luau, SpellbookController.luau); referenced on the owner's Wands & Staffs mock-up
+         (raw/2026-12-11-art-wands-staffs-book-reference.webp) and the market book's sprites. Owner's request of
+         2026-12-11.
+
+`--finish` trims each chosen take to its art (a 4 px margin) and scales it to the piece's longest side; round pieces
+are kept square. Upload the finals through Studio's upload_image (serve the folder on localhost) and put the ids in
+the modules named above.
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).parent))
+from fal import data_uri, download, run  # noqa: E402
+
+STYLE = ("Game UI asset for a cozy fantasy magic RPG, painted in exactly the style of the reference: polished warm "
+         "gold and brass metal with fine filigree, small faceted purple gem accents, warm cream parchment and dark brown "
+         "leather, soft painted lighting, crisp clean edges. One single asset, centred, filling the image, isolated on a "
+         "transparent background. Absolutely no text, letters, numbers or watermark.")
+
+
+def hud_refs(out):
+    sheet = Image.open("hud/out/hud1.png").convert("RGBA")
+    rects = {"cast": (306, 225, 160, 159), "dash": (586, 2, 200, 200), "menu": (470, 225, 145, 147),
+             "selected": (619, 225, 142, 141), "scroll": (2, 2, 580, 219), "nameplate": (306, 422, 315, 92)}
+    board = Image.new("RGBA", (1240, 470), (70, 70, 70, 255))
+    x, y = 20, 20
+    for rx, ry, w, h in rects.values():
+        if x + w > 1220:
+            x, y = 20, y + 230
+        board.alpha_composite(sheet.crop((rx, ry, rx + w, ry + h)), (x, y))
+        x += w + 30
+    board.save(out / "refs.png")
+    return [out / "refs.png"]
+
+
+def book_refs(out):
+    mock = Image.open("../../raw/2026-12-11-art-wands-staffs-book-reference.webp").convert("RGB")
+    mock.thumbnail((1600, 1600))
+    mock.save(out / "refs.png")
+    a0 = Image.open("market-book/out/atlas0.png").convert("RGBA")
+    a1 = Image.open("market-book/out/atlas1.png").convert("RGBA")
+    board = Image.new("RGBA", (1240, 520), (70, 70, 70, 255))
+    for box, at in [((2, 148, 555, 238), (20, 20)), ((2, 242, 555, 332), (20, 120)), ((617, 754, 881, 903), (620, 20)),
+                    ((2, 2, 255, 144), (900, 20)), ((2, 2, 604, 385), (20, 220))]:
+        src = a1 if box[0] < 600 and box != (2, 2, 604, 385) else a0
+        if box == (2, 2, 255, 144):
+            src = a1
+        board.alpha_composite(src.crop(box), at)
+    board.save(out / "sprites.png")
+    return [out / "refs.png", out / "sprites.png"]
+
+
+SETS = {
+    "guide": {
+        "refs": hud_refs,
+        "final": {"card": 1024, "chip": 384, "okbutton": 768, "teleport": 512, "shield": 512},
+        "round": {"teleport", "shield"},
+        "pieces": {
+            "card": ("21:9", "A wide horizontal information panel: a sheet of warm cream parchment with a faint paper "
+                     "texture, framed by a thin polished gold border with ornate filigree corner pieces and a small "
+                     "purple gem at the middle of the top edge. The inside is plain, light and evenly lit so dark text "
+                     "reads clearly on it; the frame is slim so most of the panel is empty parchment."),
+            "chip": ("16:9", "A small horizontal key-cap plate for showing a keyboard key: a rounded rectangle of deep "
+                     "plum-purple polished stone, slightly raised like a keyboard key, with a thin gold rim. Plain and "
+                     "empty in the middle so a light letter can be printed on it."),
+            "okbutton": ("4:1", "A wide rounded horizontal button: a glossy warm gold-and-amber face with a soft "
+                         "highlight at the top, a thin darker gold bevelled rim and tiny filigree ends. Plain and empty "
+                         "in the middle so dark text can be printed on it."),
+            "teleport": ("1:1", "A round ability button in the same frame as the reference's round button with the "
+                         "running figure: the gold ring with four small purple gems at top, bottom, left and right. The "
+                         "glossy face is deep violet and indigo with a soft magical glow, and in the upper middle of the "
+                         "face a cream-and-gold emblem of a wizard's blink teleport: a swirling arcane rift on one side "
+                         "and a bright four-point star burst on the other, joined by a curved dotted arc arrow. Leave the "
+                         "lower quarter of the face calm."),
+            "shield": ("1:1", "A round ability button in the same frame as the reference's round button with the "
+                       "running figure: the gold ring with four small purple gems at top, bottom, left and right. The "
+                       "glossy face is bright sapphire blue with a soft magical glow, and in the upper middle of the "
+                       "face a cream-and-gold emblem of a magic heater shield made of glowing hexagon cells with a small "
+                       "blue star at its heart. Leave the lower quarter of the face calm."),
+        },
+    },
+    "book": {
+        "refs": book_refs,
+        "final": {"band": 1024, "card": 768, "cardChosen": 768, "disc": 768, "pedestal": 640, "arrow": 192, "ring": 1024, "title": 768},
+        # blank copies of the market's page art, for the Spellbook: edited from the page itself, kept at its size
+        "edits": {"blankLeft": "market-book/out/bookLeft.png", "blankRight": "market-book/out/bookRight.png"},
+        "round": {"disc", "arrow", "ring"},
+        "pieces": {
+            "band": ("8:1", "The tab holder from the first reference, on its own: the long horizontal band that runs "
+                     "along the top edge of the open book behind the Wands and Staffs tabs, dark brown tooled leather "
+                     "with a fine stitched edge, ending at each side in an ornate polished brass corner bracket with a "
+                     "rivet. Straight, even and empty along its whole length; no tabs on it."),
+            "card": ("4:1", "One list item card from the first reference (like the Set Spark or Bound Amethyst rows), "
+                     "empty: a horizontal panel of warm cream parchment with a thin aged-gold border, small ornate "
+                     "filigree flourishes in the top-right and bottom-right corners and a faint inner bevel. Plain and "
+                     "light inside so a picture and dark text can go on it."),
+            "cardChosen": ("4:1", "The selected list item card from the first reference (the Suspended Focus row), "
+                           "empty: the same horizontal card but glowing warm gold and amber, a bright polished gold "
+                           "border, golden filigree flourishes in the right corners and a few tiny golden sparkles at "
+                           "the edges. Plain inside so a picture and dark text can go on it."),
+            "disc": ("1:1", "The round star chart in the middle of the astrolabe in the first reference, on its own: a "
+                     "perfectly circular disc of deep violet and indigo night sky with soft nebula clouds, faint thin "
+                     "gold grid lines and circles like a celestial map, a few gold constellations with small bright "
+                     "stars, and a slim gold orbit ellipse. Seen straight on. Nothing outside the circle; no ring "
+                     "frame, no wand, no pedestal."),
+            "pedestal": ("16:9", "The round display pedestal from the first reference, on its own: a short round "
+                         "plinth of pale grey stone with a polished gold rim and small gold rectangular studs around "
+                         "its side, a softly glowing golden ring inlaid on its flat top, seen from slightly above. "
+                         "Empty, nothing standing on it."),
+            "ring": ("1:1", "The gold astrolabe ring around the star chart in the first reference, on its own: a broad "
+                     "circular band of polished brass engraved with zodiac signs, with a thin inner rim, four small "
+                     "round gems set in it at the diagonals (amber top left, violet top right, blue bottom left, amber "
+                     "bottom right) and pointed brass compass spikes sticking out at top, bottom, left, right and the "
+                     "four diagonals. Seen straight on, perfectly round and symmetric. The whole centre inside the band "
+                     "is empty and fully transparent."),
+            "title": ("21:9", "TEXT: The title lettering at the top left of the first reference, on its own: the words "
+                      "'Wands & Staffs' in ornate gold blackletter (gothic) calligraphy with a dark outline, exactly as "
+                      "spelled, between two small four-point gold stars, with a thin gold filigree flourish and a "
+                      "small star centred above the words and another flourish with a star below them, like the "
+                      "'Spells Market' title on the sprite sheet."),
+            "arrow": ("1:1", "The rotate-left arrow button from the first reference, on its own: a small square "
+                      "button of dark brown leather framed in polished gold with slightly rounded corners, with a "
+                      "bold gold chevron pointing left in its middle."),
+        },
+    },
+}
+
+
+def main(name, args):
+    spec = SETS[name]
+    out = Path("gen") / name
+    out.mkdir(parents=True, exist_ok=True)
+    if args[:1] == ["--finish"]:
+        finish(spec, out, args[1:])
+        return
+    for piece in [a for a in args if a in spec.get("edits", {})]:
+        blank_page(out, piece, spec["edits"][piece])
+    args = [a for a in args if a not in spec.get("edits", {})]
+    if not args and any(a for a in sys.argv[2:]):
+        return
+    refs = [data_uri(p) for p in spec["refs"](out)]
+    for piece in args or spec["pieces"]:
+        aspect, prompt = spec["pieces"][piece]
+        style = STYLE
+        if prompt.startswith("TEXT: "):  # a title: the one kind of piece whose words are wanted
+            prompt, style = prompt[6:], STYLE.replace("Absolutely no text, letters, numbers or watermark.",
+                                                       "No other text than the words asked for; no watermark.")
+        result = run("google/nano-banana-3/edit", {
+            "prompt": prompt, "system_prompt": style, "image_urls": refs, "aspect_ratio": aspect,
+            "background": "transparent", "output_format": "png", "resolution": "1K", "num_images": 2,
+        })
+        for i, image in enumerate(result["images"]):
+            path = download(image["url"], out / f"{piece}_{i}.png")
+            print(piece, path, Image.open(path).size)
+
+
+def blank_page(out, piece, source):
+    """The page with its painted list frame or astrolabe removed: plain parchment, same cover, same size."""
+    page = Image.open(source)
+    result = run("google/nano-banana-3/edit", {
+        "prompt": "Edit this open-book page: remove everything painted on the parchment (the dark wooden list frame "
+                  "and the gold astrolabe with its zodiac ring, gems, spikes, central picture frame and glowing runes), "
+                  "and fill those areas with the same plain warm parchment and paper texture as the rest of the page. "
+                  "Keep the page's corner flourishes, the leather cover edge, the gold corner pieces, the red gems and "
+                  "the clasp exactly as they are, at exactly the same size, position and framing.",
+        "image_urls": [data_uri(source)], "background": "transparent", "output_format": "png",
+        "resolution": "2K", "num_images": 2,
+    })
+    for i, image in enumerate(result["images"]):
+        path = download(image["url"], out / f"{piece}_{i}.png")
+        Image.open(path).convert("RGBA").resize(page.size, Image.LANCZOS).save(path)  # back to the page's own size
+        print(piece, path, page.size)
+
+
+def finish(spec, out, picks):
+    (out / "final").mkdir(exist_ok=True)
+    for pick in picks:
+        piece, take = pick.split("=")
+        im = Image.open(out / f"{piece}_{take}.png").convert("RGBA")
+        if piece in spec.get("edits", {}):  # a page keeps its size and margins
+            im.save(out / "final" / f"{piece}.png")
+            print(piece, im.size)
+            continue
+        box = im.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+        im = im.crop((box[0] - 4, box[1] - 4, box[2] + 4, box[3] + 4))
+        if piece in spec["round"]:
+            side = max(im.size)
+            sq = Image.new("RGBA", (side, side))
+            sq.alpha_composite(im, ((side - im.width) // 2, (side - im.height) // 2))
+            im = sq
+        scale = spec["final"][piece] / max(im.size)
+        im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        im.save(out / "final" / f"{piece}.png")
+        print(piece, im.size)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2:])

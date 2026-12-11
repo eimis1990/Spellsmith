@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, combat, balance, spells]
 aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
-updated: 2026-12-10
+updated: 2026-12-11
 reviewed: true
 ---
 # Equipment
@@ -58,7 +58,9 @@ Only the item in hand counts. A carried item that is not in hand gives nothing.
 
 **The shop** (Browse shop at the Wand Merchant; [[lobby]])
 
-The full-screen shop lists five wands and five staffs on two tabs. A row says "In hand", "Carried", "Owned" or the price. The detail panel compares the item in hand with the selected one over the five numbers above, green where the selected one is better. Below it a line says how many items are carried, and the button reads "Buy · N coins", "Need N more coins", "Equip" or "In hand". The purse shows the player's coins. It opens on the first wand not owned yet. In Studio it also has "DEV: reset progress" and "DEV: +1,000 coins"; the server refuses both elsewhere.
+The full-screen shop lists five wands and five staffs on two tabs. Since 2026-12-11 it is the Spells Market's book (`MarketBookView.luau` with `cards`, `turntable` and `compare`), after the owner's mock-up: the "Wands & Staffs" lettering, the Wands and Staffs tabs on the leather band; on the left page a card per item (generated parchment cards, the selected one gold) with a turning 3D thumbnail, the name and the price, "Owned", or a green "◆ In hand" / "◆ Carried" pill; in the middle, in the astrolabe, a star chart inside a new ring with the selected item turning on a painted pedestal (drag to turn it, or the two arrow buttons; "Drag to rotate" under them); on the right page the tier ("Wand II") with a star, the name with an illuminated capital, and a table "Bonus · In hand · Selected" over the five numbers above, green where the selected one is better and red where it is worse. Until 2026-12-11 it was its own purple panel view (`MarketView.luau`). Below it a line says how many items are carried, and the button reads "Buy · N coins", "Need N more coins", "Equip" or "In hand". The purse shows the player's coins. It opens on the first wand not owned yet. In Studio it also has "DEV: reset progress" and "DEV: +1,000 coins"; the server refuses both elsewhere.
+
+**Checked in a Studio playtest on 2026-12-11** (one player, desktop, the owner's save, nothing bought): the shop opened at the Wand Merchant on both tabs, the wand and staff thumbnails and the large model on the pedestal, the table's colours, the "In hand" pill, "Need N more coins" with the latch; no errors. Not checked: dragging the model, buying and equipping in the new view (the controller's calls are unchanged), portrait and phones.
 
 **In the hand**
 
@@ -81,6 +83,7 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 - **2026-12-08 — Swap is R, with a one-second cooldown; each item keeps its own cooldowns.** *Why:* Q is Dash. Two items are two sets of spells; mana still limits how much can be cast, and the cooldown stops rapid flipping. Claude's call. *Instead of:* cooldowns shared between items.
 - **2026-12-08 — The real model in the hand, without the coloured tip.** The item's own crystals stay as made; the old stick's tip took the element's colour. *Why:* a glowing ball on the crown would cover the owner's art. *Instead of:* tinting the crystals.
 - **2026-12-08 — Better items look more magical.** Every item from Wand II up carries particle effects that grow with its tier, in hand and in the shop; Wand I has none and Staff I very little. *Why:* the owner's request ([[feedback-2026-12-08-vfx-for-items-and-spells]]); an upgrade should be seen as well as felt. The effects themselves are on [[vfx-library]]. *Instead of:* the same look for every tier but the satellites and star of Wands IV and V.
+- **2026-12-11 — Wands & Staffs is the Spells Market's book.** *Why:* the owner: "our Wands & Staffs market still has old UI, we need it to have this new style", with a mock-up ([[feedback-2026-12-11-book-tabs-wands-shop]]). The pieces the market's art lacked (item cards, the star chart, ring, pedestal, arrows, tab band, lettering) were generated with Nano Banana 3 ([[gui-art]]). *Instead of:* the purple panel view.
 - **2026-12-08 — The shop lists numbers, not descriptions.** The staff descriptions of the inspection build are gone: both tabs show the comparison. *Why:* staffs now have numbers, and five rows fill the panel.
 
 - **2026-12-10 — Carry staffs low and raise them where spells work.** Use the right palm as the grip and turn the shaft with the arm. *Why:* the owner’s [[feedback-2026-12-10-staff-holding-poses|references]] call for two silhouettes, and the long shaft crossed the body during the ordinary arm swing. *Instead of:* a fixed upright weld.

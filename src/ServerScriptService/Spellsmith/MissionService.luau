@@ -72,7 +72,7 @@ local function setBossGate(state, animate)
 	end
 	table.clear(barrierTweens)
 	local solid = state ~= "open"
-	local barColor = state == "sealed" and Color3.fromRGB(214, 52, 128) or Color3.fromRGB(246, 186, 48)
+	local barColor = state == "sealed" and Color3.fromRGB(214, 52, 128) or Color3.fromRGB(236, 178, 62)
 	local fieldColor = state == "sealed" and Color3.fromRGB(168, 36, 134) or Color3.fromRGB(242, 178, 60)
 
 	for _, d in ipairs(barrier:GetDescendants()) do
@@ -82,8 +82,11 @@ local function setBossGate(state, animate)
 				d.CanQuery = solid
 			elseif d.Name ~= "PromptAnchor" then
 				local baseY = barrierBaseY[d] or d.Position.Y
-				local targetTrans = if not solid then 1 elseif d.Name == "Field" then 0.68 else 0.08
+				local targetTrans = if not solid then 1 elseif d.Name == "Field" then 0.78 else 0
 				d.Color = d.Name == "Field" and fieldColor or barColor
+				-- since 2026-12-11 the locked bars are solid gold, not glaring neon; the field behind them glows softly; a
+				-- sealed gate's bars glow crimson
+				d.Material = if d.Name == "Field" or state == "sealed" then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				if animate == "open" then
 					local tw = TweenService:Create(d, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 						Transparency = 1,

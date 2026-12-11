@@ -1,13 +1,14 @@
--- The Spell Forge window, laid out after the owner's concept (raw/2026-12-07-gui-concept-forge.webp): a row each of
--- Element, Behavior and Modifier runes (ten small icon buttons, the chosen one's name under the row), a row of the
--- ready spells owned, the chosen formula, and a preview of the resulting spell (art, name, description, mana and
--- cooldown) with Create & Equip (Equip for a ready spell) and Test Spell. Runes not owned are dimmed with a lock: they
--- are bought in the Spells Market. Create & Equip writes the spell into a slot of the wand or staff in hand (three
--- slots on a wand, four on a staff). The buttons are generated from SpellDefinitions, so new runes and ready spells
--- show up here automatically.
+-- The illustrated Spellbook (wiki/concepts/hud-and-spellbook.md), matching the Spells Market's open-book library
+-- style (SpellbookArt + shared MarketBookArt chrome) on a responsive canvas (two-page 2720 x 1530 spread on
+-- desktop/landscape; clean single-page scroll layout on portrait mobile):
+--   Tab 1 ("Forge"):  combine owned Element + Behavior + Modifier runes, preview the resulting spell, pick any
+--                     hotbar slot (1-3 on a wand, 1-4 on a staff), and Forge & Equip directly into that slot.
+--   Tab 2 ("Spells"): browse both the player's forged custom spells (state.forged) and all Premade Ready Spells
+--                     (bought in the Spells Market), and equip any owned spell directly into any hotbar slot.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
@@ -15,127 +16,549 @@ local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local Factory = require(Shared.SpellFactory)
 local UI = require(script.Parent.UIKit)
+local Art = require(script.Parent.SpellbookArt)
 local RuneArt = require(script.Parent.RuneArt)
 local T = UI.Theme
 
 local player = Players.LocalPlayer
 local Book = {}
 
-local ctx, state
-local refs = { rows = {}, formula = {} }
-local selection = { ElementId = Config.Starting[1], BehaviorId = Config.Starting[2], ModifierId = Config.Starting[3] }
-local ready = nil -- the ready spell chosen in its row (its id); nil while the three runes make the spell
-local hovered = nil -- the button under the mouse: its name shows under its row
-local targetSlot = 1
-local isOpen, watching = false, false
-local blur
-
-local W, H = 956, 534 -- window size at scale 1
+local INK = Color3.fromRGB(57, 34, 20)
+local INK_MUTED = Color3.fromRGB(108, 76, 52)
+local INK_PLUM = Color3.fromRGB(110, 56, 128)
+local INK_EMERALD = Color3.fromRGB(44, 112, 52)
+local INK_AMBER = Color3.fromRGB(146, 82, 12)
+local GOLD_TEXT = Color3.fromRGB(255, 232, 179)
+local SERIF = Enum.Font.Garamond
+local GOTHIC = Enum.Font.GrenzeGotisch
+local LEFT, RIGHT, CENTER_X = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 local CENTER = Vector2.new(0.5, 0.5)
-local LEFT = Enum.TextXAlignment.Left
-local GLOW = Color3.fromRGB(255, 196, 80)
--- the left pane: four rows (Element, Behavior, Modifier, Ready spells), each a title and ten 34-pixel buttons with the
--- chosen one's name under them, then the formula
-local ROW_Y = { 78, 150, 222, 294 }
-local TILE, PITCH, FIRST_X = 34, 36.5, 142
-local ROW_W = 362 -- from the first button to the last one's right edge
+local GLOW_GOLD = Color3.fromRGB(255, 204, 88)
 
-local function divider(parent, x, y, w, h)
-	return UI.new("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = T.Lilac, BackgroundTransparency = 0.8, ZIndex = 2 }, parent)
+local SPINE_X = 1360 -- exact horizontal centre of the 2720 landscape canvas
+local TABS = { "Forge", "Spells" }
+local FILTERS = {
+	{ id = "All", label = "All" },
+	{ id = "Forged", label = "My Forged" },
+	{ id = "Premade", label = "Premade" },
+}
+
+local ctx, state
+local refs = { tabs = {}, filters = {}, rows = {}, formula = {}, slots = {} }
+local activeTab = "Forge" -- "Forge" | "Spells"
+local spellFilter = "All" -- "All" | "Forged" | "Premade"
+local selection = { ElementId = Config.Starting[1], BehaviorId = Config.Starting[2], ModifierId = Config.Starting[3] }
+local selectedSpellEntry = nil
+local spellEntries = {}
+local hovered = nil
+local targetSlot = 1
+local isOpen = false
+
+local function place(gui, x, y, w, h)
+	gui.Position = UDim2.fromOffset(x, y)
+	gui.Size = UDim2.fromOffset(w, h)
+	return gui
 end
 
--- What Create & Equip saves and Test Spell casts.
-local function config()
-	return if ready then { SpellId = ready } else table.clone(selection)
+local function make(class, parent, name, x, y, w, h)
+	local gui = UI.new(class, { Name = name, BackgroundTransparency = 1 }, parent)
+	return place(gui, x, y, w, h)
+end
+
+local function sprite(parent, name, key, x, y, w, h, clickable)
+	local gui = make(if clickable then "ImageButton" else "ImageLabel", parent, name, x, y, w, h)
+	Art.skin(gui, key)
+	if clickable then
+		gui.AutoButtonColor = false
+	end
+	return gui
+end
+
+local function words(parent, name, value, x, y, w, h, size, align, color, font)
+	local gui = make("TextLabel", parent, name, x, y, w, h)
+	gui.Text = value or ""
+	gui.TextColor3 = color or INK
+	gui.Font = font or SERIF
+	gui.TextSize = size or 30
+	gui.TextWrapped = true
+	gui.TextXAlignment = align or LEFT
+	return gui
+end
+
+local function configsEqual(a, b)
+	if not a or not b then
+		return false
+	end
+	if a.SpellId or b.SpellId then
+		return a.SpellId ~= nil and a.SpellId == b.SpellId
+	end
+	return a.ElementId == b.ElementId and a.BehaviorId == b.BehaviorId and a.ModifierId == b.ModifierId
+end
+
+local function recipeKey(cfg)
+	if not cfg then
+		return ""
+	end
+	if cfg.SpellId then
+		return "S:" .. cfg.SpellId
+	end
+	return string.format("F:%s|%s|%s", tostring(cfg.ElementId), tostring(cfg.BehaviorId), tostring(cfg.ModifierId))
+end
+
+local function slotHolding(cfg)
+	for i = 1, #state.spells do
+		if state.spells[i] and configsEqual(state.spells[i], cfg) then
+			return i
+		end
+	end
+	return nil
+end
+
+local function ownsConfig(cfg)
+	if not cfg then
+		return false
+	end
+	if cfg.SpellId then
+		return table.find(state.readySpells, cfg.SpellId) ~= nil
+	end
+	return state.unlocked[cfg.ElementId] == true
+		and state.unlocked[cfg.BehaviorId] == true
+		and state.unlocked[cfg.ModifierId] == true
+end
+
+local function currentPreview()
+	if activeTab == "Spells" and selectedSpellEntry then
+		return selectedSpellEntry.config, selectedSpellEntry.owned, selectedSpellEntry.kind, selectedSpellEntry.def
+	end
+	local cfg = table.clone(selection)
+	return cfg, ownsConfig(cfg), "forge", nil
+end
+
+-- Collects all user-forged custom spells + all 10 Premade Ready Spells (owned first) for Tab 2 ("Spells").
+local function collectSpellEntries()
+	local forgedList, seen = {}, {}
+	local function addForged(cfg)
+		if not cfg or cfg.SpellId or not Factory.isValid(cfg) or not ownsConfig(cfg) then
+			return
+		end
+		local k = recipeKey(cfg)
+		if seen[k] then
+			return
+		end
+		seen[k] = true
+		table.insert(forgedList, {
+			kind = "forged",
+			key = k,
+			config = { ElementId = cfg.ElementId, BehaviorId = cfg.BehaviorId, ModifierId = cfg.ModifierId },
+			owned = true,
+		})
+	end
+	for i = 1, #state.spells do
+		addForged(state.spells[i])
+	end
+	for _, cfg in ipairs(state.forged or {}) do
+		addForged(cfg)
+	end
+
+	local premadeOwned, premadeLocked = {}, {}
+	for _, def in ipairs(Defs.byKind("Spell")) do
+		local have = table.find(state.readySpells, def.id) ~= nil
+		local entry = {
+			kind = "premade",
+			key = "S:" .. def.id,
+			config = { SpellId = def.id },
+			owned = have,
+			def = def,
+		}
+		if have then
+			table.insert(premadeOwned, entry)
+		else
+			table.insert(premadeLocked, entry)
+		end
+	end
+	local premadeList = {}
+	for _, e in ipairs(premadeOwned) do
+		table.insert(premadeList, e)
+	end
+	for _, e in ipairs(premadeLocked) do
+		table.insert(premadeList, e)
+	end
+	return forgedList, premadeList, #premadeOwned
+end
+
+local function rebuildSpellsList()
+	local scroller = refs.spellsScroll
+	if not scroller then
+		return
+	end
+	for _, child in ipairs(scroller:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+
+	local forgedList, premadeList, premadeOwnedCount = collectSpellEntries()
+	table.clear(spellEntries)
+
+	local prevKey = selectedSpellEntry and selectedSpellEntry.key or nil
+	local matched = nil
+	local rowCards = {}
+
+	local y = 0
+	local function addSectionHeader(title)
+		local hdr = make("Frame", scroller, "Header", 6, y, 892, 46)
+		UI.image("orn_sparkle", { Name = "Sparkle", Position = UDim2.fromOffset(6, 11), Size = UDim2.fromOffset(22, 22), ScaleType = Enum.ScaleType.Fit }, hdr)
+		local lbl = words(hdr, "Caption", title, 36, 5, 846, 34, 23, LEFT, INK_PLUM)
+		lbl.FontFace = T.Heavy
+		local rule = make("Frame", hdr, "Rule", 6, 41, 880, 2)
+		rule.BackgroundColor3 = INK
+		rule.BackgroundTransparency = 0.74
+		y += 52
+	end
+
+	local function paintRowCard(card, stroke, isSelected, owned)
+		if isSelected then
+			card.BackgroundColor3 = Color3.fromRGB(253, 240, 198)
+			stroke.Color = Color3.fromRGB(218, 158, 42)
+			stroke.Thickness = 3.5
+		elseif not owned then
+			card.BackgroundColor3 = Color3.fromRGB(196, 182, 160)
+			stroke.Color = Color3.fromRGB(116, 94, 72)
+			stroke.Thickness = 2
+		else
+			card.BackgroundColor3 = Color3.fromRGB(240, 225, 190)
+			stroke.Color = Color3.fromRGB(152, 116, 70)
+			stroke.Thickness = 2
+		end
+	end
+
+	local function addRow(entry)
+		table.insert(spellEntries, entry)
+		if prevKey and entry.key == prevKey then
+			matched = entry
+		end
+		local spell = Factory.build(entry.config)
+		local isSelected = selectedSpellEntry and selectedSpellEntry.key == entry.key
+		local eqSlot = entry.owned and slotHolding(entry.config) or nil
+
+		-- Clean unstretched storybook parchment card (zero distortion on padlocks, seals or borders!)
+		local card = UI.new("TextButton", {
+			Name = entry.key,
+			Position = UDim2.fromOffset(6, y),
+			Size = UDim2.fromOffset(888, 100),
+			BackgroundColor3 = Color3.fromRGB(240, 225, 190),
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 3,
+		}, scroller)
+		UI.corner(card, 12)
+		local stroke = UI.stroke(card, Color3.fromRGB(152, 116, 70), 2, 0.08)
+		paintRowCard(card, stroke, isSelected, entry.owned)
+		rowCards[entry.key] = { card = card, stroke = stroke, owned = entry.owned }
+
+		-- Subtle inner trim line matching our parchment book aesthetic
+		local innerTrim = make("Frame", card, "Trim", 5, 5, 878, 90)
+		innerTrim.ZIndex = 3
+		UI.corner(innerTrim, 9)
+		UI.stroke(innerTrim, Color3.fromRGB(178, 142, 86), 1, isSelected and 0.35 or 0.68)
+
+		-- Native 16:9 framed spell thumbnail (zero horizontal stretch!)
+		local thumbWrap = make("Frame", card, "ThumbWrap", 14, 10, 144, 80)
+		thumbWrap.BackgroundColor3 = Color3.fromRGB(48, 30, 22)
+		thumbWrap.BackgroundTransparency = 0
+		thumbWrap.ZIndex = 4
+		UI.corner(thumbWrap, 8)
+		UI.stroke(thumbWrap, Color3.fromRGB(142, 104, 54), 2, 0.1)
+
+		local thumb = make("ImageLabel", thumbWrap, "Thumb", 2, 2, 140, 76)
+		thumb.BackgroundColor3 = Color3.fromRGB(28, 18, 40)
+		thumb.BackgroundTransparency = 0
+		thumb.ScaleType = Enum.ScaleType.Crop
+		thumb.ZIndex = 5
+		UI.corner(thumb, 6)
+		RuneArt.show(thumb, spell, false, true)
+		if entry.kind == "forged" then
+			local b = RuneArt.badge(thumb, 30)
+			b.set(spell.ModifierId)
+		end
+		if not entry.owned then
+			local shade = make("Frame", thumb, "Shade", 0, 0, 140, 76)
+			shade.BackgroundColor3 = Color3.fromRGB(16, 10, 20)
+			shade.BackgroundTransparency = 0.48
+			shade.ZIndex = 6
+			UI.corner(shade, 6)
+		end
+
+		-- Spell title + recipe/level line cleanly spaced to the right of the thumbnail
+		local nameLbl = words(card, "Name", spell.name, 178, 12, 510, 40, #spell.name > 20 and 26 or 30, LEFT, entry.owned and INK or Color3.fromRGB(68, 52, 40))
+		nameLbl.FontFace = T.Title
+		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLbl.ZIndex = 4
+
+		local recipeLine = spell.element.name .. " + " .. spell.behavior.name .. " + " .. spell.modifier.name
+		local subText, subColor
+		if not entry.owned and entry.def then
+			subText = string.format("Buy in Spells Market  ·  Level %d", entry.def.level)
+			subColor = Color3.fromRGB(88, 66, 50)
+		elseif eqSlot then
+			subText = string.format("Equipped in Slot %d  ·  %s", eqSlot, recipeLine)
+			subColor = INK_EMERALD
+		else
+			subText = recipeLine
+			subColor = INK_MUTED
+		end
+		local subLbl = words(card, "Sub", subText, 178, 54, 520, 32, 23, LEFT, subColor)
+		subLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		subLbl.ZIndex = 4
+
+		-- Right status badges: 100% native-aspect unstretched padlock & crimson wax seal!
+		if not entry.owned and entry.def then
+			local lk = sprite(card, "Padlock", "lock", 726, 22, 40, 56)
+			lk.ScaleType = Enum.ScaleType.Fit
+			lk.ZIndex = 5
+			local seal = sprite(card, "Seal", "seal", 786, 8, 84, 84)
+			seal.ScaleType = Enum.ScaleType.Fit
+			seal.ZIndex = 5
+			local req = words(seal, "Required", "Req.\nLv. " .. entry.def.level, 8, 10, 68, 64, 21, CENTER_X, GOLD_TEXT)
+			req.FontFace = T.Heavy
+			req.ZIndex = 6
+		elseif eqSlot then
+			local pill = make("Frame", card, "EquippedPill", 714, 26, 154, 48)
+			pill.BackgroundColor3 = Color3.fromRGB(54, 118, 60)
+			pill.BackgroundTransparency = 0.06
+			pill.ZIndex = 5
+			UI.corner(pill, 10)
+			UI.stroke(pill, Color3.fromRGB(224, 184, 96), 2, 0.1)
+			local pt = words(pill, "Text", "SLOT " .. eqSlot, 0, 0, 154, 48, 24, CENTER_X, GOLD_TEXT)
+			pt.FontFace = T.Heavy
+			pt.ZIndex = 6
+		elseif entry.kind == "premade" then
+			local pill = make("Frame", card, "OwnedPill", 714, 26, 154, 48)
+			pill.BackgroundColor3 = Color3.fromRGB(110, 64, 128)
+			pill.BackgroundTransparency = 0.1
+			pill.ZIndex = 5
+			UI.corner(pill, 10)
+			UI.stroke(pill, Color3.fromRGB(224, 184, 96), 1.8, 0.16)
+			local pt = words(pill, "Text", "PREMADE", 0, 0, 154, 48, 22, CENTER_X, GOLD_TEXT)
+			pt.FontFace = T.Heavy
+			pt.ZIndex = 6
+		end
+
+		card.Activated:Connect(function()
+			selectedSpellEntry = entry
+			ctx.click()
+			Book.refresh()
+		end)
+		y += 108
+	end
+
+	if spellFilter == "All" or spellFilter == "Forged" then
+		addSectionHeader(string.format("MY FORGED SPELLS  (%d)", #forgedList))
+		if #forgedList == 0 then
+			local empty = words(scroller, "EmptyForged", "No custom spells forged yet — switch to Forge to combine runes!", 12, y, 870, 52, 24, LEFT, INK_MUTED)
+			empty.ZIndex = 4
+			y += 60
+		else
+			for _, entry in ipairs(forgedList) do
+				addRow(entry)
+			end
+		end
+		y += 12
+	end
+
+	if spellFilter == "All" or spellFilter == "Premade" then
+		addSectionHeader(string.format("PREMADE SPELLS  ·  SPELLS MARKET  (%d / %d OWNED)", premadeOwnedCount, #premadeList))
+		for _, entry in ipairs(premadeList) do
+			addRow(entry)
+		end
+	end
+
+	scroller.CanvasSize = UDim2.fromOffset(0, math.max(y + 12, 100))
+
+	if matched then
+		selectedSpellEntry = matched
+	else
+		selectedSpellEntry = spellEntries[1]
+		if selectedSpellEntry and rowCards[selectedSpellEntry.key] then
+			local rc = rowCards[selectedSpellEntry.key]
+			paintRowCard(rc.card, rc.stroke, true, rc.owned)
+		end
+	end
 end
 
 function Book.refresh()
-	if not refs.window then
+	if not refs.shell then
 		return
 	end
-	if ready and not table.find(state.readySpells, ready) then
-		ready = nil -- not owned any more (a DEV reset): back to the runes
+	local slotCount = math.max(1, #state.spells)
+	targetSlot = math.clamp(targetSlot, 1, slotCount)
+
+	-- Header tabs (centred symmetrically over the book spine) & wallet
+	refs.wallet.Text = UI.number(state.coins)
+	for i, name in ipairs(TABS) do
+		local tabBtn = refs.tabs[i]
+		local active = activeTab == name
+		Art.skin(tabBtn, if active then "selectedTab" else "tab")
+		if not active then
+			local rect = tabBtn.ImageRectSize
+			tabBtn.ImageRectSize = Vector2.new(rect.X, math.floor(rect.Y * 0.74))
+		end
+		tabBtn.Size = UDim2.fromOffset(290, if active then 148 else 112)
+		tabBtn.Caption.TextColor3 = if active then T.ButtonInk else GOLD_TEXT
 	end
-	-- the buttons: chosen, owned or locked; the ready spells owned are packed from the left, in shop order
-	local packed = 0
-	for r, row in refs.rows do
-		for _, entry in row.entries do
-			local id = entry.def.id
-			if row.key then
+
+	refs.forgePane.Visible = activeTab == "Forge"
+	refs.spellsPane.Visible = activeTab == "Spells"
+
+	if activeTab == "Forge" then
+		for r, row in ipairs(refs.rows) do
+			for _, entry in ipairs(row.entries) do
+				local id = entry.def.id
 				entry.owned = state.unlocked[id] == true
-				entry.chosen = not ready and selection[row.key] == id
+				entry.chosen = selection[row.key] == id
 				entry.shade.Visible = not entry.owned
 				entry.lock.Visible = not entry.owned
-			else
-				entry.owned = table.find(state.readySpells, id) ~= nil
-				entry.chosen = ready == id
-				entry.holder.Visible = entry.owned
-				if entry.owned then
-					entry.holder.Position = UDim2.fromOffset(FIRST_X + packed * PITCH, ROW_Y[r])
-					packed += 1
+				Art.skin(entry.button, if entry.chosen then "runeTileGold" else "runeTile")
+				entry.glow.Visible = entry.chosen
+			end
+			local shown = hovered and hovered.row == r and hovered or nil
+			if not shown then
+				for _, entry in ipairs(row.entries) do
+					if entry.chosen then
+						shown = entry
+						break
+					end
 				end
 			end
-			UI.setImage(entry.button, entry.chosen and "frame_tile_gold" or "frame_tile")
-			entry.glow.Visible = entry.chosen
+			local def = shown and shown.def
+			if not def then
+				row.name.Text = ""
+			elseif shown.owned then
+				row.name.Text = def.name
+				row.name.TextColor3 = INK
+			else
+				row.name.Text = string.format("%s  ·  Spells Market  ·  Lv. %d", def.name, def.level)
+				row.name.TextColor3 = INK_PLUM
+			end
 		end
-		-- under the row: the name of the button under the mouse, else of the chosen one
-		local shown = hovered and hovered.row == r and hovered or nil
-		for _, entry in row.entries do
-			shown = shown or (entry.chosen and entry or nil)
+		local fSpell = Factory.build(selection)
+		for i, def in ipairs({ fSpell.element, fSpell.behavior, fSpell.modifier }) do
+			RuneArt.apply(refs.formula[i].icon, def)
+			refs.formula[i].name.Text = def.name
 		end
-		local def = shown and shown.def
-		row.name.Text = if not def then "" elseif shown.owned then def.name else string.format("%s  ·  Spells Market  ·  Level %d", def.name, def.level)
-		row.name.TextColor3 = if def and not shown.owned then T.Muted else T.GoldLight
+	else
+		for _, f in ipairs(refs.filters) do
+			local on = spellFilter == f.id
+			f.button.BackgroundColor3 = if on then Color3.fromRGB(78, 44, 114) else Color3.fromRGB(232, 214, 176)
+			f.stroke.Color = if on then Color3.fromRGB(232, 188, 92) else Color3.fromRGB(146, 110, 66)
+			f.label.TextColor3 = if on then GOLD_TEXT else INK
+		end
+		rebuildSpellsList()
 	end
-	refs.noSpells.Visible = packed == 0
 
-	-- everything below is derived from the chosen runes or ready spell, so it updates the moment one changes
-	local spell = Factory.build(config())
-	for i, def in { spell.element, spell.behavior, spell.modifier } do -- a ready spell shows its recipe
-		RuneArt.apply(refs.formula[i].icon, def)
-		refs.formula[i].name.Text = def.name
-	end
+	-- Right page: unified centre-aligned showcase, clean 3-stat bar, unmistakable target slot cards, and single primary button
+	local cfg, isOwned, kind, premadeDef = currentPreview()
+	local spell = Factory.build(cfg)
+	local item = state.item
+
+	refs.eyebrowText.Text = if kind == "premade" then "PREMADE SPELL"
+		elseif kind == "forged" then "MY FORGED SPELL"
+		else "FORGED SPELL"
+	refs.eyebrowStar.Visible = kind == "premade"
+
+	refs.spellName.Text = spell.name
+	refs.spellName.TextSize = if #spell.name > 21 then 50 elseif #spell.name > 16 then 58 else 64
+
 	RuneArt.show(refs.art, spell, false, true)
 	refs.badge.set(spell.ModifierId)
-	refs.name.Text = spell.name
-	-- the runes give the base numbers; the wand or staff in hand multiplies the damage and shortens the cooldown
-	local item = state.item
-	local bonus = (item and item.damage ~= 1) and string.format("  (×%.2f with %s)", item.damage, item.name) or ""
-	refs.desc.Text = string.format('%s\n<font color="#FFD27A">Damage %s%s</font>', spell.description, (spell.damageText:gsub("%s+", " ")), bonus)
-	refs.mana.Text = tostring(spell.mana)
-	refs.cooldown.Text = string.format("%gs", math.floor(Config.cooldown(spell, item) * 100 + 0.5) / 100)
-	refs.slotNumber.Text = tostring(targetSlot)
-	refs.createText.Text = if ready then "Equip" else "Create & Equip"
-	refs.createGlow.Visible = state.tutorial == "forge" -- the tutorial's forge step: this is the button to press
-end
+	refs.desc.Text = spell.description
 
-local function watchDummy()
-	if watching then
-		return
+	local dmgVal = (spell.damageText:gsub("%s+", " "))
+	if item and item.damage ~= 1 then
+		dmgVal ..= string.format(" (×%.2f)", item.damage)
 	end
-	watching = true
-	while isOpen do
-		local near = ctx.nearDummy()
-		if near ~= refs.testReady then
-			refs.testReady = near
-			refs.test.ImageTransparency = near and 0 or 0.45
-			refs.testLabel.TextTransparency = near and 0 or 0.4
+	refs.statDamage.Text = dmgVal
+	refs.statCooldown.Text = string.format("%g s", math.floor(Config.cooldown(spell, item) * 100 + 0.5) / 100)
+	refs.statMana.Text = tostring(spell.mana)
+	refs.runesLine.Text = string.format("Runes:  %s  +  %s  +  %s", spell.element.name, spell.behavior.name, spell.modifier.name)
+
+	-- Unmistakable Hotbar Slot Picker (3 slots on Wand, 4 on Staff)
+	local itemLabel = if item then string.format("%s  (%d SLOTS)", string.upper(item.name), item.slots) else ""
+	refs.slotHeader.Text = "CHOOSE TARGET SLOT  ·  " .. itemLabel
+
+	local cardW = if slotCount >= 4 then 196 else 224
+	for i, sc in ipairs(refs.slots) do
+		local visible = i <= slotCount
+		sc.wrap.Visible = visible
+		if visible then
+			sc.wrap.Size = UDim2.fromOffset(cardW, 162)
+			local chosen = i == targetSlot
+			sc.card.BackgroundColor3 = if chosen then Color3.fromRGB(255, 243, 196) else Color3.fromRGB(232, 218, 184)
+			sc.card.BackgroundTransparency = if chosen then 0 else 0.15
+			sc.stroke.Color = if chosen then Color3.fromRGB(218, 152, 30) else Color3.fromRGB(152, 118, 76)
+			sc.stroke.Thickness = if chosen then 4 else 1.8
+			sc.glow.Visible = chosen
+			sc.banner.BackgroundColor3 = if chosen then Color3.fromRGB(96, 44, 134) else Color3.fromRGB(142, 108, 70)
+			sc.bannerText.Text = if chosen then ("✓ TARGET · SLOT " .. i) else ("SLOT " .. i)
+			sc.bannerText.TextColor3 = if chosen then Color3.fromRGB(255, 236, 158) else Color3.fromRGB(246, 234, 206)
+
+			Art.skin(sc.frame, if chosen then "slotActive" else "runeTile")
+			local equipped = state.built[i]
+			if equipped then
+				sc.icon.Visible = true
+				sc.empty.Visible = false
+				RuneArt.show(sc.icon, equipped, true)
+				sc.modBadge.set(equipped.ModifierId)
+				local sameHere = state.spells[i] and configsEqual(state.spells[i], cfg)
+				if chosen and isOwned and sameHere then
+					sc.caption.Text = "Already here"
+					sc.caption.TextColor3 = INK_EMERALD
+				elseif chosen and isOwned then
+					sc.caption.Text = "Replaces: " .. equipped.name
+					sc.caption.TextColor3 = INK_AMBER
+				else
+					sc.caption.Text = equipped.name
+					sc.caption.TextColor3 = if chosen then INK else INK_MUTED
+				end
+			else
+				sc.icon.Visible = false
+				sc.empty.Visible = true
+				sc.modBadge.set("None")
+				sc.caption.Text = if chosen and isOwned then "Will fill empty slot" else "Empty"
+				sc.caption.TextColor3 = if chosen and isOwned then INK_EMERALD else INK_MUTED
+			end
 		end
-		task.wait(0.25)
 	end
-	watching = false
+
+	-- Single grand centred Primary Action Button (no Test Spell button!)
+	local alreadyInTarget = state.spells[targetSlot] and configsEqual(state.spells[targetSlot], cfg)
+	if not isOwned and premadeDef then
+		Art.skin(refs.primary, "btnPurple")
+		refs.primary.ImageTransparency = 0.25
+		refs.primary.Interactable = false
+		refs.primaryLock.Visible = true
+		refs.primaryText.Text = string.format("SPELLS MARKET · LEVEL %d", premadeDef.level)
+		refs.primaryText.TextColor3 = GOLD_TEXT
+		refs.primaryText.TextSize = 25
+		refs.primaryGlow.Visible = false
+	else
+		Art.skin(refs.primary, "btnGold")
+		refs.primary.ImageTransparency = 0
+		refs.primary.Interactable = true
+		refs.primaryLock.Visible = false
+		refs.primaryText.TextColor3 = T.ButtonInk
+		refs.primaryText.TextSize = 31
+		if activeTab == "Forge" then
+			refs.primaryText.Text = string.format("FORGE & EQUIP  →  SLOT %d", targetSlot)
+		elseif alreadyInTarget then
+			refs.primaryText.Text = string.format("EQUIPPED IN SLOT %d", targetSlot)
+		else
+			refs.primaryText.Text = string.format("EQUIP TO SLOT %d", targetSlot)
+		end
+		refs.primaryGlow.Visible = activeTab == "Forge" and state.tutorial == "forge"
+	end
 end
 
-local function setBlur(on)
-	if on and not blur then
-		blur = UI.new("BlurEffect", { Name = "ForgeBlur", Size = 10 }, workspace.CurrentCamera)
-	elseif not on and blur then
-		blur:Destroy()
-		blur = nil
-	end
-end
-
--- The rune bought last in this session, else any rune bought (after a rejoin): where the tutorial's forge step starts.
 local function newestRune()
 	if state.newRune and state.unlocked[state.newRune] then
 		return state.newRune
@@ -149,19 +572,17 @@ local function newestRune()
 end
 
 function Book.open(slot, runeId)
-	if not state.item then -- spells are forged into a wand or staff
+	if not state.item then
 		ctx.toast("Buy your first wand at Wands & Staffs", T.Gold)
 		return
 	end
 	if not isOpen then
-		-- start from the equipped spell so one click makes a variation of it; a ready spell is chosen in its row
 		local current = state.spells[state.slot]
-		ready = current and current.SpellId or nil
-		if current and not ready then
+		if current and not current.SpellId then
 			selection = { ElementId = current.ElementId, BehaviorId = current.BehaviorId, ModifierId = current.ModifierId }
 		end
 		if state.tutorial == "forge" then
-			runeId = runeId or newestRune() -- the tutorial's forge step: start from the rune just learned
+			runeId = runeId or newestRune()
 		end
 	end
 	if slot then
@@ -170,34 +591,34 @@ function Book.open(slot, runeId)
 		targetSlot = state.slot
 		for i = 1, #state.spells do
 			if not state.built[i] then
-				targetSlot = i -- prefer an empty slot so nothing is overwritten by accident
+				targetSlot = i
 				break
 			end
 		end
 	end
 	if runeId and state.unlocked[runeId] then
-		-- opened on a rune just learned: preselect it
+		activeTab = "Forge"
 		for _, category in ipairs(Defs.Categories) do
 			if category.defs[runeId] then
 				selection[category.key] = runeId
-				ready = nil
 			end
 		end
 	end
 	hovered = nil
 	isOpen = true
 	refs.gui.Enabled = true
-	refs.window.Visible = true
-	setBlur(true)
+	refs.safe.Enabled = true
 	ctx.forgeChanged(true)
 	Book.refresh()
-	task.spawn(watchDummy)
 end
 
 function Book.close()
+	if not isOpen then
+		return
+	end
 	isOpen = false
 	refs.gui.Enabled = false
-	setBlur(false)
+	refs.safe.Enabled = false
 	ctx.forgeChanged(false)
 end
 
@@ -213,201 +634,544 @@ function Book.isOpen()
 	return isOpen
 end
 
--- Which slot Create & Equip saves to (the number keys pick it while the forge is open).
 function Book.setTarget(slot)
-	if slot > #state.spells then
-		return -- a wand has no fourth slot
+	if slot < 1 or slot > #state.spells then
+		return
 	end
 	targetSlot = slot
 	ctx.click()
 	Book.refresh()
 end
 
--- A row's title on the left, and under its buttons the line with the name of its chosen (or hovered) one.
-local function rowTitle(window, r, iconName, text)
-	local y = ROW_Y[r]
-	UI.image(iconName, { Position = UDim2.fromOffset(20, y + 1), Size = UDim2.fromOffset(32, 32), ZIndex = 3 }, window)
-	UI.label({ Position = UDim2.fromOffset(58, y - 4), Size = UDim2.fromOffset(82, 42), Text = text, FontFace = T.Heavy, TextSize = 17, TextWrapped = true, TextXAlignment = LEFT, LineHeight = 0.9, ZIndex = 3 }, window)
-	refs.rows[r].name = UI.label({ Name = "Chosen", Position = UDim2.fromOffset(FIRST_X, y + TILE + 3), Size = UDim2.fromOffset(ROW_W, 18), FontFace = T.Heavy, TextSize = 14, ZIndex = 3 }, window)
-	divider(window, 18, y + 62, 492, 1)
-end
-
--- One small square button in row r: a rune's icon or a ready spell's picture, with a gold frame and a glow when chosen.
--- It sits in a holder named after the rune or spell (the ready spells row moves the holders about).
-local function tile(window, r, def)
-	local holder = UI.new("Frame", { Name = def.id, BackgroundTransparency = 1, Position = UDim2.fromOffset(FIRST_X + #refs.rows[r].entries * PITCH, ROW_Y[r]), Size = UDim2.fromOffset(TILE, TILE), ZIndex = 3 }, window)
-	local button = UI.imageButton("frame_tile", { Name = "Button", Size = UDim2.fromScale(1, 1), ZIndex = 3 }, holder)
-	local entry = { def = def, row = r, holder = holder, button = button, glow = UI.glowBehind(button, GLOW, 7, 0.3) }
-	entry.picture = UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), ZIndex = 4 }, button)
-	button.MouseEnter:Connect(function()
-		hovered = entry
-		Book.refresh()
-	end)
-	button.MouseLeave:Connect(function()
-		if hovered == entry then
-			hovered = nil
-			Book.refresh()
-		end
-	end)
-	table.insert(refs.rows[r].entries, entry)
-	return entry
-end
-
 function Book.init(context)
 	ctx = context
 	state = context.state
+	Art.preload()
 
-	local gui = UI.new("ScreenGui", { Name = "SpellsmithSpellbook", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
-	refs.gui = gui
-	-- the dimmed, blurred world behind the window also swallows clicks, so clicking around never casts
-	UI.new("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(12, 6, 24), BackgroundTransparency = 0.55, Active = true }, gui)
+	local pg = player:WaitForChild("PlayerGui")
+	refs.gui = UI.new("ScreenGui", {
+		Name = "SpellsmithSpellbook",
+		ResetOnSpawn = false,
+		DisplayOrder = 35,
+		Enabled = false,
+		ScreenInsets = Enum.ScreenInsets.None,
+		ClipToDeviceSafeArea = false,
+	}, pg)
+	local library = sprite(refs.gui, "Library", "library", 0, 0, 1, 1)
+	library.Size = UDim2.fromScale(1, 1)
+	library.ScaleType = Enum.ScaleType.Crop
+	library.Active = true
 
-	local window = UI.new("Frame", { Name = "Forge", AnchorPoint = CENTER, Position = UDim2.new(0.5, 0, 0.5, 18), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Active = true }, gui)
-	local scale = UI.new("UIScale", {}, window)
-	refs.window = window
-	UI.image("frame_window", { Name = "Frame", Size = UDim2.fromScale(1, 1), ZIndex = 1 }, window, 26)
+	refs.safe = UI.new("ScreenGui", {
+		Name = "SpellsmithSpellbookControls",
+		ResetOnSpawn = false,
+		DisplayOrder = 36,
+		Enabled = false,
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}, pg)
+	local safeArea = make("Frame", refs.safe, "SafeArea", 0, 0, 1, 1)
+	safeArea.Size = UDim2.fromScale(1, 1)
 
-	-- title plaque, crest and close button
-	local plaque = UI.image("frame_title", { Name = "Title", AnchorPoint = CENTER, Position = UDim2.fromOffset(W / 2, 2), Size = UDim2.fromOffset(332, 62), ZIndex = 5 }, window, 24)
-	UI.title({ Size = UDim2.fromScale(1, 1), Text = "Spell Forge", TextSize = 34, ZIndex = 6 }, plaque, 3)
-	UI.image("orn_crest", { Name = "Crest", AnchorPoint = CENTER, Position = UDim2.fromOffset(W / 2, -36), Size = UDim2.fromOffset(56, 56), ZIndex = 7 }, window)
-	local close = UI.imageButton("frame_close", { Name = "Close", AnchorPoint = CENTER, Position = UDim2.fromOffset(W - 26, 26), Size = UDim2.fromOffset(50, 50), ZIndex = 8 }, window)
+	local shell = make("Frame", safeArea, "BookShell", 0, 0, 2720, 1530)
+	shell.AnchorPoint = CENTER
+	shell.Position = UDim2.fromScale(0.5, 0.5)
+	local shellScale = UI.new("UIScale", {}, shell)
+	refs.shell = shell
+
+	-- Open leather-bound spread symmetrically centred around SPINE_X = 1360
+	local spread = make("Frame", shell, "Spread", 0, 0, 2720, 1530)
+	sprite(spread, "LeftPage", "bookLeft", 266, 264, 1094, 1188)
+	sprite(spread, "RightPage", "bookRight", 1360, 264, 1180, 1188)
+
+	-- Portrait single-page parchment backdrop (shown only when screen is taller than wide, e.g. portrait mobile)
+	local mobileBg = sprite(shell, "MobileParchment", "stats", 16, 232, 948, 1740)
+	mobileBg.Visible = false
+
+	-- Header: gold "Spellbook" calligraphy, spine-centred Forge/Spells tabs, coin purse, Close X
+	local header = make("Frame", shell, "Header", 0, 0, 2720, 270)
+	local headerScale = UI.new("UIScale", {}, header)
+	local titleSpr = sprite(header, "Title", "title", 276, 44, 480, 216)
+	local tabRail = sprite(header, "TabRail", "rail", SPINE_X - 360, 216, 720, 44)
+
+	for i, name in ipairs(TABS) do
+		local tx = (SPINE_X - 304) + (i - 1) * 318 -- Forge: 1056..1346, Spells: 1374..1664 -> centred exactly on 1360!
+		local tabBtn = sprite(header, name .. "Tab", "tab", tx, 116, 290, 148, true)
+		local cap = words(tabBtn, "Caption", name, 10, 12, 270, 84, 42, CENTER_X, GOLD_TEXT)
+		cap.FontFace = T.Title
+		tabBtn.Activated:Connect(function()
+			if activeTab ~= name then
+				activeTab = name
+				hovered = nil
+				ctx.click()
+				Book.refresh()
+			end
+		end)
+		refs.tabs[i] = tabBtn
+	end
+
+	local purse = sprite(header, "Purse", "wallet", 1978, 122, 298, 93)
+	refs.wallet = words(purse, "Balance", "0", 72, 22, 126, 50, 42, RIGHT, INK)
+	local close = sprite(header, "Close", "close", 2306, 114, 105, 106, true)
+	close.Modal = true
 	close.Activated:Connect(Book.close)
 
-	-- the rune rows: a rune not owned is dimmed with a lock, and clicking it says where to learn it
-	divider(window, 18, 70, 492, 1)
+	---------------------------------------------------------------- LEFT PAGE: TAB 1 ("Forge")
+	local forgePane = make("Frame", shell, "ForgePane", 382, 342, 920, 1020)
+	local forgeScale = UI.new("UIScale", {}, forgePane)
+	refs.forgePane = forgePane
+
+	local forgeHeading = words(forgePane, "Heading", "COMBINE RUNES", 0, 2, 920, 32, 24, CENTER_X, INK_PLUM)
+	forgeHeading.FontFace = T.Heavy
+	sprite(forgePane, "HeadingRule", "flourish", 290, 34, 340, 34)
+
+	local ROW_Y = { 76, 274, 472 }
 	for r, category in ipairs(Defs.Categories) do
-		refs.rows[r] = { key = category.key, entries = {} }
-		rowTitle(window, r, "cat_" .. string.lower(category.title), category.title)
-		for _, def in ipairs(Defs.sorted(category.defs)) do
-			local entry = tile(window, r, def)
-			RuneArt.apply(entry.picture, def)
-			entry.shade = UI.new("Frame", { Name = "Shade", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 8, 30), BackgroundTransparency = 0.35, ZIndex = 6 }, entry.button)
-			UI.corner(entry.shade, 7)
-			entry.lock = UI.image("icon_lock", { Name = "Lock", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 4, 1, 4), Size = UDim2.fromOffset(17, 17), ZIndex = 7 }, entry.button)
-			entry.button.Activated:Connect(function()
+		local y = ROW_Y[r]
+		local row = { key = category.key, entries = {} }
+		refs.rows[r] = row
+
+		UI.image("cat_" .. string.lower(category.title), { Position = UDim2.fromOffset(8, y + 2), Size = UDim2.fromOffset(36, 36), ZIndex = 3 }, forgePane)
+		local catTitle = words(forgePane, category.title .. "Title", category.title, 54, y, 250, 42, 32, LEFT, INK)
+		catTitle.FontFace = T.Title
+		row.name = words(forgePane, category.title .. "Chosen", "", 300, y + 6, 610, 34, 25, RIGHT, INK)
+		row.name.FontFace = T.Heavy
+
+		for j, def in ipairs(Defs.sorted(category.defs)) do
+			local tx = 8 + (j - 1) * 91
+			local ty = y + 48
+			local holder = make("Frame", forgePane, def.id, tx, ty, 84, 84)
+			holder.ZIndex = 3
+			local btn = sprite(holder, "Tile", "runeTile", 0, 0, 84, 84, true)
+			btn.ZIndex = 3
+			local glow = UI.glowBehind(btn, GLOW_GOLD, 12, 0.25)
+			glow.Visible = false
+			local icon = UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(60, 60), ZIndex = 4 }, btn)
+			RuneArt.apply(icon, def)
+			local shade = make("Frame", btn, "Shade", 5, 5, 74, 74)
+			shade.BackgroundColor3 = Color3.fromRGB(28, 18, 14)
+			shade.BackgroundTransparency = 0.45
+			shade.ZIndex = 5
+			UI.corner(shade, 8)
+			local lk = sprite(btn, "Lock", "lock", 52, 44, 28, 38)
+			lk.ScaleType = Enum.ScaleType.Fit
+			lk.ZIndex = 6
+
+			local entry = { def = def, row = r, button = btn, glow = glow, shade = shade, lock = lk, owned = false, chosen = false }
+			btn.MouseEnter:Connect(function()
+				hovered = entry
+				Book.refresh()
+			end)
+			btn.MouseLeave:Connect(function()
+				if hovered == entry then
+					hovered = nil
+					Book.refresh()
+				end
+			end)
+			btn.Activated:Connect(function()
 				if state.unlocked[def.id] then
 					selection[category.key] = def.id
-					ready = nil
 					ctx.click()
 					Book.refresh()
 				else
-					ctx.toast(string.format("Learn %s at the Spells Market  ·  Level %d", def.name, def.level), T.Muted)
+					ctx.toast(string.format("Learn %s at the Spells Market  ·  Level %d", def.name, def.level), T.Gold)
 				end
 			end)
+			table.insert(row.entries, entry)
 		end
+
+		local rule = make("Frame", forgePane, "Rule" .. r, 8, y + 158, 904, 2)
+		rule.BackgroundColor3 = INK
+		rule.BackgroundTransparency = 0.78
 	end
 
-	-- the ready spells owned (bought whole in the Spells Market): choosing one makes the button Equip
-	refs.rows[4] = { entries = {} }
-	rowTitle(window, 4, "orn_sparkle", "Ready spells")
-	for _, def in Defs.byKind("Spell") do
-		local entry = tile(window, 4, def)
-		entry.picture.ScaleType = Enum.ScaleType.Crop
-		UI.corner(entry.picture, 5)
-		RuneArt.show(entry.picture, Factory.build({ SpellId = def.id }), true)
-		entry.button.Activated:Connect(function()
-			ready = def.id
-			ctx.click()
-			Book.refresh()
-		end)
-	end
-	refs.noSpells = UI.label({ Name = "NoSpells", Position = UDim2.fromOffset(FIRST_X + 4, ROW_Y[4]), Size = UDim2.fromOffset(ROW_W, TILE), Text = "Buy ready spells at the Spells Market", FontFace = T.Bold, TextSize = 15, TextColor3 = T.Muted, TextXAlignment = LEFT, ZIndex = 3 }, window, 1)
-
-	-- the formula: element + behavior + modifier
-	UI.image("glow_round", { AnchorPoint = CENTER, Position = UDim2.fromOffset(268, 414), Size = UDim2.fromOffset(470, 84), ImageColor3 = Color3.fromRGB(150, 80, 235), ImageTransparency = 0.3, ZIndex = 2 }, window)
-	for i, x in ipairs({ 90, 225, 360 }) do
-		local octagon = UI.image("frame_octagon", { Position = UDim2.fromOffset(x, 372), Size = UDim2.fromOffset(86, 84), ZIndex = 3 }, window)
-		local icon = UI.image("rune_fire", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 7), Size = UDim2.fromOffset(46, 46) }, octagon)
-		local name = UI.label({ Position = UDim2.fromOffset(0, 53), Size = UDim2.new(1, 0, 0, 22), FontFace = T.Heavy, TextSize = 15 }, octagon)
+	-- Formula Trio in 3 ornate octagonal medallions
+	local formHead = words(forgePane, "FormulaHead", "SPELL FORMULA", 0, 670, 920, 32, 23, CENTER_X, INK_PLUM)
+	formHead.FontFace = T.Heavy
+	for i, mx in ipairs({ 76, 368, 660 }) do
+		local med = sprite(forgePane, "Formula" .. i, "formulaMedallion", mx, 714, 184, 184)
+		med.ZIndex = 3
+		local icon = UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = CENTER, Position = UDim2.fromOffset(92, 72), Size = UDim2.fromOffset(82, 82), ZIndex = 4 }, med)
+		local name = words(med, "Name", "", 14, 118, 156, 36, 22, CENTER_X, INK)
+		name.FontFace = T.Heavy
+		name.ZIndex = 4
 		refs.formula[i] = { icon = icon, name = name }
 	end
-	for _, x in ipairs({ 200, 335 }) do
-		UI.title({ AnchorPoint = CENTER, Position = UDim2.fromOffset(x, 414), Size = UDim2.fromOffset(40, 44), Text = "+", TextSize = 40, ZIndex = 3 }, window, 2)
+	for _, px in ipairs({ 286, 578 }) do
+		local plus = words(forgePane, "Plus", "+", px, 768, 56, 72, 60, CENTER_X, Color3.fromRGB(148, 102, 36))
+		plus.FontFace = T.Title
 	end
+	words(forgePane, "Tip", "Pick a target slot on the right page, then click Forge & Equip.", 16, 932, 888, 38, 24, CENTER_X, INK_MUTED)
 
-	divider(window, 524, 74, 1, 436)
+	---------------------------------------------------------------- LEFT PAGE: TAB 2 ("Spells")
+	local spellsPane = make("Frame", shell, "SpellsPane", 382, 342, 920, 1020)
+	local spellsScale = UI.new("UIScale", {}, spellsPane)
+	spellsPane.Visible = false
+	refs.spellsPane = spellsPane
 
-	-- the preview of the resulting spell
-	local art = UI.new("ImageLabel", { Name = "Art", Position = UDim2.fromOffset(540, 58), Size = UDim2.fromOffset(392, 219), BackgroundColor3 = Color3.fromRGB(26, 16, 40), ScaleType = Enum.ScaleType.Crop, ZIndex = 3 }, window)
-	UI.corner(art, 14)
-	refs.art = art
-	refs.badge = RuneArt.badge(art, 64)
-
-	local nameRow = UI.new("Frame", { Name = "NameRow", BackgroundTransparency = 1, Position = UDim2.fromOffset(536, 284), Size = UDim2.fromOffset(400, 38), ZIndex = 3 }, window)
-	UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, nameRow)
-	UI.image("orn_sparkle", { Size = UDim2.fromOffset(20, 20), LayoutOrder = 1, ZIndex = 3 }, nameRow)
-	refs.name = UI.title({ Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextSize = 30, LayoutOrder = 2, ZIndex = 3 }, nameRow, 2.5)
-	UI.image("orn_sparkle", { Size = UDim2.fromOffset(20, 20), LayoutOrder = 3, ZIndex = 3 }, nameRow)
-
-	refs.desc = UI.label({ Position = UDim2.fromOffset(546, 324), Size = UDim2.fromOffset(380, 70), FontFace = T.Regular, TextSize = 14, TextColor3 = Color3.fromRGB(226, 216, 246), TextWrapped = true, RichText = true, TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.05, ZIndex = 3 }, window, false)
-
-	local function statBox(x, iconName, title)
-		local box = UI.image("frame_statbox", { Position = UDim2.fromOffset(x, 398), Size = UDim2.fromOffset(178, 58), ZIndex = 3 }, window, 18)
-		UI.image(iconName, { Position = UDim2.fromOffset(14, 13), Size = UDim2.fromOffset(32, 32) }, box)
-		UI.label({ Position = UDim2.fromOffset(56, 8), Size = UDim2.fromOffset(116, 18), Text = title, FontFace = T.Bold, TextSize = 13, TextColor3 = T.Lilac, TextXAlignment = LEFT }, box, false)
-		return UI.label({ Position = UDim2.fromOffset(56, 24), Size = UDim2.fromOffset(116, 28), FontFace = T.Heavy, TextSize = 24, TextXAlignment = LEFT }, box, 1.5)
-	end
-	refs.mana = statBox(546, "icon_drop", "Mana Cost")
-	refs.cooldown = statBox(752, "icon_stopwatch", "Cooldown")
-	divider(window, 739, 406, 1, 42)
-
-	-- Create & Equip (into the slot on its badge) and Test Spell
-	local create = UI.imageButton("frame_button_gold", { Name = "Create", Position = UDim2.fromOffset(546, 466), Size = UDim2.fromOffset(236, 54), ZIndex = 3 }, window, 22)
-	refs.createText = UI.label({ Size = UDim2.fromScale(1, 1), Text = "Create & Equip", FontFace = T.Title, TextSize = 21, TextColor3 = T.ButtonInk }, create, false)
-	-- it glows during the tutorial's forge step (Book.refresh)
-	refs.createGlow = UI.glowBehind(create, T.Gold, 14, 0.15)
-	TweenService:Create(refs.createGlow, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.75 }):Play()
-	create.Activated:Connect(function()
-		ctx.saveSpell(targetSlot, config())
-		Book.close()
-	end)
-	local slotBadge = UI.imageButton("frame_badge", { Name = "TargetSlot", AnchorPoint = CENTER, Position = UDim2.fromOffset(550, 468), Size = UDim2.fromOffset(32, 32), ZIndex = 6 }, window)
-	refs.slotNumber = UI.label({ Size = UDim2.fromScale(1, 1), FontFace = T.Heavy, TextSize = 17, ZIndex = 7 }, slotBadge)
-	slotBadge.Activated:Connect(function()
-		Book.setTarget(targetSlot % #state.spells + 1)
-	end)
-
-	local test = UI.imageButton("frame_button_purple", { Name = "Test", Position = UDim2.fromOffset(794, 470), Size = UDim2.fromOffset(146, 46), ZIndex = 3 }, window, 18)
-	local testRow = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, test)
-	UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, testRow)
-	UI.image("icon_play", { Size = UDim2.fromOffset(16, 16), LayoutOrder = 1 }, testRow)
-	refs.testLabel = UI.label({ Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, Text = "Test Spell", FontFace = T.Heavy, TextSize = 18, LayoutOrder = 2 }, testRow)
-	refs.test = test
-	refs.testReady = true
-	test.Activated:Connect(function()
-		if not refs.testReady then
-			ctx.toast("Stand near the training dummy to test spells", T.Muted)
-			return
-		end
-		-- step aside for a moment so the test cast can be watched
-		ctx.testSpell(config())
-		window.Visible = false
-		gui.Dim.Visible = false
-		setBlur(false)
-		task.delay(2.4, function()
-			if isOpen then
-				window.Visible = true
-				gui.Dim.Visible = true
-				setBlur(true)
+	-- Equal-width filter pills aligned cleanly with the 888 px spell cards below (284*3 + 18*2 = 888)
+	local filterBar = make("Frame", spellsPane, "FilterBar", 10, 4, 888, 56)
+	local fl = Instance.new("UIListLayout")
+	fl.FillDirection = Enum.FillDirection.Horizontal
+	fl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	fl.VerticalAlignment = Enum.VerticalAlignment.Center
+	fl.SortOrder = Enum.SortOrder.LayoutOrder
+	fl.Padding = UDim.new(0, 18)
+	fl.Parent = filterBar
+	for idx, f in ipairs(FILTERS) do
+		local fw = 284
+		local btn = UI.new("TextButton", {
+			Name = "Filter_" .. f.id,
+			Size = UDim2.fromOffset(fw, 54),
+			BackgroundColor3 = Color3.fromRGB(232, 214, 176),
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = idx,
+			ZIndex = 3,
+		}, filterBar)
+		UI.corner(btn, 12)
+		local st = UI.stroke(btn, Color3.fromRGB(146, 110, 66), 2.5, 0.1)
+		local lbl = words(btn, "Label", f.label, 0, 0, fw, 54, 27, CENTER_X, INK)
+		lbl.FontFace = T.Title
+		lbl.ZIndex = 4
+		btn.Activated:Connect(function()
+			if spellFilter ~= f.id then
+				spellFilter = f.id
+				ctx.click()
+				Book.refresh()
 			end
 		end)
+		table.insert(refs.filters, { id = f.id, button = btn, stroke = st, label = lbl })
+	end
+
+	local scroller = make("ScrollingFrame", spellsPane, "SpellsScroll", 4, 74, 916, 944)
+	scroller.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroller.ScrollBarThickness = 8
+	scroller.ScrollBarImageColor3 = Color3.fromRGB(168, 130, 72)
+	scroller.BorderSizePixel = 0
+	scroller.CanvasSize = UDim2.fromOffset(0, 400)
+	refs.spellsScroll = scroller
+
+	---------------------------------------------------------------- RIGHT PAGE: STRICTLY CENTRED SHOWCASE, STATS, SLOT PICKER & PRIMARY ACTION
+	local rightPane = make("Frame", shell, "RightPane", 1418, 342, 920, 1020)
+	local rightScale = UI.new("UIScale", {}, rightPane)
+
+	-- Centred eyebrow pill (FORGED SPELL / MY FORGED SPELL / PREMADE SPELL)
+	local eyebrowRow = make("Frame", rightPane, "EyebrowRow", 0, 0, 920, 32)
+	local el = Instance.new("UIListLayout")
+	el.FillDirection = Enum.FillDirection.Horizontal
+	el.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	el.VerticalAlignment = Enum.VerticalAlignment.Center
+	el.Padding = UDim.new(0, 8)
+	el.Parent = eyebrowRow
+	refs.eyebrowStar = UI.image("orn_sparkle", { Name = "Star", Size = UDim2.fromOffset(24, 24), ScaleType = Enum.ScaleType.Fit, LayoutOrder = 1 }, eyebrowRow)
+	refs.eyebrowText = UI.label({
+		Name = "Eyebrow",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 30),
+		Text = "FORGED SPELL",
+		FontFace = T.Heavy,
+		TextSize = 23,
+		TextColor3 = INK_PLUM,
+		LayoutOrder = 2,
+	}, eyebrowRow, false)
+
+	-- Centred gothic spell name + centred flourish
+	refs.spellName = words(rightPane, "SpellName", "", 24, 34, 872, 76, 64, CENTER_X, INK, GOTHIC)
+	refs.spellName.TextTruncate = Enum.TextTruncate.AtEnd
+	sprite(rightPane, "NameFlourish", "flourish", 240, 110, 440, 38)
+
+	-- Centred 16:9 ornate framed spell painting (native 560:357 frame aspect preserved!)
+	local art = make("ImageLabel", rightPane, "Art", 214, 174, 492, 276)
+	art.BackgroundColor3 = Color3.fromRGB(28, 18, 42)
+	art.BackgroundTransparency = 0
+	art.ScaleType = Enum.ScaleType.Crop
+	art.ZIndex = 3
+	UI.corner(art, 8)
+	refs.art = art
+	refs.badge = RuneArt.badge(art, 68)
+	local pFrame = sprite(rightPane, "PreviewFrame", "previewFrame", 190, 152, 540, 320)
+	pFrame.ZIndex = 6
+
+	-- Centred description (clean 2 lines max)
+	refs.desc = words(rightPane, "Desc", "", 48, 480, 824, 62, 26, CENTER_X, INK)
+	refs.desc.TextYAlignment = Enum.TextYAlignment.Top
+
+	-- Clean unstretched 3-stat parchment bar (Damage | Cooldown | Mana) + centred Runes line underneath
+	local statBar = make("Frame", rightPane, "StatBar", 40, 550, 840, 74)
+	statBar.BackgroundColor3 = Color3.fromRGB(238, 222, 186)
+	statBar.BackgroundTransparency = 0.08
+	statBar.ZIndex = 3
+	UI.corner(statBar, 12)
+	UI.stroke(statBar, Color3.fromRGB(160, 122, 68), 2, 0.12)
+
+	local function statPill(idx, iconKey, label)
+		local colW = 280
+		local x0 = (idx - 1) * colW
+		if idx > 1 then
+			local sep = make("Frame", statBar, "Sep" .. idx, x0, 14, 2, 46)
+			sep.BackgroundColor3 = INK
+			sep.BackgroundTransparency = 0.78
+			sep.ZIndex = 4
+		end
+		local ico = sprite(statBar, label .. "Icon", iconKey, x0 + 20, 18, 34, 38)
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 4
+		local nm = words(statBar, label .. "Name", label, x0 + 62, 8, 200, 24, 20, LEFT, INK_MUTED)
+		nm.FontFace = T.Bold
+		nm.ZIndex = 4
+		local val = words(statBar, label .. "Val", "", x0 + 62, 32, 204, 34, 26, LEFT, INK)
+		val.FontFace = T.Heavy
+		val.TextTruncate = Enum.TextTruncate.AtEnd
+		val.ZIndex = 4
+		return val
+	end
+	refs.statDamage = statPill(1, "Damage", "Damage")
+	refs.statCooldown = statPill(2, "Cooldown", "Cooldown")
+	refs.statMana = statPill(3, "Mana", "Mana")
+
+	refs.runesLine = words(rightPane, "RunesLine", "", 40, 632, 840, 28, 22, CENTER_X, INK_MUTED)
+	refs.runesLine.FontFace = T.Bold
+
+	-- Unmistakable Hotbar Slot Picker (3 slots on Wand, 4 on Staff)
+	refs.slotHeader = words(rightPane, "SlotHeader", "CHOOSE TARGET SLOT", 20, 672, 880, 30, 23, CENTER_X, INK_PLUM)
+	refs.slotHeader.FontFace = T.Heavy
+
+	local slotRow = make("Frame", rightPane, "SlotRow", 20, 710, 880, 166)
+	local slotLayout = Instance.new("UIListLayout")
+	slotLayout.FillDirection = Enum.FillDirection.Horizontal
+	slotLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	slotLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	slotLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	slotLayout.Padding = UDim.new(0, 20)
+	slotLayout.Parent = slotRow
+
+	for i = 1, 4 do
+		-- Wrapper keeps each slot's background glow out of UIListLayout so it sits strictly behind its own card!
+		local wrap = UI.new("Frame", {
+			Name = "SlotWrap" .. i,
+			Size = UDim2.fromOffset(224, 162),
+			BackgroundTransparency = 1,
+			ClipsDescendants = false,
+			LayoutOrder = i,
+			ZIndex = 3,
+		}, slotRow)
+		local card = UI.new("TextButton", {
+			Name = "Slot" .. i,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromRGB(232, 218, 184),
+			BackgroundTransparency = 0.15,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 4,
+		}, wrap)
+		UI.corner(card, 14)
+		local st = UI.stroke(card, Color3.fromRGB(152, 118, 76), 1.8, 0.1)
+		local glow = UI.glowBehind(card, GLOW_GOLD, 16, 0.28)
+		glow.Visible = false
+
+		-- Top banner bar inside each slot card ("✓ TARGET · SLOT 1" in purple/gold when selected!)
+		local banner = UI.new("Frame", {
+			Name = "Banner",
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, 0, 0, 34),
+			BackgroundColor3 = Color3.fromRGB(142, 108, 70),
+			ZIndex = 5,
+		}, card)
+		UI.corner(banner, 12)
+		-- Flatten bottom edge of top banner cleanly
+		local flat = UI.new("Frame", {
+			Name = "Flat",
+			Position = UDim2.fromOffset(0, 20),
+			Size = UDim2.new(1, 0, 0, 14),
+			BackgroundColor3 = banner.BackgroundColor3,
+			ZIndex = 5,
+		}, banner)
+		banner:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+			flat.BackgroundColor3 = banner.BackgroundColor3
+		end)
+		local bannerText = UI.label({
+			Name = "Text",
+			Size = UDim2.fromScale(1, 1),
+			Text = "SLOT " .. i,
+			FontFace = T.Heavy,
+			TextSize = 18,
+			TextColor3 = GOLD_TEXT,
+			ZIndex = 6,
+		}, banner, false)
+
+		local frame = UI.new("ImageLabel", {
+			Name = "Frame",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 42),
+			Size = UDim2.fromOffset(82, 82),
+			ZIndex = 5,
+		}, card)
+		Art.skin(frame, "runeTile")
+		local icon = UI.new("ImageLabel", {
+			Name = "Icon",
+			BackgroundTransparency = 1,
+			AnchorPoint = CENTER,
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(60, 60),
+			ScaleType = Enum.ScaleType.Crop,
+			ZIndex = 6,
+		}, frame)
+		UI.corner(icon, 8)
+		local modBadge = RuneArt.badge(icon, 22)
+		local empty = UI.label({
+			Name = "Empty",
+			Size = UDim2.fromScale(1, 1),
+			Text = "+",
+			FontFace = T.Title,
+			TextSize = 44,
+			TextColor3 = INK_MUTED,
+			ZIndex = 6,
+		}, frame, false)
+
+		local cap = UI.label({
+			Name = "Caption",
+			Position = UDim2.new(0, 8, 0, 128),
+			Size = UDim2.new(1, -16, 0, 28),
+			Text = "Empty",
+			FontFace = T.Bold,
+			TextSize = 18,
+			TextColor3 = INK_MUTED,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 6,
+		}, card, false)
+
+		card.Activated:Connect(function()
+			Book.setTarget(i)
+		end)
+		refs.slots[i] = {
+			wrap = wrap, card = card, stroke = st, glow = glow,
+			banner = banner, bannerText = bannerText,
+			frame = frame, icon = icon, modBadge = modBadge, empty = empty, caption = cap,
+		}
+	end
+
+	-- Single grand centred Primary Action Button (native 460:109 aspect -> 516x122, zero stretch, no Test Spell button!)
+	local primary = sprite(rightPane, "Primary", "btnGold", 202, 892, 516, 122, true)
+	primary.ZIndex = 4
+	refs.primary = primary
+	local primaryRow = make("Frame", primary, "Content", 28, 12, 460, 98)
+	primaryRow.ZIndex = 5
+	local pl = Instance.new("UIListLayout")
+	pl.FillDirection = Enum.FillDirection.Horizontal
+	pl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	pl.VerticalAlignment = Enum.VerticalAlignment.Center
+	pl.SortOrder = Enum.SortOrder.LayoutOrder
+	pl.Padding = UDim.new(0, 12)
+	pl.Parent = primaryRow
+	refs.primaryLock = sprite(primaryRow, "PrimaryLock", "lock", 0, 0, 32, 44)
+	refs.primaryLock.ScaleType = Enum.ScaleType.Fit
+	refs.primaryLock.LayoutOrder = 1
+	refs.primaryLock.Visible = false
+	refs.primaryLock.ZIndex = 6
+	refs.primaryText = UI.label({
+		Name = "Caption",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 64),
+		Text = "FORGE & EQUIP  →  SLOT 1",
+		FontFace = T.Title,
+		TextSize = 31,
+		TextColor3 = T.ButtonInk,
+		LayoutOrder = 2,
+		ZIndex = 6,
+	}, primaryRow, false)
+	refs.primaryGlow = UI.glowBehind(primary, T.Gold, 18, 0.15)
+	refs.primaryGlow.Visible = false
+	TweenService:Create(refs.primaryGlow, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0.72 }):Play()
+	primary.Activated:Connect(function()
+		local cfg, isOwned = currentPreview()
+		if not isOwned then
+			return
+		end
+		ctx.saveSpell(targetSlot, cfg)
+		if activeTab == "Forge" then
+			Book.close()
+		else
+			Book.refresh()
+		end
 	end)
 
-	if RunService:IsStudio() then -- development only; the server also refuses this outside Studio
-		local dev = UI.button({ Name = "DevUnlock", Position = UDim2.fromOffset(22, H - 26), Size = UDim2.fromOffset(200, 16), Text = "DEV: unlock all", FontFace = T.Regular, TextSize = 12, TextColor3 = T.Muted, TextXAlignment = LEFT, ZIndex = 3 }, window)
-		dev.Activated:Connect(function()
+	-- Studio-only DEV unlock button neatly below the book spine
+	local devBtn
+	if RunService:IsStudio() then
+		devBtn = make("TextButton", shell, "DevUnlock", SPINE_X - 140, 1466, 280, 44)
+		devBtn.Text = "DEV: unlock all"
+		devBtn.Font = SERIF
+		devBtn.TextSize = 28
+		devBtn.TextColor3 = GOLD_TEXT
+		devBtn.Activated:Connect(function()
 			ctx.devUnlockAll()
 		end)
 	end
 
-	local camera = workspace.CurrentCamera
-	local function rescale()
-		local size = camera.ViewportSize
-		scale.Scale = math.min((size.Y - 80) / (H + 70), (size.X - 24) / (W + 20), 1.6)
+	-- Responsive layout: generous breathing margin on desktop/landscape + clean single-page stack on portrait mobile!
+	local function layout()
+		local size = safeArea.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then
+			return
+		end
+		local portrait = size.X < size.Y
+		spread.Visible = not portrait
+		mobileBg.Visible = portrait
+		tabRail.Visible = not portrait
+		if devBtn then
+			devBtn.Visible = not portrait
+		end
+
+		if portrait then
+			local w, h = 980, 2060
+			shell.Size = UDim2.fromOffset(w, h)
+			shellScale.Scale = math.min((size.X - 16) / w, (size.Y - 16) / h)
+			headerScale.Scale = 0.56
+			place(header, 0, 8, 1750, 260)
+			place(titleSpr, 30, 10, 480, 216)
+			place(refs.tabs[1], 560, 46, 290, 148)
+			place(refs.tabs[2], 876, 46, 290, 148)
+			place(purse, 1210, 62, 298, 93)
+			place(close, 1554, 54, 105, 106)
+			place(mobileBg, 16, 166, 948, 1878)
+			forgeScale.Scale = 0.88
+			spellsScale.Scale = 0.88
+			rightScale.Scale = 0.88
+			place(forgePane, 85, 196, 920, 1020)
+			place(spellsPane, 85, 196, 920, 960)
+			scroller.Size = UDim2.fromOffset(916, 860)
+			place(rightPane, 85, 1116, 920, 1020)
+		else
+			local w, h = 2720, 1530
+			shell.Size = UDim2.fromOffset(w, h)
+			-- 93% viewport margin so the candlelit library frames the open book comfortably on every PC screen!
+			shellScale.Scale = math.min((size.X - 48) / w, (size.Y - 36) / h) * 0.95
+			headerScale.Scale = 1
+			place(header, 0, 0, 2720, 270)
+			place(titleSpr, 276, 44, 480, 216)
+			place(refs.tabs[1], SPINE_X - 304, 116, 290, 148)
+			place(refs.tabs[2], SPINE_X + 14, 116, 290, 148)
+			place(purse, 1978, 122, 298, 93)
+			place(close, 2306, 114, 105, 106)
+			forgeScale.Scale = 1
+			spellsScale.Scale = 1
+			rightScale.Scale = 1
+			place(forgePane, 382, 342, 920, 1020)
+			place(spellsPane, 382, 342, 920, 1020)
+			scroller.Size = UDim2.fromOffset(916, 944)
+			place(rightPane, 1418, 342, 920, 1020)
+		end
 	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	rescale()
+	safeArea:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if isOpen and not processed and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB) then
+			Book.close()
+		end
+	end)
 
 	Book.refresh()
 end

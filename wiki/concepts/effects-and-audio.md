@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, spells]
 aliases: [Effects, VFX, Audio, Sounds, Visual identity]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Effects and audio
@@ -66,7 +66,7 @@ Code: `SpellEffectsController.luau` (client only), one handler per `Fx` event. T
 - A projectile's ball appears at the tip of the caster's wand and eases onto its flight line over 14 studs; the cast's flash, the element's Cast stage, is at the tip too.
 - A burning, chilled or stunned enemy shows the library's Burn, Chill or Shock over its whole body, and a dazed one its Daze, gold stars and a halo turning over its head; a soaked one drips water (drops falling off it, wet spray on it), and Chill shows only for Frost's slow; a cracked one sheds chips of rock and sandy dust, and a poisoned one green gas and bubbles ([[status-effects]]).
 - A Shadow hit sends the library's `Status.DrainWisp`, a green-gold wisp, from the enemy to the caster's chest (the `hits` event names the caster). A Wind hit that pushed its enemy puffs the library's `Status.Knock` where it lands, facing away from the caster, the way the enemy is thrown: white gust streaks, a swirl and a puff of mist blowing away (without the set nothing is drawn). The server marks such a hit `knocked`; the dummy, golems, the Guardian and a pulled enemy are not pushed, so they show no puff ([[status-effects]]).
-- Spells placed on the ground (Burst, Vortex, Meteor, Rain) show a magic circle where they will land, and Nova one round the caster; the circle flashes outward on the cast. Spells that fly or reach out (Projectile, Barrage, Wave, Orb, Beam) show a crosshair that turns red on an enemy within reach ([[combat-and-controls]]).
+- Spells placed on the ground (Burst, Vortex, Meteor, Rain) show a magic circle where they will land, and Nova one round the caster: the element's own of the ten [[magic-circles]], with rising sparkles and runes. On the cast it flashes outward and throws up a burst of them. Spells that fly or reach out (Projectile, Barrage, Wave, Orb, Beam) show a crosshair that turns red on an enemy within reach ([[combat-and-controls]]).
 
 **Wand idle effects**
 

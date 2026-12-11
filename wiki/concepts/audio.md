@@ -36,7 +36,7 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 | slam | A golem or boss slam landing | one |
 | unlock | The boss's death. It also marked a rune discovered, until runes came to be bought on 2026-12-08 | one |
 | click, equip, deny | Interface: buttons, equipping a spell, not enough mana | one each |
-| dash | Dashing | one |
+| dash | Teleporting (the dash's sound, kept) | one |
 | hurt | The player taking damage | one |
 | portal | The lobby portal moving a player: for that player at full volume, and for everyone else at the portal (`portalFlash`, volume 0.5) | one |
 | coin | Coins earned from a defeat, for the player who earned them (slight random pitch) | one |

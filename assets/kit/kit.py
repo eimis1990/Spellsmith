@@ -65,7 +65,11 @@ PALETTE = {
     "portal": (160, 76, 244), "portal_dark": (96, 34, 184),
     "mushroom_red": (226, 62, 58), "white": (246, 242, 236), "flower_yellow": (255, 214, 60),
     # mission gate, sampled from raw/2026-12-07-art-mission-gate.webp
-    "gate_stone": (162, 140, 194), "gate_stone_light": (184, 164, 214), "gate_stone_dark": (138, 116, 170),
+    # the gate's stone was sampled from the sheet (162,140,194 / 184,164,214 / 138,116,170); since 2026-12-11 it is the
+    # lobby wall's warm concrete (the owner), so the gate, its pedestals and the wall read as one stonework
+    "gate_stone": (184, 162, 130), "gate_stone_light": (204, 184, 154), "gate_stone_dark": (154, 134, 106),
+    # the lobby wall since 2026-12-11: warm concrete (the owner), in place of the gate's lilac stone
+    "wall_concrete": (184, 162, 130), "wall_concrete_light": (204, 184, 154), "wall_concrete_dark": (154, 134, 106),
     "gate_gold": (246, 178, 44), "gate_purple": (118, 38, 166), "gate_purple_light": (152, 70, 200),
     "sign_text": (255, 247, 234), "sign_stroke": (62, 22, 92), "gear_dark": (86, 60, 92),
     "lantern_dark": (74, 44, 50), "crystal_pink": (214, 84, 240),
@@ -1042,30 +1046,33 @@ WALL_TOP = 9.8  # the lobby wall's coping: well above a jump from the ground (Ro
 WALL_TOP_HIGH = 19.8  # the high wall behind the dais: above the eyes of a player on the dais (top at 8)
 
 
+CONCRETE = ("wall_concrete", "wall_concrete_light", "wall_concrete", "wall_concrete_dark")
+
+
 def lobby_wall(length, seed, top=WALL_TOP):
     """A section of the lobby's boundary wall along x, centred on the origin, its inner face towards -Z: a dark plinth
-    2.8 deep, a body 1.8 deep of staggered blocks in the gate's stone shades, and a light coping, `top` high (9.8;
+    2.8 deep, a body 1.8 deep of staggered blocks in warm concrete shades, and a light coping, `top` high (9.8;
     19.8 for the high wall). Its ends stop at the centres of the piers that stand at both ends."""
-    return ([B((length, 1.2, 2.8), (0, 0.6, 0), "gate_stone_dark")]
-            + bricks(-length / 2, length / 2, 1.2, top - 0.8, -0.9, 0.9, 4.0, 1.95, 1.8, seed)
-            + [B((length, 0.8, 2.6), (0, top - 0.4, 0), "gate_stone_light")])
+    return ([B((length, 1.2, 2.8), (0, 0.6, 0), "wall_concrete_dark")]
+            + bricks(-length / 2, length / 2, 1.2, top - 0.8, -0.9, 0.9, 4.0, 1.95, 1.8, seed, CONCRETE)
+            + [B((length, 0.8, 2.6), (0, top - 0.4, 0), "wall_concrete_light")])
 
 
 def lobby_wall_pier(top=WALL_TOP):
-    """A pier of the lobby wall: a dark base, stone courses, a gold band under a light cap and a stone pyramid with a
+    """A pier of the lobby wall: a dark base, concrete courses, a gold band under a light cap and a stone pyramid with a
     gold ball on top, 3.1 above the wall's coping (12.9 high; 22.9 for the high wall, which also has a gold band at
     8.9, level with the low wall's)."""
     dy = top - WALL_TOP
-    out = [B((3.8, 1.4, 3.8), (0, 0.7, 0), "gate_stone_dark")]
-    shades = ("gate_stone", "gate_stone_light", "gate_stone", "gate_stone_dark")
+    out = [B((3.8, 1.4, 3.8), (0, 0.7, 0), "wall_concrete_dark")]
+    shades = CONCRETE
     for i, (ya, yb) in enumerate(splits(1.4, 10.2 + dy, 2.2)):
         w = 3.2 if i % 2 == 0 else 3.3  # courses alternate a little in size, like laid stones
         out.append(B((w, yb - ya, w), (0, (ya + yb) / 2, 0), shades[i % len(shades)]))
     if dy > 0:
         out.append(D((3.5, 0.35, 3.5), (0, 8.9, 0), "gate_gold"))
     out += [D((3.5, 0.35, 3.5), (0, 8.9 + dy, 0), "gate_gold"),
-            B((4.0, 0.7, 4.0), (0, 10.55 + dy, 0), "gate_stone_light")]
-    out += move(pyramid(1.5, 1.3, "gate_stone", studs=False), (0, 10.9 + dy, 0))
+            B((4.0, 0.7, 4.0), (0, 10.55 + dy, 0), "wall_concrete_light")]
+    out += move(pyramid(1.5, 1.3, "wall_concrete", studs=False), (0, 10.9 + dy, 0))
     out.append(B((0.9, 0.9, 0.9), (0, 12.45 + dy, 0), "gate_gold", shape="S", studs=False))
     return out
 
@@ -1278,6 +1285,54 @@ def training_ring():
     return out
 
 
+# The square yard (the owner, 2026-12-11): the lobby's training ground since then, beside the spawn ground. The same
+# checkered lawn, posts and rails as the round one, on a square 15 cells (45 studs) a side, a post every 5.55 studs of
+# its fence, and a gap two spans wide in the middle of its front (-Z) side. Built at full size: build_map does not
+# scale it.
+SQ_CELLS = 15                   # cells a side
+SQ_HALF = SQ_CELLS * CELL / 2   # 22.5: half the lawn's side
+SQ_FENCE = SQ_HALF - 0.3        # the posts' centres, just inside the lawn's edge
+SQ_SPANS = 8                    # rail spans a side
+SQ_STEP = 2 * SQ_FENCE / SQ_SPANS
+
+
+def training_floor_square():
+    """The square checkered lawn: 3-stud cells in two greens, 0.3 thick, lying on the ground; the centre is a cell's
+    centre, so the dummy stands on one cell."""
+    out = []
+    for i in range(SQ_CELLS):
+        for j in range(SQ_CELLS):
+            color = "tg_grass_light" if (i + j) % 2 == 0 else "tg_grass_dark"
+            x, z = -SQ_HALF + (i + 0.5) * CELL, -SQ_HALF + (j + 0.5) * CELL
+            out.append(B((CELL, FLOOR, CELL), (x, FLOOR / 2, z), color))
+    return out
+
+
+def training_rails_square():
+    """The two rails between neighbouring posts of the square yard, along local X, centred on the origin."""
+    length = SQ_STEP - POST_W + 0.3
+    return [B((length, h, 0.45), (0, y, 0), "tg_wood") for y, h in RAILS]
+
+
+def training_square():
+    """The square training ground without its dummy: the lawn, the posts round it with their rails, a gap of two spans
+    in the middle of the front (-Z) side, and the dressing."""
+    out = use("training_floor_square")
+    sides = (((1, 0), (0, -1), 0), ((0, 1), (1, 0), 90), ((-1, 0), (0, 1), 180), ((0, -1), (-1, 0), 270))  # (along, out, yaw)
+    for (ax, az), (ox, oz), yaw in sides:
+        for k in range(SQ_SPANS + 1):
+            t = -SQ_FENCE + k * SQ_STEP
+            front_gap = yaw == 0 and abs(t) < SQ_STEP - 1e-6
+            if not front_gap and k < SQ_SPANS:  # each side owns its first corner post, the next side the last
+                out += use("training_post", (ax * t + ox * SQ_FENCE, 0, az * t + oz * SQ_FENCE), -yaw)
+            if k < SQ_SPANS and not (yaw == 0 and abs(t + SQ_STEP / 2) < SQ_STEP):
+                m = t + SQ_STEP / 2
+                out += use("training_rails_square", (ax * m + ox * SQ_FENCE, 0, az * m + oz * SQ_FENCE), -yaw)
+    for name, x, z, yaw, colors in TRAINING_DRESSING:
+        out += use(name, (x * 1.2, FLOOR, z * 1.2), yaw, colors=colors)
+    return out
+
+
 def define_training():
     asset("training_floor", "training", training_floor())
     asset("training_post", "training", training_post())
@@ -1286,6 +1341,9 @@ def define_training():
     asset("training_flower", "training", training_flower())
     asset("training_tuft", "training", training_tuft())
     asset("training_ring", "training", training_ring())
+    asset("training_floor_square", "training", training_floor_square())
+    asset("training_rails_square", "training", training_rails_square())
+    asset("training_square", "training", training_square())
     asset("training_ground", "training", use("training_ring") + use("training_dummy", (0, FLOOR, 0)))
 
 

@@ -2,7 +2,7 @@
 type: entity
 tags: [map, workflow]
 aliases: [Studded map pack, 1000+ Studded Map Pack, StuddedPack, Map pack, Bought assets, EmperorDrJack]
-updated: 2026-12-07
+updated: 2026-12-11
 reviewed: true
 ---
 # Studded map pack
@@ -21,7 +21,7 @@ The "1000+ Studded Map Pack" by drjackkykill aka @EmperorDrJack, which the owner
 
 | Piece | Pack id | Biome | Kind | Parts | In the lobby |
 |---|---|---|---|---:|---|
-| Autumn Maple | B02-038 | Deep Forest | Plant | 199 | 2, south corners, scale 2.6 |
+| Autumn Maple | B02-038 | Deep Forest | Plant | 199 | 1, the south-east corner, scale 2.6 (the south-west one went on 2026-12-11) |
 | Grass Stairs 16 | B01-007 | Grassland | Terrain | 54 | the gate's stairs, widened |
 | Pond Tile 32 | B01-044 | Grassland | Water | 76 | the pond, east corner |
 | River Corner 32 | B01-046 | Grassland | Water | 53 | not used |
@@ -42,6 +42,7 @@ The "1000+ Studded Map Pack" by drjackkykill aka @EmperorDrJack, which the owner
 
 - `trimX` cuts each river tile across its channel to 16 wide (the channel and a 2-stud bank each side), so the stream takes 16 studs of the lobby instead of 32.
 - The Grass Stairs' steps are 5 studs wider (16) and their grass-topped cheeks move 2.5 outward, to fill the gate's stair opening ([[mission-gate]]).
+- Trimmed since 2026-12-11: the swamp paths' loose boards and stones are taken out (parts under 4 studs across), and the river and pond tiles' blue water slabs are replaced by Terrain water ([[lobby]]).
 - Colours ([[art-style]]): the water pieces' turf takes the lawn's green (150, 196, 66); the swamp paths' browns are 30% lighter; glowing parts take the kit's lantern-glass colour, and the lobby's glow rule then makes them matt.
 - The water pieces' thin parts (reeds and stems narrower than 1 stud, 92 parts in the lobby) carry `SpellsPass`, so spells fly over the stream ([[behaviors]]).
 - The trees' leaves (the parts of a `Plant` piece that are green, or orange where the bark is a dull brown) do not collide and are left out of raycasts, like every canopy in the world: players walk through them, and spells, the aim and the camera pass.

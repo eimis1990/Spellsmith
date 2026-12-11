@@ -3,9 +3,17 @@ local Config = {
 	MaxMana = 100,
 	ManaRegen = 12, -- per second
 
-	DashCooldown = 1.2,
-	DashSpeed = 70,
-	DashTime = 0.18,
+	-- The teleport (Q, or the round button), in place of the dash since 2026-12-11 (Teleport.luau)
+	TeleportCooldown = 1.2,
+	TeleportDistance = 22, -- studs, the way the character faces (the dash went about 12.6)
+	TeleportLift = 1.6, -- studs the wizard rises before vanishing, and floats over the landing spot
+	TeleportRise = 0.22, -- seconds of rising
+	TeleportHover = 0.14, -- seconds held in the air at the landing spot before dropping
+	AfterimageTime = 3, -- seconds the dark silhouette stays where the wizard left
+	-- The shield (F, or the blue round button), since 2026-12-11 (ShieldService on the server, ShieldEffects on clients)
+	ShieldDuration = 5, -- seconds it lasts
+	ShieldCooldown = 10, -- seconds from raising it until it can be raised again
+	ShieldReduction = 0.5, -- share of every enemy hit it takes off while up
 
 	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
 	MaxBurstTargets = 12,
@@ -52,10 +60,32 @@ local Config = {
 
 	-- Missions (wiki/concepts/missions.md). place is the Roblox place a run of the mission happens in, or 0 while
 	-- its map is still part of the lobby's place: then the portal moves players inside the place. Completing a
-	-- mission pays firstBonus coins the first time and bonus coins after that.
+	-- mission pays firstBonus coins the first time and bonus coins after that. look, when set, is what the client
+	-- shows during a run of the mission instead of the place's own (the lobby's) sky and lighting (MissionLook.luau):
+	-- sky (skybox faces, sun and moon sizes), lighting (Lighting properties), atmosphere (an Atmosphere's properties;
+	-- the lobby has none, so its fog shows) and grade (the Grade ColorCorrectionEffect's properties).
 	LobbyPlace = 83850065815448, -- the experience's start place
 	Missions = {
-		{ id = 1, name = "Forest Path", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50 },
+		{ id = 1, name = "Forest Path", folder = "Mission1B", keys = 2, keyObjective = "Collect 2 Golden Keys", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50,
+			look = { -- a soft, clear afternoon in a magical wood: the place's lighting until 2026-12-11
+				sky = { -- "Scandinavian Cliff Sky", Creator Store asset 131901020859521
+					Bk = "rbxassetid://112787460200811", Dn = "rbxassetid://81076181399899", Ft = "rbxassetid://124332264322305",
+					Lf = "rbxassetid://120510427829268", Rt = "rbxassetid://94336775240103", Up = "rbxassetid://112359760975211",
+					sun = 0, moon = 0,
+				},
+				lighting = {
+					ClockTime = 15.6, GeographicLatitude = 28, Brightness = 2.6,
+					Ambient = Color3.fromRGB(96, 98, 112), OutdoorAmbient = Color3.fromRGB(140, 146, 160),
+					ColorShift_Bottom = Color3.fromRGB(0, 0, 0), ColorShift_Top = Color3.fromRGB(0, 0, 0),
+					EnvironmentDiffuseScale = 0.6, EnvironmentSpecularScale = 0.2, ShadowSoftness = 0.25,
+				},
+				atmosphere = { -- a lilac-blue haze swallows long views through the trunks
+					Density = 0.42, Offset = 0.25, Color = Color3.fromRGB(214, 222, 240), Decay = Color3.fromRGB(130, 150, 160),
+					Glare = 0.15, Haze = 1.2,
+				},
+				grade = { Brightness = 0, Contrast = 0.05, Saturation = 0 },
+			} },
+		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Explore Whispering Mire", place = 0, firstBonus = 300, bonus = 120 },
 	},
 }
 

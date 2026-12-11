@@ -25,7 +25,7 @@ local LOBBY = {
 local MISSION_TIPS = {
 	"Enemies you defeat stay defeated for the whole run.",
 	"If you fall, you return to the trail head and keep your progress.",
-	"Hold the cast button to keep casting. Dash out of a slam's circle.",
+	"Hold the cast button to keep casting. Teleport (Q) out of a slam's circle.",
 }
 
 local gui, group, wallpaper, sub, title, tip, fill, percent

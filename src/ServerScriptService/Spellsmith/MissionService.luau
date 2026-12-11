@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
+local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
@@ -18,18 +19,273 @@ local Progression = require(script.Parent.ProgressionService)
 
 local Mission = {}
 
-local MISSION = Config.missionHere() or Config.Missions[1] -- one mission so far; a place runs one mission
+local activeMission = Config.missionHere() or Config.Missions[1]
 local HERE = Config.missionHere() ~= nil -- this server is the mission's own place: every player in it is on a run
-local SPLIT = MISSION.place ~= 0 and not RunService:IsStudio() -- the mission has its own place and teleports can run
 local COVER = 0.8 -- seconds the client's loading screen takes to cover the view before the character moves
 local VICTORY = 2.5 -- seconds between the goal falling and the completion view
 
-local run = nil -- { total, defeated, complete, stats = { [player] = { started, defeats, coins, xp } } }
+local run = nil -- { mission, total, defeated, keys, keysTotal, guards = { [keyIndex] = aliveCount }, gateState, complete, stats = ... }
 local inRun = {} -- [player] = true while they are on the run
 local busy = {} -- [player] = true while a trip is under way
+local wiredBoxes = {} -- [ProximityPrompt] = true so prompts are connected once
+local wiredGates = {} -- [ProximityPrompt] = true so each mission's BossGate prompt is connected once
+local barrierBaseY = {} -- [BasePart] = original Y for smooth open/slam animations
+local barrierTweens = {} -- active Tweens on barrier parts so rapid state resets never race
 
--- Where a run starts: the mission's trail head, named by the lobby portal's trigger (studio/build_map.luau).
+local function isSplit(mission)
+	return mission.place ~= 0 and not RunService:IsStudio()
+end
+
+local function missionFolder(mission)
+	local map = workspace:FindFirstChild("Map")
+	return map and map:FindFirstChild((mission and mission.folder) or "Mission1B")
+end
+
+local function activeMissionFolder()
+	return missionFolder(activeMission)
+end
+
+local function recordBarrierBases(barrier)
+	for _, d in ipairs(barrier:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "Wall" and d.Name ~= "PromptAnchor" and not barrierBaseY[d] then
+			barrierBaseY[d] = d.Position.Y
+		end
+	end
+end
+
+-- Controls the Boss Arena gate's physical barrier & visual bars: "locked" (need keys, or press E with 2 keys),
+-- "opening" (unlock cutscene dissolving the golden barrier), "open" (walk through), or "sealed" (slams shut behind player).
+local function setBossGate(state, animate)
+	if run then
+		run.gateState = state
+	end
+	workspace:SetAttribute("BossGateState", state)
+	local folder = activeMissionFolder()
+	local gate = folder and folder:FindFirstChild("BossGate")
+	local barrier = gate and gate:FindFirstChild("Barrier")
+	if not barrier then
+		return
+	end
+	recordBarrierBases(barrier)
+	for _, tw in ipairs(barrierTweens) do
+		tw:Cancel()
+	end
+	table.clear(barrierTweens)
+	local solid = state ~= "open"
+	local barColor = state == "sealed" and Color3.fromRGB(214, 52, 128) or Color3.fromRGB(246, 186, 48)
+	local fieldColor = state == "sealed" and Color3.fromRGB(168, 36, 134) or Color3.fromRGB(242, 178, 60)
+
+	for _, d in ipairs(barrier:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Name == "Wall" then
+				d.CanCollide = solid
+				d.CanQuery = solid
+			elseif d.Name ~= "PromptAnchor" then
+				local baseY = barrierBaseY[d] or d.Position.Y
+				local targetTrans = if not solid then 1 elseif d.Name == "Field" then 0.68 else 0.08
+				d.Color = d.Name == "Field" and fieldColor or barColor
+				if animate == "open" then
+					local tw = TweenService:Create(d, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Transparency = 1,
+						Position = Vector3.new(d.Position.X, baseY + 11, d.Position.Z),
+					})
+					table.insert(barrierTweens, tw)
+					tw:Play()
+				elseif animate == "seal" then
+					-- Slam crimson-violet barrier sharply downward from above the arch!
+					d.Position = Vector3.new(d.Position.X, baseY + 13, d.Position.Z)
+					d.Transparency = 0.25
+					local tw = TweenService:Create(d, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+						Transparency = targetTrans,
+						Position = Vector3.new(d.Position.X, baseY, d.Position.Z),
+					})
+					table.insert(barrierTweens, tw)
+					tw:Play()
+				else
+					d.Position = Vector3.new(d.Position.X, baseY, d.Position.Z)
+					d.Transparency = targetTrans
+				end
+			end
+		elseif d:IsA("PointLight") then
+			d.Enabled = solid
+			d.Color = barColor
+		elseif d:IsA("ProximityPrompt") then
+			d.Enabled = state == "locked"
+			if state == "locked" then
+				local have = run and run.keys or 0
+				local need = run and run.keysTotal or (activeMission.keys or 2)
+				d.ObjectText = string.format("Boss Gate (%d / %d Keys)", have, need)
+				d.ActionText = have >= need and "Unlock Boss Gate" or "Locked — Find Golden Keys"
+			end
+		end
+	end
+end
+
+local function refreshBoxVisual(box)
+	local isOpen = box:GetAttribute("Opened") == true
+	local keyIdx = box:GetAttribute("KeyIndex")
+	local guardsLeft = (run and keyIdx and run.guards[keyIdx]) or 0
+	local guarded = not isOpen and guardsLeft > 0
+	box:SetAttribute("Guarded", guarded)
+
+	local prompt = box:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt then
+		prompt.Enabled = not isOpen
+		if guarded then
+			local who = keyIdx == 2 and "Golems" or "Frost Slimes"
+			prompt.ObjectText = string.format("Guarded Chest (%d %s left)", guardsLeft, who)
+			prompt.ActionText = "Defeat Guardians First"
+		else
+			prompt.ObjectText = "Golden Key Chest"
+			prompt.ActionText = "Open Chest"
+		end
+	end
+	local wardColor = keyIdx == 2 and Color3.fromRGB(196, 98, 255) or Color3.fromRGB(96, 210, 255)
+	for _, d in ipairs(box:GetDescendants()) do
+		if d:IsA("PointLight") then
+			d.Enabled = not isOpen
+			d.Color = guarded and wardColor or Color3.fromRGB(255, 214, 80)
+		elseif d:IsA("ParticleEmitter") then
+			d.Enabled = not isOpen
+		elseif d.Name == "Ward" and d:IsA("BasePart") then
+			d.Transparency = guarded and 0.15 or 1
+		elseif d.Name == "WardRing" and d:IsA("BasePart") then
+			d.Transparency = guarded and 0.28 or 1
+		elseif d.Name == "KeyBeacon" and d:IsA("BasePart") then
+			d.Transparency = if isOpen then 1 elseif guarded then 0.65 else 0.12
+		elseif d.Name == "KeyGlow" and d:IsA("BasePart") then
+			d.Transparency = if isOpen then 1 elseif guarded then 0.85 else 0.5
+		end
+	end
+end
+
+local function setBoxOpen(box, isOpen)
+	box:SetAttribute("Opened", isOpen)
+	refreshBoxVisual(box)
+end
+
+local function wireMissionInteractables()
+	local folder = activeMissionFolder()
+	if not folder then
+		return
+	end
+	local boxes = folder:FindFirstChild("KeyBoxes")
+	if boxes then
+		for _, box in ipairs(boxes:GetChildren()) do
+			local prompt = box:FindFirstChildWhichIsA("ProximityPrompt", true)
+			if prompt and not wiredBoxes[prompt] then
+				wiredBoxes[prompt] = true
+				prompt.Triggered:Connect(function(player)
+					if not run or not inRun[player] or box:GetAttribute("Opened") then
+						return
+					end
+					local keyIdx = box:GetAttribute("KeyIndex")
+					local guardsLeft = (keyIdx and run.guards[keyIdx]) or 0
+					if guardsLeft > 0 then
+						local who = keyIdx == 2 and "Armored Golems" or "Frost Slimes"
+						Fx:FireClient(player, "notice", {
+							text = string.format("Defeat the %s guarding this chest first! (%d left)", who, guardsLeft),
+						})
+						return
+					end
+					setBoxOpen(box, true)
+					run.keys += 1
+					workspace:SetAttribute("MissionKeys", run.keys)
+					local pos = box:GetPivot().Position
+					Fx:FireAllClients("keyCollected", {
+						index = run.keys,
+						total = run.keysTotal,
+						pos = pos,
+						player = player,
+					})
+					-- Update the Boss Gate prompt (at 2/2 keys it invites the player to walk up and press E to unlock!)
+					setBossGate(run.gateState)
+				end)
+			end
+		end
+	end
+	local gate = folder:FindFirstChild("BossGate")
+	local gatePrompt = gate and gate:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if gatePrompt and not wiredGates[gatePrompt] then
+		wiredGates[gatePrompt] = true
+		gatePrompt.Triggered:Connect(function(player)
+			if not run or not inRun[player] or run.gateState ~= "locked" then
+				return
+			end
+			if run.keys < run.keysTotal then
+				Fx:FireClient(player, "notice", {
+					text = string.format("Collect %d Golden Keys from the chests first! (%d / %d)", run.keysTotal, run.keys, run.keysTotal),
+				})
+				return
+			end
+			-- Player has all keys and pressed E at the Boss Gate -> play the Gate Opening cutscene & dissolve barrier!
+			run.gateState = "opening"
+			workspace:SetAttribute("BossGateState", "opening")
+			gatePrompt.Enabled = false
+			Fx:FireAllClients("bossGate", { state = "opening", mission = activeMission.id })
+			local thisRun = run
+			task.delay(0.85, function()
+				if run == thisRun and run.gateState == "opening" then
+					setBossGate("open", "open")
+				end
+			end)
+		end)
+	end
+end
+
+local function resetInteractables()
+	wireMissionInteractables()
+	local folder = activeMissionFolder()
+	local boxes = folder and folder:FindFirstChild("KeyBoxes")
+	if boxes then
+		for _, box in ipairs(boxes:GetChildren()) do
+			setBoxOpen(box, false)
+		end
+	end
+	setBossGate("locked")
+end
+
+local function isInBossArena(pos)
+	local folder = activeMissionFolder()
+	local gate = folder and folder:FindFirstChild("BossGate")
+	if not gate then
+		return false
+	end
+	local mn, mx = gate:GetAttribute("ArenaMin"), gate:GetAttribute("ArenaMax")
+	if typeof(mn) ~= "Vector3" or typeof(mx) ~= "Vector3" then
+		return false
+	end
+	return pos.X >= mn.X and pos.X <= mx.X and pos.Z >= mn.Z and pos.Z <= mx.Z
+end
+
+local function anyPlayerInArena()
+	for p in pairs(inRun) do
+		local char = p.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if root and hum and hum.Health > 0 and isInBossArena(root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
+local function anyBossAlive()
+	for _, e in ipairs(Enemy.list) do
+		if e.def and e.def.boss and not e.dead then
+			return true
+		end
+	end
+	return false
+end
+
+-- Where a run starts: the active mission folder's Arrival attribute, falling back to the lobby portal's Arrival.
 local function arrival()
+	local folder = activeMissionFolder()
+	local cf = folder and folder:GetAttribute("Arrival")
+	if typeof(cf) == "CFrame" then
+		return cf
+	end
 	return workspace.Map.Lobby.MissionPortal.PortalTrigger:GetAttribute("Arrival")
 end
 
@@ -51,29 +307,39 @@ local function teleport(player, place, reserve)
 	end
 end
 
--- Spawns the mission's enemies, once: one for every marker but the training dummy's.
+-- Spawns the active mission's enemies, once: one for every marker belonging to activeMission.id (default 1).
 local function startRun()
 	if run then
 		return
 	end
-	local total = 0
+	Enemy.setPeaceful(false)
+	local total, guards = 0, {}
 	for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 		local kind = marker:GetAttribute("EnemyType")
-		if kind ~= "Dummy" then
-			Enemy.spawn(kind, marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro") })
+		local mId = marker:GetAttribute("MissionId") or 1
+		if kind ~= "Dummy" and mId == activeMission.id then
+			local gk = marker:GetAttribute("GuardKey")
+			Enemy.spawn(kind, marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro"), guardKey = gk })
+			if gk then
+				guards[gk] = (guards[gk] or 0) + 1
+			end
 			total += 1
 		end
 	end
-	run = { total = total, defeated = 0, complete = false, stats = {} }
+	local keysTotal = activeMission.keys or 0
+	run = { mission = activeMission.id, total = total, defeated = 0, keys = 0, keysTotal = keysTotal, guards = guards, gateState = "locked", complete = false, stats = {} }
 	workspace:SetAttribute("MissionDefeated", 0)
 	workspace:SetAttribute("MissionTotal", total)
+	workspace:SetAttribute("MissionKeys", 0)
+	workspace:SetAttribute("MissionKeysTotal", keysTotal)
+	resetInteractables()
 end
 
 local function join(player)
 	startRun()
 	inRun[player] = true
 	run.stats[player] = { started = os.clock(), defeats = 0, coins = 0, xp = 0 }
-	player:SetAttribute("Mission", MISSION.id) -- the client shows the objective while this is set
+	player:SetAttribute("Mission", activeMission.id) -- the client shows the objective while this is set
 end
 
 -- The run ends when its last player has left: what is still standing goes, and the next entry starts afresh.
@@ -86,24 +352,47 @@ local function part(player)
 	if run and next(inRun) == nil then
 		Enemy.clear()
 		run = nil
+		workspace:SetAttribute("MissionKeys", 0)
+		resetInteractables()
 	end
 end
 
--- The lobby portal let this player through (PortalService).
-function Mission.enter(player)
+-- Stepping into the lobby portal opens Mission Select when multiple missions exist, or enters immediately when one.
+function Mission.portalUsed(player)
 	if inRun[player] or busy[player] then
 		return
 	end
-	if run and run.complete then -- only where players share a run: the last one is still on its way out
-		Fx:FireClient(player, "notice", { text = "The mission is being reset. Try again in a moment." })
+	if not HERE and #Config.Missions > 1 then
+		Fx:FireClient(player, "chooseMission", {})
+	else
+		Mission.enter(player, 1)
+	end
+end
+
+-- Enters the requested mission (from Mission Select or single-mission portal).
+function Mission.enter(player, missionId)
+	if inRun[player] or busy[player] then
 		return
 	end
+	local chosen = Config.Missions[missionId or 1] or Config.Missions[1]
+	if run then
+		if run.complete then
+			Fx:FireClient(player, "notice", { text = "The mission is being reset. Try again in a moment." })
+			return
+		elseif run.mission ~= chosen.id then
+			Fx:FireClient(player, "notice", { text = "Another mission is currently active on this server." })
+			return
+		end
+	else
+		activeMission = chosen
+	end
+	local split = isSplit(activeMission)
 	busy[player] = true
 	Progression.portalUsed(player)
-	Fx:FireClient(player, "travel", { to = "mission", mission = MISSION.id, teleport = SPLIT })
+	Fx:FireClient(player, "travel", { to = "mission", mission = activeMission.id, teleport = split })
 	task.wait(COVER)
-	if SPLIT then
-		teleport(player, MISSION.place, true)
+	if split then
+		teleport(player, activeMission.place, true)
 	elseif player.Parent then
 		join(player)
 		move(player, arrival())
@@ -117,7 +406,7 @@ function Mission.leave(player)
 		return
 	end
 	busy[player] = true
-	local away = HERE and SPLIT -- the lobby is another place
+	local away = HERE and isSplit(activeMission) -- the lobby is another place
 	Fx:FireClient(player, "travel", { to = "lobby", teleport = away })
 	task.wait(COVER)
 	if away then
@@ -148,18 +437,38 @@ function Mission.onDeath(enemy)
 		run.defeated += 1
 		workspace:SetAttribute("MissionDefeated", run.defeated)
 	end
+	if enemy.guardKey and run.guards[enemy.guardKey] then
+		run.guards[enemy.guardKey] = math.max(0, run.guards[enemy.guardKey] - 1)
+		local folder = activeMissionFolder()
+		local boxes = folder and folder:FindFirstChild("KeyBoxes")
+		if boxes then
+			for _, box in ipairs(boxes:GetChildren()) do
+				if box:GetAttribute("KeyIndex") == enemy.guardKey then
+					refreshBoxVisual(box)
+					if run.guards[enemy.guardKey] == 0 and not box:GetAttribute("Opened") then
+						Fx:FireAllClients("chestUnlocked", { keyIndex = enemy.guardKey, pos = box:GetPivot().Position })
+					end
+				end
+			end
+		end
+	end
 	if not enemy.def.boss then
 		return
 	end
 	run.complete = true -- the goal: the boss is down
+	Enemy.banishMinions() -- immediately dissolve any summoned slimes so they cannot attack during victory/completion
+	Enemy.setPeaceful(true)
+	if run.gateState == "sealed" or run.gateState == "sealing" then
+		setBossGate("open")
+	end
 	local finished = run
 	task.delay(VICTORY, function()
 		for player in pairs(inRun) do
 			local stats = finished.stats[player]
 			if stats and player.Parent then
-				local bonus, first = Progression.completeMission(player, MISSION.id)
+				local bonus, first = Progression.completeMission(player, activeMission.id)
 				Fx:FireClient(player, "missionComplete", {
-					mission = MISSION.id, seconds = os.clock() - stats.started, defeats = stats.defeats,
+					mission = activeMission.id, seconds = os.clock() - stats.started, defeats = stats.defeats,
 					coins = stats.coins, xp = stats.xp, bonus = bonus, first = first,
 				})
 			end
@@ -179,6 +488,10 @@ function Mission.start()
 			if inRun[player] and player.Character == char then
 				char:PivotTo(arrival())
 				Enemy.healBosses()
+				-- If the player fell inside the sealed boss arena and nobody remains inside, reopen the gate (they keep their keys)
+				if run and (run.gateState == "sealed" or run.gateState == "sealing") and not run.complete and not anyPlayerInArena() then
+					setBossGate("open")
+				end
 			end
 		end)
 		if HERE then -- the mission's own place: arriving is entering
@@ -191,6 +504,40 @@ function Mission.start()
 		task.spawn(onPlayer, player)
 	end
 	Players.PlayerRemoving:Connect(part)
+
+	-- Monitor Boss Arena entry: once a player steps past the open Boss Gate into the Crystal Guardian Court,
+	-- seal the gate behind them so they must stay and fight the boss.
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.15 then
+			return
+		end
+		acc = 0
+		if not run or run.complete or run.gateState ~= "open" then
+			return
+		end
+		if anyBossAlive() and anyPlayerInArena() then
+			-- Immediately make the gate collision wall solid so no one steps back out, start the client's closing
+			-- cutscene, and slam the crimson-violet bars down 0.45 s in so the player sees it shut on camera.
+			run.gateState = "sealing"
+			workspace:SetAttribute("BossGateState", "sealing")
+			local folder = activeMissionFolder()
+			local gate = folder and folder:FindFirstChild("BossGate")
+			local wall = gate and gate:FindFirstChild("Barrier") and gate.Barrier:FindFirstChild("Wall")
+			if wall then
+				wall.CanCollide = true
+				wall.CanQuery = true
+			end
+			Fx:FireAllClients("bossGate", { state = "sealed", mission = activeMission.id })
+			local thisRun = run
+			task.delay(0.45, function()
+				if run == thisRun and run.gateState == "sealing" then
+					setBossGate("sealed", "seal")
+				end
+			end)
+		end
+	end)
 end
 
 return Mission

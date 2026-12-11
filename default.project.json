@@ -37,6 +37,12 @@
           },
           "Fx": {
             "$className": "RemoteEvent"
+          },
+          "Teleport": {
+            "$className": "RemoteEvent"
+          },
+          "Shield": {
+            "$className": "RemoteEvent"
           }
         }
       }

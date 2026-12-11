@@ -2,12 +2,12 @@
 type: entity
 tags: [enemies, ui]
 aliases: [Training Dummy, Dummy, Test Spell target]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Training Dummy
 
-A target that cannot die, for measuring spells. It stands in the middle of the [[lobby]]'s [[training-ground]] at (−39.8, 56.2), facing the yard's gap and the spawn circle. Test Spell reaches it from 80 studs, through the yard's fence: from the whole training ground and across the stream as far as the Spells Market's counter, 64.2 studs away, where the forge opened until 2026-12-08. The forge now opens anywhere, so further away Test Spell is dimmed.
+A target that cannot die, for measuring spells. It stands in the middle of the [[lobby]]'s [[training-ground]] at (−36.5, 64) since 2026-12-11, facing the yard's gap and the spawn. Test Spell reaches it from 80 studs, through the yard's fence: from the whole training ground and across the stream as far as the Spells Market's counter, 64.2 studs away, where the forge opened until 2026-12-08. The forge now opens anywhere, so further away Test Spell is dimmed.
 
 ## Current design
 

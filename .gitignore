@@ -37,3 +37,18 @@ assets/audio/
 assets/kit/wands/build/
 assets/kit/staffs/build/
 assets/kit/enemies/build/
+
+# Models made with the blender-image-to-3d skill (assets/models/<asset>/): the build scripts, brief and
+# preview are committed; the .blend master, ref/ (regenerated from raw/ by build/make_matte.py),
+# review renders and the GLB export are working files rebuilt by the scripts
+assets/models/*/*.blend
+assets/models/*/*.blend1
+assets/models/*/ref/
+assets/models/*/review/
+assets/models/*/textures/
+assets/models/*/exports/
+
+# Reference images the owner found on the web, kept on this PC only (the owner, 2026-12-11): the repo is public and
+# they are not ours to share; their wiki source pages describe them
+raw/2026-12-11-art-magic-circle-references.webp
+raw/2026-12-11-art-shield-reference.webp

@@ -1,8 +1,8 @@
 ---
 type: concept
 tags: [combat, ui]
-aliases: [Combat, Controls, Aiming, Dash, Casting gestures, Aim circle, Crosshair]
-updated: 2026-12-10
+aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair]
+updated: 2026-12-11
 reviewed: true
 ---
 # Combat and controls
@@ -19,15 +19,16 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 | Cast | Left mouse | Gold cast button |
 | Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spell Forge, the keys pick the slot Create & Equip saves to) | Tap a slot |
 | Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
-| Dash | Q | Dash button |
+| Teleport (the dash until 2026-12-11) | Q, or the violet round button | The violet round button, above the jump button |
+| Shield | F, or the blue round button left of Teleport | The blue round button, above and left of Teleport |
 | Spellbook | B, the Spellbook button, or an empty slot, anywhere | Spellbook button, or an empty slot |
 | Shops | E at the Wand Merchant (Wands & Staffs) or the Spell Merchant (Spells Market) | Their prompt's button |
 
 **Casting**
 
-- Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
+- Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s square lawn: within 22.5 studs of its centre (−36.5, 64) in x and in z (since 2026-12-11; before then a circle of 21.7 round (−39.8, 56.2)). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
 - Casting needs a wand or staff in hand. A new player has none until they buy one ([[onboarding]]): a click on the training ground then only says "Buy your first wand at Wands & Staffs".
-- While a loading screen or a mission's cinematic has the screen, the game takes no casts, slot keys, dash or swap, and the character does not move ([[missions]]).
+- While a loading screen or a mission's cinematic has the screen, the game takes no casts, slot keys, teleport or swap, and the character does not move ([[missions]]).
 - Holding the cast input re-casts as soon as the cooldown ends.
 - Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
@@ -62,21 +63,40 @@ While a spell is equipped, the Spell Forge is closed and spells work where the p
 
 | Spell | Shows | Details |
 |---|---|---|
-| Burst, Vortex, Meteor, Rain | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24, Meteor 18, Rain 20, or a ready spell's own radius), in the element's colors: an outer circle and a smaller inner one turning the other way. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
+| Burst, Vortex, Meteor, Rain | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24, Meteor 18, Rain 20, or a ready spell's own radius), in the element's colors: the element's own of the ten [[magic-circles]] (since 2026-12-11), its outer rune ring and inner sigil turning against each other, with sparkles and small rune motes rising from its rim. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
 | Nova | The magic circle round the caster, on the ground under them | As wide as the ring (24 studs; Absolute Zero 32), following the caster. It dims while the spell cools down and flashes outward round the caster when cast |
 | Projectile, Barrage, Wave, Orb, Beam (a behavior with a range or a length) | A crosshair in place of the mouse cursor | White; red and 18% larger over an enemy within the spell's reach plus 2 studs: its range (Projectile 95, Barrage 70, Orb 48) or its length (Wave 42, Beam 45; Thornstorm 50, Void Lance 60). Faded while the spell cools down. 40 px at a 720 px screen height, scaled 0.7–1.6 with the screen. No flash on the cast |
 
-Which marker a spell gets follows from its behavior's data in `AimIndicator.luau`: a range or a length means the crosshair; otherwise the circle, round the caster for Nova. On touch screens both sit where the aim assist points. The circle and crosshair images are made by `tools/vfx/aim_textures.py` (the circle generated with fal.ai, the crosshair drawn) and uploaded to Roblox; their working files are in the git-ignored `assets/vfx/`.
+Which marker a spell gets follows from its behavior's data in `AimIndicator.luau`: a range or a length means the crosshair; otherwise the circle, round the caster for Nova. On touch screens both sit where the aim assist points. The crosshair image is made by `tools/vfx/aim_textures.py` (which also made the first circle, generated with fal.ai, on 2026-12-07); the circles since 2026-12-11 are the [[magic-circles]], drawn by `tools/vfx/magic_circles.py` and shown by `MagicCircles.luau`. Their working files are in the git-ignored `assets/vfx/`.
 
-**Dash**
+**Teleport** (`Teleport.luau`, since 2026-12-11; numbers in `Config.luau`)
 
-| Setting | Value |
+| Step | What happens | Numbers |
+|---|---|---|
+| Rise | The wizard lifts off the ground, arms hanging down and held a little out from the sides, palms out, leaning back slightly (`CastGestures`' "Teleport" pose), with a violet puff and the old whoosh | rises 1.6 studs (`TeleportLift`) in 0.22 s (`TeleportRise`) |
+| Vanish | A dark silhouette of the character in that pose stays where they were: copies of its visible parts without textures, faces or clothes, all near-black violet (28, 16, 44) and 40% see-through | 3 s (`AfterimageTime`), fading over the last 0.8 |
+| Appear | The wizard is moved up to 22 studs ahead, the way they face (`TeleportDistance`; the dash went about 12.6), at the same height over the new floor, with a violet puff | held there 0.14 s (`TeleportHover`), then drops |
+| The feel (the teleporting player only) | The camera glides from the old spot to the new one instead of cutting: a render step right after the camera script moves it back by the rest of the way, easing out. The view widens and springs back, a blur and a violet wash pulse over the screen and clear, and a higher whoosh plays at the landing | glide 0.24 s; field of view 70 to 86 in 0.07 s and back in 0.4; blur 18 to 0 in 0.32 s; wash 0.4 s |
+| Cooldown | | 1.2 s (`TeleportCooldown`), on the button |
+
+The way is checked before anything moves. A sphere cast (radius 1.3) along it stops at anything solid that raycasts see, stepping back 0.5. The invisible walls (parts in folders named `Bounds`: the lobby's, Mission1B's and Mission2's) and a boss gate's parts that block without being seen by raycasts are tested box by box. The landing needs a floor no more than 4 studs above the start's, else the jump is shortened 2 studs at a time. Under 3 studs of room, nothing happens and the toast says "No room to teleport". It moves only the player's own character, whose position Roblox replicates. As it rises the client sends the `Teleport` remote; the server checks it (at most one per 0.9 s, starting within 30 studs of where it sees the character, reaching no further than 26 studs) and passes it on to every other client, which plays the rise pose, both puffs and the afterimage for that player (`Teleport.remote`). The afterimage is laid out from the character's parts relative to its root at the start point, so it stands where the teleport began even when the character has already moved on that screen. It gives no invulnerability; dodging means leaving the warning circle ([[enemy-behavior]]).
+
+**Shield** (since 2026-12-11; numbers in `Config.luau`; [[feedback-2026-12-11-shield-ability]])
+
+| | |
 |---|---|
-| Speed | 70 studs per second |
-| Duration | 0.18 s |
-| Cooldown | 1.2 s |
+| Effect | Every enemy hit on the player is halved (`ShieldReduction` 0.5), on top of the item's defense: `ProgressionService.defense`, which both of `EnemyService`'s hits on players use |
+| Duration | 5 s (`ShieldDuration`) |
+| Cooldown | 10 s from raising it (`ShieldCooldown`), so it can be up half the time; the button fades and fills back over it |
+| How it is raised | F or the button sends the `Shield` remote; the server raises it only if 9.75 s have passed since the last one and the character is alive, and sets the player's `ShieldUntil` attribute (server time). Damage and every client's drawing read that attribute |
+| Look (`ShieldEffects.luau`, every client, for every shielded player) | A bubble 9.5 across round the wizard: the `hex_shell` hexagon texture on the six faces of an invisible ball (about 6 hexagons across, light blue, 30% see-through) over a neon blue glow (84% see-through), turning slowly; a disc of hexagons with a bright rim on the ground under it; two blue shield plates floating at its left and right as each camera sees it, bobbing; sparkles on its skin. It grows in with a little overshoot in 0.22 s with a chime, and pops (swells 15% and fades, throwing sparkles) with a pop when it ends |
+| HUD (the shielded player) | A rounded blue bar with a white outline at the top of the screen, as on the reference: a shield, "SHIELD" and the seconds left, its fill draining; below the banner when the banner is up ([[hud-and-spellbook]]) |
 
-Dash goes in the movement direction, or forward when standing still. It is client-side and gives no invulnerability; dodging means leaving the warning circle ([[enemy-behavior]]).
+Textures: `tools/vfx/shield_textures.py` draws the hexagon shell, the shield emblem and the hexagon floor into `assets/vfx/out/shield/`; the button is drawn with the Teleport one by `tools/vfx/ability_buttons.py` ([[hud-and-spellbook]]); uploaded 2026-12-11.
+
+**Checked in Studio playtests on 2026-12-11**: F raised the shield (the server set `ShieldUntil`); a second request straight after was ignored; held for a minute for screenshots (a test-only attribute), seen from behind and the front with the bar and both buttons; the damage share was 0.50 with the shield and 1.00 without; when it ran out it popped and left nothing behind; no errors from the game's scripts. The ForceField material, tried first for the shell, washed out in daylight; plates placed in world space swung in front of the wizard. Not checked: a real enemy hit while shielded, the shield seen by a second player, phones.
+
+**Checked in Studio playtests on 2026-12-11**, after the afterimage was shared and the feel added: the server received the `Teleport` claim with the right start and landing; `Teleport.remote`, run on the client with a start point 10 studs off, laid the see-through silhouette there (captured); the camera, sampled each frame, glided from z 72.3 through 60.8 and 55.8 to 54.6 in 0.2 s while the view widened to 86 and the blur cleared; no errors. A second player's screen was not tried: Studio's playtest through the MCP runs one player. Earlier the same day: from the spawn facing the gate the wizard moved 21.5 studs; facing back, again, leaving the silhouette (captured); facing the south wall from 16 studs away the jump stopped at 2.7 studs from the wall's line; no errors from the game's scripts. Not checked: the rise and pose by eye at full speed, on a phone (the round button), next to the Mission 1 barriers, two players.
 
 **Feel**
 
@@ -98,6 +118,9 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-09 — Each behavior gets the marker its data calls for.** A behavior with a range or a length (Projectile, Barrage, Wave, Orb, Beam) shows the crosshair, red over an enemy within that reach plus 2, with no cast flash; Burst, Vortex, Meteor and Rain keep the circle at the landing spot; Nova's circle lies round the caster. *Why:* the aim knew only Projectile and gave every other behavior the circle, sized by a radius that Barrage, Wave and Beam do not have: with one of them selected where spells work, the aim raised an error on every frame, and the frame loop stopped before the music and the tutorial's arrows. Nova's and Orb's circles also showed at the cursor, where neither lands. Claude's ruling (ruling R28). *Instead of:* bespoke markers (a cone for Barrage, a lane for Wave, a line for Beam), which stay an open question ([[open-questions]]).
 
 - **2026-12-10 — Use the casting boundary for the staff stance.** *Why:* stepping into the training circle or a mission is already the point at which the player can fight. Reaching forward on casts from that stance keeps the pommel clear. *Instead of:* another control or waiting until after the first shot.
+- **2026-12-11 — A teleport instead of the dash.** Rise with the arms down and out, vanish, reappear 22 studs ahead the way the wizard faces, leaving a dark silhouette for 3 s; the button keeps its picture for now. *Why:* the owner: "dash for wizard seems strange, let's make that to be teleportation ability" with this rise, pose, a longer reach and the afterimage. The way is checked against walls, including the invisible ones raycasts cannot see, so it can never be used to leave the lobby or a boss arena. *Instead of:* the dash (70 studs a second for 0.18 s in the movement direction). The silhouette is client-side only for now; other players do not see it.
+- **2026-12-11 — Everyone sees the afterimage, and the teleport is felt.** A `Teleport` remote that the server checks and passes on; the camera glides forward with a blur, a violet wash and a widening of the view; the silhouette is 40% see-through. *Why:* the owner asked for the afterimage to be seen by other players, for the teleporting player to feel the jump, and for a lighter silhouette. The camera glide does not use the Humanoid's CameraOffset: tried first, the camera cut to the new spot and then jumped back a few studs. *Instead of:* a client-only afterimage, a cut, and a Highlight fill, which does not draw over see-through parts.
+- **2026-12-11 — A shield: half damage for 5 s, every 10 s.** A second ability beside the teleport, decided by the server through a timestamp attribute that damage and every client's drawing read; the look follows the owner's reference. The 10 s cooldown counts from raising it. *Why:* the owner's request, with these numbers. *Instead of:* a cooldown that starts when the shield ends (a 15 s cycle), or a client-side shield, which a client could fake.
 
 ## Related
 

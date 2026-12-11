@@ -25,6 +25,9 @@ local Portal = require(script:WaitForChild("PortalEffects"))
 local Guide = require(script:WaitForChild("GuideArrows"))
 local Mission = require(script:WaitForChild("MissionController"))
 local Reveal = require(script:WaitForChild("ItemReveal"))
+local Gestures = require(script:WaitForChild("CastGestures"))
+local Teleport = require(script:WaitForChild("Teleport"))
+local ShieldEffects = require(script:WaitForChild("ShieldEffects"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -45,6 +48,7 @@ local state = {
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
 	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
 	readySpells = {}, -- ids of the ready spells owned (the State's "spells")
+	forged = {}, -- saved custom forged spell recipes shown in the Spellbook's Spells tab
 	newRune = nil, -- the rune bought last in this session: the tutorial's forge step starts from it
 	built = {}, -- SpellFactory results per slot
 	slot = 1,
@@ -238,32 +242,33 @@ local function swap()
 	Effects.ui("swap")
 end
 
+-- The teleport (Q or the round button; the dash until 2026-12-11): rise, vanish, reappear ahead (Teleport.luau).
 local function dash()
 	local now = os.clock()
-	local _, hum, root = parts()
-	if not root or now < dashReady then
+	local char, hum, root = parts()
+	if not root or now < dashReady or hum.Health <= 0 then
 		return
 	end
-	dashReady = now + Config.DashCooldown
-	local dir = hum.MoveDirection
-	if dir.Magnitude < 0.1 then
-		dir = root.CFrame.LookVector
+	if Teleport.go(char, hum, root, Gestures, Effects) then
+		dashReady = now + Config.TeleportCooldown
+		HUD.dashUsed(Config.TeleportCooldown)
+	else
+		HUD.toast("No room to teleport", UI.Theme.Muted)
 	end
-	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+end
 
-	local attachment = root:FindFirstChild("RootAttachment") or Instance.new("Attachment", root)
-	local push = Instance.new("LinearVelocity")
-	push.Attachment0 = attachment
-	push.RelativeTo = Enum.ActuatorRelativeTo.World
-	push.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	push.PrimaryTangentAxis = Vector3.xAxis
-	push.SecondaryTangentAxis = Vector3.zAxis
-	push.PlaneVelocity = Vector2.new(dir.X, dir.Z) * Config.DashSpeed
-	push.MaxForce = 1e6
-	push.Parent = root
-	Debris:AddItem(push, Config.DashTime)
-	Effects.dash(root)
-	HUD.dashUsed(Config.DashCooldown)
+-- The shield (F or the blue round button): asks the server, which raises it if its cooldown has run out; the bubble
+-- shows when the server's ShieldUntil attribute arrives (ShieldEffects.luau).
+local shieldReady = 0
+local function shield()
+	local now = os.clock()
+	local _, hum = parts()
+	if not hum or now < shieldReady then
+		return
+	end
+	shieldReady = now + Config.ShieldCooldown
+	Remotes.Shield:FireServer()
+	HUD.shieldUsed(Config.ShieldCooldown)
 end
 
 local function nearDummy()
@@ -289,6 +294,7 @@ local ctx = {
 		Remotes.Market:FireServer(action, a, b)
 	end,
 	dash = dash,
+	shield = shield,
 	nearDummy = nearDummy,
 	canCast = function() -- false in the lobby outside the training ground (CastZones)
 		local _, _, root = parts()
@@ -318,6 +324,18 @@ local ctx = {
 	end,
 	saveSpell = function(slot, config) -- Create & Equip; a ready spell goes in through the Spells Market's equip
 		state.spells[slot] = config
+		if not config.SpellId then
+			local exists = false
+			for _, f in ipairs(state.forged) do
+				if f.ElementId == config.ElementId and f.BehaviorId == config.BehaviorId and f.ModifierId == config.ModifierId then
+					exists = true
+					break
+				end
+			end
+			if not exists then
+				table.insert(state.forged, 1, { ElementId = config.ElementId, BehaviorId = config.BehaviorId, ModifierId = config.ModifierId })
+			end
+		end
 		rebuild()
 		state.slot = slot
 		HUD.refresh()
@@ -342,6 +360,9 @@ local ctx = {
 		Remotes.DevUnlockAll:FireServer()
 	end,
 	-- the mission trip (MissionController)
+	enterMission = function(missionId)
+		Remotes.Mission:FireServer("enter", missionId)
+	end,
 	leaveMission = function()
 		Remotes.Mission:FireServer("leave")
 	end,
@@ -374,6 +395,8 @@ end)
 SpellMarket.init(ctx)
 Mission.init(ctx)
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
+require(script:WaitForChild("MissionLook")).init()
+ShieldEffects.start(Effects.sound)
 Music.init(function()
 	local _, _, root = parts()
 	return root
@@ -399,9 +422,10 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged" }) do
 		state[field] = snapshot[field]
 	end
+	state.forged = state.forged or {}
 	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then
@@ -506,6 +530,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		dash()
+	elseif input.KeyCode == Enum.KeyCode.F then
+		shield()
 	elseif input.KeyCode == Enum.KeyCode.R then
 		swap()
 	elseif input.KeyCode == Enum.KeyCode.B then
@@ -528,6 +554,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	Effects.update(dt)
 	HUD.update(dt)
+	HUD.shieldLeft(ShieldEffects.left(), Config.ShieldDuration)
 	Aim.update(dt)
 	Music.update(dt)
 	Guide.update()

@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression, combat, ui, architecture]
 aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # Missions
@@ -51,6 +51,20 @@ Everything else is the same code in both: the run, the goal, the cinematic, the 
 
 Both places then hold both maps; each uses only its own half. Trimming each place to its own map is a later step that changes no code.
 
+**The look of a run** (sky and lighting)
+
+While a player's `Mission` attribute names a mission whose `Config.Missions` entry has a `look`, that player's client swaps the place's own sky and lighting (the lobby's) for the mission's: its sky (six skybox faces, sun and moon sizes), Lighting properties, an Atmosphere and the `Grade` colour correction. When the attribute clears, the place's own come back. Only the player's own `Lighting` changes, since the lobby and the missions still share one place. Code: `MissionLook.luau` on the client (`MissionSky.luau` until later the same day, sky only). The numbers are on [[art-style]].
+
+| Where | Look |
+|---|---|
+| 1 Forest Path | `look`: the forest afternoon with its lilac haze, under the "Scandinavian Cliff Sky" (Creator Store 131901020859521): blue sky with tall white clouds |
+| 2 Whispering Mire | none set: the lobby's |
+| Lobby | the place's own: the owner's pink-lilac light and fog under the "Strawberry Cream Cloudlight Sky" (112182890716234), set by `build_map.luau` |
+
+Checked in Studio playtests on 2026-12-11 by setting and clearing the `Mission` attribute from the server: the sky, clock, ambient, haze and grade switched both ways and back to the lobby's exactly, looked at upwards in both states. Not checked: a full trip through the portal.
+
+**Built in Studio, not yet written up here** (synced into `src/` on 2026-12-11; see [[open-questions]]): `Config.Missions` now holds Mission 2 "Whispering Mire" (folder `Mission2`, 3 Golden Keys, 300 / 120 coins) beside Mission 1 (folder `Mission1B`, 2 Golden Keys); the portal opens a Mission Select when there is more than one mission (`Mission.portalUsed`, the `Mission` remote's `enter` action); key boxes and a Boss Gate that needs the mission's keys, opens with a cutscene and seals behind the player in the boss arena; enemies stand down once the boss falls and its summoned slimes vanish.
+
 **The loading screen**
 
 A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. On a touch screen the tip about the Spellbook leaves out its key, "(B)", as the HUD's banner does. The wallpapers are on [[gui-art]].
@@ -79,6 +93,8 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 - **2026-12-08 — The run's state is on the server, shown through attributes.** `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace. *Why:* the client only draws; attributes replicate by themselves.
 
 - **2026-12-09 — Place the objective under the compass.** The mission goal, tally and Leave action travel together. *Why:* navigation stays visible while following the run objective. *Instead of:* drawing both panels in the same corner.
+- **2026-12-11 — Mission 1 gets its own sky, switched on the client.** The "Scandinavian Cliff Sky" shows during a Mission 1 run; the lobby keeps its forest sky. The sky's face ids are data in `Config.Missions[1].sky`. *Why:* the owner asked for this sky in Mission 1, and while both share a place, one `Lighting` sky would change the lobby too; data in `Config` keeps it reproducible from the repo. *Instead of:* replacing the place's only sky, or keeping the inserted Sky only in the place.
+- **2026-12-11 — A mission's whole look, not just its sky, is swapped in on the client.** `Config.Missions[n].look` holds sky, lighting, atmosphere and grade. *Why:* the owner gave the lobby its own lighting the same day; Mission 1 keeps the forest light it was built under. *Instead of:* a sky only, which would have put Mission 1 under the lobby's pink light.
 
 ## Open questions
 

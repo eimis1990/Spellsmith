@@ -2,7 +2,7 @@
 type: concept
 tags: [architecture, workflow]
 aliases: [Architecture, Modules, Client and server, Remotes, Workflow, Checks, check_casts, check_spells, run_checks]
-updated: 2026-12-10
+updated: 2026-12-11
 reviewed: true
 ---
 # Architecture
@@ -45,6 +45,8 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `GuideArrows` | The tutorial's line of flowing chevrons, from the player along the route to the place to go, and its hovering arrow, for the step the server's state names ([[onboarding]]) |
 | | | `MissionController`, `LoadingScreen`, `Cutscene` | The client's side of a mission run: the loading screen with its wallpaper and progress line, the arrival cinematic, the objective panel and the completion view ([[missions]]) |
 | | | `MusicController` | The lobby and Mission 1 music, crossfaded by where the player is ([[audio]]) |
+| | | `Teleport`, `ShieldEffects` | The teleport and its afterimage; the shield's bubble for every shielded player ([[combat-and-controls]]) |
+| | | `MissionLook` | Swaps in a mission's own sky and lighting (`Config.Missions[n].look`) while the player is on a run of it, and puts the place's own (the lobby's) back after ([[missions]], [[art-style]]) |
 | | | `AudioAssets` | Generated list of the uploaded audio: the three sound sheets with each sound's region, and the music. Never edit by hand ([[audio]]) |
 | | | `HUDController` | Draws the equipped item’s tray, player vitals, tutorial controls and a north-up minimap from the character’s position and facing ([[hud-and-spellbook]]) |
 | | | `SpellbookController` | Forging window |
@@ -62,7 +64,7 @@ How the code is organised, what the server and client each own, and how code, ma
 
 | Direction | Events |
 |---|---|
-| Client to server | `Ready`, `Cast`, `SaveSpell`, `TestSpell`, `DevUnlockAll`, `Gear` (an action and an item id: `buy`, `equip`, `swap`; in Studio also `devReset` and `devCoins`), `Market` (`buy` with a kind and an id, `equip` with a ready spell's id and a slot; in Studio also `devReset`, `devCoins`, `devRestore` with a saved table, and `devWhere`, answered by a `where` event with where the server sees the character), `Mission` (`leave`) |
+| Client to server | `Ready`, `Cast`, `SaveSpell`, `TestSpell`, `DevUnlockAll`, `Gear` (an action and an item id: `buy`, `equip`, `swap`; in Studio also `devReset` and `devCoins`), `Market` (`buy` with a kind and an id, `equip` with a ready spell's id and a slot; in Studio also `devReset`, `devCoins`, `devRestore` with a saved table, and `devWhere`, answered by a `where` event with where the server sees the character), `Mission` (`leave`), `Shield` (no arguments: the server raises the shield if its cooldown has run out and sets the player's `ShieldUntil` attribute, which damage and every client read; since 2026-12-11), `Teleport` (where a teleport starts, as a CFrame, and where it lands; the server passes it on to every other client as the `Fx` event `teleport` after checking the rate, the start against where it sees the character and the reach, and changes nothing; since 2026-12-11) |
 | Server to client | `State` (snapshot of a player's progress: runes, the ready spells owned as `spells`, defeats, level and XP, coins, owned items with their spells, the carried ids, which is in hand, the carry limit, the tutorial step), `Fx` (anything to draw or play) |
 
 `Fx` carries a kind and data: cast (with the caster, element and behavior, for other players' gestures), projectile (with the caster, so the ball can leave their wand's tip), projectileEnd, burst (also a meteor's landing, an echo and a Volatile explosion, marked), vortex, vortexEnd, chain, nova, wave, orb, orbEnd, beam, beamEnd, meteor, rain, rainEnd, drop, shards, pool, poolEnd, gravity, siphon (every spell event carries the element, the ready spell's id when there is one, and the caster), hits, death, telegraph, portal (sent only to the player the portal moved), portalFlash (sent to every client when the portal moves a player, with that player), and several sent only to the player they concern: coins (an amount and where the enemy fell), levelUp (the level, the level before it, and the carry limit if it rose), bought (the item, which the client presents with the item reveal), learned (a rune or ready spell bought: its kind and id, presented the same way), notice (a short message, such as the portal refusing a player without a wand), travel (a trip is starting: to a mission or the lobby, and whether by teleport), travelFailed, and missionComplete (the run's time, defeats, coins, XP and bonus). The run's state reaches clients as attributes: `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace.

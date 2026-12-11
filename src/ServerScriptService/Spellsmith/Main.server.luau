@@ -192,10 +192,64 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 	end
 end)
 
--- Buying and equipping aside, the only thing a client asks of a mission is to leave it.
-Remotes.Mission.OnServerEvent:Connect(function(player, action)
+-- A player's teleport (Teleport.luau moves the character on its own client; its position replicates by itself). The
+-- server only passes the news on, so every other client plays the rise, the puffs and the afterimage. A claim is
+-- dropped when it comes faster than the cooldown allows, starts far from where the server sees the character, or
+-- reaches further than a teleport can. Nothing here moves anyone or changes any game state.
+local Config = require(Shared.Config)
+local lastTeleport = {}
+Remotes.Teleport.OnServerEvent:Connect(function(player, from, to)
+	if typeof(from) ~= "CFrame" or typeof(to) ~= "Vector3" then
+		return
+	end
+	local now = os.clock()
+	if now - (lastTeleport[player] or 0) < Config.TeleportCooldown * 0.75 then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or (from.Position - root.Position).Magnitude > 30
+		or (Vector3.new(to.X, 0, to.Z) - Vector3.new(from.X, 0, from.Z)).Magnitude > Config.TeleportDistance + 4 then
+		return
+	end
+	lastTeleport[player] = now
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= player then
+			Remotes.Fx:FireClient(other, "teleport", { player = player, from = from, to = to })
+		end
+	end
+end)
+-- The shield: the client asks, the server decides. Raised only when the cooldown has run out and the character is
+-- alive; then the player's ShieldUntil attribute (server time) says until when, which ProgressionService.defense reads
+-- for every enemy hit and every client reads to draw the bubble. The cooldown counts from raising it.
+local lastShield = {}
+Remotes.Shield.OnServerEvent:Connect(function(player)
+	local now = workspace:GetServerTimeNow()
+	if now - (lastShield[player] or -math.huge) < Config.ShieldCooldown - 0.25 then
+		return
+	end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then
+		return
+	end
+	lastShield[player] = now
+	player:SetAttribute("ShieldUntil", now + Config.ShieldDuration)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastTeleport[player] = nil
+	lastShield[player] = nil
+end)
+
+-- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving.
+Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 	if action == "leave" then
 		Mission.leave(player)
+	elseif action == "enter" then
+		local refusal = Progression.portalRefusal(player)
+		if refusal then
+			Remotes.Fx:FireClient(player, "notice", { text = refusal })
+			return
+		end
+		Mission.enter(player, tonumber(missionId) or 1)
 	end
 end)
 
@@ -211,7 +265,7 @@ Progression.onGear = function(player)
 	hold(player, player.Character)
 end
 Portal.refusal = Progression.portalRefusal -- no wand or no training, no missions
-Portal.onUse = Mission.enter
+Portal.onUse = Mission.portalUsed
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	if marker:GetAttribute("EnemyType") == "Dummy" then
 		Enemy.spawn("Dummy", marker.Position, { yaw = math.rad(marker.Orientation.Y) })

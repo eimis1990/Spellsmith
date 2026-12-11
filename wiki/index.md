@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-10
+updated: 2026-12-11
 reviewed: true
 ---
 # Spellsmith wiki
@@ -18,7 +18,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun, crack, knockback, soak, poison, daze, drain, and pulls; how tough enemies shorten them, which enemies resist them, their known limits.
 - [[progression]] — Coins, XP and levels; runes and ready spells bought once, for good, from their level; what is saved and how, and how old saves are kept.
-- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, dash, the casting gestures, the aim circle and crosshair.
+- [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, the teleport, the shield, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks; no respawning.
 - [[hud-and-spellbook]] — The HUD, the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
 - [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin, the tutorial's arrows, the loading wallpapers), `RuneArt`'s fallbacks for runes and spells without art, the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
@@ -27,7 +27,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[level-structure]] — Lobby hub with one portal, straight missions with a boss near the end; separate places and solo runs decided, and the trip built to split.
 - [[missions]] — A mission as a run: the trip through the portal, loading screens, the cinematic, enemies that spawn once, the goal, completion and the way back; how the real split is switched on.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
-- [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture.
+- [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture. It also covers mesh assets made from images in `assets/models/`.
 - [[architecture]] — Modules, server and client roles, remotes, saving, the checks run in Studio, where code, map and wiki live, getting `src/` into Studio.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
@@ -37,12 +37,15 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
-- [[lobby]] — The hub as built from the owner's reference: spawn circle, the mission gate against the back wall with the portal to Mission 1, the Spells Market and Wands & Staffs with their merchants, the training ground.
+- [[lobby]] — The hub as built from the owner's reference: a loam spawn ground beside a square training ground, the mission gate against the back wall with the portal to Mission 1, the Spells Market and Wands & Staffs with their merchants, the training ground.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
 - [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
+- [[magic-circles]] — The ten magic circles (one per element: solar, frost, storm, terra, gale, tide, grove, dawn, umbra, astral): two counter-turning layers with rising sparkles and runes, any size and colour; the aim circle uses them.
 - [[vfx-library]] — The effects of the wands and staffs, the spells and the status effects: the owner's two VFX places, the effects copied from them and kept only in the place (79 by 2026-12-09), `studio/build_vfx.luau` and `ReplicatedStorage.SpellsmithVFX`, the stage format the client plays and `studio/check_vfx.luau` checks, what each item, spell stage and Modifiers set shows.
 - [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
-- [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn, two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
+- [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn (and, in the lobby since 2026-12-11, a square one), two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
+- [[star-staff]] — The purple and gold staff with a floating star, built from the owner's image with the `blender-image-to-3d` skill: 9 meshes, 6,052 triangles, 1.50 m. It is the first mesh asset and is not in the game.
+- [[wands-staffs-market-stall]] — The Wands & Staffs shop building mesh asset built in headless Blender from the owner's three-view turnaround: 11 meshes, 25,332 triangles, 5.04 m (18 studs), 10 packed PBR textures, GLB exported and roundtrip-verified; not yet imported into Studio.
 - [[mission-1-forest-path]] — The first mission: an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
 - [[spells-market]] — The shop of runes and ready spells at the Spell Merchant: tabs, rows, the button, prices and levels, the server's rules for buying.
 - [[ready-spells]] — The ten ready spells: recipes, signature numbers, damage, cost, levels and prices.
@@ -58,6 +61,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-11-shield-ability]] — The owner's request for a shield beside the teleport (half damage for 5 s, 10 s cooldown) with a reference image of a hexagon bubble.
+- [[feedback-2026-12-11-magic-circles-and-portal]] — The owner's request for ten detailed magic circles with particles, after a reference sheet, and a black-hole or galaxy portal.
 - [[feedback-2026-12-08-spells-market]] — The owner's request to make the Spells Market a shop of runes and ready spells, with seven new elements, behaviors and modifiers and ten ready spells, and their answers to Claude's questions.
 - [[feedback-2026-12-08-vfx-for-items-and-spells]] — The owner's request to choose effects from their two VFX places for wands II to V, all five staffs (the first very small) and every spell.
 - [[feedback-2026-12-08-enemy-health-and-resistances]] — The owner's request to check the enemies' health for a first mission and to give every enemy a partial immunity that fits what it is.
@@ -103,6 +108,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[art-reference-lobby-2026-12-07]] — The owner's lobby image: spawn pad, portal on a stair dais, Spells and Wands Markets.
 - [[art-reference-mission-gate-2026-12-07]] — The owner's "Mission 45" gate asset sheet: hero, front, side and top views and the modular pieces.
 - [[art-reference-training-ground-2026-12-07]] — The owner's training ground image: a checkered lawn in a round wooden fence with a training dummy.
+- [[art-reference-star-staff-2026-12-08]] — The owner's star staff image: a gold and violet staff with a floating eight-point star, crescent horns and two glowing rings.
 - [[gui-concepts-2026-12-07]] — The owner's two GUI concepts: the gameplay HUD and the Spell Forge window.
 - [[feedback-2026-12-07-lobby-decisions]] — The owner's calls: solo runs, the spiral mission map, wands and spell charges, glow only in the pink crystals; build the lobby with a stud texture.
 - [[feedback-2026-12-07-casting-and-audio]] — The owner's request for casting gestures, ground circles and a crosshair, and fal.ai sound effects and music (with the model links).
@@ -117,6 +123,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[gameplay-hud-reference-2026-12-09]] — The owner's gameplay HUD layout, equipment trays and compass artwork.
 
 - [[feedback-2026-12-10-staff-holding-poses]] — The owner’s relaxed and combat-ready staff poses.
+- [[art-reference-wands-staffs-market-stall-2026-12-10]] — The owner's three-view orthographic turnaround for the Wands & Staffs market stall shop building.
 
 ## History
 

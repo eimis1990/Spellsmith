@@ -307,6 +307,39 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - With the owner's OK, the Studio place was saved to Roblox as version 45 (Team Create), after the place had been closed and reopened. Checked before saving: its 30 scripts equal `src/`, and the world has the high wall (17 pieces), 188 Neon parts, the training ground at (−39.9, 56.2) and 44.1 across, the cast radius 21.73, the dummy marker at (−39.8, 56.2) and `TestRange` 80 ([[architecture]]).
 - The code and wiki up to that point were committed and pushed to GitHub's `main` the same day, so the repo and the place can be picked up on another PC.
 
+## [2026-12-08] decision | Install the blender-image-to-3d skill
+
+- With the owner's OK, the Claude Code skill `blender-image-to-3d` (github.com/yorusd1/yoruskills, MIT) was installed for the owner's user on the Windows PC, outside the repo. Its scripts were read first: Blender, standard Python, Pillow and numpy only, no network calls, writes only to the paths given ([[asset-kit]]).
+- New table of agent skills for making assets on the asset kit page, with a decision entry ([[asset-kit]]).
+- New open question: whether mesh assets made with it may enter the game, since the kit is Parts from box lists ([[open-questions]]).
+- Not tried yet: no script of the skill has been run against Blender 5.3 on this PC.
+
+## [2026-12-08] build | The star staff, the first mesh asset, from the owner's image
+
+- New raw file `raw/2026-12-08-art-star-staff.webp` (the owner's image, unchanged) and its summary [[art-reference-star-staff-2026-12-08]].
+- Built with the `blender-image-to-3d` skill in headless Blender 5.3, as the owner asked. New folder `assets/models/WP_StarStaff/` with:
+  - the brief;
+  - the build scripts: the traced shapes in `staff_parts.py`, the blockout, the delivery meshes, the matte from the raw image, and the presentation render;
+  - the review sheet `preview.jpg`.
+  New page [[star-staff]].
+- The result:
+  - 9 meshes, one per material and moving part, 6,052 triangles in all, 1.50 m tall.
+  - Flat colours, with Neon meant for the glowing parts.
+  - Sockets for the grip and the star's tip.
+  - No LODs and no baked maps.
+- Checks:
+  - Front silhouette overlap with the image is 0.880, against a 0.90 target. The shortfall is the rings' drawn glow, which was deliberately not modelled.
+  - Band widths are within 0.0097.
+  - `validate.py`: 0 warnings, 0 failures.
+  - The exported GLB re-imported into a blank Blender with 9 meshes, 2 sockets and a height of 1.499 m.
+- `.gitignore`: the `.blend`, `ref/`, `review/` and `exports/` of every `assets/models/<asset>/` are ignored. They are working files rebuilt by the scripts. `AGENTS.md` lists the new folder ([[asset-kit]]).
+- [[asset-kit]]:
+  - a section on mesh assets;
+  - a decision on where they live;
+  - the skill's first run, which found that its render scripts need absolute `--out` paths.
+- [[open-questions]]: what the staff is for (the wand, the Wands Market, a prop); studs on held items; the staff not yet tried in Roblox. The mesh-asset question is still open.
+- No game code changed. The staff is not in Studio or the game.
+
 ## [2026-12-08] change | Checksum check for when Studio blocks the bridge
 
 - On the Mac, the Team Create place refused the bridge (`127.0.0.1:34873` is not in its Assistant HTTP allowlist), so `export_scripts.luau` could not run through the MCP.
@@ -721,3 +754,79 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Applied the owner's [[feedback-2026-12-10-staff-holding-poses|pose references]] to all five [[wizard-staffs]]. The right hand grips the shaft through idle, ready and casting poses. See [[equipment]], [[combat-and-controls]] and [[architecture]].
 - Checked all five through both stance changes in Studio. Checked the largest staff during Projectile, Burst and Vortex, in motion, after a weapon swap and after respawning in Mission 1. Also checked the idle and ready poses on an R6 rig.
+
+## [2026-12-10] ingest | Wands & Staffs market stall orthographic turnaround
+
+- Saved the owner's three-view shop building turnaround unchanged as `raw/2026-12-10-art-wands-staffs-market-stall.jpg`; summary: [[art-reference-wands-staffs-market-stall-2026-12-10]].
+
+## [2026-12-10] build | Wands & Staffs market stall mesh asset in headless Blender
+
+- Built `assets/models/AR_WandsStaffsStall/` from the three-view turnaround using headless Blender 5.3 and the `blender-image-to-3d` workflow: 11 named MeshParts (`25,332` total triangles, largest 6,580 tris), 5 parented sockets, 7 box colliders, and 10 deterministically synthesized PBR textures packed into `exports/AR_WandsStaffsStall.glb` at `5.04 m` (18.0 studs) height ([[wands-staffs-market-stall]], [[asset-kit]]).
+- Verified with `world_gate.py` (`Front IoU 0.962`, `Side IoU 0.886`, `Back IoU 0.949`), `validate.py` (`0 FAIL`, `1 WARN`), `roundtrip.py` (11 meshes, 10 packed textures, `5.053 m` height, `0` errors), and Cycles presentation sheet `assets/models/AR_WandsStaffsStall/preview.jpg`. Not yet imported into Roblox Studio.
+- Added `assets/models/*/textures/` to `.gitignore` so generated texture PNGs stay out of git alongside `.blend`, `ref/`, `review/` and `exports/`.
+
+## [2026-12-11] change | Sync Studio's scripts into src, a sky for Mission 1, and a frozen Studio camera
+
+- Pulled the 19 scripts that differed between the place and `src/` (17 changed, `GroundSurface.luau` and `SpellbookArt.luau` new). In every one, Studio's version was the newer, so `src/` now equals the place (62 scripts, 0 differences). What that Studio work does is listed as unwritten in [[open-questions]] and briefly in [[missions]].
+- Mission 1 now shows the "Scandinavian Cliff Sky" (Creator Store 131901020859521) during a run, swapped in on the client by the new `MissionSky.luau` from `Config.Missions[1].sky`. The lobby keeps its forest sky ([[missions]]). Checked in a Studio playtest by setting and clearing the `Mission` attribute.
+- Studio's edit camera had been left `Scriptable` far out over Mission 1, so the owner could not look around. It is reset to `Fixed`. The cause is the Assistant's camera-type reset after `execute_luau`, which is noted in [[open-questions]]. Walking in a playtest was checked with a held W key.
+
+## [2026-12-11] change | Square training ground, a loam spawn ground, and the lobby's own light and sky
+
+- South of the stream, the [[training-ground]] is now a square (`training_square`, new in `kit.py`, 45 a side) in the west 40%, and the east 60% is loam with a thin lawn border, with the spawn at (24, 64) in its middle. The four spawn lanterns and the south-west autumn maple are gone ([[lobby]], [[studded-map-pack]]). Written into `studio/build_map.luau` and applied to the place by a one-off script, since re-running the map script would delete the Studio-made missions ([[open-questions]]).
+- Casting in the lobby follows the square lawn (`CastZones.luau` reads a new `CastHalf`) ([[combat-and-controls]]). The dummy moved with the yard ([[training-dummy]]), and so did the tutorial's arrows ([[onboarding]]). The lobby's minimap chart was rebaked with `bake_hud_map.py --region` and uploaded ([[gui-art]]).
+- The place's Lighting is now the lobby's: the owner's settings with fog, under the "Strawberry Cream Cloudlight Sky". Mission 1 keeps the forest light and the Scandinavian sky as `Config.Missions[1].look`, which the client swaps in during a run (`MissionLook.luau`, formerly `MissionSky.luau`) ([[art-style]], [[missions]], [[architecture]]). Technology (ShadowMap) has to be set by hand.
+- Checked in Studio playtests: spawning on the new sigil, the cast square, the look swapping both ways, the new minimap, and no script errors. Not checked: real casts and Test Spell at the moved dummy, the tutorial's arrows in play, a full portal trip.
+
+## [2026-12-11] change | Warm concrete walls, clean plank paths and Terrain water in the lobby
+
+- The lobby wall, the high wall and their piers are warm concrete (`wall_concrete*` in `kit.py`, KitData regenerated, the place's 68 wall pieces rebuilt) ([[lobby]], [[art-style]]).
+- The swamp path pieces lose their loose boards and stones in `build_map.luau`'s `packLook` (44 parts in the place) ([[studded-map-pack]]).
+- The stream and the pond are Terrain water in place of the pack's five blue slabs, with the Terrain water look set by `build_map.luau`. The minimap baker samples Terrain now, and the lobby chart was rebaked ([[gui-art]]).
+- Checked in Studio: looked at from the spawn side and the pond; in a playtest a player put in the stream wades knee-deep (state Running), and no errors from the game's scripts. Not checked: phones, the pond close up behind the willow.
+
+## [2026-12-11] ingest | Magic circle references and the portal request
+
+- Saved the owner's request and two images unchanged in `raw/` (`2026-12-11-feedback-magic-circles-and-portal.md`, `2026-12-11-screenshot-aim-circle.webp`, `2026-12-11-art-magic-circle-references.webp`); summary: [[feedback-2026-12-11-magic-circles-and-portal]].
+
+## [2026-12-11] build | Ten magic circles and a black-hole portal
+
+- `tools/vfx/magic_circles.py` draws ten original circles, one per element, as outer and inner layers, plus a rune mote sheet. 21 images were uploaded. `MagicCircles.luau` shows them at any size and colour, with counter-turning layers, rim sparkles and runes, and a cast flash ([[magic-circles]]).
+- The aim circle uses the element's circle in place of the 2026-12-10 images and the orbit halo ([[combat-and-controls]], [[effects-and-audio]]).
+- The portal hides the gate's swirl on the client and shows a black hole in a spinning galaxy: five turning layers and stars streaking in. Four new textures come from `tools/vfx/portal_textures.py` ([[mission-gate]]).
+- Checked in Studio playtests: all ten circles on the lawn, a real Frost aim circle and its cast flash (cleaned up afterwards), the portal from the stairs, and no script errors. Not checked: every element as a real aim circle, Nova's circle, phones.
+
+## [2026-12-11] decision | The magic circle reference sheet stays out of the repo
+
+- `raw/2026-12-11-art-magic-circle-references.webp` is git-ignored at the owner's word, since the repo is public and the sheet is web art; it stays on this PC ([[feedback-2026-12-11-magic-circles-and-portal]]).
+
+## [2026-12-11] change | Concrete gate and towers, a smooth minimap, and a teleport in place of the dash
+
+- The mission gate's stone (`gate_stone*` in `kit.py`), its stair-foot pedestals, the Grass Stairs' grey steps, the two bannered towers and their crystal bases are now the wall's warm concrete. This was written into `kit.py` and `build_map.luau` and applied to the place's 178 parts ([[art-style]], [[mission-gate]], [[lobby]]).
+- The minimap updates every frame and slides by sub-pixel steps ([[hud-and-spellbook]], [[gui-art]]).
+- Q and the round button teleport instead of dashing. The wizard rises with the arms down and out, reappears up to 22 studs ahead the way they face, and leaves a dark silhouette for 3 s. The way is checked against walls, including the invisible ones (`Teleport.luau`, the "Teleport" pose in `CastGestures.luau`, `Config.Teleport*`) ([[combat-and-controls]], [[audio]]).
+- Checked in a Studio playtest: two teleports of 21.5 studs, the silhouette, one stopped short of the south wall, the minimap's anchor matching the player, and no errors. Not checked: the minimap's smoothness by eye, phones, two players.
+
+## [2026-12-11] change | Shared teleport afterimage and a teleport you can feel
+
+- New `Teleport` remote (`default.project.json` and the place). The server checks each claim and passes it on as the `Fx` event `teleport`, so other clients play the rise pose, puffs and afterimage ([[architecture]], [[combat-and-controls]]).
+- The afterimage is now dark, texture-free copies, 40% see-through, laid out from the start point.
+- The teleporting player's camera glides forward in 0.24 s, with a field-of-view punch, a blur and violet wash pulse, and a higher whoosh on landing.
+- Checked in Studio: the server got the claim, the remote afterimage was placed and captured, the per-frame camera samples show a smooth glide, and no errors. Not checked: two real players.
+
+## [2026-12-11] ingest | Shield ability request
+
+- The owner's words are saved in `raw/2026-12-11-feedback-shield-ability.md`. The reference image stays on this PC, git-ignored; summary: [[feedback-2026-12-11-shield-ability]].
+
+## [2026-12-11] build | The shield
+
+- F, or a new blue button beside Teleport, raises a shield that halves enemy damage for 5 s, with a 10 s cooldown. The server decides it through the `Shield` remote, a `ShieldUntil` attribute and `ProgressionService.defense` ([[combat-and-controls]], [[architecture]]).
+- `ShieldEffects.luau` draws a hexagon bubble with a glow core, a hexagon floor disc, two side plates and sparkles for every shielded player. A top "SHIELD" bar counts down ([[hud-and-spellbook]]). Textures come from `tools/vfx/shield_textures.py`.
+- Checked in Studio playtests: raising the shield, the server's cooldown, the damage share (0.50 against 1.00), the look from two sides, the clean end, and no errors. Not checked: a real enemy hit, a second player, phones.
+
+## [2026-12-11] change | Ability buttons: no overlap, proper icons
+
+- New `tools/vfx/ability_buttons.py` draws Teleport (violet, a leaping arc) and Shield (blue, a shield) as a matched pair. Both were uploaded and replace the dash sprite and the first shield button ([[gui-art]], [[hud-and-spellbook]]).
+- Their positions now follow the HUD's scale. On touch screens in landscape they sit round Roblox's jump button; in portrait, side by side above Cast ([[combat-and-controls]]).
+- Checked in Studio: desktop at scale 1.56 (a 22 px gap), and an emulated iPhone XR in landscape and portrait (no overlaps). The simulator was switched off afterwards.
+

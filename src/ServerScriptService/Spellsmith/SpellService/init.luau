@@ -17,6 +17,16 @@ local worldParams = RaycastParams.new()
 worldParams.FilterType = Enum.RaycastFilterType.Include
 worldParams.FilterDescendantsInstances = { workspace:WaitForChild("Map") } -- spells stop on map geometry
 
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.RespectCanCollide = true
+groundParams.FilterDescendantsInstances = { workspace.Terrain, workspace:WaitForChild("Map"):WaitForChild("Ground") }
+
+local function floorY(x, refY, z)
+	local hit = workspace:Raycast(Vector3.new(x, math.max(refY or 0, 0) + 28, z), Vector3.new(0, -56, 0), groundParams)
+	return (hit and hit.Normal.Y >= 0.7) and hit.Position.Y or 0
+end
+
 -- The map geometry a segment hits first. Parts marked SpellsPass (the training ground's fence, studio/build_map.luau)
 -- let spells through: the ray goes on from just inside the part, which it then no longer sees.
 local function wallHit(from, delta)
@@ -49,7 +59,7 @@ local function flat(v)
 end
 
 local function ground(v)
-	return Vector3.new(v.X, 0, v.Z)
+	return Vector3.new(v.X, floorY(v.X, v.Y, v.Z), v.Z)
 end
 
 ---------------------------------------------------------------- impact
@@ -105,7 +115,9 @@ local function targetPoint(origin, aim)
 	if offset.Magnitude > Config.MaxCastRange then
 		offset = offset.Unit * Config.MaxCastRange
 	end
-	return Vector3.new(origin.X + offset.X, 0, origin.Z + offset.Z)
+	local tx, tz = origin.X + offset.X, origin.Z + offset.Z
+	local refY = if math.abs(aim.Y) > 0.05 then aim.Y else origin.Y
+	return Vector3.new(tx, floorY(tx, refY, tz), tz)
 end
 
 -- A bolt that flies straight and strikes the first enemy in its path (Projectile, Barrage), simulated below.

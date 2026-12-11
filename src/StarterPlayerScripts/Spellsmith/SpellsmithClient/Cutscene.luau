@@ -1,6 +1,7 @@
--- A mission's arrival cinematic (wiki/concepts/missions.md): the camera leaves the player for a few shots of what
--- lies ahead, between black bars, with the mission's name and goal, and comes back through a dip to black.
--- Any key, click or tap skips it. It only moves this player's camera: the game goes on underneath.
+-- Mission cinematics (wiki/concepts/missions.md): the arrival overview, the Boss Gate opening when unlocked with
+-- two Golden Keys, and the Boss Gate sealing shut behind the player on entering the arena. Between black bars,
+-- with captions, returning through a dip to black. Any key, click or tap skips it (after a brief grace window).
+-- It only moves this player's camera: the game goes on underneath.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -12,15 +13,43 @@ local T = UI.Theme
 local Cutscene = {}
 
 local FOV = 58
-local DIP = 0.3 -- seconds to black and back at each end
--- Shots by mission id: seconds, the camera's position and what it looks at, at the start and at the end of the
--- shot, and the caption's two lines (%s is the mission's name or goal). Mission 1's points follow
--- studio/build_map.luau: the trail head at (0, -48), the ruins near (20, -285), the Guardian's court at (0, -452).
+local DIP = 0.3 -- default seconds to black and back at each end
+-- Shots by mission id: seconds, camera fromPos, fromLook, toPos, toLook, topLine, mainLineOrField.
+-- Mission 1 (Option B: Ancient Crossroads & Twin-Route Valley) sits at ORIGIN = (3000, 0, -3000): arrival at (0, +48),
+-- Blossom Crossroads at (0, -32), Frozen Brook (west) & Overgrown Keep (east), Rune-Stone Bridge at (0, -192),
+-- Boss Gate at (0, -212), Crystal Guardian Court at (0, -276).
+local M1 = Vector3.new(3000, 0, -3000)
+local M2 = Vector3.new(6000, 0, -3000)
 local SHOTS = {
 	[1] = {
-		{ 3.6, Vector3.new(2, 17, -50), Vector3.new(-2, 6, -100), Vector3.new(-3, 11, -82), Vector3.new(-4, 5, -125), "MISSION 1", "name" },
-		{ 3.0, Vector3.new(-14, 9, -238), Vector3.new(4, 5, -272), Vector3.new(8, 12, -262), Vector3.new(30, 6, -292), "An old forest, full of slimes and worse", nil },
-		{ 3.8, Vector3.new(12, 8, -388), Vector3.new(0, 9, -452), Vector3.new(13, 11, -404), Vector3.new(0, 10, -452), "YOUR GOAL", "objective" },
+		{ 3.6, M1 + Vector3.new(4, 18, 42), M1 + Vector3.new(0, 10, -32), M1 + Vector3.new(-6, 22, 6), M1 + Vector3.new(0, 8, -48), "MISSION 1", "name" },
+		{ 3.4, M1 + Vector3.new(-58, 22, -62), M1 + Vector3.new(20, 6, -120), M1 + Vector3.new(52, 24, -76), M1 + Vector3.new(0, 10, -212), "Find two Golden Keys and unlock the Boss Gate", nil },
+		{ 3.8, M1 + Vector3.new(18, 16, -220), M1 + Vector3.new(0, 10, -276), M1 + Vector3.new(-14, 18, -236), M1 + Vector3.new(0, 10, -276), "YOUR GOAL", "objective" },
+	},
+	[2] = {
+		{ 3.6, M2 + Vector3.new(6, 20, 232), M2 + Vector3.new(0, 12, 94), M2 + Vector3.new(-8, 26, 152), M2 + Vector3.new(0, 14, -16), "MISSION 2", "name" },
+		{ 3.6, M2 + Vector3.new(-92, 38, 18), M2 + Vector3.new(40, 14, -48), M2 + Vector3.new(86, 40, -32), M2 + Vector3.new(0, 22, -210), "Explore three elevated mire wings for 3 Golden Keys", nil },
+		{ 3.6, M2 + Vector3.new(16, 30, -158), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(-14, 34, -224), M2 + Vector3.new(0, 22, -288), "THE SANCTUM", "objective" },
+	},
+}
+
+local GATE_OPEN_SHOTS = {
+	[1] = {
+		{ 1.95, M1 + Vector3.new(-10, 7, -194), M1 + Vector3.new(0, 8, -212), M1 + Vector3.new(0, 9.5, -200), M1 + Vector3.new(0, 8.5, -216), "BOSS GATE", "The Seal Breaks!", 44 },
+		{ 1.55, M1 + Vector3.new(0, 10, -210), M1 + Vector3.new(0, 10, -276), M1 + Vector3.new(6, 13, -234), M1 + Vector3.new(0, 11, -276), "CRYSTAL GUARDIAN COURT", "Enter the arena to face the Guardian", 30 },
+	},
+	[2] = {
+		{ 1.95, M2 + Vector3.new(-10, 23, -190), M2 + Vector3.new(0, 24, -210), M2 + Vector3.new(0, 25.5, -197), M2 + Vector3.new(0, 24.5, -214), "IRON-VINE BOSS GATE", "The Threefold Seal Breaks!", 42 },
+		{ 1.55, M2 + Vector3.new(0, 26, -208), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(8, 29, -236), M2 + Vector3.new(0, 24, -288), "MYCELIUM OVERLORD SANCTUM", "Step onto the high sanctum", 30 },
+	},
+}
+
+local GATE_SEAL_SHOTS = {
+	[1] = {
+		{ 2.1, M1 + Vector3.new(10, 8.5, -236), M1 + Vector3.new(0, 7.5, -212), M1 + Vector3.new(-8, 10, -232), M1 + Vector3.new(0, 7.0, -212), "NO ESCAPE", "The Boss Gate Seals Shut!", 42 },
+	},
+	[2] = {
+		{ 2.1, M2 + Vector3.new(10, 24.5, -234), M2 + Vector3.new(0, 23.5, -210), M2 + Vector3.new(-8, 26, -230), M2 + Vector3.new(0, 23.0, -210), "NO ESCAPE", "The Sanctum Gate Seals Shut!", 42 },
 	},
 }
 
@@ -30,12 +59,15 @@ function Cutscene.active()
 	return playing
 end
 
--- Plays the mission's cinematic, if it has one. setHud(visible) hides and shows the game's HUD. Yields until over.
-function Cutscene.play(missionId, setHud)
-	local shots, mission = SHOTS[missionId], Config.Missions[missionId]
+-- Core letterboxed camera sequence runner shared by mission arrival and gate cutscenes.
+-- opts: { mission, dipTime, startFromBlack, cueShot, cueDelay, onCue, shakeOnCue }
+local function playSequence(shots, setHud, opts)
 	if not shots or playing then
 		return
 	end
+	opts = opts or {}
+	local mission = opts.mission
+	local dipTime = opts.dipTime or DIP
 	playing = true
 	local camera = workspace.CurrentCamera
 	local fov = camera.FieldOfView
@@ -50,14 +82,24 @@ function Cutscene.play(missionId, setHud)
 	local big = UI.title({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.05, 0, 0.885, -8), Size = UDim2.new(0.9, 0, 0, 56), TextSize = 46, TextXAlignment = Enum.TextXAlignment.Left }, gui, 3)
 	UI.label({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, 0), Size = UDim2.new(0.5, 0, 0, 22), FontFace = T.Bold, TextSize = 16, TextColor3 = T.Muted, TextXAlignment = Enum.TextXAlignment.Right,
 		Text = UserInputService.TouchEnabled and "Tap to skip" or "Press any key to skip" }, bottom, false)
-	local veil = UI.new("Frame", { Name = "Veil", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 10 }, gui)
+	local veil = UI.new("Frame", {
+		Name = "Veil",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = opts.startFromBlack and 0 or 1,
+		ZIndex = 10,
+	}, gui)
 	local function dip(to)
-		TweenService:Create(veil, TweenInfo.new(DIP), { BackgroundTransparency = to }):Play()
-		task.wait(DIP)
+		TweenService:Create(veil, TweenInfo.new(dipTime), { BackgroundTransparency = to }):Play()
+		task.wait(dipTime)
 	end
 
 	local skipped = false
+	local canSkipAt = os.clock() + 0.35
 	local skip = UserInputService.InputBegan:Connect(function(input)
+		if os.clock() < canSkipAt then
+			return
+		end
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch
 			or kind == Enum.UserInputType.Gamepad1 then
@@ -65,29 +107,61 @@ function Cutscene.play(missionId, setHud)
 		end
 	end)
 
+	if not opts.startFromBlack then
+		dip(0) -- dip smoothly from live gameplay into the letterboxed camera
+	end
 	setHud(false)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = FOV
-	for _, shot in ipairs(shots) do
+
+	local cueFired = false
+	local shakeAmt = 0
+
+	for idx, shot in ipairs(shots) do
 		if skipped then
 			break
 		end
-		local seconds, fromPos, fromLook, toPos, toLook, line, field = table.unpack(shot)
-		small.Text = field and line or ""
-		big.Text = field and mission[field] or line
-		big.TextSize = field and 46 or 30
+		local seconds, fromPos, fromLook, toPos, toLook, line, fieldOrBig, customSize = table.unpack(shot)
+		if mission and fieldOrBig and mission[fieldOrBig] then
+			small.Text = line or ""
+			big.Text = mission[fieldOrBig]
+			big.TextSize = 46
+		elseif customSize then
+			small.Text = line or ""
+			big.Text = fieldOrBig or ""
+			big.TextSize = customSize
+		else
+			small.Text = ""
+			big.Text = line or ""
+			big.TextSize = 30
+		end
 		camera.CFrame = CFrame.lookAt(fromPos, fromLook)
 		if veil.BackgroundTransparency < 1 then
 			dip(1) -- up from black on the first shot; later shots are plain cuts
 		end
 		local start = os.clock()
 		while not skipped do
-			local t = (os.clock() - start) / seconds
+			local elapsed = os.clock() - start
+			if not cueFired and opts.onCue and idx == (opts.cueShot or 1) and elapsed >= (opts.cueDelay or 0) then
+				cueFired = true
+				task.spawn(opts.onCue)
+				if opts.shakeOnCue then
+					shakeAmt = opts.shakeOnCue
+				end
+			end
+			local t = elapsed / seconds
 			if t >= 1 then
 				break
 			end
 			local eased = TweenService:GetValue(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-			camera.CFrame = CFrame.lookAt(fromPos:Lerp(toPos, eased), fromLook:Lerp(toLook, eased))
+			local pos = fromPos:Lerp(toPos, eased)
+			if shakeAmt > 0.02 then
+				pos += Vector3.new((math.random() - 0.5) * shakeAmt, (math.random() - 0.5) * shakeAmt, 0)
+				shakeAmt *= 0.88
+			else
+				shakeAmt = 0
+			end
+			camera.CFrame = CFrame.lookAt(pos, fromLook:Lerp(toLook, eased))
 			RunService.RenderStepped:Wait()
 		end
 	end
@@ -105,6 +179,38 @@ function Cutscene.play(missionId, setHud)
 	dip(1)
 	gui:Destroy()
 	playing = false
+end
+
+-- Plays the mission's arrival cinematic, if it has one. setHud(visible) hides and shows the game's HUD. Yields until over.
+function Cutscene.play(missionId, setHud)
+	local shots, mission = SHOTS[missionId], Config.Missions[missionId]
+	if not shots then
+		return
+	end
+	playSequence(shots, setHud, { mission = mission, dipTime = DIP, startFromBlack = true })
+end
+
+-- Plays the Boss Gate unlocking & opening cinematic when the player presses E with all Golden Keys.
+function Cutscene.playGateOpen(missionId, setHud, onReveal)
+	playSequence(GATE_OPEN_SHOTS[missionId or 1] or GATE_OPEN_SHOTS[1], setHud, {
+		dipTime = 0.22,
+		startFromBlack = false,
+		cueShot = 1,
+		cueDelay = 0.42,
+		onCue = onReveal,
+	})
+end
+
+-- Plays the Boss Gate slamming shut behind the player's back when they enter the Boss Arena.
+function Cutscene.playGateSeal(missionId, setHud, onSlam)
+	playSequence(GATE_SEAL_SHOTS[missionId or 1] or GATE_SEAL_SHOTS[1], setHud, {
+		dipTime = 0.16,
+		startFromBlack = false,
+		cueShot = 1,
+		cueDelay = 0.24,
+		onCue = onSlam,
+		shakeOnCue = 0.9,
+	})
 end
 
 return Cutscene

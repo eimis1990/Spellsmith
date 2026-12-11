@@ -1,18 +1,23 @@
 -- The lobby portal's animation and particles (wiki/entities/mission-gate.md). The gate (Map.Lobby.MissionPortal,
--- built by studio/build_map.luau) already glows: its portal surface, swirl and gold trim are Neon. This adds, on this
--- client only: the swirl turning so its arms flow inward, the surface breathing, a violet light, a turning spiral haze,
--- motes pulled in from the rim, a soft aura, sparkles spilling out and rising from the threshold, and a flash when
--- someone steps through (PortalEffects.flash, from the server's "portalFlash" event). Nothing here touches gameplay.
--- Far from the gate (in Mission 1) it all stops.
+-- built by studio/build_map.luau) glows: its portal surface and gold trim are Neon. Since 2026-12-11 the portal is a
+-- black hole in a spinning galaxy, on this client only: the gate's own swirl parts are hidden, and a disc in front of
+-- the opening carries five turning layers (two galaxy layers, an accretion ring, the dark core, a pulsing photon ring).
+-- The surface darkens to a deep breathing violet; stars streak in from the rim and vanish at the hole; a soft aura;
+-- sparkles spill out and rise from the threshold; a flash when someone steps through (PortalEffects.flash, from the
+-- server's "portalFlash" event). Nothing here touches gameplay. Far from the gate (in Mission 1) it all stops.
 local RunService = game:GetService("RunService")
 
 local PortalEffects = {}
 
--- Uploaded 2026-12-08 from tools/vfx/portal_textures.py (white on transparent, tinted here).
+-- Uploaded from tools/vfx/portal_textures.py (white on transparent, tinted here): glow and ring 2026-12-08, the black
+-- hole's layers 2026-12-11.
 local TEX = {
 	glow = "rbxassetid://127881081684496",
-	spiral = "rbxassetid://116785977367969",
 	ring = "rbxassetid://96059010348519",
+	galaxy = "rbxassetid://135184628002357",
+	accretion = "rbxassetid://109567589042624",
+	photon = "rbxassetid://73691432725021",
+	core = "rbxassetid://72983548485738",
 }
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds" -- the spell effects' sparkle
 
@@ -22,9 +27,23 @@ local VIOLET_LIGHT = Color3.fromRGB(178, 56, 236)
 local PINK = Color3.fromRGB(240, 124, 252)
 local LIGHT = Color3.fromRGB(255, 214, 255)
 
-local SPIN = math.rad(40) -- the swirl's turn per second, counter-clockwise seen from the front: its arms flow inward
+local DEEP = Color3.fromRGB(34, 8, 62) -- the portal surface behind the galaxy, a night violet
+local HOLE = Color3.fromRGB(6, 2, 12)
+local SPREAD = 1.35 -- the disc is this much wider than the swirl it replaces, so the galaxy fills the opening; its edges
+-- lie behind the arch's stone
+local HOLE_SIZE = 0.96 / SPREAD -- the hole, accretion and photon ring keep the swirl's size
+-- each layer's size (share of the disc) and turn in degrees a second (negative: counter-clockwise seen from the
+-- stairs, the arms trailing inward)
+local LAYERS = {
+	{ name = "GalaxyFar", tex = "galaxy", size = 1.0, spin = -9, color = VIOLET_LIGHT, alpha = 0.35, offset = 90 },
+	{ name = "Galaxy", tex = "galaxy", size = 0.9, spin = -16, color = PINK, alpha = 0.05 },
+	{ name = "Accretion", tex = "accretion", size = HOLE_SIZE, spin = -55, color = LIGHT, alpha = 0.1 },
+	{ name = "Core", tex = "core", size = HOLE_SIZE, spin = 0, color = HOLE, alpha = 0 },
+	{ name = "Photon", tex = "photon", size = HOLE_SIZE, spin = 0, color = LIGHT, alpha = 0 },
+}
 local NEAR = 220 -- the effect runs while the camera is this close to the portal
-local RIM_EMITTERS = 12
+local RIM_EMITTERS = 14
+local HOLE_R = 0.3 -- the dark core's radius as a share of the portal's (portal_core.png: solid to 0.29)
 local FLARE = 0.6 -- seconds the light flares after a flash
 
 local rig = nil
@@ -100,13 +119,38 @@ local function build(gate)
 	local at = Instance.new("Attachment")
 	at.Parent = anchor
 
-	local r = { gate = gate, centre = centre, normal = normal, radius = radius, folder = folder, on = true, t = 0, angle = 0, flareUntil = 0 }
-	r.parts, r.base, r.cfs = swirl, {}, {}
-	for i, p in swirl do
-		r.base[i] = p.CFrame
+	local r = { gate = gate, centre = centre, normal = normal, radius = radius, folder = folder, on = true, t = 0, flareUntil = 0 }
+	for _, p in swirl do
+		p.LocalTransparencyModifier = 1 -- the gate's Neon swirl makes way for the galaxy (this client only)
 	end
 	r.surfaces = surfaces
 	r.ambient = {}
+
+	-- the black hole: one disc just in front of the swirl, its layers turned every frame (ImageLabel.Rotation)
+	local hole = ghost("BlackHole", Vector3.new(radius * 2 * SPREAD, radius * 2 * SPREAD, 0.05), face * CFrame.new(0, 0, -0.05), folder)
+	local sgui = Instance.new("SurfaceGui")
+	sgui.Face = Enum.NormalId.Front
+	sgui.LightInfluence = 0
+	sgui.Brightness = 2.2
+	sgui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	sgui.CanvasSize = Vector2.new(1024, 1024)
+	sgui.Parent = hole
+	r.layers = {}
+	for i, spec in LAYERS do
+		local img = Instance.new("ImageLabel")
+		img.Name = spec.name
+		img.BackgroundTransparency = 1
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.fromScale(0.5, 0.5)
+		img.Size = UDim2.fromScale(spec.size, spec.size)
+		img.Image = TEX[spec.tex]
+		img.ImageColor3 = spec.color
+		img.ImageTransparency = spec.alpha
+		img.Rotation = spec.offset or 0
+		img.ZIndex = i
+		img.Parent = sgui
+		r.layers[i] = { img = img, spec = spec }
+	end
 
 	r.light = Instance.new("PointLight")
 	r.light.Color = Color3.fromRGB(200, 110, 255)
@@ -115,32 +159,28 @@ local function build(gate)
 	r.light.Shadows = false
 	r.light.Parent = anchor
 
-	-- a soft spiral turning slowly over the swirl, in the portal plane (two overlap, at different angles)
-	table.insert(r.ambient, emitter(at, {
-		Texture = TEX.spiral, Orientation = Enum.ParticleOrientation.VelocityPerpendicular,
-		EmissionDirection = Enum.NormalId.Front, Speed = NumberRange.new(0.01), LockedToPart = true,
-		Lifetime = NumberRange.new(6), Rate = 0.5, Size = NumberSequence.new(radius * 0.95),
-		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-34, -22),
-		Transparency = seq(0, 1, 0.25, 0.55, 0.75, 0.55, 1, 1), Color = colors(LIGHT, PINK), ZOffset = 0.4,
-	}))
 	-- a soft violet aura in front of the opening
 	table.insert(r.ambient, emitter(at, {
 		Texture = TEX.glow, EmissionDirection = Enum.NormalId.Front, Speed = NumberRange.new(0), LockedToPart = true,
 		Lifetime = NumberRange.new(2.5), Rate = 1.2, Size = seq(0, radius * 2.3, 1, radius * 2.6),
 		Transparency = seq(0, 1, 0.35, 0.78, 0.65, 0.78, 1, 1), Color = colors(VIOLET_LIGHT, PINK), Brightness = 1, ZOffset = -0.5,
 	}))
-	-- motes pulled in from the rim to the centre
+	-- stars falling in: from the rim, aimed past the centre so they sweep round with the galaxy, streaked along their
+	-- path, gone as they cross the hole's edge
+	local fall = radius * (0.95 - HOLE_R) * 1.05
 	for k = 1, RIM_EMITTERS do
 		local a = (k - 0.5) / RIM_EMITTERS * 2 * math.pi
 		local offset = Vector3.new(math.cos(a), math.sin(a), 0) * radius * 0.95
+		local aimAt = Vector3.new(math.cos(a - 0.55), math.sin(a - 0.55), 0) * radius * HOLE_R -- the hole's edge, ahead
 		local rim = Instance.new("Attachment")
-		rim.CFrame = CFrame.lookAt(offset + Vector3.new(0, 0, -0.1), Vector3.new(0, 0, -0.1)) -- facing the centre
+		rim.CFrame = CFrame.lookAt(offset + Vector3.new(0, 0, -0.1), aimAt + Vector3.new(0, 0, -0.1))
 		rim.Parent = anchor
 		table.insert(r.ambient, emitter(rim, {
-			Texture = SPARKLES, EmissionDirection = Enum.NormalId.Front, Speed = NumberRange.new(radius / 1.55, radius / 1.3),
-			SpreadAngle = Vector2.new(6, 6), Lifetime = NumberRange.new(1.3, 1.5), Rate = 2,
-			Size = seq(0, 1.1, 1, 0.3), Transparency = seq(0, 1, 0.15, 0.1, 0.8, 0.2, 1, 1),
-			Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-120, 120), Color = colors(LIGHT, PINK), ZOffset = 0.6,
+			Texture = SPARKLES, EmissionDirection = Enum.NormalId.Front, Speed = NumberRange.new(fall / 1.4, fall / 1.1),
+			SpreadAngle = Vector2.new(4, 4), Lifetime = NumberRange.new(1.1, 1.25), Rate = 2.5,
+			Orientation = Enum.ParticleOrientation.VelocityParallel, Squash = seq(0, -0.6, 1, -1.4),
+			Size = seq(0, 0.5, 0.7, 0.75, 1, 0.2), Transparency = seq(0, 1, 0.15, 0.1, 0.75, 0.15, 1, 1),
+			Color = colors(LIGHT, PINK), ZOffset = 0.6,
 		}))
 	end
 	-- sparkles drifting out of the portal towards the stairs
@@ -161,6 +201,7 @@ local function build(gate)
 	}))
 
 	-- the flash when someone steps through: burst-only emitters (Rate 0)
+	-- the photon ring's flash when someone goes through
 	r.flash = {
 		glow = emitter(at, {
 			Texture = TEX.glow, EmissionDirection = Enum.NormalId.Front, Speed = NumberRange.new(0), LockedToPart = true,
@@ -189,6 +230,7 @@ local function setOn(on)
 		pe.Enabled = on
 	end
 	rig.light.Enabled = on
+	rig.folder.BlackHole.SurfaceGui.Enabled = on
 end
 
 local function step(dt)
@@ -201,17 +243,20 @@ local function step(dt)
 		return
 	end
 	rig.t += dt
-	rig.angle = (rig.angle + SPIN * dt) % (2 * math.pi)
-	local turn = CFrame.new(rig.centre) * CFrame.fromAxisAngle(rig.normal, rig.angle) * CFrame.new(-rig.centre)
-	for i, cf in rig.base do
-		rig.cfs[i] = turn * cf
+	for _, layer in rig.layers do
+		if layer.spec.spin ~= 0 then
+			layer.img.Rotation = ((layer.spec.offset or 0) + rig.t * layer.spec.spin) % 360
+		end
 	end
-	workspace:BulkMoveTo(rig.parts, rig.cfs, Enum.BulkMoveMode.FireCFrameChanged)
-	local breath = 0.5 + 0.5 * math.sin(rig.t * 2.2) -- the surface and the light breathe, about every 2.9 s
+	local breath = 0.5 + 0.5 * math.sin(rig.t * 2.2) -- the surface, the photon ring and the light breathe, every 2.9 s
 	for _, s in rig.surfaces do
-		s.part.Color = s.color:Lerp(VIOLET_LIGHT, 0.55 * breath)
+		s.part.Color = DEEP:Lerp(VIOLET, 0.35 * breath)
 	end
 	local flare = math.max(0, rig.flareUntil - os.clock()) / FLARE -- 1 right after a flash, down to 0
+	local photon = rig.layers[#rig.layers].img
+	photon.ImageTransparency = 0.25 * (1 - breath) * (1 - flare)
+	local k = HOLE_SIZE * (1 + 0.04 * breath + 0.12 * flare)
+	photon.Size = UDim2.fromScale(k, k)
 	rig.light.Brightness = 1.1 + 0.6 * breath + 5 * flare * flare
 end
 

@@ -38,6 +38,8 @@ local BANNER = {
 local forgeOpen = false
 local toastStamp = 0
 local slowTimer = 0
+local touchPortrait = false -- set by the layout, read by placeAbilities
+local placeAbilities -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
 local notifyQueue, notifying, notifyEntry = {}, false, nil
 
@@ -151,41 +153,93 @@ local function buildPlayer(gui)
 	refs.chilled = chilled
 end
 
--- The north-up chart is sampled from workspace.Map. One texture pixel represents one world stud.
-local MAP_SPAN = 104
+-- Rotating crisp minimap (wiki/concepts/hud-and-spellbook.md). Each separated map has its own native-resolution
+-- baked chart; a CanvasGroup clips the rotated chart to the circular bezel while the player stays centred. It moves
+-- every frame (HUD.update), and the chart is placed by its AnchorPoint, a fraction, so it slides by fractions of a
+-- pixel instead of jumping a whole one (until 2026-12-11 it moved five times a second, rounded to whole pixels).
+local MINIMAP_PX_PER_STUD = 1.6
+local MINIMAPS = {
+	lobby = { image = HUDArt.minimapLobby, x0 = -128, x1 = 128, z0 = -100, z1 = 156 },
+	mission1 = { image = HUDArt.minimapMission1, x0 = -160, x1 = 160, z0 = -3580, z1 = -2940 },
+	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
+	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
+}
+local COMPASS_MARKS = {
+	{ "N", 0 },
+	{ "E", math.pi * 0.5 },
+	{ "S", math.pi },
+	{ "W", -math.pi * 0.5 },
+}
+local activeMinimapKey = nil
+
 local function buildCompass(gui)
 	local box = container({ Name = "Minimap", AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(192, 269) }, gui)
 	refs.compass = box
-	local chart = UI.new("ImageLabel", { Name = "Chart", Position = UDim2.fromOffset(18, 52),
-		Size = UDim2.fromOffset(155, 155), BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(61, 79, 58),
-		Image = HUDArt.minimap, ImageRectSize = Vector2.new(MAP_SPAN, MAP_SPAN) }, box)
-	UI.corner(chart, UDim.new(.5, 0))
+	local dial = UI.new("CanvasGroup", { Name = "Dial", Position = UDim2.fromOffset(18, 52),
+		Size = UDim2.fromOffset(155, 155), BorderSizePixel = 0, BackgroundColor3 = Color3.fromRGB(61, 79, 58) }, box)
+	UI.corner(dial, UDim.new(.5, 0))
+	local pivot = UI.new("Frame", { Name = "Pivot", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(0, 0), BackgroundTransparency = 1 }, dial)
+	local chart = UI.new("ImageLabel", { Name = "Chart", BackgroundTransparency = 1, BorderSizePixel = 0,
+		Image = HUDArt.minimapLobby }, pivot)
+	refs.mapPivot = pivot
 	refs.chart = chart
 	local marker = UI.label({ Name = "PlayerArrow", Text = "▲", TextSize = 18, FontFace = T.Heavy, TextColor3 = Color3.fromRGB(255, 246, 202),
-		AnchorPoint = CENTER, Position = UDim2.fromScale(.5,.5), Size = UDim2.fromOffset(22,22), ZIndex = 2 }, chart, 2)
+		AnchorPoint = CENTER, Position = UDim2.fromScale(.5, .5), Size = UDim2.fromOffset(22, 22), ZIndex = 4 }, dial, 2)
 	refs.marker = marker
 	local compass = sprite("compass", { Name = "Bezel", Size = UDim2.fromOffset(192, 223), ZIndex = 3 }, box)
 	refs.area = caption(compass, "Area", "LOBBY", 30, 4, 132, 26, 17, INK)
-	for _, mark in { {"N", 96, 42}, {"E", 180, 127}, {"S", 96, 211}, {"W", 12, 127} } do
-		caption(compass, mark[1], mark[1], mark[2]-8, mark[3]-9, 16, 18, 12, INK)
+	refs.cardinals = {}
+	for _, mark in ipairs(COMPASS_MARKS) do
+		local lbl = caption(compass, mark[1], mark[1], 88, 34, 16, 18, 12, INK)
+		refs.cardinals[mark[1]] = { label = lbl, angle = mark[2] }
 	end
 	local wallet = sprite("wallet", { Name = "Wallet", Position = UDim2.fromOffset(17, 222), Size = UDim2.fromOffset(158, 46) }, box, true)
-	refs.coins = caption(wallet, "Coins", "", 40, 11, 78, 22, 15, CREAM)
+	refs.coins = caption(wallet, "Coins", "", 40, 10, 78, 24, 17, CREAM)
 	wallet.Activated:Connect(function()
 		HUD.toast("Earn coins by defeating enemies and completing missions.", CREAM)
 	end)
 end
 
 local function updateCompass(root)
-	local x, y = root.Position.X + 256, root.Position.Z + 768
-	local left = math.clamp(math.round(x - MAP_SPAN/2), 0, 512-MAP_SPAN)
-	local top = math.clamp(math.round(y - MAP_SPAN/2), 0, 1024-MAP_SPAN)
-	refs.chart.ImageRectOffset = Vector2.new(left, top)
-	refs.marker.Position = UDim2.fromScale(math.clamp((x-left)/MAP_SPAN,0,1), math.clamp((y-top)/MAP_SPAN,0,1))
-	local heading = root.CFrame.LookVector
-	refs.marker.Rotation = math.deg(math.atan2(heading.X, -heading.Z))
+	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b" elseif root.Position.Z < -1500 then "mission1" else "lobby"
+	local m = MINIMAPS[key]
+	if activeMinimapKey ~= key then
+		activeMinimapKey = key
+		refs.chart.Image = m.image
+		refs.chart.Size = UDim2.fromOffset(
+			math.round((m.x1 - m.x0) * MINIMAP_PX_PER_STUD),
+			math.round((m.z1 - m.z0) * MINIMAP_PX_PER_STUD)
+		)
+		refs.chart.Position = UDim2.fromOffset(0, 0) -- the pivot, the dial's centre; the anchor picks the chart's point
+	end
+	-- the chart point under the player, as a share of the chart, sits on the pivot
+	refs.chart.AnchorPoint = Vector2.new((root.Position.X - m.x0) / (m.x1 - m.x0), (root.Position.Z - m.z0) / (m.z1 - m.z0))
+
+	local cam = workspace.CurrentCamera
+	local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
+	if look.X * look.X + look.Z * look.Z < 1e-4 then
+		look = root.CFrame.LookVector
+	end
+	local camYaw = math.atan2(look.X, -look.Z)
+	refs.mapPivot.Rotation = -math.deg(camYaw)
+
+	local charLook = root.CFrame.LookVector
+	local charYaw = math.atan2(charLook.X, -charLook.Z)
+	refs.marker.Rotation = math.deg(charYaw - camYaw)
+
+	for _, entry in pairs(refs.cardinals) do
+		local a = entry.angle - camYaw
+		local cx = math.round(96 + math.sin(a) * 84)
+		local cy = math.round(127 - math.cos(a) * 84)
+		entry.label.Position = UDim2.fromOffset(cx - 8, cy - 9)
+	end
+
 	local mission = player:GetAttribute("Mission")
-	refs.area.Text = mission and ("MISSION " .. mission) or "LOBBY"
+	local area = mission and ("MISSION " .. mission) or "LOBBY"
+	if refs.area.Text ~= area then
+		refs.area.Text = area
+	end
 end
 
 -- Compact level and XP bar shown instead of the player panel while the Spell Forge is open.
@@ -201,12 +255,12 @@ end
 ---------------------------------------------------------------- menu (left)
 
 local function buildMenu(gui)
-	local menu = container({ Name = "Menu", Size = UDim2.fromOffset(320, 280) }, gui)
+	local menu = container({ Name = "Menu", Size = UDim2.fromOffset(330, 290) }, gui)
 	refs.menu = menu
 	local function menuButton(name, y, onClick)
-		local button = sprite("menu", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(76, 76) }, menu, true)
-		sprite(name, { Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(40, 40) }, button)
-		caption(button, "Caption", name, 5, 47, 66, 22, 14, CREAM)
+		local button = sprite("menu", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(88, 88) }, menu, true)
+		sprite(name, { Position = UDim2.fromOffset(22, 9), Size = UDim2.fromOffset(44, 44) }, button)
+		caption(button, "Caption", name, 9, 55, 70, 22, 13, CREAM)
 		button.Activated:Connect(onClick)
 		return button
 	end
@@ -220,17 +274,17 @@ local function buildMenu(gui)
 	refs.bookGlow.Visible = false
 	local beat = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
 	refs.nudge = { TweenService:Create(refs.bob, beat, { Position = UDim2.fromOffset(0, -9) }), TweenService:Create(refs.bookGlow, beat, { ImageTransparency = 0.6 }) }
-	menuButton("Runes", 80, function()
+	menuButton("Runes", 94, function()
 		refs.runes.Visible = not refs.runes.Visible
 		ctx.click()
 	end)
-	menuButton("Quests", 160, function()
+	menuButton("Quests", 188, function()
 		ctx.click()
 		HUD.toast("Quests are coming soon", T.Lilac)
 	end)
 
 	-- rune progress, opened from the Runes button
-	local runes = sprite("parchment", { Name = "RuneProgress", Position = UDim2.fromOffset(80, 84), Size = UDim2.fromOffset(214, 92), Visible = false }, menu)
+	local runes = sprite("parchment", { Name = "RuneProgress", Position = UDim2.fromOffset(96, 94), Size = UDim2.fromOffset(214, 92), Visible = false }, menu)
 	refs.runeCount = caption(runes, "Count", "", 14, 7, 186, 21, 16, INK)
 	local _, fill = gauge(runes, "XP", 12, 30, 190, 18)
 	refs.runeFill = fill
@@ -323,6 +377,42 @@ local function roundButton(gui, name, size, position, anchor)
 	return box, button
 end
 
+-- The two ability buttons (since 2026-12-11), drawn as a pair by tools/vfx/ability_buttons.py: Teleport (violet, a
+-- leaping arc) and Shield (blue, a shield). While the player's shield is up a bar at the top of the screen, as in the
+-- owner's reference, drains over its five seconds. Their places are worked out in the layout from the HUD's scale, so
+-- they sit side by side (desktop) or one above the other (touch) at any size.
+local TELEPORT_BUTTON = "rbxassetid://81610834276832"
+local SHIELD_BUTTON = "rbxassetid://134861813822362"
+local SHIELD_EMBLEM = "rbxassetid://107977870758216"
+local BUTTON_GAP = 14 -- pixels between the two, at scale 1
+local function abilityButton(gui, name, image, size, label, onActivate)
+	local box = container({ Name = name, AnchorPoint = touch and CENTER or Vector2.new(1, 1), Size = UDim2.fromOffset(size, size) }, gui)
+	local button = UI.new("ImageButton", { Name = "Button", Size = FULL, BackgroundTransparency = 1, Image = image }, box)
+	if label then
+		UI.label({ Position = UDim2.fromOffset(0, size * 0.63), Size = UDim2.new(1, 0, 0, 24), Text = label, FontFace = T.Heavy, TextSize = 21 }, button, 2)
+	end
+	button.Activated:Connect(onActivate)
+	return box, button
+end
+
+local function buildShieldBar(gui)
+	local bar = UI.new("Frame", { Name = "ShieldBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(380, 42), BackgroundColor3 = Color3.fromRGB(28, 96, 214), Visible = false, ZIndex = 20 }, gui)
+	UI.corner(bar, UDim.new(0.5, 0))
+	UI.stroke(bar, Color3.new(1, 1, 1), 3)
+	local fill = UI.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 255), ZIndex = 21 }, bar)
+	UI.corner(fill, UDim.new(0.5, 0))
+	UI.gradient(fill, Color3.fromRGB(120, 196, 255), Color3.fromRGB(40, 120, 236))
+	UI.new("ImageLabel", { Name = "Emblem", BackgroundTransparency = 1, Image = SHIELD_EMBLEM, AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(28, 32), ZIndex = 22 }, bar)
+	UI.label({ Name = "Title", Text = "SHIELD", FontFace = T.Heavy, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(46, 0), Size = UDim2.new(0.6, 0, 1, 0), ZIndex = 22 }, bar, true)
+	refs.shieldTime = UI.label({ Name = "Time", Text = "", FontFace = T.Heavy, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 0), Size = UDim2.new(0.3, 0, 1, 0), ZIndex = 22 }, bar, true)
+	refs.shieldBar = bar
+	refs.shieldFill = fill
+end
+
 local function buildDash(gui)
 	if touch then
 		-- Cast and Dash sit up-left of Roblox's jump button
@@ -346,21 +436,16 @@ local function buildDash(gui)
 				end
 			end)
 		end)
-		local dashBox, dash = roundButton(gui, "Dash", 70, UDim2.new(1, -76, 1, -182), CENTER)
-		refs.dashIcon = dash
-		refs.dashBox = dashBox
-		dash.Activated:Connect(function()
-			ctx.dash()
-		end)
-	else
-		local dashBox, dash = roundButton(gui, "Dash", 118, UDim2.new(1, -14, 1, -14), Vector2.new(1, 1))
-		refs.dashIcon = dash
-		UI.label({ Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 24), Text = "Dash", FontFace = T.Heavy, TextSize = 21 }, dash, 2)
-		refs.dashBox = dashBox
-		dash.Activated:Connect(function()
-			ctx.dash()
-		end)
 	end
+	-- touch: 70 px, no labels, Shield above Teleport; desktop: 118 px, labelled, Shield left of Teleport
+	local size = touch and 70 or 118
+	refs.dashBox, refs.dashIcon = abilityButton(gui, "Dash", TELEPORT_BUTTON, size, not touch and "Teleport", function()
+		ctx.dash()
+	end)
+	refs.shieldBox, refs.shieldIcon = abilityButton(gui, "Shield", SHIELD_BUTTON, size, not touch and "Shield", function()
+		ctx.shield()
+	end)
+	buildShieldBar(gui)
 end
 
 ---------------------------------------------------------------- boss bar and rune notification (top)
@@ -445,17 +530,24 @@ function HUD.init(context)
 		refs.banner.UIScale.Scale = portrait and math.min(scale, size.X / 670) or headerScale
 		bannerX = portrait and .31 or .5
 		bannerY = portrait and inset + 160*headerScale or math.max(8, inset - 25*scale)
-		local menuY = portrait and bannerY + 100*refs.banner.UIScale.Scale or inset + 9 + 158*headerScale
-		refs.menu.Position = UDim2.fromOffset(10, menuY)
+		local menuY = portrait and bannerY + 100*refs.banner.UIScale.Scale or inset + 12 + 158*headerScale
+		refs.menu.Position = UDim2.fromOffset(math.round(10 + 19.5 * headerScale), menuY)
 		refs.hotbar.UIScale.Scale = math.min(scale, size.X / 570)
 		refs.hotbar.Position = UDim2.new(.5, 0, 1, portrait and -64 or -10)
+		local step = (refs.dashBox.Size.X.Offset + BUTTON_GAP) * scale -- one button and the gap, as drawn now
+		touchPortrait = portrait
 		if touch and portrait then
 			local trayTop = 64 + 134*refs.hotbar.UIScale.Scale
 			refs.castBox.Position = UDim2.new(1, -56, 1, -trayTop-56)
-			refs.dashBox.Position = UDim2.new(1, -54, 1, -trayTop-150)
+			local lift = -trayTop - 150 - BUTTON_GAP * 0.6 * scale -- a small gap above Cast
+			refs.dashBox.Position = UDim2.new(1, -54, 1, lift)
+			refs.shieldBox.Position = UDim2.new(1, -54 - step, 1, lift) -- left of the teleport
 		elseif touch then
 			refs.castBox.Position = UDim2.new(1, -172, 1, -100)
-			refs.dashBox.Position = UDim2.new(1, -76, 1, -182)
+			-- the teleport and shield go round Roblox's jump button, every frame (placeAbilities), once it exists
+		else
+			refs.dashBox.Position = UDim2.new(1, -14, 1, -14)
+			refs.shieldBox.Position = UDim2.new(1, -14 - step, 1, -14)
 		end
 		refs.banner.Position = bannerPosition()
 		refs.top.Position = UDim2.new(0.5, 0, 0, inset + 4)
@@ -509,7 +601,7 @@ function HUD.refresh()
 		refs.bob.Position = UDim2.new()
 	end
 
-	refs.coins.Text = UI.number(state.coins) .. utf8.char(160) .. "Coins"
+	refs.coins.Text = UI.number(state.coins)
 
 	-- the hotbar is the item in hand: three slots on a wand, four on a staff, none before the first wand
 	local count = #state.spells
@@ -537,7 +629,6 @@ local function slowUpdate(char)
 	-- boss bar only while the player is near the Crystal Guardian
 	local boss = ctx.enemies:FindFirstChild("Crystal Guardian")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if root and refs.compass.Visible then updateCompass(root) end
 	local bossPart = boss and boss.PrimaryPart
 	local show = false
 	if bossPart and root and (bossPart.Position - root.Position).Magnitude < 80 then
@@ -599,6 +690,12 @@ function HUD.update(dt)
 		end
 	end
 
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and refs.compass.Visible then
+		updateCompass(root) -- every frame, so the minimap glides
+	end
+	placeAbilities()
+
 	slowTimer += dt
 	if slowTimer >= 0.2 then
 		slowTimer = 0
@@ -627,7 +724,7 @@ end
 -- While the Spell Forge is open the HUD steps back to a compact level bar.
 function HUD.setForgeMode(open)
 	forgeOpen = open
-	for _, key in ipairs({ "player", "compass", "menu", "dashBox", "castBox", "top" }) do
+	for _, key in ipairs({ "player", "compass", "menu", "dashBox", "shieldBox", "castBox", "top" }) do
 		if refs[key] then
 			refs[key].Visible = not open
 		end
@@ -647,6 +744,59 @@ end
 function HUD.hurt()
 	refs.vignette.BackgroundTransparency = 0.84
 	TweenService:Create(refs.vignette, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+end
+
+-- Touch, landscape: Teleport straight above Roblox's jump button, Shield above it to the left, between it and Cast,
+-- clear of the minimap and wallet above (measured 2026-12-11 on an emulated iPhone XR, 801 x 413). Placed from the jump
+-- button's own rectangle, which Roblox makes and may move, so it is redone every frame; until the button exists they
+-- keep their last place.
+local jumpButton = nil
+placeAbilities = function()
+	if not touch or touchPortrait or not refs.dashBox then
+		return
+	end
+	if not jumpButton or not jumpButton.Parent then
+		jumpButton = player.PlayerGui:FindFirstChild("JumpButton", true)
+		if not jumpButton then
+			return
+		end
+	end
+	local inset = GuiService:GetGuiInset().Y -- the HUD ignores the top bar's inset; the touch controls do not
+	local w = refs.dashBox.AbsoluteSize.X
+	local gap = BUTTON_GAP * 0.6 * (w / 70)
+	local jx = jumpButton.AbsolutePosition.X + jumpButton.AbsoluteSize.X / 2
+	local jtop = jumpButton.AbsolutePosition.Y + inset
+	local ty = jtop - gap - w / 2
+	refs.dashBox.Position = UDim2.fromOffset(jx, ty)
+	refs.shieldBox.Position = UDim2.fromOffset(jx - w - gap, ty - w / 2)
+end
+
+function HUD.shieldUsed(cooldown)
+	local icon = refs.shieldIcon
+	if icon then
+		icon.ImageTransparency = 0.65
+		TweenService:Create(icon, TweenInfo.new(cooldown, Enum.EasingStyle.Linear), { ImageTransparency = 0 }):Play()
+	end
+end
+
+-- Every frame: the shield bar shows the seconds left on the player's shield (from ShieldEffects.left), below the
+-- banner when the banner is up.
+function HUD.shieldLeft(left, duration)
+	local bar = refs.shieldBar
+	if not bar then
+		return
+	end
+	bar.Visible = left > 0 and not forgeOpen
+	if not bar.Visible then
+		return
+	end
+	refs.shieldFill.Size = UDim2.fromScale(math.clamp(left / duration, 0.08, 1), 1)
+	refs.shieldTime.Text = string.format("%.1f", left)
+	local y = 8 + GuiService:GetGuiInset().Y
+	if refs.banner and refs.banner.Visible and refs.banner.AbsoluteSize.Y > 0 then
+		y = math.max(y, refs.banner.AbsolutePosition.Y + refs.banner.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
+	end
+	bar.Position = UDim2.new(0.5, 0, 0, y)
 end
 
 function HUD.dashUsed(cooldown)

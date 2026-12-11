@@ -1,4 +1,4 @@
--- Generates the Spellsmith world from Lantern Court and box-kit assets: the lobby (spawn circle, the mission
+-- Generates the Spellsmith world from Lantern Court and box-kit assets: the lobby (spawn ground, the mission
 -- gate on its dais, the Spells Market and Wands & Staffs) and Mission 1, "Forest Path", up to its sealed end gate. Also
 -- places the player spawn, the enemy spawn markers, the stud material and the lighting. The world is NOT stored
 -- as an asset; this script is the world. Change it here, re-run it, and record the change in the wiki
@@ -56,14 +56,17 @@ local END_GATE_Z = -500 -- the sealed gate in the end wall
 local HALF_WIDTH = 64 -- play area: x from -64 to 64 (the lobby and Mission 1)
 
 -- The lobby (wiki/entities/lobby-layout-plan.md). Coordinates (x, z) in studs; -Z, the gate, is north.
-local SPAWN_Z = 58 -- the spawn circle's centre, on x = 0; its north edge (z 32) is the stream's south bank
-local SPAWN_R = 26 -- the spawn circle's loam: every tile corner this close to its centre
+-- South of the stream (the owner, 2026-12-11): the west 40% is the square training ground, the east 60% a ground of
+-- loam ("sand") with a thin border of lawn, and the spawn in the middle of it.
+local SAND_X0, SAND_Z0, SAND_X1, SAND_Z1 = -8, 40, 56, 88 -- tile corners of loam; one tile of lawn round it to the
+-- walls and the stream, and a loam neck (x -8 to 8, z 32 to 40) up to the bridge
+local SAND_GRASS = { { 50, 47, 8 }, { 54, 84, 8 } } -- {x, z, r}: lawn kept round the willow's and the maple's trunks
+local SPAWN_X, SPAWN_Z = 24, 64 -- the spawn sigil, in the middle of the loam
 local GATE_SCALE = 1.25 -- the mission gate's size: its landing is 8.1 up, level with the dais wings
 local GATE_CENTRE_Z = -32 -- the portal's surface; the gate fills z -40 to -20
-local RING_X, RING_Z = -39.8, 56.2 -- the training ground (kit.py's training_ring) with the training dummy in the middle
-local RING_SCALE = 1.256 -- the owner's size, set in Studio on 2026-12-08: the lawn 43.5 across, the fence just inside
--- the lobby wall's piers and over the spawn circle's west edge
-local CAST_R = 17.3 * RING_SCALE -- in the lobby spells work only inside the training ground's lawn: CastZones.luau
+local YARD_X, YARD_Z = -36.5, 64 -- the training ground (kit.py's training_square) with the training dummy in the middle
+local YARD_HALF = 22.5 -- half its lawn's side: x -59 to -14, z 41.5 to 86.5; in the lobby spells work only on that
+-- lawn (CastZones.luau)
 -- The stream (map pack water pieces): from a waterfall at the west edge east across the lobby, under the plank
 -- bridge on the main path, into the pond in the east corner. Pack tiles are 32 x 32 and 4 thick; set 4 down, their
 -- tops are level with the ground. The river tiles are trimmed to their 12-wide channel and 2 studs of bank a side.
@@ -79,8 +82,8 @@ local function inWater(x, z, pad)
 	end
 	return false
 end
-local RING_SINK = 0.3 * RING_SCALE - 0.03 -- its lawn (0.3 thick before scaling) is sunk so its top is 0.03 above
--- the ground and ground effects still show on it
+local YARD_SINK = 0.3 - 0.03 -- its lawn (0.3 thick) is sunk so its top is 0.03 above the ground and ground effects
+-- still show on it
 local ARRIVAL = CFrame.new(0, 3.5, -48) -- where the portal puts players: Mission 1's trail head, facing -Z
 -- The market stalls stand at the ends of the crossroads' two branches (z = -8), turned to face along them: each branch
 -- ends at x = +-40, under the front of the counter (3.7 in front of the stall's centre).
@@ -270,8 +273,16 @@ for base, suffix in pairs({ [1] = "corner", [3] = "edge", [5] = "diagonal", [14]
 end
 
 local function lobbyMaterial(x, z)
-	if dist(x, z, 0, SPAWN_Z) <= SPAWN_R then
-		return L -- the spawn circle: loam, like the walk that leaves it
+	if math.abs(x) <= 8 and z >= 32 and z <= 40 then
+		return L -- the neck from the bridge to the spawn ground
+	end
+	if x >= SAND_X0 and x <= SAND_X1 and z >= SAND_Z0 and z <= SAND_Z1 and not (z <= SAND_Z0 and x >= 32) then
+		for _, g in ipairs(SAND_GRASS) do
+			if dist(x, z, g[1], g[2]) < g[3] then
+				return M
+			end
+		end
+		return L -- the spawn ground: loam, like the walk that leaves it (not on the pond's bank)
 	end
 	return M -- lawn: the walks are map pack path pieces lying on it, and the market stalls stand on it
 end
@@ -350,9 +361,9 @@ slab(-350, HOLE_Z0, HOLE_X0, HOLE_Z1)
 slab(HOLE_X1, HOLE_Z0, 350, HOLE_Z1)
 
 ---------------------------------------------------------------- stonework helpers
-local function pier(tall, groupName, x, z, yawDeg, banner)
+local function pier(tall, groupName, x, z, yawDeg, banner, tint)
 	local cf = at(x, z, yawDeg)
-	put(Kit.build(tall and "lc_pier_tall" or "lc_pier_low", cf), groupName)
+	put(Kit.build(tall and "lc_pier_tall" or "lc_pier_low", cf, tint and { tint = tint } or nil), groupName)
 	if banner then -- the star faces the pier's front (+Z)
 		put(Kit.build("lc_banner_north_star", cf * CFrame.new(0, 13.28, 3.312)), groupName)
 	end
@@ -386,9 +397,9 @@ local function rock(x, z, scale, groupName)
 end
 
 ---------------------------------------------------------------- lobby
--- After the owner's lobby reference: the mission gate on a stair dais at the back, a path from the spawn circle over
+-- After the owner's lobby reference: the mission gate on a stair dais at the back, a path from the spawn ground over
 -- a stream to its stairs, the Spells Market (the Spell Forge) on the left, Wands & Staffs on the right, the
--- training ground beside the spawn circle, a pond in the east corner. Only the pink crystals glow (the owner,
+-- square training ground beside the spawn ground, a pond in the east corner. Only the pink crystals glow (the owner,
 -- 2026-12-07).
 local lobbyBusy = {} -- {x, z, r}: spots lobby pieces stand on, kept free of flowers and bushes
 local function busy(x, z, r)
@@ -412,13 +423,16 @@ assert(PACK, "build_map: ServerStorage.Spellsmith.StuddedPack (the map pack piec
 -- went near black in the lobby's tree shade); and glowing parts take the kit's lantern-glass colour, since the glow
 -- rule below makes them matt and the bridge's lime globes then read as green balls. The water pieces' reeds and
 -- stems carry SpellsPass, like the training ground's fence, so Test Spell from the forge flies over the stream; the
--- trees' leaves (orange or green, where bark is a dull brown) do not collide.
+-- trees' leaves (orange or green, where bark is a dull brown) do not collide. The swamp paths lose their loose boards
+-- and stones (every part under 4 studs across), so the walk is clean plank (the owner, 2026-12-11).
 local LAWN = Color3.fromRGB(150, 196, 66) -- the meadow tiles' green as it renders (also GroundBase)
 local PACK_GRASS = Color3.fromRGB(58, 152, 54)
 local function packLook(m)
 	local kind, isPath = m:GetAttribute("Kind"), m.Name:find("Path") ~= nil
 	for _, p in ipairs(m:GetDescendants()) do
-		if p:IsA("BasePart") then
+		if p:IsA("BasePart") and isPath and math.max(p.Size.X, p.Size.Z) < 4 then
+			p:Destroy()
+		elseif p:IsA("BasePart") then
 			local c = p.Color
 			if p.Material == Enum.Material.Neon then
 				p.Color = Kit.palette.lantern_glow
@@ -492,7 +506,44 @@ packAt("Pond Tile 32", at(POND_X, STREAM_Z, -90, -4)) -- turned -90: its outlet 
 packAt("Waterfall Cliff 16", at(-61, STREAM_Z, -90, -0.6)) -- its water falls east, into the stream
 edge(-61, STREAM_Z, 9)
 
--- The walks: the pack's swamp path pieces on the 16-stud grid, lying on the lawn. From the spawn circle the main walk
+-- Real water (the owner, 2026-12-11): the stream's and the pond's blue slabs (2 thick, tops 0.8 below the ground) give
+-- way to Terrain water in the same places. Terrain is drawn in 4-stud cells, so each slab's box is widened to the cell
+-- grid (the extra lies under the banks' parts and does not show) and filled from y -4 to the slab's top, which leaves
+-- the cell 80% full and the surface where the slab's top was. The waterfall's falling sheet and its top pool stay
+-- parts: Terrain cannot fall. The place had no other Terrain on 2026-12-11; this band of it is cleared first.
+local Terrain = workspace.Terrain
+Terrain:FillBlock(CFrame.new(0, -4, 24), Vector3.new(136, 16, 48), Enum.Material.Air)
+Terrain.WaterColor = Color3.fromRGB(46, 140, 190)
+Terrain.WaterTransparency = 0.55
+Terrain.WaterReflectance = 0.35
+Terrain.WaterWaveSize = 0.08
+Terrain.WaterWaveSpeed = 8
+local SLAB_BLUE = Color3.fromRGB(60, 150, 230):ToHex()
+local waterSlabs = 0
+for _, piece in ipairs(group("Lobby"):GetChildren()) do
+	if piece.Name == "River Straight 32" or piece.Name == "Pond Tile 32" then
+		for _, p in ipairs(piece:GetDescendants()) do
+			if p:IsA("BasePart") and p.Color:ToHex() == SLAB_BLUE and p.Transparency > 0.1 and math.min(p.Size.X, p.Size.Y, p.Size.Z) > 1.9 and math.min(p.Size.X, p.Size.Y, p.Size.Z) < 2.1 then
+				local cf, s = p.CFrame, p.Size / 2 -- the slab's box on the world axes (the pond tile is turned)
+				local e = Vector3.new(
+					math.abs(cf.RightVector.X) * s.X + math.abs(cf.UpVector.X) * s.Y + math.abs(cf.LookVector.X) * s.Z,
+					math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z,
+					math.abs(cf.RightVector.Z) * s.X + math.abs(cf.UpVector.Z) * s.Y + math.abs(cf.LookVector.Z) * s.Z)
+				local lo, hi = p.Position - e, p.Position + e
+				local x0, x1 = math.floor(lo.X / 4) * 4, math.ceil(hi.X / 4) * 4
+				local z0, z1 = math.floor(lo.Z / 4) * 4, math.ceil(hi.Z / 4) * 4
+				Terrain:FillBlock(CFrame.new((x0 + x1) / 2, (-4 + hi.Y) / 2, (z0 + z1) / 2), Vector3.new(x1 - x0, hi.Y + 4, z1 - z0), Enum.Material.Water)
+				p:Destroy()
+				waterSlabs += 1
+			end
+		end
+	end
+end
+if waterSlabs ~= 5 then
+	warn(("build_map: expected 5 water slabs (three river tiles, the pond and its outlet), turned %d into Terrain water"):format(waterSlabs))
+end
+
+-- The walks: the pack's swamp path pieces on the 16-stud grid, lying on the lawn. From the spawn ground the main walk
 -- crosses the stream on the plank bridge, passes a crossroads (branches that run up to the two markets' counters) and runs into
 -- the gate's stairs; its last straight carries on under the stairs, out of sight.
 local WALKS = { { -4.5, 16, 4.5, 32 }, { -4, -32, 4, 16 }, { -8, -16, 8, 0 }, { -40, -12, 40, -4 } } -- {x0, z0, x1, z1}
@@ -541,6 +592,19 @@ for _, p in ipairs(stairs:GetDescendants()) do
 		end
 	end
 end
+-- The steps' cool grey stone takes the wall's warm concrete (2026-12-11), each part as light as it was: a grey of
+-- brightness b becomes the concrete scaled by b / 132 (the steps' middle grey).
+for _, p in ipairs(stairs:GetDescendants()) do
+	if p:IsA("BasePart") then
+		local c = p.Color
+		local hi, lo = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+		if hi - lo < 0.12 and c.B >= c.R then -- grey or bluish grey: stone, not the grass, soil or wood
+			local k = (c.R + c.G + c.B) / 3 / (132 / 255)
+			local w = Kit.palette.wall_concrete
+			p.Color = Color3.new(math.min(w.R * k, 1), math.min(w.G * k, 1), math.min(w.B * k, 1))
+		end
+	end
+end
 stairs:PivotTo(gateCf * CFrame.new(0, 0, -8.375)) -- rising towards the portal; the top step meets the landing
 stairs.Name = "GateStairs"
 put(stairs, "Lobby")
@@ -560,8 +624,10 @@ trigger:SetAttribute("Mission", 1)
 trigger:SetAttribute("Arrival", ARRIVAL)
 trigger.Parent = gate
 for _, s in ipairs({ -1, 1 }) do
-	pier(true, "Lobby", s * 40, -36, 0, true) -- against the high wall, the banner facing the spawn
-	kitAt("crystal_cluster_large", at(s * 40, -36, s * 12, 16.24)) -- on the pier's cap
+	pier(true, "Lobby", s * 40, -36, 0, true, Kit.palette.wall_concrete) -- against the high wall, the banner facing
+	-- the spawn; in the wall's warm concrete since 2026-12-11 (the owner), not Lantern Court's lilac stone
+	kitAt("crystal_cluster_large", at(s * 40, -36, s * 12, 16.24), { colors = { rock = "wall_concrete_light", rock_dark = "wall_concrete" } })
+	-- on the pier's cap, its rock base in the pier's concrete
 	-- lanterns on stone pedestals either side of the stair foot (the owner moved them out from x +-11.5, 2026-12-08)
 	kitAt("gate_pillar", at(s * 17.5, -16.5, 180), { scale = 1.2 })
 	busy(s * 40, -36, 6)
@@ -591,28 +657,22 @@ for _, m in ipairs(MARKETS) do
 	busy(m.x, m.z, 13)
 end
 
--- The spawn circle: a round of loam with the gold sigil in the middle, and four lanterns on stone pedestals on the
--- lawn just outside it, on its diagonals.
-kitAt("spawn_sigil", at(0, SPAWN_Z, 0))
-for _, sx in ipairs({ -1, 1 }) do
-	for _, sz in ipairs({ -1, 1 }) do
-		kitAt("gate_pillar", at(sx * 22, SPAWN_Z + sz * 22, 180), { scale = 1.2 })
-	end
-end
-busy(0, SPAWN_Z, SPAWN_R + 5)
+-- The spawn ground: loam (lobbyMaterial) with the gold sigil in its middle. No lanterns since 2026-12-11.
+kitAt("spawn_sigil", at(SPAWN_X, SPAWN_Z, 0))
+busy(SPAWN_X, SPAWN_Z, 6)
 
--- The training ground beside the spawn circle: kit.py's fenced, checkered yard without its dummy, its gap facing the
--- circle. The game's dummy (an enemy record, EnemyService.luau) stands in the middle at the Dummy marker (below).
--- Spells pass through the fence (SpellsPass: SpellService's wall test skips it; CanQuery cannot be switched off
--- on a part players collide with), so Test Spell reaches the dummy from the forge.
-local yard = kitAt("training_ring", CFrame.new(RING_X, -RING_SINK, RING_Z) * CFrame.Angles(0, math.rad(frontYaw(RING_X, RING_Z, 0, SPAWN_Z)), 0), { scale = RING_SCALE })
+-- The training ground west of the spawn ground: kit.py's fenced, checkered square yard without its dummy, its gap
+-- facing the spawn. The game's dummy (an enemy record, EnemyService.luau) stands in the middle at the Dummy marker
+-- (below). Spells pass through the fence (SpellsPass: SpellService's wall test skips it; CanQuery cannot be switched
+-- off on a part players collide with), so Test Spell reaches the dummy from the forge.
+local yard = kitAt("training_square", CFrame.new(YARD_X, -YARD_SINK, YARD_Z) * CFrame.Angles(0, math.rad(frontYaw(YARD_X, YARD_Z, SPAWN_X, YARD_Z)), 0))
 yard.Name = "TrainingGround"
 for _, p in ipairs(yard:GetDescendants()) do
-	if p:IsA("BasePart") and p.Position.Y > 0.35 * RING_SCALE - RING_SINK then -- above the lawn: posts, rails, dressing
+	if p:IsA("BasePart") and p.Position.Y > 0.35 - YARD_SINK then -- above the lawn: posts, rails, dressing
 		p:SetAttribute("SpellsPass", true)
 	end
 end
-busy(RING_X, RING_Z, 19 * RING_SCALE)
+busy(YARD_X, YARD_Z, YARD_HALF * 1.45)
 
 -- Edges: the lobby wall down both sides and along the south edge, in front of the invisible walls (bounds, below), and
 -- the high wall behind the gate; the waterfall stands against the west wall. (The corner cliffs went on 2026-12-08.)
@@ -912,7 +972,7 @@ for _, t in ipairs({ { -52, -24, 1.35 }, { 52, -24, 1.4 } }) do
 	put(Kit.tree("tall_oak", at(t[1], t[2], lobbyRng:NextNumber(0, 360)), { scale = t[3], seed = lobbyRng:NextInteger(1, 1000000) }), "Lobby")
 	edge(t[1], t[2], 2.8 * t[3] + 1)
 end
-for _, t in ipairs({ { -54, 84, 20 }, { 54, 84, 150 } }) do
+for _, t in ipairs({ { 54, 84, 150 } }) do -- the south-west one went on 2026-12-11, for the training ground
 	packAt("Autumn Maple", at(t[1], t[2], t[3]), { scale = 2.6 }) -- about 40 tall and 30 across
 	edge(t[1], t[2], 7)
 end
@@ -1018,18 +1078,18 @@ wall(-HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, GATE_Z - 1)
 wall(-HALF_WIDTH, END_Z, HALF_WIDTH, END_Z)
 
 -- Where spells may be cast (src/ReplicatedStorage/Spellsmith/CastZones.luau reads these): nowhere in the lobby's box
--- except inside the training ground's lawn.
+-- except on the training ground's square lawn.
 group("Lobby"):SetAttribute("NoCastMin", Vector3.new(-HALF_WIDTH, -50, GATE_Z - 1))
 group("Lobby"):SetAttribute("NoCastMax", Vector3.new(HALF_WIDTH, 200, LOBBY_Z1))
-group("Lobby"):SetAttribute("CastCentre", Vector3.new(RING_X, 0, RING_Z))
-group("Lobby"):SetAttribute("CastRadius", CAST_R)
+group("Lobby"):SetAttribute("CastCentre", Vector3.new(YARD_X, 0, YARD_Z))
+group("Lobby"):SetAttribute("CastHalf", Vector3.new(YARD_HALF, 0, YARD_HALF))
 
 ---------------------------------------------------------------- spawn and enemy markers
 local spawn = Instance.new("SpawnLocation")
 spawn.Name = "SpawnLocation"
 spawn.Anchored = true
 spawn.Size = Vector3.new(8, 0.2, 8)
-spawn.CFrame = CFrame.new(0, 0.05, SPAWN_Z) -- on the sigil, facing -Z: the mission gate
+spawn.CFrame = CFrame.new(SPAWN_X, 0.05, SPAWN_Z) -- on the sigil, facing -Z: the mission gate
 spawn.Transparency = 1
 spawn.CanCollide = false
 spawn.CanQuery = false
@@ -1056,25 +1116,49 @@ end
 for _, home in ipairs(enemyHomes) do
 	marker(home[1], home[2], home[3], 180) -- facing +Z: towards players arriving from the lobby
 end
-marker("Dummy", RING_X, RING_Z, frontYaw(RING_X, RING_Z, 0, SPAWN_Z)) -- the training ground, facing its gap and the spawn
+marker("Dummy", YARD_X, YARD_Z, frontYaw(YARD_X, YARD_Z, SPAWN_X, YARD_Z)) -- the training ground, facing its gap and the spawn
 markers.Parent = workspace
 
----------------------------------------------------------------- lighting: a soft, clear afternoon in a magical wood
-Lighting.ClockTime = 15.6
-Lighting.GeographicLatitude = 28
-Lighting.Brightness = 2.6
-Lighting.Ambient = Color3.fromRGB(96, 98, 112)
-Lighting.OutdoorAmbient = Color3.fromRGB(140, 146, 160)
-Lighting.EnvironmentDiffuseScale = 0.6
-Lighting.EnvironmentSpecularScale = 0.2
-Lighting.ShadowSoftness = 0.25
-local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
-atmosphere.Density = 0.42 -- a lilac-blue haze swallows long views through the trunks
-atmosphere.Offset = 0.25
-atmosphere.Color = Color3.fromRGB(214, 222, 240)
-atmosphere.Decay = Color3.fromRGB(130, 150, 160)
-atmosphere.Glare = 0.15
-atmosphere.Haze = 1.2
+---------------------------------------------------------------- lighting: the lobby's
+-- The place's own Lighting is the lobby's: the owner's settings of 2026-12-11, a bright pink-lilac afternoon under the
+-- "Strawberry Cream Cloudlight Sky", with fog instead of haze. A mission's own look (Mission 1: the forest afternoon
+-- this section set until then) is in Config.Missions[n].look; the client swaps it in during a run (MissionLook.luau).
+Lighting.ClockTime = 14
+Lighting.GeographicLatitude = 40
+Lighting.Brightness = 2
+Lighting.Ambient = Color3.fromRGB(200, 160, 225)
+Lighting.OutdoorAmbient = Color3.fromRGB(125, 100, 150)
+Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
+Lighting.ColorShift_Top = Color3.fromRGB(215, 190, 135)
+Lighting.EnvironmentDiffuseScale = 0.3
+Lighting.EnvironmentSpecularScale = 0.25
+Lighting.ShadowSoftness = 0.2
+Lighting.FogColor = Color3.fromRGB(200, 170, 250)
+Lighting.FogStart = 0
+Lighting.FogEnd = 2500
+-- Technology can only be set where the script has plugin rights (the command bar); through the MCP it is refused, and
+-- then it is set by hand in Lighting's properties.
+if not pcall(function()
+	Lighting.Technology = Enum.Technology.ShadowMap
+end) then
+	warn("build_map: set Lighting.Technology to ShadowMap by hand")
+end
+for _, d in ipairs(Lighting:GetChildren()) do
+	if d:IsA("Atmosphere") or d:IsA("Sky") then
+		d:Destroy() -- an Atmosphere hides the fog; the sky is made below
+	end
+end
+local sky = Instance.new("Sky")
+sky.Name = "LobbySky" -- "Strawberry Cream Cloudlight Sky", Creator Store asset 112182890716234
+sky.SkyboxBk = "rbxassetid://80403614505548"
+sky.SkyboxDn = "rbxassetid://123775700302282"
+sky.SkyboxFt = "rbxassetid://70765772046863"
+sky.SkyboxLf = "rbxassetid://82070602707442"
+sky.SkyboxRt = "rbxassetid://136670714341236"
+sky.SkyboxUp = "rbxassetid://124610619629033"
+sky.SunAngularSize = 0
+sky.MoonAngularSize = 11
+sky.Parent = Lighting
 local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect", Lighting)
 bloom.Intensity = 0.25
 bloom.Size = 24
@@ -1082,10 +1166,11 @@ bloom.Threshold = 1.8
 local rays = Lighting:FindFirstChildOfClass("SunRaysEffect") or Instance.new("SunRaysEffect", Lighting)
 rays.Intensity = 0.07
 rays.Spread = 0.6
-local grade = Lighting:FindFirstChild("ForestGrade") or Instance.new("ColorCorrectionEffect", Lighting)
-grade.Name = "ForestGrade"
-grade.Saturation = 0
-grade.Contrast = 0.05
+local grade = Lighting:FindFirstChild("Grade") or Lighting:FindFirstChild("ForestGrade") or Instance.new("ColorCorrectionEffect", Lighting)
+grade.Name = "Grade" -- MissionLook.luau finds it by this name
+grade.Brightness = 0.05
+grade.Contrast = 0.1
+grade.Saturation = 0.15
 grade.TintColor = Color3.fromRGB(255, 249, 240)
 local dof = Lighting:FindFirstChildOfClass("DepthOfFieldEffect")
 if dof then

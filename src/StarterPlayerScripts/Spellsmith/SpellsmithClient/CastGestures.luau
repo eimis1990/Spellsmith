@@ -92,7 +92,18 @@ local FLOURISH = { RightShoulder = point(0.62, 0.62, -0.7), RightElbow = bend(28
 local RAISE = { RightShoulder = point(0.28, 1, 0.15), RightElbow = bend(35), RightWrist = bend(-35), LeftShoulder = point(-0.28, 1, 0.15), LeftElbow = bend(35), Waist = bend(9) }
 local SLAM = { RightShoulder = point(0.06, -0.5, -0.86), RightElbow = bend(2), RightWrist = bend(-92), Waist = bend(-15) }
 
+-- Not a cast: the teleport's lift (Teleport.luau), arms hanging down and held a little out from the sides, palms out,
+-- leaning back slightly, while the wizard rises and vanishes; it eases off after landing.
+local FLOAT = { RightShoulder = point(0.42, -1, 0.08), RightElbow = bend(6), RightWrist = bend(0, 0, -15),
+	LeftShoulder = point(-0.42, -1, 0.08), LeftElbow = bend(6), LeftWrist = bend(0, 0, 15), Waist = bend(5) }
+
 local BEHAVIOR = {
+	Teleport = {
+		length = 0.75,
+		pose = function(t)
+			return FLOAT, smooth(0, 0.12, t) * (1 - smooth(0.45, 0.75, t))
+		end,
+	},
 	Projectile = { -- one hand: the off hand keeps whatever it was doing
 		length = 0.6,
 		pose = function(t)

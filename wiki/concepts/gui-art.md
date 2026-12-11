@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, workflow]
 aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images]
-updated: 2026-12-09
+updated: 2026-12-11
 reviewed: true
 ---
 # GUI art
@@ -11,7 +11,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 ## Current design
 
-The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode. After a layout change, rebake the chart, upload it and update its asset ID. The client shows a 104-stud square of the chart through the compass and updates position and heading five times per second.
+The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two ability buttons, Teleport and Shield, are separate images since 2026-12-11, drawn by `tools/vfx/ability_buttons.py` from the atlas's dash button frame (its gold ring and purple gems) with new glossy faces and icons, and uploaded; their ids are in `HUDController.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode; with `--region x0 z0 x1 z1 --out <name>.png` it bakes any area at one sample per stud and 2 pixels a stud, for the per-area charts `HUDController`'s `MINIMAPS` lists (`minimapLobby`, `minimapMission1B`, `minimapMission2`). After a layout change, rebake the chart, upload it (Studio's `upload_image` takes only http URLs: serve `assets/ui/hud/out/` on localhost first) and update its asset ID in `HUDArt.luau`. The baker also samples Terrain (drawn in the water's colour, lightened). The lobby's chart was rebaked twice on 2026-12-11, for the square training ground and then for the concrete wall and Terrain water (`--region -128 -100 128 156`, 512 × 512, now `rbxassetid://76238458370754`), and seen in the HUD in a playtest. The client shows a 104-stud square of the chart through the compass and updates position and heading every frame, placing the chart by its AnchorPoint for sub-pixel movement (since 2026-12-11).
 
 The [[spells-market]] uses five additional Roblox images registered in `MarketBookArt.luau` (the library, two book halves and two sprite atlases). `tools/ui_art/build_market_book.py` rebuilds them from the five original files in the local `assets/ui/market-book/source/` folder. Prices, lock requirements, descriptions and stat values are live UI text.
 

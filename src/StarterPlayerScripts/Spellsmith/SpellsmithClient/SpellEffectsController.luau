@@ -3,15 +3,18 @@
 -- particles and a flair, and modifier handlers (chain / echo) add their own layer.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Defs = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("SpellDefinitions"))
 local Gestures = require(script.Parent:WaitForChild("CastGestures"))
+local Teleport = require(script.Parent:WaitForChild("Teleport"))
 local player = Players.LocalPlayer
 
 local GroundImpact = require(script.Parent:WaitForChild("GroundImpact"))
+local GroundSurface = require(script.Parent:WaitForChild("GroundSurface"))
 local Effects = {}
 
 local TIP_JOIN = 14 -- studs over which a projectile that left the wand's tip eases onto the server's line
@@ -592,6 +595,66 @@ function Effects.castFeedback(char, elementId, behaviorId)
 	end
 end
 
+-- One of the sound sheets' sounds at a point in the world, for other modules (the shield's).
+function Effects.sound(name, position, pitch, volume)
+	sfx(name, position, pitch, volume)
+end
+
+-- The teleport (Teleport.luau): a violet puff and the whoosh as the wizard rises, a puff where they appear (for
+-- anyone's teleport), and for the one who teleported, the feel of being thrown forward (teleportFeel).
+local TELEPORT = Color3.fromRGB(176, 120, 255)
+function Effects.teleportOut(position)
+	colorPuff(position - UP * 1.5, TELEPORT, 16, 8)
+	sfx("dash", position, 0.8, 0.5)
+end
+
+function Effects.teleportIn(position)
+	colorPuff(position - UP * 1.5, TELEPORT, 18, 10)
+end
+
+-- The local player has just teleported: the camera glides from where they were to where they are instead of cutting
+-- (for 0.24 s a render step right after the camera script's moves the camera back by the rest of the way, easing to
+-- nothing; the camera script's own state is untouched); the view widens and springs back; a blur and a violet wash
+-- pulse over the screen and clear; a higher whoosh plays where they land.
+local warpBlur, warpGrade
+local GLIDE = 0.24
+function Effects.teleportFeel(hum, root, from)
+	local camera = workspace.CurrentCamera
+	local back = from - root.Position -- the way back to where the camera's subject was
+	local start = os.clock()
+	pcall(RunService.UnbindFromRenderStep, RunService, "TeleportGlide")
+	RunService:BindToRenderStep("TeleportGlide", Enum.RenderPriority.Camera.Value + 1, function()
+		local k = math.clamp((os.clock() - start) / GLIDE, 0, 1)
+		local cam = workspace.CurrentCamera
+		if cam and cam.CameraType ~= Enum.CameraType.Scriptable then
+			cam.CFrame = cam.CFrame + back * (1 - k) ^ 3
+		end
+		if k >= 1 then
+			RunService:UnbindFromRenderStep("TeleportGlide")
+		end
+	end)
+	tween(camera, 0.07, { FieldOfView = 86 })
+	task.delay(0.08, function()
+		tween(camera, 0.4, { FieldOfView = 70 })
+	end)
+	if not warpBlur or not warpBlur.Parent then
+		warpBlur = Instance.new("BlurEffect")
+		warpBlur.Name = "TeleportBlur"
+		warpBlur.Size = 0
+		warpBlur.Parent = camera
+		warpGrade = Instance.new("ColorCorrectionEffect")
+		warpGrade.Name = "TeleportWash"
+		warpGrade.Parent = camera
+	end
+	warpBlur.Size = 18
+	tween(warpBlur, 0.32, { Size = 0 })
+	warpGrade.TintColor = Color3.fromRGB(214, 188, 255)
+	warpGrade.Brightness = 0.14
+	warpGrade.Saturation = -0.15
+	tween(warpGrade, 0.4, { TintColor = Color3.new(1, 1, 1), Brightness = 0, Saturation = 0 })
+	sfx("dash", root.Position, 1.25, 0.45)
+end
+
 function Effects.dash(root)
 	colorPuff(root.Position - UP * 2, Color3.fromRGB(220, 210, 255), 14, 10)
 	sfx("dash", root.Position, 0.8, 0.5)
@@ -605,6 +668,12 @@ end
 ---------------------------------------------------------------- server-driven effects
 
 local handlers = {}
+
+handlers.teleport = function(d) -- another player's teleport, passed on by the server
+	if d.player ~= player and typeof(d.from) == "CFrame" and typeof(d.to) == "Vector3" then
+		Teleport.remote(d.player and d.player.Character, d.from, d.to, Gestures, Effects)
+	end
+end
 
 handlers.cast = function(d)
 	local char = d.player and d.player.Character
@@ -702,9 +771,10 @@ handlers.burst = function(d)
 	local scale = d.echo and 0.85 or 1
 	-- the library's explosion and a rune flashing on the ground, both drawn for a radius of 10
 	local k = d.radius / 10 * scale
-	local drawn = play(d.element, "Burst", CFrame.new(d.pos + UP), k, d.spell)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), k, d.spell)
-	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = d.pos + UP, Transparency = drawn and 1 or 0.25 })
+	local gPos = GroundSurface.at(d.pos, d.radius * scale, 0.16)
+	local drawn = play(d.element, "Burst", CFrame.new(gPos + UP * 0.85), k, d.spell)
+	play(d.element, "Ground", CFrame.new(gPos), k, d.spell)
+	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = gPos + UP * 0.85, Transparency = drawn and 1 or 0.25 })
 	tween(sphere, 0.32, { Size = Vector3.one * d.radius * 2 * scale, Transparency = 1 })
 	Debris:AddItem(sphere, 0.4)
 	local light = Instance.new("PointLight")
@@ -713,7 +783,7 @@ handlers.burst = function(d)
 	light.Brightness = drawn and 1.5 or 4 -- the library's sprites glow themselves; a full flash washes the scene out
 	light.Parent = sphere
 	if not drawn then
-		local shock = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = element.color2, Transparency = 0.3, CFrame = CFrame.new(d.pos + UP * 0.35) * FLAT })
+		local shock = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), Color = element.color2, Transparency = 0.3, CFrame = CFrame.new(gPos + UP * 0.15) * FLAT })
 		tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
 		Debris:AddItem(shock, 0.5)
 	end
@@ -752,12 +822,13 @@ handlers.vortex = function(d)
 	-- where the library has the element's storm it draws the vortex, and the plain disc and ribbons under it draw
 	-- fainter: they still show the storm's edge and its spin, without a bright disc in the element's colour
 	local storm, host = stageOf(d.element, "Vortex", d.spell), nil
-	local disc = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = element.color, Transparency = storm and 0.95 or 0.8, CFrame = CFrame.new(d.pos + UP * 0.3) * FLAT })
+	local gPos = GroundSurface.at(d.pos, r, 0.18)
+	local disc = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = element.color, Transparency = storm and 0.95 or 0.8, CFrame = CFrame.new(gPos + UP * 0.06) * FLAT })
 	tween(disc, 0.3, { Size = Vector3.new(0.2, r * 2, r * 2) })
 
 	-- An invisible hub spins; ribbons hung on it draw the swirl. Ribbon lifetime is tied to the
 	-- spin speed so every element sweeps the same arc and the arms stay readable (no solid wall).
-	local hub = newPart({ Transparency = 1, Size = Vector3.new(r * 1.4, 1, r * 1.4), CFrame = CFrame.new(d.pos + UP * 1.2) })
+	local hub = newPart({ Transparency = 1, Size = Vector3.new(r * 1.4, 1, r * 1.4), CFrame = CFrame.new(gPos + UP * 1.0) })
 	local function ribbon(p0, p1, sweep, alpha)
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Position = p0
@@ -787,9 +858,9 @@ handlers.vortex = function(d)
 	-- the library's storm (drawn for a radius of 12) in a still part over the disc; the ribbons keep showing the spin
 	if storm then
 		local k = r / 12
-		host = newPart({ Name = "Storm", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(d.pos + UP * 0.2) })
+		host = newPart({ Name = "Storm", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(gPos) })
 		dress(storm, host, k, d.element)
-		play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), r / 10, d.spell)
+		play(d.element, "Ground", CFrame.new(gPos), r / 10, d.spell)
 	else
 		emitter(hub, d.element, 30)
 	end
@@ -882,7 +953,7 @@ end
 
 -- Enemy area attack warning: the inner disc fills the outer ring, then it lands.
 handlers.telegraph = function(d)
-	local base = CFrame.new(d.pos + UP * 0.32) * FLAT
+	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.22)) * FLAT
 	local diameter = d.radius * 2
 	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = Color3.fromRGB(255, 60, 60), Transparency = 0.78 })
 	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = Color3.fromRGB(255, 90, 60), Transparency = 0.45 })
@@ -953,14 +1024,16 @@ end
 
 -- A flat ring on the ground that grows (or, with to < from, closes in) and fades.
 local function ripple(pos, color, from, to, alpha, life, name)
-	local disc = newPart({ Name = name or "Ripple", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, from, from), Color = color, Transparency = alpha, CFrame = CFrame.new(pos + UP * 0.3) * FLAT })
+	local gPos = GroundSurface.at(pos, math.max(from, to) * 0.5, 0.2)
+	local disc = newPart({ Name = name or "Ripple", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, from, from), Color = color, Transparency = alpha, CFrame = CFrame.new(gPos) * FLAT })
 	tween(disc, life, { Size = Vector3.new(0.2, to, to), Transparency = 1 })
 	Debris:AddItem(disc, life + 0.1)
 end
 
 -- A ground circle that stays until released (rain, pool); the backup Debris covers an end event that never arrives.
 local function heldCircle(pos, radius, color, life, name, alpha)
-	local disc = newPart({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = color, Transparency = alpha or 0.7, CFrame = CFrame.new(pos + UP * 0.3) * FLAT })
+	local gPos = GroundSurface.at(pos, radius, 0.2)
+	local disc = newPart({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = color, Transparency = alpha or 0.7, CFrame = CFrame.new(gPos) * FLAT })
 	tween(disc, 0.3, { Size = Vector3.new(0.2, radius * 2, radius * 2) })
 	Debris:AddItem(disc, life + 2)
 	return disc
@@ -1226,12 +1299,13 @@ end
 -- lands with it (handlers.burst).
 handlers.meteor = function(d)
 	local element = elementOf(d.element)
-	local base = CFrame.new(d.pos + UP * 0.32) * FLAT
+	local gPos = GroundSurface.at(d.pos, d.radius, 0.2)
+	local base = CFrame.new(gPos) * FLAT
 	local diameter = d.radius * 2
 	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = element.color, Transparency = 0.8 })
 	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = element.color2, Transparency = 0.5 })
 	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
+	play(d.element, "Ground", CFrame.new(gPos), d.radius / 10, d.spell)
 	local size = math.clamp(d.radius * 0.5, 3, 7)
 	local rock = newPart({ Name = "Meteor", Shape = Enum.PartType.Ball, Size = Vector3.one * size, Color = element.color, Position = d.pos + Vector3.new(0, 70, 0) })
 	local bolt = stageOf(d.element, "Bolt", d.spell)
@@ -1265,7 +1339,7 @@ handlers.rain = function(d)
 		sfx("cast", d.pos, 0.9, 0.4, d.element) -- the element's, borrowed should the sheets lack the rain's own
 	end
 	rains[d.id] = { disc = disc, loop = patter }
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
+	play(d.element, "Ground", CFrame.new(GroundSurface.at(d.pos, d.radius, 0.18)), d.radius / 10, d.spell)
 end
 
 handlers.rainEnd = function(d)
@@ -1318,18 +1392,19 @@ end
 -- fainter, as a storm's does, still marking where the pool hurts.
 handlers.pool = function(d)
 	local element = elementOf(d.element)
+	local gPos = GroundSurface.at(d.pos, d.radius, 0.18)
 	local storm, host, pe = stageOf(d.element, "Vortex", d.spell), nil, nil
 	if storm then
 		local k = d.radius / 12
-		host = newPart({ Name = "PoolFloor", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(d.pos + UP * 0.2) })
+		host = newPart({ Name = "PoolFloor", Transparency = 1, Size = (storm:GetAttribute("Volume") or Vector3.one) * k, CFrame = CFrame.new(gPos) })
 		dress(storm, host, k, d.element, "Floor")
 		Debris:AddItem(host, d.duration + 2) -- backup for a poolEnd that never arrives
 	else
-		pe = emitter(at(d.pos + UP * 0.5, d.duration + 2), d.element, 12)
+		pe = emitter(at(gPos + UP * 0.3, d.duration + 2), d.element, 12)
 	end
 	local floored = host ~= nil and #host:GetChildren() > 0 -- the Vortex had Floor children to dress
 	local disc = heldCircle(d.pos, d.radius, element.color, d.duration, "Pool", floored and 0.93 or nil)
-	play(d.element, "Ground", CFrame.new(d.pos + UP * 0.2), d.radius / 10, d.spell)
+	play(d.element, "Ground", CFrame.new(gPos), d.radius / 10, d.spell)
 	pools[d.id] = { disc = disc, pe = pe, host = host }
 end
 

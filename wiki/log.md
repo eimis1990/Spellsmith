@@ -846,3 +846,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - The guide arrows now run straight from the player to the place, everywhere, and the cards sit at the top, both at the owner's word ([[onboarding]]).
 - Checked in Studio playtests, which the owner played through: every step, and no errors. Not checked: touch screens, two players.
 
+## [2026-12-11] change | Terrain water in Mission 1's river
+
+- New `studio/terrain_water.luau` turns the map pack's water slabs in a Studio-made map into Terrain water. It was run on Mission1B: 20 river pieces and 21 slabs, covering the snow river, its corner and the river past the Boss Gate. Bridges and banks were kept ([[missions]]).
+- Checked in Studio: views of both bridges, and a player put into each reach wades (Running) with no errors. AGENTS.md lists the new script and says `build_map.luau` builds only the lobby.
+

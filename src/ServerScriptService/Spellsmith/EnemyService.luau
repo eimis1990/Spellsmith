@@ -18,7 +18,19 @@ EnemyService.onDeath = nil -- function(enemy), once for every enemy that falls; 
 EnemyService.defense = function(_player)
 	return 1
 end
-EnemyService.dummy = nil -- the training dummy record
+EnemyService.dummies = {} -- the training dummy records: one in each of the lobby's training grounds
+
+-- The training dummy nearest to position, and how far it is; nil when there is none.
+function EnemyService.nearestDummy(position)
+	local best, bestDistance = nil, math.huge
+	for _, e in ipairs(EnemyService.dummies) do
+		local d = (e.root.Position - position).Magnitude
+		if d < bestDistance then
+			best, bestDistance = e, d
+		end
+	end
+	return best, bestDistance
+end
 
 local folder = Instance.new("Folder")
 folder.Name = "Enemies"
@@ -384,7 +396,7 @@ function EnemyService.spawn(typeId, position, opts)
 	if def.dummy then
 		e.stats = { total = 0, last = 0, lastT = -100, startT = 0 }
 		e.label = root.Stats.Label
-		EnemyService.dummy = e
+		table.insert(EnemyService.dummies, e)
 	else
 		e.fill, e.hpText = healthBar(root, def)
 		model:SetAttribute("HP", def.hp)

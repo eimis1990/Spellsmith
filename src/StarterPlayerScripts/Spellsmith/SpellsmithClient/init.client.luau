@@ -320,11 +320,18 @@ local function shield()
 	MissionGuide.on("shield")
 end
 
-local function nearDummy()
-	local dummy = enemies:FindFirstChild("Training Dummy")
+local function nearDummy() -- within Test Spell's reach of a training dummy (one in each training ground)
 	local _, _, root = parts()
-	local part = dummy and dummy.PrimaryPart
-	return part ~= nil and root ~= nil and (part.Position - root.Position).Magnitude <= Config.TestRange
+	if not root then
+		return false
+	end
+	for _, dummy in enemies:GetChildren() do
+		local part = dummy.Name == "Training Dummy" and dummy.PrimaryPart
+		if part and (part.Position - root.Position).Magnitude <= Config.TestRange then
+			return true
+		end
+	end
+	return false
 end
 
 ---------------------------------------------------------------- controllers

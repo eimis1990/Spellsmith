@@ -29,8 +29,16 @@ local Players = game:GetService("Players")
 local Remotes = RS.Spellsmith.Remotes
 
 local player = Players.LocalPlayer
-local dummy -- the one at the Dummy marker, which Test Spell aims at (the vfx section's patch to Main.server.luau spawns two more beside it)
-local marker = workspace.EnemySpawns.Dummy.Position
+-- The dummy of the first training ground, the one nearest the spawn (each of the lobby's four has one; the vfx section's
+-- patch to Main.server.luau spawns two more beside it). Test Spell aims at the dummy nearest the player, which is this
+-- one wherever standAt puts the player.
+local dummy
+local marker
+for _, m in workspace.EnemySpawns:GetChildren() do
+	if m.Name == "Dummy" and (not marker or (m.Position - workspace.SpawnLocation.Position).Magnitude < (marker - workspace.SpawnLocation.Position).Magnitude) then
+		marker = m.Position
+	end
+end
 for _, d in workspace:GetDescendants() do
 	if d.Name == "Stats" and d:IsA("BillboardGui") and (not dummy or (d.Parent.Position - marker).Magnitude < (dummy:GetPivot().Position - marker).Magnitude) then
 		dummy = d.Parent.Parent
@@ -1058,8 +1066,9 @@ end, alone = true })
 -- vfx section (checkpoint 2, Task 2): the client playing the effect library's stages (wiki/entities/vfx-library.md),
 -- through Test Spell at the training dummy. Alone: `python3 tools/run_checks.py <studio id> "vfx:"`. "vfx: leftovers"
 -- wants three dummies, so that Shards find more than one target: before the playtest, make the Studio copy of
--- Main.server.luau spawn two more beside the training dummy (in its loop over the Dummy markers, before the
--- Enemy.spawn line, so the marker's dummy stays the one Test Spell aims at), and run tools/push_src.py afterwards:
+-- Main.server.luau spawn two more beside each training dummy (in its loop over the Dummy markers, by the Enemy.spawn
+-- line; Test Spell still aims at the marker's, the nearest to a player standing in front of it), and run
+-- tools/push_src.py afterwards:
 --   for _, dx in { -7, 7 } do Enemy.spawn("Dummy", marker.Position + marker.CFrame.RightVector * dx) end
 -- Every cast of "vfx: leftovers" comes from the one player, so the effects of two casters at once are not covered.
 local Defs = require(RS.Spellsmith.SpellDefinitions)

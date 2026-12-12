@@ -1,0 +1,3 @@
+Please extend our lobby training side, don't change anything else just give a lobby a larger side of training ground I want same as we have no that ground with a dummy inside just make it not square but rectangle where we have longer part on entrance and width is the same as now and just make overall that lobby would have 4 of these, so more players could train at the same time.
+
+(Claude then showed three layouts drawn to scale, since four such yards do not fit in the lobby as it was: A, a row of four going west along the stream; B, two rows of two in a wing grown west and south, every gate on one lane from the spawn ground; C, two rows of two south of the spawn ground. The owner chose "B: 2×2 south-west (Recommended)".)

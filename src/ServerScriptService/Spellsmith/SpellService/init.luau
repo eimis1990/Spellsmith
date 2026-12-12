@@ -320,11 +320,10 @@ function SpellService.cast(player, slot, aim)
 	execute(player, spell, char, root, aim, item.damage, true)
 end
 
--- Free cast of an unsaved configuration at the training dummy (spellbook "Test Spell").
+-- Free cast of an unsaved configuration at the nearest training dummy (spellbook "Test Spell").
 function SpellService.test(player, config)
 	local data = Progression.get(player)
-	local dummy = Enemy.dummy
-	if not data or not dummy or not Factory.isValid(config) or not Progression.owns(data, config) then
+	if not data or not Factory.isValid(config) or not Progression.owns(data, config) then
 		return
 	end
 	local char, root = caster(player)
@@ -333,7 +332,8 @@ function SpellService.test(player, config)
 	if not char or not item or now < (data.nextTest or 0) then
 		return
 	end
-	if (root.Position - dummy.root.Position).Magnitude > Config.TestRange then
+	local dummy, distance = Enemy.nearestDummy(root.Position)
+	if not dummy or distance > Config.TestRange then
 		return
 	end
 	data.nextTest = now + 0.6

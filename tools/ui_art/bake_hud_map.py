@@ -1,7 +1,7 @@
 """Bake a ground plan for the HUD's minimap from the open place. Run in Edit mode after a map change.
 
     python bake_hud_map.py <studio id>                                  Mission 1's old strip (minimap.png)
-    python bake_hud_map.py <studio id> --region -128 -100 128 156 --out minimap_lobby.png
+    python bake_hud_map.py <studio id> --region -208 -100 128 192 --out minimap_lobby.png
         the lobby (HUDController's MINIMAPS.lobby bounds), one sample per stud, saved at 2 pixels a stud
 
 Writes to assets/ui/hud/out/ (git-ignored); upload the image and put its id in HUDArt.luau.

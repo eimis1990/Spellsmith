@@ -16,7 +16,8 @@ origin is the ground point under the asset (for tiles: the centre of the top fac
     assets/kit/spellsmith_kit.blend                 every asset in its own collection, one scene per category
     assets/kit/previews/<category>.jpg              labelled review sheets
     src/ServerStorage/Spellsmith/Kit/KitData/       the same boxes for Roblox, built by Kit.build: init.luau (the
-                                                    palette) and one module per category
+                                                    palette) and one module per category (training_2.luau too:
+                                                    a category too big for one script is split)
 
 This file is the source of truth. Hand edits made in the .blend are not read back: change the asset here,
 re-run, then load KitData into Studio (see AGENTS.md). Studs: a part marked st gets the "Studs" MaterialVariant in
@@ -1296,40 +1297,85 @@ SQ_SPANS = 8                    # rail spans a side
 SQ_STEP = 2 * SQ_FENCE / SQ_SPANS
 
 
-def training_floor_square():
-    """The square checkered lawn: 3-stud cells in two greens, 0.3 thick, lying on the ground; the centre is a cell's
-    centre, so the dummy stands on one cell."""
+def checker_floor(cells_x, cells_z):
+    """A checkered lawn cells_x by cells_z cells: 3-stud cells in two greens, 0.3 thick, lying on the ground. With odd
+    counts the centre is a cell's centre, so the dummy stands on one cell."""
     out = []
-    for i in range(SQ_CELLS):
-        for j in range(SQ_CELLS):
+    half_x, half_z = cells_x * CELL / 2, cells_z * CELL / 2
+    for i in range(cells_x):
+        for j in range(cells_z):
             color = "tg_grass_light" if (i + j) % 2 == 0 else "tg_grass_dark"
-            x, z = -SQ_HALF + (i + 0.5) * CELL, -SQ_HALF + (j + 0.5) * CELL
+            x, z = -half_x + (i + 0.5) * CELL, -half_z + (j + 0.5) * CELL
             out.append(B((CELL, FLOOR, CELL), (x, FLOOR / 2, z), color))
     return out
 
 
-def training_rails_square():
-    """The two rails between neighbouring posts of the square yard, along local X, centred on the origin."""
-    length = SQ_STEP - POST_W + 0.3
+def training_floor_square():
+    """The square checkered lawn: 15 x 15 cells."""
+    return checker_floor(SQ_CELLS, SQ_CELLS)
+
+
+def yard_rails(step):
+    """The two rails between neighbouring posts `step` apart on a straight fence, along local X, centred on the
+    origin; their ends go 0.15 into the posts."""
+    length = step - POST_W + 0.3
     return [B((length, h, 0.45), (0, y, 0), "tg_wood") for y, h in RAILS]
+
+
+def training_rails_square():
+    """The two rails between neighbouring posts of the square yard."""
+    return yard_rails(SQ_STEP)
+
+
+def yard_fence(fence_x, fence_z, spans_x, spans_z, rails_x, rails_z):
+    """Posts and rails round a rectangle with its posts' centres at x = +-fence_x and z = +-fence_z: spans_x spans
+    (rail asset rails_x) along the front (-Z) and back, spans_z (rails_z) along the sides, and a gap of two spans in
+    the middle of the front side (spans_x is even)."""
+    out = []
+    sides = (((1, 0), (0, -1), 0), ((0, 1), (1, 0), 90), ((-1, 0), (0, 1), 180), ((0, -1), (-1, 0), 270))  # (along, out, yaw)
+    for (ax, az), (ox, oz), yaw in sides:
+        along, off = (fence_x, fence_z) if yaw in (0, 180) else (fence_z, fence_x)
+        spans, rails = (spans_x, rails_x) if yaw in (0, 180) else (spans_z, rails_z)
+        step = 2 * along / spans
+        for k in range(spans + 1):
+            t = -along + k * step
+            front_gap = yaw == 0 and abs(t) < step - 1e-6
+            if not front_gap and k < spans:  # each side owns its first corner post, the next side the last
+                out += use("training_post", (ax * t + ox * off, 0, az * t + oz * off), -yaw)
+            if k < spans and not (yaw == 0 and abs(t + step / 2) < step):
+                m = t + step / 2
+                out += use(rails, (ax * m + ox * off, 0, az * m + oz * off), -yaw)
+    return out
 
 
 def training_square():
     """The square training ground without its dummy: the lawn, the posts round it with their rails, a gap of two spans
     in the middle of the front (-Z) side, and the dressing."""
     out = use("training_floor_square")
-    sides = (((1, 0), (0, -1), 0), ((0, 1), (1, 0), 90), ((-1, 0), (0, 1), 180), ((0, -1), (-1, 0), 270))  # (along, out, yaw)
-    for (ax, az), (ox, oz), yaw in sides:
-        for k in range(SQ_SPANS + 1):
-            t = -SQ_FENCE + k * SQ_STEP
-            front_gap = yaw == 0 and abs(t) < SQ_STEP - 1e-6
-            if not front_gap and k < SQ_SPANS:  # each side owns its first corner post, the next side the last
-                out += use("training_post", (ax * t + ox * SQ_FENCE, 0, az * t + oz * SQ_FENCE), -yaw)
-            if k < SQ_SPANS and not (yaw == 0 and abs(t + SQ_STEP / 2) < SQ_STEP):
-                m = t + SQ_STEP / 2
-                out += use("training_rails_square", (ax * m + ox * SQ_FENCE, 0, az * m + oz * SQ_FENCE), -yaw)
+    out += yard_fence(SQ_FENCE, SQ_FENCE, SQ_SPANS, SQ_SPANS, "training_rails_square", "training_rails_square")
     for name, x, z, yaw, colors in TRAINING_DRESSING:
         out += use(name, (x * 1.2, FLOOR, z * 1.2), yaw, colors=colors)
+    return out
+
+
+# The long yard (the owner, 2026-12-12): the lobby's four training grounds since then. The square yard made longer
+# along the side with its gap: 23 cells (69 studs) along the front, 15 cells (45) deep as before. The short sides keep
+# the square's 8 spans of 5.55; the long sides have 12 spans of 5.7, the gap the middle two of the front. The dressing
+# stands where it does on the square yard, spread 23/15 times wider along the front.
+LONG_CELLS = 23                       # cells along the front (x); 15 deep (z), as the square
+LONG_HALF = LONG_CELLS * CELL / 2     # 34.5: half the lawn's length
+LONG_FENCE = LONG_HALF - 0.3          # the front and back posts' ends, just inside the lawn's edge
+LONG_SPANS = 12                       # rail spans along the front and the back
+LONG_STEP = 2 * LONG_FENCE / LONG_SPANS
+
+
+def training_long():
+    """The long training ground without its dummy: the lawn, the posts round it with their rails, a gap of two spans
+    in the middle of the long front (-Z) side, and the dressing."""
+    out = use("training_floor_long")
+    out += yard_fence(LONG_FENCE, SQ_FENCE, LONG_SPANS, SQ_SPANS, "training_rails_long", "training_rails_square")
+    for name, x, z, yaw, colors in TRAINING_DRESSING:
+        out += use(name, (x * 1.2 * LONG_CELLS / SQ_CELLS, FLOOR, z * 1.2), yaw, colors=colors)
     return out
 
 
@@ -1344,6 +1390,9 @@ def define_training():
     asset("training_floor_square", "training", training_floor_square())
     asset("training_rails_square", "training", training_rails_square())
     asset("training_square", "training", training_square())
+    asset("training_floor_long", "training", checker_floor(LONG_CELLS, SQ_CELLS))
+    asset("training_rails_long", "training", yard_rails(LONG_STEP))
+    asset("training_long", "training", training_long())
     asset("training_ground", "training", use("training_ring") + use("training_dummy", (0, FLOOR, 0)))
 
 
@@ -1421,19 +1470,27 @@ def export_luau(folder):
         mine = [n for n in names if ASSETS[n]["category"] == category]
         if not mine:
             continue
-        lines = ["{"]
-        for i, name in enumerate(mine):
+        # one module per category, or more (category_2.luau, ...) when its assets would not fit in one script
+        chunks, size = [[]], 0
+        for name in mine:
             a = ASSETS[name]
             lo, hi = bounds(a["parts"])
-            lines.append('"%s":{"category":"%s","size":%s,"parts":[' % (name, category, json.dumps([fmt(v, 2) for v in hi - lo])))
-            lines.append(",\n".join(export_part(q) for q in a["parts"]))
-            lines.append("]}" + ("," if i < len(mine) - 1 else ""))
-        lines.append("}")
-        body = "\n".join(lines)
-        json.loads(body)  # fails loudly if the generated JSON is broken
-        written[category + ".luau"] = ("-- GENERATED by assets/kit/kit.py. Do not edit: change the asset there and re-run it.\n"
-                                       "-- The box kit's %s assets (%d); KitData (init.luau) merges every category.\n" % (category, len(mine))
-                                       + 'return game:GetService("HttpService"):JSONDecode([==[\n' + body + "\n]==])\n")
+            entry = ('"%s":{"category":"%s","size":%s,"parts":[\n' % (name, category, json.dumps([fmt(v, 2) for v in hi - lo]))
+                     + ",\n".join(export_part(q) for q in a["parts"]) + "\n]}")
+            if chunks[-1] and size + len(entry) > MAX_SOURCE - 2000:
+                chunks.append([])
+                size = 0
+            chunks[-1].append(entry)
+            size += len(entry) + 2
+        for k, entries in enumerate(chunks):
+            body = "{\n" + ",\n".join(entries) + "\n}"
+            json.loads(body)  # fails loudly if the generated JSON is broken
+            what = "%s assets (%d)" % (category, len(mine)) if len(chunks) == 1 else \
+                "%s assets (%d of %d, part %d of %d)" % (category, len(entries), len(mine), k + 1, len(chunks))
+            written[category + (".luau" if k == 0 else "_%d.luau" % (k + 1))] = (
+                "-- GENERATED by assets/kit/kit.py. Do not edit: change the asset there and re-run it.\n"
+                "-- The box kit's %s; KitData (init.luau) merges every category.\n" % what
+                + 'return game:GetService("HttpService"):JSONDecode([==[\n' + body + "\n]==])\n")
     palette = json.dumps({"version": 1, "palette": {k: list(v) for k, v in PALETTE.items() if k not in ("label", "sheet")}},
                          separators=(",", ":"))
     written["init.luau"] = "\n".join([
@@ -1458,7 +1515,7 @@ def export_luau(folder):
         ""])
     for file, text in written.items():
         assert len(text) < MAX_SOURCE, "%s is %d characters: Studio cannot load it; split it further" % (file, len(text))
-        with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+        with open(os.path.join(folder, file), "w", encoding="utf-8", newline="\n") as f:  # LF, as Studio holds it, on Windows too
             f.write(text)
     for file in os.listdir(folder):  # categories that no longer have assets
         if file.endswith(".luau") and file not in written:
@@ -2097,7 +2154,7 @@ def compose(shots, size, path, bg=(236, 230, 240)):
 def build_box_kit():
     count, parts = export_luau(os.path.join(ROOT, "src", "ServerStorage", "Spellsmith", "Kit", "KitData"))
     print("KitData: %d assets, %d parts" % (count, parts))
-    for name in ("mission_gate", "training_floor", "training_dummy", "training_ring", "training_ground"):
+    for name in ("mission_gate", "training_floor", "training_dummy", "training_ring", "training_ground", "training_long"):
         lo, hi = bounds(ASSETS[name]["parts"])
         print("%s: %d parts, %.1f x %.1f x %.1f (x %.1f..%.1f, y %.1f..%.1f, z %.1f..%.1f)" % (
             name, len(ASSETS[name]["parts"]), *(hi - lo), lo.x, hi.x, lo.y, hi.y, lo.z, hi.z))

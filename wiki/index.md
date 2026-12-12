@@ -40,13 +40,13 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 - [[wand-upgrades]] — The first five market wands, their Blender construction, Studio model and texture IDs, idle motion and rebuild steps.
 
-- [[lobby]] — The hub as built from the owner's reference: a loam spawn ground beside a square training ground, the mission gate against the back wall with the portal to Mission 1, the Spells Market and Wands & Staffs with their merchants, the training ground.
+- [[lobby]] — The hub as built from the owner's reference: a loam spawn ground beside a training wing with four training grounds, the mission gate against the back wall with the portal to Mission 1, the Spells Market and Wands & Staffs with their merchants.
 - [[lobby-layout-plan]] — The lobby plan from the owner's reference: zones, coordinates, pieces, build order, the owner's calls, and where the build differs. Built 2026-12-07; the place split is still to do.
 - [[mission-gate]] — The mission gate from the owner's asset sheet: stone arch, portal, name plate, banners, lanterns, crystals, on a stair platform; its eight pieces and sizes. Stands in the lobby at scale 1.25.
 - [[magic-circles]] — The ten magic circles (one per element: solar, frost, storm, terra, gale, tide, grove, dawn, umbra, astral): two counter-turning layers with rising sparkles and runes, any size and colour; the aim circle uses them.
 - [[vfx-library]] — The effects of the wands and staffs, the spells and the status effects: the owner's two VFX places, the effects copied from them and kept only in the place (79 by 2026-12-09), `studio/build_vfx.luau` and `ReplicatedStorage.SpellsmithVFX`, the stage format the client plays and `studio/check_vfx.luau` checks, what each item, spell stage and Modifiers set shows.
 - [[studded-map-pack]] — The owner's bought "1000+ Studded Map Pack" by @EmperorDrJack: licence, the 14 pieces kept only in the place, and how the lobby uses them.
-- [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn (and, in the lobby since 2026-12-11, a square one), two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
+- [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn (and a square one, and the long one of 69 × 45 that the lobby has four of since 2026-12-12), two-rail fence with a gap, wooden dummy with a star; its pieces and sizes.
 - [[star-staff]] — The purple and gold staff with a floating star, built from the owner's image with the `blender-image-to-3d` skill: 9 meshes, 6,052 triangles, 1.50 m. It is the first mesh asset and is not in the game.
 - [[wands-staffs-market-stall]] — The Wands & Staffs shop building mesh asset built in headless Blender from the owner's three-view turnaround: 11 meshes, 25,332 triangles, 5.04 m (18 studs), 10 packed PBR textures, GLB exported and roundtrip-verified; not yet imported into Studio.
 - [[battle-arena-map]] — The Battle Arena's map at x −3000, built by `studio/build_arena.luau`: checkered grass, the square stone tournament stage with four spires, the magical ring wall (rising light, circling runes, sparkles, light pillars), sparse cover, the safe zone's spawn pads, return portal, stands, scoreboard, towers, stalls, trees and cliffs; its textures and minimap.
@@ -65,6 +65,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-training-wing]] — The owner's request for a larger training side with four training grounds, each longer on its entrance side, so more players can train at once, and the layout they chose (two rows of two in a wing grown south-west).
 - [[feedback-2026-12-12-battle-arena]] — The owner's request for a PvP battle arena after a concept image (a safe zone round a holographic wall, a tournament stage, player slots with kills at the top, a choice at the portal, a wallpaper), and their follow-up: fewer objects, a more magical wall, checkered grass.
 - [[feedback-2026-12-12-multiplayer-fixes]] — The owner's first live game with a friend: others' spells shaking the camera, a shared Mission 1 run, a friend's damage numbers over the lobby wall; all three fixed.
 - [[feedback-2026-12-12-live-admin-menu]] — The owner's request for the admin menu in the real game, for their own account, and for giving coins and levels to the players in the server.

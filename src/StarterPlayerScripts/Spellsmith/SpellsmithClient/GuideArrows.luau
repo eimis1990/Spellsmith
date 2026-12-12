@@ -18,9 +18,10 @@ local HEIGHT = 2.6 -- the line floats this far above the ground: about waist hei
 local GOLD = Color3.fromRGB(255, 214, 110)
 -- Each step: where the line leads (the last point of `route`, x and z on the lobby's ground; the earlier points are
 -- the walk it used to follow, kept for reference), where the arrow hovers, and what it says. The coordinates follow studio/build_map.luau: the spawn at (24, 64) on the loam ground east of the
--- training ground, the bridge and main path along x = 0, the crossroads at (0, -8), the markets' paths east to Wands &
--- Staffs and west to the Spells Market, the gate's stairs north, and the square training ground at (-36.5, 64), whose
--- gap in its east fence (x -14, z 58.5 to 69.5) faces the spawn.
+-- training wing, the bridge and main path along x = 0, the crossroads at (0, -8), the markets' paths east to Wands &
+-- Staffs and west to the Spells Market, the gate's stairs north, and the first of the wing's four training grounds,
+-- centred at (-48.5, 64), whose gate in its south fence (x -54.2 to -42.8, z 86.5) opens onto the training lane (z 96)
+-- that runs west from the spawn ground.
 local STEPS = {
 	wand = {
 		route = { { 16, 54 }, { 0, 38 }, { 0, -8 }, { 34, -8 } },
@@ -33,12 +34,12 @@ local STEPS = {
 		text = "Spells Market",
 	},
 	train = { -- from the Spells Market, where the forge step usually ends
-		route = { { -34, -8 }, { 0, -8 }, { 0, 36 }, { -6, 56 }, { -13, 64 }, { -26, 64 } }, -- in through the gap, onto the lawn
-		marker = Vector3.new(-36.5, 10, 64),
+		route = { { -34, -8 }, { 0, -8 }, { 0, 36 }, { -8, 92 }, { -48.5, 92 }, { -48.5, 80 } }, -- in through the gate, onto the lawn
+		marker = Vector3.new(-48.5, 10, 64),
 		text = "Training dummy",
 	},
 	portal = {
-		route = { { -26, 64 }, { -13, 64 }, { -6, 56 }, { 0, 36 }, { 0, -8 }, { 0, -18 } }, -- to the foot of the gate's stairs
+		route = { { -48.5, 80 }, { -48.5, 92 }, { -8, 92 }, { 0, 36 }, { 0, -8 }, { 0, -18 } }, -- to the foot of the gate's stairs
 		marker = Vector3.new(0, 15.5, -29),
 		text = "Mission portal",
 	},

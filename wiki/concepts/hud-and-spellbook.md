@@ -59,7 +59,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 - During the tutorial's forge step the forge starts from the newest rune, targets the first empty slot and Create & Equip glows ([[onboarding]]).
 - Everything fits in the window at 956 × 534; the "Runes Unlocked" strip of the nine-rune forge is gone.
 - The forge does not open without a wand: it says "Buy your first wand at Wands & Staffs".
-- Test Spell casts the unsaved spell, or the chosen ready spell, at the [[training-dummy]] for free within 80 studs of it (`Config.TestRange`; it was 45, then 60, then 75 on 2026-12-07, and became 80 on 2026-12-08 when the training ground grew: [[training-dummy]]). The window and blur step away for 2.4 s so the cast can be watched. Away from the dummy the button is dimmed and explains why when clicked.
+- Test Spell casts the unsaved spell, or the chosen ready spell, at the nearest [[training-dummy]] (one in each of the lobby's four training grounds since 2026-12-12) for free within 80 studs of it (`Config.TestRange`; it was 45, then 60, then 75 on 2026-12-07, and became 80 on 2026-12-08 when the training ground grew: [[training-dummy]]). The window and blur step away for 2.4 s so the cast can be watched. Away from the dummy the button is dimmed and explains why when clicked.
 - "DEV: unlock all" (every rune and ready spell) appears only in Studio; the server refuses it elsewhere.
 
 **Rules**

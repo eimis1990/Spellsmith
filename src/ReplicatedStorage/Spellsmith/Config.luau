@@ -34,7 +34,7 @@ local Config = {
 	SpellShopRange = 24, -- buying in the Spells Market works within this distance of it
 	MaxModifierImpacts = 12, -- modifier impacts (chain jumps, echoes, shards, pools, explosions) allowed per cast
 
-	TestRange = 80, -- "Test Spell" works within this distance of the training dummy. Set when the forge opened at the Spells Market's counter, 64.2 from it; the forge now opens anywhere
+	TestRange = 80, -- "Test Spell" works within this distance of a training dummy, and aims at the nearest. Set when the forge opened at the Spells Market's counter, 64.2 from it; the forge now opens anywhere
 
 	Starting = { "Fire", "Projectile", "None" }, -- the spell a first wand comes with (element, behavior, modifier); its runes are Defs.free
 

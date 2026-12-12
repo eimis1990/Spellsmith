@@ -1,14 +1,15 @@
 -- Where spells may be cast (wiki/concepts/combat-and-controls.md). studio/build_map.luau marks it on the Map.Lobby
--- folder: a box (attributes NoCastMin, NoCastMax) where spells are off, and inside it the training ground's lawn
--- where they work again: a square (CastCentre, CastHalf: half its size in x and z) since 2026-12-11, or a circle
--- (CastCentre, CastRadius) on a map built before then. studio/build_arena.luau marks the Battle Arena on Map.Arena
+-- folder: a box (attributes NoCastMin, NoCastMax) where spells are off, and inside it the training grounds' lawns
+-- where they work again: rectangles (CastCentre and CastHalf, half the size in x and z, for the first; CastCentre2 and
+-- CastHalf2 for the second, and so on: four since 2026-12-12, one square on 2026-12-11), or a circle (CastCentre,
+-- CastRadius) on a map built before 2026-12-11. studio/build_arena.luau marks the Battle Arena on Map.Arena
 -- (ArenaCentre, RingRadius, ArenaRadius): within ArenaRadius of its centre spells work only inside the ring, never in
 -- the safe zone round it (wiki/concepts/battle-arena.md). Everywhere else, Mission 1 included, spells work. The client
 -- uses it to hide the aim and refuse a cast; the server uses it to ignore a cast, so a client cannot cast where it
 -- should not. Test Spell from the Spell Forge is not a cast and is not limited by it.
 local CastZones = {}
 
-local zone = nil -- { min, max, centre, half or radius } once the map's marks have been read
+local zone = nil -- { min, max, areas = { { centre, half or radius }, ... } } once the map's marks have been read
 local arena = nil -- { centre, ring, radius } once the arena's marks have been read
 
 local function read()
@@ -21,15 +22,26 @@ local function read()
 		return nil
 	end
 	local min, max = lobby:GetAttribute("NoCastMin"), lobby:GetAttribute("NoCastMax")
-	local centre, radius, half = lobby:GetAttribute("CastCentre"), lobby:GetAttribute("CastRadius"), lobby:GetAttribute("CastHalf")
-	if typeof(min) == "Vector3" and typeof(max) == "Vector3" and typeof(centre) == "Vector3" then
-		if typeof(half) == "Vector3" then
-			zone = { min = min, max = max, centre = centre, half = half }
+	if typeof(min) ~= "Vector3" or typeof(max) ~= "Vector3" then
+		return nil -- a map without the marks (or not loaded yet) is read again next time
+	end
+	local areas = {}
+	for i = 1, 99 do
+		local suffix = i > 1 and tostring(i) or ""
+		local centre, half = lobby:GetAttribute("CastCentre" .. suffix), lobby:GetAttribute("CastHalf" .. suffix)
+		local radius = lobby:GetAttribute("CastRadius" .. suffix)
+		if typeof(centre) ~= "Vector3" then
+			break
+		elseif typeof(half) == "Vector3" then
+			table.insert(areas, { centre = centre, half = half })
 		elseif type(radius) == "number" then
-			zone = { min = min, max = max, centre = centre, radius = radius }
+			table.insert(areas, { centre = centre, radius = radius })
 		end
 	end
-	return zone -- a map without the marks (or not loaded yet) is read again next time
+	if #areas > 0 then
+		zone = { min = min, max = max, areas = areas }
+	end
+	return zone
 end
 
 local function readArena()
@@ -87,11 +99,15 @@ function CastZones.canCast(position)
 	if not inBox then
 		return true
 	end
-	local dx, dz = position.X - z.centre.X, position.Z - z.centre.Z
-	if z.half then
-		return math.abs(dx) <= z.half.X and math.abs(dz) <= z.half.Z
+	for _, a in ipairs(z.areas) do
+		local dx, dz = position.X - a.centre.X, position.Z - a.centre.Z
+		if a.half and math.abs(dx) <= a.half.X and math.abs(dz) <= a.half.Z then
+			return true
+		elseif a.radius and dx * dx + dz * dz <= a.radius * a.radius then
+			return true
+		end
 	end
-	return dx * dx + dz * dz <= z.radius * z.radius
+	return false
 end
 
 -- What the client says when a cast is refused at position: the arena's safe zone, or the lobby.

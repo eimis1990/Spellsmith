@@ -29,7 +29,7 @@ local sprites = {
 
 local Art = {
 	minimap = "rbxassetid://100954490597398",
-	minimapLobby = "rbxassetid://76238458370754", -- baked 2026-12-11 (with the Terrain water) by tools/ui_art/bake_hud_map.py --region -128 -100 128 156
+	minimapLobby = "rbxassetid://86438507111728", -- baked 2026-12-12 (with the training wing) by tools/ui_art/bake_hud_map.py --region -208 -100 128 192
 	minimapMission1 = "rbxassetid://106474689442330",
 	minimapMission1B = "rbxassetid://88874377712854",
 	minimapMission2 = "rbxassetid://136208897192007",

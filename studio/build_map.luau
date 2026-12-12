@@ -1,6 +1,6 @@
--- Generates the Spellsmith lobby from Lantern Court and box-kit assets: the spawn ground and square training ground,
--- the stream and pond (Terrain water), the mission gate on its stairs with the portal, the Spells Market and Wands &
--- Staffs, the walls, and the forest round it. Also places the player spawn, the training dummy's marker, the stud
+-- Generates the Spellsmith lobby from Lantern Court and box-kit assets: the spawn ground and the training wing's four
+-- yards, the stream and pond (Terrain water), the mission gate on its stairs with the portal, the Spells Market and
+-- Wands & Staffs, the walls, and the forest round it. Also places the player spawn, the training dummies' markers, the stud
 -- material and the lobby's lighting. The world is NOT stored as an asset; this script is the lobby. Change it here,
 -- re-run it, and record the change in the wiki (wiki/entities/lobby.md, wiki/entities/lobby-layout-plan.md).
 --
@@ -16,7 +16,7 @@
 -- the pieces, so they too live only in the place: wiki/entities/studded-map-pack.md).
 -- Run in Studio, Edit mode: through the Roblox Studio MCP `execute_luau` tool or pasted into the command bar.
 -- Safe to re-run: it rebuilds only what it makes (Map.Lobby, the loose parts and models in Map.Ground, Map.Forest
--- and Map.Bounds, the Dummy marker, SpawnLocation) and leaves the mission folders and their markers alone.
+-- and Map.Bounds, the Dummy markers, SpawnLocation) and leaves the mission folders and their markers alone.
 local Lighting = game:GetService("Lighting")
 -- require a fresh copy: Studio caches a module's first result for the whole edit session, so freshly
 -- imported code would otherwise be ignored
@@ -78,17 +78,31 @@ local FOREST_Z1 = 80 -- the forest is scattered round the lobby's first south ed
 local HALF_WIDTH = 64 -- the lobby: x from -64 to 64
 
 -- The lobby (wiki/entities/lobby-layout-plan.md). Coordinates (x, z) in studs; -Z, the gate, is north.
--- South of the stream (the owner, 2026-12-11): the west 40% is the square training ground, the east 60% a ground of
--- loam ("sand") with a thin border of lawn, and the spawn in the middle of it.
+-- South of the stream (the owner, 2026-12-11): the east 60% is a ground of loam ("sand") with a thin border of lawn,
+-- and the spawn in the middle of it. West of it the training wing (the owner, 2026-12-12): the lobby's south-west
+-- corner grown west and south, with four long training grounds in two rows of two, every gate on a lane of loam that
+-- runs west from the spawn ground between the rows.
 local SAND_X0, SAND_Z0, SAND_X1, SAND_Z1 = -8, 40, 56, 88 -- tile corners of loam; one tile of lawn round it to the
 -- walls and the stream, and a loam neck (x -8 to 8, z 32 to 40) up to the bridge
 local SAND_GRASS = { { 50, 47, 8 }, { 54, 84, 8 } } -- {x, z, r}: lawn kept round the willow's and the maple's trunks
 local SPAWN_X, SPAWN_Z = 24, 64 -- the spawn sigil, in the middle of the loam
 local GATE_SCALE = 1.25 -- the mission gate's size: its landing is 8.1 up, level with the dais wings
 local GATE_CENTRE_Z = -32 -- the portal's surface; the gate fills z -40 to -20
-local YARD_X, YARD_Z = -36.5, 64 -- the training ground (kit.py's training_square) with the training dummy in the middle
-local YARD_HALF = 22.5 -- half its lawn's side: x -59 to -14, z 41.5 to 86.5; in the lobby spells work only on that
--- lawn (CastZones.luau)
+-- The training wing: x -176 to 0, z 32 to 160, walled. With the lobby's first box (x -64 to 64, z -40 to 96) it makes
+-- an L; inLobby is the two boxes together.
+local WING_X0, WING_Z0, WING_X1, WING_Z1 = -176, 32, 0, 160
+local LANE_Z = 96 -- the training lane's centre line: loam tile corners x -160 to -8, z 88 to 104 (lobbyMaterial)
+-- The training grounds (kit.py's training_long), each with a training dummy in the middle and its gate turned to the
+-- lane: the north row's gates face south, the south row's north. Each lawn is 69 along its gate side and 45 deep
+-- (YARD_HALF_X, YARD_HALF_Z); in the lobby spells work only on these lawns (CastZones.luau). The first stands where the
+-- square yard stood (x -59 to -14, z 41.5 to 86.5, until 2026-12-12), its east edge on the same line.
+local YARD_HALF_X, YARD_HALF_Z = 34.5, 22.5
+local YARDS = { -- {x, z}: the centres; lawns x -83 to -14 and -162 to -93, z 41.5 to 86.5 and 105.5 to 150.5
+	{ -48.5, 64 },
+	{ -127.5, 64 },
+	{ -48.5, 128 },
+	{ -127.5, 128 },
+}
 -- The stream (map pack water pieces): from a waterfall at the west edge east across the lobby, under the plank
 -- bridge on the main path, into the pond in the east corner. Pack tiles are 32 x 32 and 4 thick; set 4 down, their
 -- tops are level with the ground. The river tiles are trimmed to their 12-wide channel and 2 studs of bank a side.
@@ -121,9 +135,25 @@ end
 for _, m in ipairs(MARKETS) do
 	m.cf = CFrame.new(m.x, 0, m.z) * CFrame.Angles(0, math.rad(frontYaw(m.x, m.z, 0, m.z)), 0) -- the counter faces the path
 end
-local function inLobby(x, z, pad, z1)
+local function inMain(x, z, pad, z1) -- the lobby's first box, without the training wing
 	pad = pad or 0
 	return math.abs(x) <= HALF_WIDTH + pad and z >= GATE_Z - pad and z <= (z1 or LOBBY_Z1) + pad
+end
+local function inWing(x, z, pad)
+	pad = pad or 0
+	return x >= WING_X0 - pad and x <= WING_X1 + pad and z >= WING_Z0 - pad and z <= WING_Z1 + pad
+end
+local function inLobby(x, z, pad, z1)
+	return inMain(x, z, pad, z1) or inWing(x, z, pad)
+end
+local function inYard(x, z, pad) -- on a training ground's lawn, or within pad of it
+	pad = pad or 0
+	for _, y in ipairs(YARDS) do
+		if math.abs(x - y[1]) <= YARD_HALF_X + pad and math.abs(z - y[2]) <= YARD_HALF_Z + pad then
+			return true
+		end
+	end
+	return false
 end
 
 
@@ -173,8 +203,10 @@ local keepClear = {}
 local function keep(x, z, r)
 	table.insert(keepClear, { x, z, r })
 end
-local function clearOf(x, z, r, z1)
-	if inLobby(x, z, r + 2, z1 or FOREST_Z1) then
+-- wing: keep out of the training wing too. The forest's first two scatters leave it out, so their trees fall where
+-- they did before the wing; the ones standing in it are taken out after them (the forest, below).
+local function clearOf(x, z, r, z1, wing)
+	if inMain(x, z, r + 2, z1 or FOREST_Z1) or (wing and inWing(x, z, r + 2)) then
 		return false -- the lobby has its own trees
 	end
 	for _, c in ipairs(keepClear) do
@@ -206,6 +238,9 @@ local function lobbyMaterial(x, z)
 	if math.abs(x) <= 8 and z >= 32 and z <= 40 then
 		return L -- the neck from the bridge to the spawn ground
 	end
+	if x >= WING_X0 + 16 and x <= -8 and math.abs(z - LANE_Z) <= 8 then
+		return L -- the training lane, from the spawn ground's south-west corner west between the yards' gates
+	end
 	if x >= SAND_X0 and x <= SAND_X1 and z >= SAND_Z0 and z <= SAND_Z1 and not (z <= SAND_Z0 and x >= 32) then
 		for _, g in ipairs(SAND_GRASS) do
 			if dist(x, z, g[1], g[2]) < g[3] then
@@ -224,8 +259,11 @@ local function cornerMaterial(x, z)
 	return M -- meadow round the lobby
 end
 
-local I0, I1, J0, J1 = -16, 16, -20, 17 -- corner index range: x = 8i from -128 to 128, z = 8j from -160 to 136: the
--- lobby, its forest belt and the backdrop behind its back wall
+local I0, I1, J0, J1 = -27, 16, -20, 25 -- corner index range: x = 8i from -216 to 128, z = 8j from -160 to 200
+local function tiled(x, z) -- tile centres that get a tile: the lobby, its forest belt and the backdrop behind its
+	-- back wall (x -128 to 128, z -160 to 136), and the training wing with a belt of 40 studs round it
+	return (math.abs(x) < 128 and z > -160 and z < 136) or inWing(x, z, 40)
+end
 local corner = {}
 for i = I0, I1 do
 	corner[i] = {}
@@ -243,8 +281,8 @@ for i = I0, I1 - 1 do
 			sw, se, ne, nw = math.max(sw, L), math.max(se, L), math.max(ne, L), math.max(nw, L)
 			lo = L
 		end
-		if inWater(x, z) then
-			-- a map pack water tile covers this one (lobby section)
+		if inWater(x, z) or not tiled(x, z) then
+			-- a map pack water tile covers this one (lobby section), or the haze-hidden slab does
 		elseif lo == hi then
 			local name = BASE_TILE[lo]
 			local tr = Random.new(key(i, j)) -- each tile its own numbers: a change elsewhere never reshuffles it
@@ -584,46 +622,52 @@ end
 kitAt("spawn_sigil", at(SPAWN_X, SPAWN_Z, 0))
 busy(SPAWN_X, SPAWN_Z, 6)
 
--- The training ground west of the spawn ground: kit.py's fenced, checkered square yard without its dummy, its gap
--- facing the spawn. The game's dummy (an enemy record, EnemyService.luau) stands in the middle at the Dummy marker
--- (below). Spells pass through the fence (SpellsPass: SpellService's wall test skips it; CanQuery cannot be switched
--- off on a part players collide with), so Test Spell reaches the dummy from the forge.
-local yard = kitAt("training_square", CFrame.new(YARD_X, -YARD_SINK, YARD_Z) * CFrame.Angles(0, math.rad(frontYaw(YARD_X, YARD_Z, SPAWN_X, YARD_Z)), 0))
-yard.Name = "TrainingGround"
-for _, p in ipairs(yard:GetDescendants()) do
-	if p:IsA("BasePart") and p.Position.Y > 0.35 - YARD_SINK then -- above the lawn: posts, rails, dressing
-		p:SetAttribute("SpellsPass", true)
+-- The training grounds in the training wing, west of the spawn ground: kit.py's fenced, checkered long yard without
+-- its dummy, its gap (the gate) turned to the lane. The game's dummies (enemy records, EnemyService.luau) stand in the
+-- middles at the Dummy markers (below). Spells pass through the fences (SpellsPass: SpellService's wall test skips
+-- them; CanQuery cannot be switched off on a part players collide with), so Test Spell reaches a dummy from outside.
+for i, y in ipairs(YARDS) do
+	local yard = kitAt("training_long", CFrame.new(y[1], -YARD_SINK, y[2]) * CFrame.Angles(0, math.rad(frontYaw(y[1], y[2], y[1], LANE_Z)), 0))
+	yard.Name = "TrainingGround" .. i
+	for _, p in ipairs(yard:GetDescendants()) do
+		if p:IsA("BasePart") and p.Position.Y > 0.35 - YARD_SINK then -- above the lawn: posts, rails, dressing
+			p:SetAttribute("SpellsPass", true)
+		end
 	end
 end
-busy(YARD_X, YARD_Z, YARD_HALF * 1.45)
 
--- Edges: the lobby wall down both sides and along the south edge, in front of the invisible walls (bounds, below), and
+-- Edges: the lobby wall round the lobby and its training wing, in front of the invisible walls (bounds, below), and
 -- the high wall behind the gate; the waterfall stands against the west wall. (The corner cliffs went on 2026-12-08.)
 -- The lobby wall (kit.py's lobby_wall and lobby_wall_pier, in the gate's stone): 9.8 high, piers 12.9, so a player
--- cannot jump onto it (a jump is 7.2); the invisible walls behind it are 60 high. It runs from z = -32 down both
--- sides and along the south edge, a pier every 16 studs; one more section in each north corner
--- runs on to the high wall, so the stone is unbroken all round. Every other section is turned round, so the blocks'
--- pattern does not repeat.
+-- cannot jump onto it (a jump is 7.2); the invisible walls behind it are 60 high. It runs from z = -32 round the
+-- lobby, a pier every 16 studs: down the west side to the stream's bank, round the training wing, along the south
+-- edge of the spawn ground and up the east side. One more section in each north corner runs on to the high wall, so
+-- the stone is unbroken all round. Every other section is turned round, so the blocks' pattern does not repeat: which
+-- ones goes by where a section stands, so the sections that stood before the wing kept their turn.
 local WALL_N = -32 -- the side walls' last pier before the corner section
-local wallSections = 0
-local function wallRun(x1, z1, x2, z2, nx, nz, endPiers) -- (nx, nz): towards the lobby
+local function wallRun(x1, z1, x2, z2, nx, nz, lastPier) -- (nx, nz): towards the lobby; a run places its first pier
 	local n = math.round(dist(x1, z1, x2, z2) / 16)
 	for i = 0, n do
 		local x, z = x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n
-		if endPiers or (i > 0 and i < n) then
+		if i < n or lastPier then
 			kitAt("lobby_wall_pier", at(x, z, 0))
 			edge(x, z, 2.4)
 		end
 		if i < n then
 			local mx, mz = x + (x2 - x1) / n / 2, z + (z2 - z1) / n / 2
-			wallSections += 1
-			kitAt("lobby_wall", at(mx, mz, frontYaw(mx, mz, mx + nx, mz + nz) + (wallSections % 2) * 180))
+			local turned = math.round(((x1 == x2 and mz or mx) - 8) / 16) % 2 == 0
+			kitAt("lobby_wall", at(mx, mz, frontYaw(mx, mz, mx + nx, mz + nz) + (turned and 180 or 0)))
 		end
 	end
 end
-wallRun(-HALF_WIDTH, WALL_N, -HALF_WIDTH, LOBBY_Z1, 1, 0, true)
-wallRun(HALF_WIDTH, WALL_N, HALF_WIDTH, LOBBY_Z1, -1, 0, true)
-wallRun(-HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1, 0, -1, false) -- its corner piers belong to the side walls
+-- round the lobby from the north-west corner; each corner's pier belongs to the run that starts there
+wallRun(-HALF_WIDTH, WALL_N, -HALF_WIDTH, WING_Z0, 1, 0) -- the west side, to the stream's south bank
+wallRun(-HALF_WIDTH, WING_Z0, WING_X0, WING_Z0, 0, 1) -- the training wing: its north side, west of the waterfall
+wallRun(WING_X0, WING_Z0, WING_X0, WING_Z1, 1, 0) -- its west side
+wallRun(WING_X0, WING_Z1, WING_X1, WING_Z1, 0, -1) -- its south side
+wallRun(WING_X1, WING_Z1, WING_X1, LOBBY_Z1, -1, 0) -- its east side, behind the training lane's south row
+wallRun(WING_X1, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1, 0, -1) -- the spawn ground's south edge
+wallRun(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, WALL_N, -1, 0, true) -- the east side
 for _, s in ipairs({ -1, 1 }) do
 	-- z -48 to -32: inside the high wall's end pier at -41, its last 5 studs stand in Mission 1's side forest
 	kitAt("lobby_wall", at(s * HALF_WIDTH, WALL_N - 8, -s * 90))
@@ -699,6 +743,28 @@ for _ = 1, 800 do
 		addTree(kind, x, z, scale, nil, edgeRng)
 	end
 end
+-- The training wing (2026-12-12): the trees the two scatters above put in it go, and a close line like the south
+-- wall's stands round its west and south walls and north of it, beyond the waterfall.
+for i = #trees, 1, -1 do
+	local t = trees[i]
+	if inWing(t[1], t[2], t[4] + 2) then
+		t[5]:Destroy()
+		table.remove(trees, i)
+		local cell = treeGrid[key(math.floor(t[1] / 16), math.floor(t[2] / 16))]
+		table.remove(cell, table.find(cell, t))
+	end
+end
+local wingRng = Random.new(43)
+for _ = 1, 800 do
+	local x, z = wingRng:NextNumber(WING_X0 - 40, WING_X1 + 24), wingRng:NextNumber(WING_Z0 - 24, WING_Z1 + 40)
+	local roll = wingRng:NextNumber()
+	local kind = roll < 0.42 and "oak" or (roll < 0.82 and "tall_oak" or "spruce")
+	local scale = wingRng:NextNumber(1.4, 1.75)
+	local r = 2.8 * scale
+	if clearOf(x, z, r, LOBBY_Z1, true) and not nearTree(x, z, 14) then
+		addTree(kind, x, z, scale, nil, wingRng)
+	end
+end
 
 ---------------------------------------------------------------- lobby greenery and glow
 -- Big oaks frame the lobby's north corners and the map pack's autumn maples its south corners; the pack's weeping
@@ -722,10 +788,10 @@ local function onWalk(x, z, pad)
 	return false
 end
 local function lawnFree(x, z, r)
-	if math.abs(x) > HALF_WIDTH - 5 or z < GATE_Z + 6 or z > LOBBY_Z1 - 5 then -- clear of the wall
+	if not inLobby(x, z, -5) or z < GATE_Z + 6 then -- clear of the wall
 		return false
 	end
-	if inWater(x, z, r + 1) or onWalk(x, z, r + 1) then
+	if inWater(x, z, r + 1) or onWalk(x, z, r + 1) or inYard(x, z, r + 1) then
 		return false
 	end
 	for _, d in ipairs({ { 0, 0 }, { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } }) do
@@ -741,23 +807,23 @@ local function lawnFree(x, z, r)
 	return true
 end
 local flowers, bushes = 0, 0
-for _ = 1, 3000 do
-	if flowers >= 44 then
+for _ = 1, 4000 do
+	if flowers >= 56 then -- 44 before the training wing
 		break
 	end
-	local x, z = lobbyRng:NextNumber(-61, 61), lobbyRng:NextNumber(-30, LOBBY_Z1 - 3)
+	local x, z = lobbyRng:NextNumber(WING_X0 + 3, 61), lobbyRng:NextNumber(-30, WING_Z1 - 3)
 	if lawnFree(x, z, 2.5) then
 		kitAt("flower_patch", at(x, z, lobbyRng:NextNumber(0, 360)), { scale = lobbyRng:NextNumber(1.2, 1.6) })
 		busy(x, z, 3)
 		flowers += 1
 	end
 end
-for _ = 1, 3000 do
-	if bushes >= 14 then
+for _ = 1, 4000 do
+	if bushes >= 20 then -- 14 before the training wing
 		break
 	end
-	local x, z = lobbyRng:NextNumber(-61, 61), lobbyRng:NextNumber(-30, LOBBY_Z1 - 3)
-	local edge = math.abs(x) > 50 or z > LOBBY_Z1 - 14 or z < -22
+	local x, z = lobbyRng:NextNumber(WING_X0 + 3, 61), lobbyRng:NextNumber(-30, WING_Z1 - 3)
+	local edge = not inLobby(x, z, -14) or z < -22 -- within 14 of a wall
 	if edge and lawnFree(x, z, 3) then
 		kitAt("bush", at(x, z, lobbyRng:NextNumber(0, 360)), { scale = lobbyRng:NextNumber(1.1, 1.5) })
 		busy(x, z, 4)
@@ -804,18 +870,26 @@ local function wall(x1, z1, x2, z2)
 	w.CFrame = CFrame.lookAt(Vector3.new((x1 + x2) / 2, 30, (z1 + z2) / 2), Vector3.new(x2, 30, z2))
 	w.Parent = group("Bounds")
 end
--- Round the lobby, in the walls' lines; the portal is the way out.
-wall(-HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1)
-wall(-HALF_WIDTH, LOBBY_Z1, -HALF_WIDTH, GATE_Z - 1)
-wall(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, GATE_Z - 1)
+-- Round the lobby and its training wing, in the walls' lines; the portal is the way out.
 wall(-HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, GATE_Z - 1)
+wall(HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, LOBBY_Z1)
+wall(WING_X1, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1)
+wall(WING_X1, LOBBY_Z1, WING_X1, WING_Z1)
+wall(WING_X0, WING_Z1, WING_X1, WING_Z1)
+wall(WING_X0, WING_Z0, WING_X0, WING_Z1)
+wall(WING_X0, WING_Z0, -HALF_WIDTH, WING_Z0)
+wall(-HALF_WIDTH, GATE_Z - 1, -HALF_WIDTH, WING_Z0)
 
--- Where spells may be cast (src/ReplicatedStorage/Spellsmith/CastZones.luau reads these): nowhere in the lobby's box
--- except on the training ground's square lawn.
-group("Lobby"):SetAttribute("NoCastMin", Vector3.new(-HALF_WIDTH, -50, GATE_Z - 1))
-group("Lobby"):SetAttribute("NoCastMax", Vector3.new(HALF_WIDTH, 200, LOBBY_Z1))
-group("Lobby"):SetAttribute("CastCentre", Vector3.new(YARD_X, 0, YARD_Z))
-group("Lobby"):SetAttribute("CastHalf", Vector3.new(YARD_HALF, 0, YARD_HALF))
+-- Where spells may be cast (src/ReplicatedStorage/Spellsmith/CastZones.luau reads these): nowhere in a box round the
+-- lobby and its training wing, except on the training grounds' lawns: CastCentre and CastHalf for the first,
+-- CastCentre2 and CastHalf2 for the second, and so on. The box also holds forest beyond the walls, where no one goes.
+group("Lobby"):SetAttribute("NoCastMin", Vector3.new(WING_X0, -50, GATE_Z - 1))
+group("Lobby"):SetAttribute("NoCastMax", Vector3.new(HALF_WIDTH, 200, WING_Z1))
+for i, y in ipairs(YARDS) do
+	local suffix = i > 1 and tostring(i) or ""
+	group("Lobby"):SetAttribute("CastCentre" .. suffix, Vector3.new(y[1], 0, y[2]))
+	group("Lobby"):SetAttribute("CastHalf" .. suffix, Vector3.new(YARD_HALF_X, 0, YARD_HALF_Z)) -- the long side along x
+end
 
 ---------------------------------------------------------------- spawn and enemy markers
 local spawn = Instance.new("SpawnLocation")
@@ -830,8 +904,8 @@ spawn.Neutral = true
 spawn.Duration = 0
 spawn.Parent = workspace
 
--- The server spawns the dummy at its marker (Main.server.luau); the missions' markers in the same folder were placed in
--- Studio and are left as they are.
+-- The server spawns a dummy at each Dummy marker (Main.server.luau); the missions' markers in the same folder were
+-- placed in Studio and are left as they are.
 local markers = workspace:FindFirstChild("EnemySpawns") or Instance.new("Folder")
 markers.Name = "EnemySpawns"
 local function marker(enemyType, x, z, yaw)
@@ -847,7 +921,9 @@ local function marker(enemyType, x, z, yaw)
 	m:SetAttribute("EnemyType", enemyType)
 	m.Parent = markers
 end
-marker("Dummy", YARD_X, YARD_Z, frontYaw(YARD_X, YARD_Z, SPAWN_X, YARD_Z)) -- the training ground, facing its gap and the spawn
+for _, y in ipairs(YARDS) do
+	marker("Dummy", y[1], y[2], frontYaw(y[1], y[2], y[1], LANE_Z)) -- a training ground's middle, facing its gate and the lane
+end
 markers.Parent = workspace
 
 ---------------------------------------------------------------- lighting: the lobby's

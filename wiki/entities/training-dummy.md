@@ -1,27 +1,27 @@
 ---
 type: entity
 tags: [enemies, ui]
-aliases: [Training Dummy, Dummy, Test Spell target]
-updated: 2026-12-11
+aliases: [Training Dummy, Training dummies, Dummy, Test Spell target]
+updated: 2026-12-12
 reviewed: true
 ---
 # Training Dummy
 
-A target that cannot die, for measuring spells. It stands in the middle of the [[lobby]]'s [[training-ground]] at (−36.5, 64) since 2026-12-11, facing the yard's gap and the spawn. Test Spell reaches it from 80 studs, through the yard's fence: from the whole training ground and across the stream as far as the Spells Market's counter, 64.2 studs away, where the forge opened until 2026-12-08. The forge now opens anywhere, so further away Test Spell is dimmed.
+A target that cannot die, for measuring spells. Since 2026-12-12 there are four, one in the middle of each of the [[lobby]]'s four [[training-ground|training grounds]], at (−48.5, 64), (−127.5, 64), (−48.5, 128) and (−127.5, 128), each facing its yard's gate and the training lane; from 2026-12-11 there was one, at (−36.5, 64). Test Spell aims at the dummy nearest the player and reaches it from 80 studs, through the yards' fences. The forge opens anywhere, so further away Test Spell is dimmed.
 
 ## Current design
 
-Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
+Code: `Types.Dummy`, `updateDummy` and `nearestDummy` in `EnemyService.luau`. `Main.server.luau` spawns one at every Dummy marker the map script places; `EnemyService.dummies` lists them.
 
 - Takes damage from every spell and status but has no health, no AI and does not move. It cannot be pulled.
-- A sign above it shows the last hit, damage per second and total damage, in the GUI's style: dark Nunito Heavy on an illustrated parchment card with gold corners ([[art-style]]).
+- A sign above each shows its own last hit, damage per second and total damage, in the GUI's style: dark Nunito Heavy on an illustrated parchment card with gold corners ([[art-style]]).
 - Damage per second is total damage divided by the time since the first hit of the current measurement. After 6 s without a hit the next hit starts a new measurement.
 - Hitting it gives no XP and no progress toward runes.
-- "Test Spell" in the spellbook casts the unsaved spell at it for free when the player is within 80 studs (`Config.TestRange`; the client and the server both check it) ([[hud-and-spellbook]]). It is not a cast, so it also works where the lobby allows no casting ([[lobby]]).
+- "Test Spell" in the spellbook casts the unsaved spell for free at the dummy nearest the player, when it is within 80 studs (`Config.TestRange`; the client and the server both check it) ([[hud-and-spellbook]]). It is not a cast, so it also works where the lobby allows no casting ([[lobby]]).
 - The lobby has no enemies ([[enemy-behavior]]).
 - Its model is built by `buildDummy` in `EnemyService.luau` from the box kit's `training_dummy` (`Kit.build`, [[training-ground]]): a wooden dummy 5.3 tall on a round base, with a cream star on its chest, arms and an octagonal head, after the owner's training ground image. It stands on the ground under the invisible root (3 × 6 × 2, its centre 3.3 up). Its parts are anchored and never move. The sign floats 5.2 above the root's centre, about 1.2 over the dummy's head.
 
-- **In the tutorial**: a new player's five casts that hit it are their training. Each pays 12 XP, the fifth reaches level 2, and then the arrows lead to the portal ([[onboarding]]). Outside that step hitting it pays nothing.
+- **In the tutorial**: a new player's five casts that hit a dummy (any of the four) are their training; the arrows lead to the first yard's ([[onboarding]]). Each pays 12 XP, the fifth reaches level 2, and then the arrows lead to the portal ([[onboarding]]). Outside that step hitting it pays nothing.
 
 ## Decisions
 
@@ -34,6 +34,7 @@ Code: `Types.Dummy` and `updateDummy` in `EnemyService.luau`.
 - **2026-12-08 — Test Spell reaches 80 studs.** `Config.TestRange` went from 75 to 80, and the dummy moved with the training ground to (−39.8, 56.2), the centre the owner gave it ([[training-ground]]). *Why:* the anvil is now 64.2 studs from the dummy and the forge opens up to 14 from the anvil, 78.2 at most. Verified in playtest: Test Spell from 77.7 studs, 13.5 from the anvil on its far side, was cast. *Instead of:* 79, which leaves no margin.
 
 - **2026-12-09 — Use the HUD parchment for training feedback.** The same sign switches from the idle instruction to last hit, DPS and total damage. *Why:* the owner’s gameplay reference uses a paper sign above the dummy. *Instead of:* the dark rounded plate.
+- **2026-12-12 — A dummy in each of the four training grounds; Test Spell aims at the nearest.** The map script places a Dummy marker in each yard's middle, facing its gate; `EnemyService.dummy` became the list `EnemyService.dummies`, and `SpellService.test` picks the nearest within `Config.TestRange`. *Why:* the owner asked for four training grounds so more players can train at once ([[feedback-2026-12-12-training-wing]]), and each needs its own target. *Instead of:* Test Spell always aiming at the first yard's dummy, which would fly across the wing from the other yards.
 
 ## Related
 

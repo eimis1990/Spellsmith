@@ -163,7 +163,7 @@ end
 -- pixel instead of jumping a whole one (until 2026-12-11 it moved five times a second, rounded to whole pixels).
 local MINIMAP_PX_PER_STUD = 1.6
 local MINIMAPS = {
-	lobby = { image = HUDArt.minimapLobby, x0 = -128, x1 = 128, z0 = -100, z1 = 156 },
+	lobby = { image = HUDArt.minimapLobby, x0 = -208, x1 = 128, z0 = -100, z1 = 192 }, -- with the training wing since 2026-12-12
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
 	arena = { image = HUDArt.minimapArena, x0 = -3256, x1 = -2744, z0 = -256, z1 = 256 },

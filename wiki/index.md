@@ -19,6 +19,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun, crack, knockback, soak, poison, daze, drain, and pulls; how tough enemies shorten them, which enemies resist them, their known limits.
 - [[progression]] — Coins, XP and levels; runes and ready spells bought once, for good, from their level; what is saved and how, and how old saves are kept.
+- [[admin-menu]] — The Admin button and panel: who gets it (`Config.Admins` on live servers, everyone in Studio), picking any player in the server, giving, taking or setting coins and levels, the unlocks, the limits, the server's check and log, and what saves.
 - [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, the teleport, the shield, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks; no respawning.
 - [[hud-and-spellbook]] — The HUD, the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
@@ -62,6 +63,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-live-admin-menu]] — The owner's request for the admin menu in the real game, for their own account, and for giving coins and levels to the players in the server.
 - [[feedback-2026-12-12-spell-impact-and-tiers]] — The owner's request for heavier spells: deeper sounds mixed with physics, broken ground, camera impact effects and five spell tiers with a cutscene at tier 5; and the research behind what was built.
 - [[feedback-2026-12-11-mission-1-guide]] — The owner's request to save, delete the old Mission 1, and guide a new player through their first Mission 1; with the follow-up for straight arrows and top cards.
 - [[feedback-2026-12-11-notifications-gate-forge-guide]] — The owner's requests for a compact notification, a clean Mission 1 path and Boss Gate, a first-forge walkthrough, and generated guide-card and ability-button art.

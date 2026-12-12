@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, ui, map]
 aliases: [Onboarding, Tutorial, First minutes, Guide arrows, Arrow trail, First wand, First rune, Forge step]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Onboarding
@@ -56,7 +56,7 @@ It plays on a player's Mission 1 trips, after the cinematic, until they have fin
 - The cards sit at the top of the screen, under Roblox's bar (moved there at the owner's request the same day); while one shows, the HUD's banner steps out and the shield bar sits below it.
 - Since the evening of 2026-12-11 a card is generated art ([[gui-art]]): a parchment panel in a slim gold frame with a purple gem, ink lettering (the step count in plum, the title in the title font, the text in bold), and the key on a line of its own under the text, cream letters on a plum key-cap (nine-sliced, so "B" and "TAP TELEPORT" both fit); the "Got it" button is a gold button with ink letters. A card with no key line is shorter (the panel is nine-sliced too). Until then the key chip sat beside the text and covered its end, on a dark purple panel.
 - The server refuses a hold once the guide is done and lifts one by itself after 30 s (`Config.GuideHoldMax`), so it cannot be used to hide from enemies. The arrows, cards and rings are this player's only.
-- Studio's admin action `guide` (the `Market` remote's `studioAdmin`) clears the flag for a replay; like every admin action it makes the session unsaved.
+- The admin action `guide` (the `Admin` remote, no button; [[admin-menu]]) clears the flag for a replay. In Studio, like every admin action, it makes the session unsaved; on a live server it saves.
 
 **The first forge's walkthrough** (`MissionGuide.luau` with `SpellbookController.luau`'s guide hook, since 2026-12-11; [[feedback-2026-12-11-notifications-gate-forge-guide]])
 

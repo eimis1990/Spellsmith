@@ -11,7 +11,7 @@ The gameplay HUD uses the owner's illustrated portrait, parchment, compass and e
 
 ## Current design
 
-Studio Play adds an Admin button in the bottom-left safe area. It opens Playtest controls with the current coin balance and level, numeric entry with Set or Enter, and buttons for level gates, spell and rune ownership, and mission access. The panel opens above the button, confirms the server result and closes with the same button. See [[progression]].
+An Admin button in the bottom-left safe area, in Studio Play and on live servers for the accounts in `Config.Admins`, opens the [[admin-menu]]: a list of the players in the server, the picked player's coins and level, Give, Take and Set for coins and Set for the level (Enter in a box presses its first button), and buttons for level gates, spell and rune ownership, and mission access. The panel opens above the button, shows the server's answer and closes with the same button. See [[progression]].
 
 Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` and `MarketView.luau` (the Wands & Staffs shop), `SpellMarketController.luau` and `MarketBookView.luau` (the illustrated [[spells-market]]), `RuneArt.luau` (every rune and spell picture, and the modifier badge), `UIKit.luau` (theme and helpers), `UIAssets.luau` (the uploaded images, generated: never edit by hand). Fonts: Merriweather Heavy for titles, with a gold gradient and dark outline; Nunito Heavy and ExtraBold for everything else.
 
@@ -121,6 +121,8 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 
 - **2026-12-11 — The Spellbook is the Spells Market's book.** Same pages (left blank), size and tabs. *Why:* the owner: it "almost has the Spells market look (which I want us to have) but it feels smaller and also problems with tabs" ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* its own smaller pages and the rail.
 - **2026-12-12 — The forge shows a spell's tier.** In the line over its name, in Roman numerals, with "ULTIMATE" at tier 5 ([[spell-tiers]]). *Why:* the owner asked for tiers 1 to 5; a player choosing runes should see how heavy the spell they make will be, and that Overcharge raises it. *Instead of:* a separate badge.
+- **2026-12-12 — The Admin panel picks a player.** The panel grew to 300 × 382 for a list of the players in the server above the coin and level rows, with Give, Take and Set for coins. It covers the left column's lowest button while open. *Why:* the owner asked to give coins and levels to players in the server ([[admin-menu]]). *Instead of:* a second window, or typing a name.
+- **2026-12-12 — Coin amounts of seven digits and more read right.** `UIKit.number` puts every comma in: 1,000,000, not "1000,000" as before, when one pass of the pattern skipped every other group. *Why:* admin gifts can now reach a million coins, and the purse shows them. *Instead of:* leaving it to balances nobody reached.
 
 ## Open questions
 
@@ -136,4 +138,4 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 
 ## Related
 
-[[gui-art]] · [[gui-concepts-2026-12-07]] · [[combat-and-controls]] · [[progression]] · [[equipment]] · [[onboarding]] · [[spell-system]] · [[art-style]]
+[[gui-art]] · [[gui-concepts-2026-12-07]] · [[combat-and-controls]] · [[progression]] · [[admin-menu]] · [[equipment]] · [[onboarding]] · [[spell-system]] · [[art-style]]

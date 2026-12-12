@@ -686,35 +686,70 @@ function Progression.portalUsed(player)
 	end
 end
 
----------------------------------------------------------------- development (Main refuses these outside Studio)
+---------------------------------------------------------------- the admin menu (Main checks who may ask)
 
--- Admin edits are personal to this Studio play session. Use the existing unsaved-profile
--- path so autosave, leave and shutdown all respect the same boundary.
-function Progression.studioAdmin(player, action, value)
-	local data = store[player]
-	if not data then return "Progress is still loading." end
-	if action == "coins" or action == "level" then
-		local minimum = if action == "level" then 1 else 0
-		if type(value) ~= "number" or value % 1 ~= 0 or value < minimum or value > 2147483647 then
-			return "Enter a whole number from " .. minimum .. " to 2,147,483,647."
+-- 1234567 -> "1,234,567"
+local function number(amount)
+	local text, count = tostring(amount), 0
+	repeat -- one comma at a time from the right: a single gsub misses every third group (1000000 -> "1000,000")
+		text, count = text:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return text
+end
+
+-- An admin's edit of any player in this server (wiki/concepts/admin-menu.md). action: "look" (no change), "give",
+-- "take" or "coins" (set) coins, "level", "shelves" (every level gate), "spells" (every rune and ready spell), "portal"
+-- (the tutorial done and a first wand in hand) or "guide" (Mission 1's first-run guide again). Coins and levels are
+-- clamped to Config.AdminMaxCoins and AdminMaxLevel. With sessionOnly (Studio, which shares the live saves) the
+-- target's session stops saving, as after a failed load; otherwise the edit saves like any progress. Every edit is
+-- logged to the server's output, and a target other than the admin is told. Returns the reply for the admin's menu: a
+-- message, and the target's coins and level after the edit.
+function Progression.admin(admin, target, action, value, sessionOnly)
+	local data = store[target]
+	local function reply(text)
+		return { text = text, target = target, coins = data and data.coins, level = data and data.level }
+	end
+	if not data then
+		return reply(target.Name .. "'s progress is still loading.")
+	elseif action == "look" then
+		return reply("")
+	elseif action == "give" or action == "take" or action == "coins" or action == "level" then
+		if type(value) ~= "number" or value % 1 ~= 0 then -- NaN and the infinities fail this too
+			return reply("Enter a whole number.")
+		elseif (action == "give" or action == "take") and value < 1 then
+			return reply("Enter a number of coins from 1 up.")
 		end
 	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" and action ~= "guide" then
-		return "Unknown admin action."
+		return reply("Unknown admin action.")
 	end
 
-	data.loaded = false
-	player:SetAttribute("Unsaved", true)
-	if action == "coins" then
-		data.coins = value
-		changed(player, data)
-		return "Coin balance set to " .. value .. "."
+	if sessionOnly then
+		data.loaded = false
+		target:SetAttribute("Unsaved", true)
+	end
+	local coins, level = data.coins, data.level
+	local text, told -- the admin's message, and the target's
+	if action == "give" or action == "take" or action == "coins" then
+		local amount = math.min(value, Config.AdminMaxCoins)
+		if action == "give" then
+			data.coins = math.max(coins, math.min(coins + amount, Config.AdminMaxCoins))
+			told = "An admin gave you " .. number(data.coins - coins) .. " coins."
+		elseif action == "take" then
+			data.coins = math.max(0, coins - amount)
+			told = "An admin took " .. number(coins - data.coins) .. " coins."
+		else
+			data.coins = math.max(0, amount)
+			told = "An admin set your coins to " .. number(data.coins) .. "."
+		end
+		changed(target, data)
+		text = "coins " .. number(coins) .. " -> " .. number(data.coins)
 	elseif action == "spells" then
-		Progression.unlockAll(player)
-		return "All spells and runes are owned."
+		Progression.unlockAll(target)
+		text, told = "every rune and ready spell owned", "An admin gave you every rune and ready spell."
 	elseif action == "guide" then
 		data.guideM1 = nil
-		changed(player, data)
-		return "Mission 1's first-run guide will play again on the next trip (this session only)."
+		changed(target, data)
+		text, told = "Mission 1's first-run guide plays again on the next trip", "An admin reset Mission 1's guide."
 	elseif action == "portal" then
 		if #data.carried == 0 then
 			local id = "Wand01"
@@ -726,30 +761,46 @@ function Progression.studioAdmin(player, action, value)
 			equip(data, id)
 		end
 		data.tutorial = "done"
-		gearChanged(player, data)
-		return "Mission portal unlocked."
+		gearChanged(target, data)
+		text, told = "mission portal open", "An admin opened the mission portal for you."
+	else -- "level" or "shelves"
+		if action == "shelves" then
+			value = data.level
+			for _, category in Defs.Categories do
+				for _, def in category.defs do value = math.max(value, def.level) end
+			end
+			for _, def in Defs.Spells do value = math.max(value, def.level) end
+			for _, step in Config.CarrySlots do value = math.max(value, step.level) end
+		end
+		if action == "level" then
+			value = math.clamp(value, 1, Config.AdminMaxLevel)
+		end
+		if value ~= data.level then data.xp = 0 end
+		data.level = value
+		local limit = Config.carryLimit(value)
+		if #data.carried > limit then
+			local held = data.carried[data.active]
+			while #data.carried > limit do table.remove(data.carried) end
+			data.active = table.find(data.carried, held) or limit
+			data.carried[data.active] = held
+		end
+		gearChanged(target, data)
+		text = "level " .. level .. " -> " .. data.level .. (if action == "shelves" then ", every level gate open" else "")
+		told = "An admin set your level to " .. data.level .. "."
 	end
 
-	if action == "shelves" then
-		value = data.level
-		for _, category in Defs.Categories do
-			for _, def in category.defs do value = math.max(value, def.level) end
-		end
-		for _, def in Defs.Spells do value = math.max(value, def.level) end
-		for _, step in Config.CarrySlots do value = math.max(value, step.level) end
+	local note = if sessionOnly then " Not saved (Studio playtest)."
+		elseif not data.loaded then " Not saved: their progress did not load this session."
+		else ""
+	print(string.format("[Spellsmith] admin %s (%d) -> %s (%d): %s.%s", admin.Name, admin.UserId, target.Name,
+		target.UserId, text, note))
+	if target ~= admin then
+		Remotes.Fx:FireClient(target, "notice", { text = told, sound = "equip" })
 	end
-	if value ~= data.level then data.xp = 0 end
-	data.level = value
-	local limit = Config.carryLimit(value)
-	if #data.carried > limit then
-		local held = data.carried[data.active]
-		while #data.carried > limit do table.remove(data.carried) end
-		data.active = table.find(data.carried, held) or limit
-		data.carried[data.active] = held
-	end
-	gearChanged(player, data)
-	return if action == "shelves" then "All level gates unlocked." else "Player level set to " .. value .. "."
+	return reply(target.Name .. ": " .. text .. "." .. note)
 end
+
+---------------------------------------------------------------- development (Main refuses these outside Studio)
 
 -- Back to a new player's progress, which is saved like any progress ("DEV: reset progress"). With a saved table (the
 -- Market's "devRestore", for migration checks), to that table restored as a join restores it; a test's table is

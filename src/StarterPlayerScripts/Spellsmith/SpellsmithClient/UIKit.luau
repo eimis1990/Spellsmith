@@ -36,7 +36,11 @@ UIKit.Previews = Assets.Previews
 
 -- 1234567 -> "1,234,567"
 function UIKit.number(amount)
-	return (tostring(amount):reverse():gsub("(%d%d%d)(%d)", "%1,%2"):reverse())
+	local text, count = tostring(amount), 0
+	repeat -- one comma at a time from the right: a single gsub misses every third group (1000000 -> "1000,000")
+		text, count = text:gsub("^(-?%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return text
 end
 
 function UIKit.new(class, props, parent)

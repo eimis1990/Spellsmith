@@ -392,9 +392,7 @@ local ctx = {
 }
 
 HUD.init(ctx)
-if RunService:IsStudio() then
-	require(script:WaitForChild("AdminMenu"))(player, Remotes)
-end
+require(script:WaitForChild("AdminMenu"))(player, Remotes, Config) -- in Studio, and for Config.Admins on live servers
 Book.init(ctx)
 Market.init(ctx, function()
 	holding, assist = false, false
@@ -475,7 +473,7 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 	end
 	if kind == "notice" then -- a short message from the server, such as the portal refusing a player without a wand
 		HUD.toast(tostring(data.text), UI.Theme.Gold)
-		Effects.ui("deny")
+		Effects.ui(if data.sound == "equip" then "equip" else "deny") -- "equip" for good news, such as an admin's gift
 	elseif kind == "levelUp" then
 		HUD.notifyLevel(data.level, data.carry, data.from)
 		Effects.ui("levelup")

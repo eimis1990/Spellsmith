@@ -43,6 +43,9 @@
           },
           "Shield": {
             "$className": "RemoteEvent"
+          },
+          "Admin": {
+            "$className": "RemoteEvent"
           }
         }
       }

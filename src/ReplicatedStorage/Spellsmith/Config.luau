@@ -42,6 +42,13 @@ local Config = {
 	StartCoins = 250, -- a new player's purse
 	TrainingHits = 5, -- casts that must hit the training dummy in the tutorial; together they pay the XP to level 2
 
+	-- The admin menu (wiki/concepts/admin-menu.md). Admins: the Roblox user ids that get it on live servers, the owner's
+	-- (the place's CreatorId) first; add more ids here. The server checks the sender of every admin request against this
+	-- list (in Studio anyone playtesting may use it); the client only reads it to decide whether to show the button.
+	Admins = { 11776523082 },
+	AdminMaxCoins = 1000000, -- the most coins an admin can give or set (a balance already above it is never cut by a gift)
+	AdminMaxLevel = 100, -- the highest level an admin can set
+
 	-- Wands and staffs, in shop order (wiki/concepts/equipment.md). id is the model's name in
 	-- ServerStorage.Spellsmith.Wands / Staffs. damage multiplies spell damage; defense and cooldown are percent taken
 	-- off damage taken and spell cooldowns; mana adds to MaxMana; slots is how many spells the item stores.
@@ -115,6 +122,11 @@ end
 -- The equipment entry with this id, or nil.
 function Config.item(id)
 	return byId[id]
+end
+
+-- Whether this Roblox user id is in Config.Admins.
+function Config.isAdmin(userId)
+	return table.find(Config.Admins, userId) ~= nil
 end
 
 function Config.carryLimit(level)

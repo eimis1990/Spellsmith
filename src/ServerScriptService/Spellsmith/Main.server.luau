@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Remotes = Shared:WaitForChild("Remotes")
 local Factory = require(Shared.SpellFactory)
+local Config = require(Shared.Config)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
 local Portal = require(script.Parent.PortalService)
@@ -181,9 +182,6 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 		return -- the DEV actions are ignored on live servers
 	elseif action == "devReset" or action == "devCoins" then
 		Progression[action](player)
-	elseif action == "studioAdmin" then
-		local message = Progression.studioAdmin(player, a, b)
-		Remotes.Fx:FireClient(player, "adminResult", { text = message })
 	elseif action == "devRestore" and type(a) == "table" then -- without a table it would be a plain reset, which saves
 		Progression.devReset(player, a)
 	elseif action == "devWhere" then
@@ -192,11 +190,35 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 	end
 end)
 
+-- The admin menu (wiki/concepts/admin-menu.md): coins, level and unlocks for any player in this server. Every request
+-- is checked here against the sender's UserId, whatever their client shows: on a live server only the accounts in
+-- Config.Admins are obeyed, and their edits save like any progress; in Studio anyone playtesting is, and the edits last
+-- for that play session only (Studio shares the live saves). A refused sender is logged once.
+local function isAdmin(player)
+	return RunService:IsStudio() or Config.isAdmin(player.UserId)
+end
+local refusedAdmin = {}
+Remotes.Admin.OnServerEvent:Connect(function(player, action, target, value)
+	if not isAdmin(player) then
+		if not refusedAdmin[player] then
+			refusedAdmin[player] = true
+			warn(string.format("[Spellsmith] admin request refused: %s (%d) is not an admin", player.Name, player.UserId))
+		end
+		return
+	end
+	local reply
+	if typeof(target) ~= "Instance" or not target:IsA("Player") or target.Parent ~= Players then
+		reply = { text = "That player is no longer in this server." }
+	else
+		reply = Progression.admin(player, target, action, value, RunService:IsStudio())
+	end
+	Remotes.Fx:FireClient(player, "adminResult", reply)
+end)
+
 -- A player's teleport (Teleport.luau moves the character on its own client; its position replicates by itself). The
 -- server only passes the news on, so every other client plays the rise, the puffs and the afterimage. A claim is
 -- dropped when it comes faster than the cooldown allows, starts far from where the server sees the character, or
 -- reaches further than a teleport can. Nothing here moves anyone or changes any game state.
-local Config = require(Shared.Config)
 local lastTeleport = {}
 Remotes.Teleport.OnServerEvent:Connect(function(player, from, to)
 	if typeof(from) ~= "CFrame" or typeof(to) ~= "Vector3" then
@@ -237,6 +259,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	lastTeleport[player] = nil
 	lastShield[player] = nil
+	refusedAdmin[player] = nil
 end)
 
 -- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving.

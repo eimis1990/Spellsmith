@@ -2,7 +2,7 @@
 type: concept
 tags: [progression]
 aliases: [Progression, Rune unlocks, Runes owned, Levels, XP, Coins, Currency, Economy, Saving, DataStore, Shelves]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Progression
@@ -11,7 +11,7 @@ Progression is earning coins and XP and spending the coins: on runes and [[ready
 
 ## Current design
 
-In Studio Play, the bottom-left Admin menu can set the exact coin balance (including zero) and player level (1 or higher). Both accept whole numbers up to 2,147,483,647. Changing level resets XP toward the next level. Lowering the carry limit keeps the equipped item and returns excess carried items to inventory. Unlock all level gates raises the player to the highest configured shelf or carry threshold (currently level 20), or keeps a higher level. Unlock all spells and runes grants the ten ready spells and 30 runes. Unlock mission portal finishes the tutorial and equips the starter wand if the player has nothing in hand. The first valid admin edit switches the profile to session-only for the rest of that playtest.
+The bottom-left [[admin-menu]] (in Studio, and on live servers for the accounts in `Config.Admins`, today the owner's) acts on any player in the server. It can give, take or set their coins (0 to 1,000,000) and set their level (1 to 100). Changing level resets XP toward the next level. Lowering the carry limit keeps the equipped item and returns excess carried items to inventory. Unlock all level gates raises the player to the highest configured shelf or carry threshold (currently level 20), or keeps a higher level. Unlock all spells and runes grants the ten ready spells and 30 runes. Unlock mission portal finishes the tutorial and equips the starter wand if the player has nothing in hand. On a live server the edits save like any progress. In Studio the first edit switches the target's profile to session-only for the rest of that playtest.
 
 Code: `ProgressionService.luau`; `StartCoins`, `CarrySlots` and `xpNeeded` in `Config.luau`; prices, levels and the free runes (`Defs.free`) in `SpellDefinitions/`; each enemy's `xp` and `coins` in `Types` in `EnemyService.luau`.
 
@@ -52,7 +52,7 @@ The prices and levels of all 40 are on [[spells-market]].
 - Buying at either merchant, and taking a wand or staff in hand at the Wand Merchant, need the player within 24 studs of him (`Config.SpellShopRange`, `Config.ShopRange`). A request refused for that is answered with the message "Walk back to the Spell Merchant" (or "…the Wand Merchant"), shown over the shop ([[spells-market]]).
 - A rune bought shows "RUNE LEARNED" ([[item-reveal]]), then the notification "NEW RUNE LEARNED" with an "Open Spellbook" button ([[hud-and-spellbook]]).
 - The HUD's Runes popover shows "Runes X / 30" and the next rune the Spells Market puts on its shelves, with its level.
-- In Studio only: the forge and the Spells Market have "DEV: unlock all" (every rune and ready spell), and both shops have "DEV: reset progress" (back to a new player) and "DEV: +1,000 coins". The server refuses them all outside Studio. The Spells Market's remote also takes `devRestore` with a saved table, which restores it as a join would and stops that session's saving; the checks use it to try old saves. Without a table it does nothing, since a plain reset saves. And `devWhere` answers with where the server sees the character: the checks wait for it after they move the character ([[architecture]]).
+- In Studio only: the forge and the Spells Market have "DEV: unlock all" (every rune and ready spell), and both shops have "DEV: reset progress" (back to a new player) and "DEV: +1,000 coins". The server refuses them all outside Studio; the [[admin-menu]] is separate and also works on live servers for admins. The Spells Market's remote also takes `devRestore` with a saved table, which restores it as a join would and stops that session's saving; the checks use it to try old saves. Without a table it does nothing, since a plain reset saves. And `devWhere` answers with where the server sees the character: the checks wait for it after they move the character ([[architecture]]).
 
 **Saving**
 
@@ -91,7 +91,8 @@ The prices and levels of all 40 are on [[spells-market]].
 - **2026-12-08 — The starting purse pays for the first wand and one rune.** 250 coins, and Frost, Burst and Chain cost 150 from level 1. *Why:* the tutorial now has the player buy a rune after the wand ([[onboarding]]). *Instead of:* 100, exactly the first wand's price.
 - **2026-12-09 — No Spells Market purchase without a wand or staff.** *Why:* a rune bought before the first wand left the tutorial's rune step unpayable, and a purse topped up on every join without a wand bought runes for free. Claude's ruling after the review of the build (ruling R20); details on [[spells-market]].
 - **2026-12-09 — A restored test save never saves.** `devRestore` marks the session unsaved, as a failed load does. *Why:* a Studio playtest uses the owner's live save, so a check that restores a made-up save must never be able to write it, even with the manual save-off patch forgotten. Fixed after the review of the build. *Instead of:* relying on that patch alone.
-- **2026-12-09 — Studio admin edits use a session-only profile.** The server applies each edit to the requesting player and disables further saves for that play session. *Why:* Studio shares the live progression store. *Instead of:* saving test balances and unlocks to the regular profile.
+- **2026-12-09 — Studio admin edits use a session-only profile.** The server applies each edit to the requesting player and disables further saves for that play session. *Why:* Studio shares the live progression store. *Instead of:* saving test balances and unlocks to the regular profile. Still so in Studio; narrowed on 2026-12-12 by "On live servers admin edits save; in Studio they stay session-only" on [[admin-menu]], where edits also act on any player in the server.
+- **2026-12-12 — Admins edit any player's progress on live servers, and it saves.** The accounts in `Config.Admins` (the owner's) get the admin menu in the real game; its coin and level edits save like any progress. Coins are clamped to 0 to 1,000,000 and levels to 1 to 100. *Why:* the owner asked for the admin menu in the real game and for giving coins and levels to players in the server ([[feedback-2026-12-12-live-admin-menu]]). *Instead of:* Studio-only, self-only edits. Details and the other options on [[admin-menu]].
 
 - **2026-12-09 — Move Studio progression controls to bottom left.** *Why:* the minimap and coin purse occupy the top-right corner in the new HUD. *Instead of:* opening Admin over the map.
 
@@ -103,4 +104,4 @@ The prices and levels of all 40 are on [[spells-market]].
 
 ## Related
 
-[[equipment]] · [[spells-market]] · [[ready-spells]] · [[onboarding]] · [[spell-system]] · [[hud-and-spellbook]] · [[open-questions]]
+[[equipment]] · [[spells-market]] · [[ready-spells]] · [[onboarding]] · [[spell-system]] · [[hud-and-spellbook]] · [[admin-menu]] · [[open-questions]]

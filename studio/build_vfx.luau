@@ -311,13 +311,25 @@ local LILAC, VIOLET = Color3.fromRGB(231, 198, 255), Color3.fromRGB(170, 110, 25
 local GOLD, AMBER = Color3.fromRGB(255, 226, 150), Color3.fromRGB(255, 181, 71)
 local ROSE = Color3.fromRGB(255, 160, 232)
 local WHITE = Color3.fromRGB(255, 255, 255)
+-- Tier colours (2026-12-12): the effects take their item's crystal colour (wiki/entities/wand-upgrades.md and
+-- wizard-staffs.md): II sky blue, III green, IV orange, V white and gold. Wand I has none; Staff I keeps lilac.
+local ICE, SKY = Color3.fromRGB(205, 240, 255), Color3.fromRGB(105, 195, 255)
+local MINT, EMERALD = Color3.fromRGB(195, 255, 205), Color3.fromRGB(50, 215, 105)
+local EMBER, ORANGE = Color3.fromRGB(255, 214, 140), Color3.fromRGB(255, 120, 25)
+local PEARL = Color3.fromRGB(226, 236, 255)
 
 -- The pieces the items are made of (each a function, so every use gets its own copies):
-local glow = function(k, rate, fade) -- a soft violet bloom: V2 "Core" shadow sprite
-	return take("V2-79", "Shadow", { name = "Glow", scale = k, Rate = rate, color = colors(LILAC, VIOLET), fade = fade or 0.35 })
+local glow = function(k, rate, fade, c1, c2) -- a soft bloom: V2 "Core" shadow sprite
+	return take("V2-79", "Shadow", { name = "Glow", scale = k, Rate = rate, color = colors(c1 or LILAC, c2 or VIOLET), fade = fade or 0.35 })
 end
 local dust = function(k, rate, c1, c2, fall) -- glittering motes drifting off the stone: V2 "Mage Throwing Pink effect"
-	return take("V2-192", 1, { name = "Dust", scale = k, Rate = rate, color = colors(c1 or LILAC, c2 or VIOLET), LightEmission = 1, Acceleration = Vector3.new(0, fall or 0.6, 0), Lifetime = NumberRange.new(0.8, 1.3) })
+	local e = take("V2-192", 1, { name = "Dust", scale = k, Rate = rate, color = colors(c1 or LILAC, c2 or VIOLET), LightEmission = 1, Acceleration = Vector3.new(0, fall or 0.6, 0), Lifetime = NumberRange.new(0.8, 1.3) })
+	if c1 then
+		-- its sprite is pink, which no tint turns blue, green, orange or white: Roblox's white sparkle instead (2026-12-12)
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Size = scaled(e.Size, 0.75)
+	end
+	return e
 end
 local glint = function(k, rate, c) -- a turning star glint: V1 "B - TREASURE" rays
 	return take("V1-29", "Singular Rays", { name = "Glint", scale = k, Rate = rate, color = colors(c or WHITE) })
@@ -328,8 +340,11 @@ end
 local twinkles = function(k, rate, c) -- slow twinkling stars: V2 "BeautifulSparkles"
 	return take("V2-199", 1, { name = "Twinkles", scale = k, Rate = rate, color = colors(c or WHITE), SpreadAngle = Vector2.new(180, 180), Lifetime = NumberRange.new(1.2, 1.8) })
 end
-local flame = function(k, rate) -- violet magic flame licking upwards: V2 "Fire" (its sprite is violet itself)
-	return take("V2-193", 1, { name = "ArcaneFlame", scale = k, Rate = rate, Lifetime = NumberRange.new(0.35, 0.5) })
+local fire = function(k, rate) -- small orange flames licking upwards: V2 "Fire" (the Fire spell's; orange in its sprite)
+	return take("V2-227", 1, { name = "Flame", scale = k, Rate = rate, Lifetime = NumberRange.new(0.35, 0.55), SpreadAngle = Vector2.new(12, 12) })
+end
+local halo = function(k, rate, c) -- a shining ring opening round the stone: V1 "Shining Circle"
+	return take("V1-31", "Shining Circle", { name = "Halo", scale = k, Rate = rate, color = colors(c or GOLD) })
 end
 
 local items = folder("Items", library)
@@ -341,37 +356,38 @@ local function item(itemId, parts)
 end
 
 -- Wand I has none. Each later wand adds a layer; the staffs start small again and end with the most.
-item("Wand02", { { "Amethyst", { glow(0.2, 8), glint(0.1, 0.8, LILAC) } } })
-item("Wand03", { { "Focus", { glow(0.26, 12), dust(0.11, 12), glint(0.12, 1) } } })
-item("Wand04", { { "Focus", { glow(0.3, 14), dust(0.12, 16), rings("V2-92", 0.42, 14, LILAC, VIOLET) } } })
+item("Wand02", { { "Amethyst", { glow(0.2, 8, nil, ICE, SKY), glint(0.1, 0.8, ICE) } } })
+item("Wand03", { { "Focus", { glow(0.26, 12, nil, MINT, EMERALD), dust(0.11, 12, MINT, EMERALD), glint(0.12, 1, MINT) } } })
+item("Wand04", { { "Focus", { glow(0.3, 14, nil, EMBER, ORANGE), dust(0.12, 16, EMBER, ORANGE), rings("V2-92", 0.42, 14, EMBER, ORANGE), fire(0.035, 10) } } })
 item("Wand05", {
-	{ "Focus", { glow(0.33, 16), dust(0.13, 18), rings("V2-92", 0.46, 16, GOLD, LILAC), flame(0.13, 30) } },
-	{ "Star", { take("V1-31", "Singular Rays", { name = "StarRays", scale = 0.22, color = colors(GOLD) }), twinkles(0.16, 5, LILAC) }, at = "star" },
+	{ "Focus", { glow(0.33, 16, nil, WHITE, PEARL), dust(0.13, 18, WHITE, GOLD), rings("V2-92", 0.46, 16, GOLD, WHITE), halo(0.3, 4), twinkles(0.14, 5) } },
+	{ "Star", { take("V1-31", "Singular Rays", { name = "StarRays", scale = 0.22, color = colors(GOLD) }), twinkles(0.16, 5) }, at = "star" },
 })
 item("Staff01", { { "Diamond", { dust(0.13, 9), glow(0.26, 7, 0.4) } } })
-item("Staff02", { { "Diamond", { glow(0.36, 14), dust(0.14, 14, WHITE, LILAC), twinkles(0.22, 5) } } })
+item("Staff02", { { "Diamond", { glow(0.36, 14, nil, ICE, SKY), dust(0.14, 14, WHITE, ICE), twinkles(0.22, 5, ICE) } } })
 item("Staff03", {
 	{ "Sun", {
 		take("V2-136", 1, { name = "SunRays", scale = 0.42, color = colors(GOLD, AMBER) }),
 		take("V2-136", 2, { name = "SunHalo", scale = 0.42, color = colors(GOLD, AMBER) }),
 		glint(0.2, 1.4, GOLD),
-		dust(0.14, 14, GOLD, AMBER),
+		dust(0.14, 14, MINT, EMERALD),
 	} },
 })
 item("Staff04", {
 	{ "Crescent", {
-		take("V2-82", 1, { name = "Glow", scale = 0.3, Rate = 9, color = colors(ROSE, VIOLET), fade = 0.55 }),
-		rings("V2-97", 0.2, 45, ROSE, LILAC),
-		dust(0.15, 18, ROSE, VIOLET, -0.8),
+		take("V2-82", 1, { name = "Glow", scale = 0.3, Rate = 9, color = colors(EMBER, ORANGE), fade = 0.55 }),
+		rings("V2-97", 0.2, 45, EMBER, AMBER),
+		dust(0.15, 18, EMBER, ORANGE, 0.9), -- embers rising (2026-12-12; rose dust falling before)
+		fire(0.06, 16),
 	} },
 })
 item("Staff05", {
 	{ "Compass", {
-		take("V2-82", 1, { name = "Glow", scale = 0.34, Rate = 10, color = colors(LILAC, VIOLET), fade = 0.5 }),
+		take("V2-82", 1, { name = "Glow", scale = 0.34, Rate = 10, color = colors(WHITE, PEARL), fade = 0.5 }),
 		rings("V2-97", 0.28, 55, GOLD, WHITE),
-		flame(0.2, 45),
 		take("V1-31", "Shining Circle", { name = "Halo", scale = 0.4, color = colors(GOLD) }),
-		twinkles(0.28, 8, LILAC),
+		twinkles(0.28, 8),
+		dust(0.16, 16, WHITE, GOLD),
 	} },
 })
 

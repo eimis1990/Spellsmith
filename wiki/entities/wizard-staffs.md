@@ -2,12 +2,12 @@
 type: entity
 tags: [spells, effects, workflow]
 aliases: [Wizard staffs, Staff library]
-updated: 2026-12-10
+updated: 2026-12-12
 reviewed: true
 ---
 # Wizard staffs
 
-The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. In the game they are the five upper items of [[equipment]]: each stores four spells, adds max mana, and is stronger than every wand. The staff a player equips is cloned from `ServerStorage.Spellsmith.Staffs` and attached at its authored grip to the right palm. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library.
+The owner's [[art-reference-wizard-staffs-2026-12-08|staff lineup]] runs from a carved walnut crook to a gold compass enclosing a ringed diamond. In the game they are the five upper items of [[equipment]]: each stores four spells, adds max mana, and is stronger than every wand. The staff a player equips is cloned from `ServerStorage.Spellsmith.Staffs` and attached at its authored grip to the right palm. Each is an editable Blender assembly with its grip at the export origin. The shorter [[wand-upgrades]] have a separate library. Since 2026-12-12 Staffs II–V each have their own colours and materials, after the owner's staff sheet, and their ornaments sit on both faces ([[feedback-2026-12-12-wand-staff-colours]]).
 
 ## Current design
 
@@ -29,7 +29,19 @@ The gold has metallic 1.0 and roughness 0.265. The violet diamond is a dielectri
 
 Build with the [[asset-kit]] command and `-- --only staffs`. Open `assets/kit/spellsmith_staffs.blend`, select one of the five named collections, and play frames 1–192 at 24 fps. Each `assets/kit/staffs/build/Staff-01.glb` through `Staff-05.glb` has the complete closing pose at frame 193. The lineup render is `assets/kit/previews/staffs.jpg`. The same kit target generates `StaffImportData.luau` from the GLBs’ material slots and animated node origins.
 
-In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores the finishes, rigs the five central diamonds and mounts the models on the striped back wall behind the Wand Merchant. The five tips line up 10.39 studs above the stall floor, as set by `WandDisplay.luau`. The templates are `ServerStorage.Spellsmith.Staffs.Staff01` through `Staff05`. The two sets of wood and leather colour and normal maps are retained. The fittings use gold- or silver-coloured Metal. Purple Glass and separately coloured facets approximate the Blender diamond shader in Roblox. The wall display, Staffs thumbnails and selected model share the same running pose. On IV the five outer shards are welded to the grip.
+In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores the finishes (each tier's own, below), copies the front ornaments to the back, rigs the five central diamonds and mounts the models on the striped back wall behind the Wand Merchant. The five tips line up 10.39 studs above the stall floor, as set by `WandDisplay.luau`. The templates are `ServerStorage.Spellsmith.Staffs.Staff01` through `Staff05`. The two sets of wood and leather colour and normal maps are retained. Lightly transparent Glass with separately coloured facets approximates the Blender diamond shader in Roblox.
+
+**Tier colours and materials (since 2026-12-12).** Each staff replaces the finish kinds of `StaffImportData` (Gold, Silver, Plum, Enamel, Lacquer, Diamond, DiamondLight) with its own, in `build_staffs.luau`'s `THEMES`, so that each matches the wand of its tier and one staff of the owner's sheet:
+
+| Staff | Theme | Gold fittings | Silver | Plum | Enamel | Lacquer shaft | Diamonds (Diamond / DiamondLight) |
+|---|---|---|---|---|---|---|---|
+| I · Walnut Crook | Unchanged | | | | | | Violet `A121EB` / `B84BF5` Glass |
+| II · Silver Horns | Frost | Pale silver `D5E0EC` Metal | Frosted horns `C4E6F7` Ice | Frost blue `5B86B8` Metal | | Deep blue `263F6B` SmoothPlastic | Ice blue `6FD3FF` / `C6F1FF` Glass |
+| III · Sunwheel | Grove | Gold (unchanged): the sun wheel, rays and bezels | Leaf-green shoulders `5FA83F` SmoothPlastic | Dark bark `5A3A22` Wood | | Wood `7A5230` | Emerald `25D062` / `9CFFB6` Glass; the winding ribbon is a green vine `3F8A34` |
+| IV · Jeweled Crescent | Inferno | Fire gold `E8953A` Metal | | Basalt `2E2624` | The crescent in lava, CrackedLava `B4552D` | Basalt `2B2422` | Fire orange `FF8A12` / `FFB833` Glass |
+| V · Astral Compass | Celestial | Gold (unchanged) | | Midnight `141C45` Metal | Midnight blue `1C2A66` SmoothPlastic | Midnight `1A2352` SmoothPlastic | White `EAF4FF` / `FFFFFF` Glass |
+
+**Both faces (since 2026-12-12).** The ornaments the Blender pieces have on the front only get a copy on the back, turned half a turn about the shaft (`MIRRORED`): II the gold keystone; III the throat bezel and its diamond and the wheel keystone; IV the throat bezel and its diamond; V the throat clasp and its diamond, the throat fillet, the collar drop and the two gold crescents (turned about the shoulders' middle, z −0.03). Each copy is welded to its original's driver. The wall display, Staffs thumbnails and selected model share the same running pose. On IV the five outer shards are welded to the grip.
 
 | Staff | Roblox source model ID | Rendered MeshParts |
 |---|---:|---:|
@@ -41,7 +53,7 @@ In Studio Edit mode, sync `src/` and run `studio/build_staffs.luau`. It restores
 
 The Staffs tab supports inspecting each model. In hand, all five keep their authored scale. Their crowns angle down and out in the safe lobby and lift upright in casting areas. [[equipment|Equipment]] lists the combat bonuses.
 
-**Effects by tier.** Since 2026-12-08 every staff carries effects from the owner's VFX packs round its central diamond, in hand and on the wall, added by the server at run time: Walnut Crook a faint bloom and a few motes, the smallest effect of all; Silver Horns a lilac bloom with silver glitter and twinkles; Sunwheel golden sun rays and a halo behind the wheel; Jeweled Crescent a rose glow with rose arcs and falling dust; Astral Compass a violet core inside wide gold-and-white astral rings, with violet flame and twinkles. They are listed, with their sources, on [[vfx-library]].
+**Effects by tier.** Since 2026-12-08 every staff carries effects from the owner's VFX packs round its central diamond, in hand and on the wall, added by the server at run time, in each staff's colours since 2026-12-12: Walnut Crook a faint lilac bloom and a few motes, the smallest effect of all; Silver Horns an ice-blue bloom with white glitter and icy twinkles; Sunwheel golden sun rays and a halo behind the wheel with green glitter; Jeweled Crescent an ember glow, amber arcs, rising embers and small flames; Astral Compass a white core inside wide gold-and-white astral rings, a gold halo, twinkles and white-and-gold glitter. They are listed, with their sources, on [[vfx-library]]. The shop and the item reveal draw them over their 3D views too ([[equipment]]).
 
 ## Decisions
 
@@ -54,7 +66,9 @@ The Staffs tab supports inspecting each model. In hand, all five keep their auth
 - **2026-12-08 — Turn only the diamond inside the moon arc.** Keep the five outer shards at their authored positions and angles in the Blender source, exports and Roblox rig. *Why:* the owner singled out the round stone inside the arc as the moving focus. *Instead of:* spinning all six floating diamonds on IV.
 
 - **2026-12-10 — Pose all five from the authored grip.** *Why:* the crown and pommel need clearance at both ends while the grip stays in the hand. *Instead of:* moving or shrinking the individual meshes to fit one avatar pose.
+- **2026-12-12 — Staffs II–V take a theme each: frost, grove, inferno, celestial.** Materials as well as colours (Ice horns, Wood and a vine on the Sunwheel, a CrackedLava crescent on basalt, midnight enamel). *Why:* the owner found the staffs too purple and alike and asked for distinctive colours and materials after their staff sheet, Staff I unchanged ([[feedback-2026-12-12-wand-staff-colours]]); each theme fits the staff's name and shares its tier's colour with the wand of that tier. *Instead of:* the sheet's Void Necromancer for V (still purple), or new Blender meshes such as a snowflake or a skull, which would mean new GLB uploads.
+- **2026-12-12 — Ornaments on both faces.** The front-only keystones, throat settings, crescents, clasp, fillet and collar drop get copies on the back in `build_staffs.luau`. *Why:* the owner asked for every ornament to be on the opposite side too. *Instead of:* changing the Blender meshes.
 
 ## Related
 
-[[feedback-2026-12-08-staff-pommels-and-crown]] · [[art-reference-wizard-staffs-2026-12-08]] · [[asset-kit]] · [[art-style]] · [[wand-upgrades]] · [[vfx-library]]
+[[feedback-2026-12-08-staff-pommels-and-crown]] · [[feedback-2026-12-12-wand-staff-colours]] · [[art-reference-wizard-staffs-2026-12-08]] · [[asset-kit]] · [[art-style]] · [[wand-upgrades]] · [[vfx-library]]

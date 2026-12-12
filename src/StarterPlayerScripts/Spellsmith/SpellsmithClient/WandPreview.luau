@@ -2,7 +2,9 @@
 -- Preview.new(host, source, thumbnail): false is the shop's large view on its plinth, true a row's thumbnail of the
 -- item's head, "bare" the whole item with nothing under it (ItemReveal), "pedestal" the whole item standing with its
 -- base at the bottom of the view, on the Wands & Staffs book's painted pedestal (since 2026-12-11).
+-- All but the thumbnails also play the item's particle effects over the view (PreviewParticles, since 2026-12-12).
 local UI = require(script.Parent.UIKit)
+local Particles = require(script.Parent.PreviewParticles)
 local Preview = {}
 Preview.__index = Preview
 
@@ -81,6 +83,10 @@ function Preview.new(host, source, thumbnail)
 	end
 	self:updateCamera()
 	self.resized = viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:updateCamera() end)
+	if thumbnail ~= true then
+		self.particles = Particles.new(host, viewport, camera, source)
+		self.clock = os.clock()
+	end
 	return self
 end
 
@@ -104,9 +110,15 @@ function Preview:updatePose()
 	for _, pair in self.moving do
 		pair[2].CFrame = cf:ToObjectSpace(pair[1].CFrame)
 	end
+	if self.particles then
+		local now = os.clock()
+		self.particles:step(now - self.clock)
+		self.clock = now
+	end
 end
 
 function Preview:destroy()
+	if self.particles then self.particles:destroy() end
 	self.resized:Disconnect()
 	self.viewport:Destroy()
 end

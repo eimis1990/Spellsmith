@@ -66,6 +66,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 ## Sources
 
 - [[feedback-2026-12-12-training-wing]] — The owner's request for a larger training side with four training grounds, each longer on its entrance side, so more players can train at once, and the layout they chose (two rows of two in a wing grown south-west).
+- [[feedback-2026-12-12-wand-staff-colours]] — The owner's request for the wands' and staffs' ornaments on both sides, a colour per tier instead of purple everywhere (named for each wand; the staffs after a sheet of five themed staffs), and the items' particle effects in the shop.
 - [[feedback-2026-12-12-battle-arena]] — The owner's request for a PvP battle arena after a concept image (a safe zone round a holographic wall, a tournament stage, player slots with kills at the top, a choice at the portal, a wallpaper), and their follow-up: fewer objects, a more magical wall, checkered grass.
 - [[feedback-2026-12-12-multiplayer-fixes]] — The owner's first live game with a friend: others' spells shaking the camera, a shared Mission 1 run, a friend's damage numbers over the lobby wall; all three fixed.
 - [[feedback-2026-12-12-live-admin-menu]] — The owner's request for the admin menu in the real game, for their own account, and for giving coins and levels to the players in the server.

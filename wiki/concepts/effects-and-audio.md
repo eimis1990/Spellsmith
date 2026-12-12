@@ -77,12 +77,12 @@ The [[wand-upgrades]] have client-side idle motion. `WandIdle.client.luau` turns
 
 | Wand | Particles and motion |
 |---|---|
-| IV | Each of the two opposite satellites emits 18 lilac motes and 5 sparkles per second. Their trails follow a tilted orbit of radius 0.585 studs, once every 6 seconds. |
-| V | Two wisps emit 16 motes per second each on opposite sides of the crown, circling once every 12 seconds. The upright star emits 5 twinkles per second and travels 0.09 studs up and back every 3 seconds. |
+| IV | Each of the two opposite satellites emits 18 orange motes and 5 sparkles per second (lilac until 2026-12-12). Their trails follow a tilted orbit of radius 0.585 studs, once every 6 seconds. |
+| V | Two white-to-gold wisps emit 16 motes per second each on opposite sides of the crown, circling once every 12 seconds. The upright star emits 5 twinkles per second and travels 0.09 studs up and back every 3 seconds. |
 
 A wand or staff in a player's hand is the same model, so its crystals turn and its particles trail there too ([[equipment]]).
 
-**Effects by tier.** On top of that, from Wand II up every item carries effects from the [[vfx-library]] on its grip, in hand and on the shop's rack and wall, each tier a layer more than the last: Wand I none, II a violet bloom and a glint, III glitter drifting off the floating focus, IV arcs sweeping round it, V gold arcs, violet flame and a star glint; Staff I the smallest of all, II silver sparkle, III golden sun rays, IV a rose glow with rings, V a violet core in wide astral rings. The server puts them on (`adorn` in `Main.server.luau`).
+**Effects by tier.** On top of that, from Wand II up every item carries effects from the [[vfx-library]] on its grip, in hand and on the shop's rack and wall, each tier a layer more than the last, and since 2026-12-12 in its tier's colour (II sky blue, III green, IV orange, V white and gold): Wand I none, II a blue bloom and a glint, III green glitter drifting off the floating focus, IV orange arcs and small flames round it, V a white bloom, gold arcs, a gold halo and a star glint; Staff I the smallest of all (lilac), II ice sparkle, III golden sun rays with green glitter, IV an ember glow with rings, rising embers and flames, V a white core in wide astral rings. The server puts them on (`adorn` in `Main.server.luau`). The Wands & Staffs shop and the item reveal draw them over their 3D views as UI images (`PreviewParticles.luau`, [[vfx-library]]).
 
 **Coins, purchases and levels**
 

@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, effects, progression]
 aliases: [Item reveal, Item acquired, Item acquisition animation, Acquired screen, ItemReveal]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Item reveal
@@ -25,7 +25,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 |---|---|
 | Heading | What happened, in small lilac capitals: "WAND ACQUIRED", "STAFF ACQUIRED", "RUNE LEARNED" or "SPELL LEARNED" |
 | Name | The item's name in the gold title type, 58 px |
-| Item | The wand's or staff's own model, whole, with nothing under it; or a picture, which floats instead of turning: a rune's icon or a ready spell's painting, or `RuneArt`'s fallback for them ([[gui-art]]) |
+| Item | The wand's or staff's own model, whole, with nothing under it, with its particle effects drawn over it since 2026-12-12 (`PreviewParticles.luau`, [[vfx-library]]); or a picture, which floats instead of turning: a rune's icon or a ready spell's painting, or `RuneArt`'s fallback for them ([[gui-art]]) |
 | Detail | What it gives: "Holds 3 spells · Spell damage ×1.16"; for a rune or ready spell, its description |
 | Behind | `fx_rays` twice (gold, 700 px; violet, 900 px), `glow_round`, `orn_sparkle` ([[gui-art]]) |
 
@@ -39,6 +39,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): the reveal for a wand (Suspended Focus) in the lobby and for a staff (Sunwheel) over the open shop, recorded with the MCP's video capture and looked at frame by frame: the flash, the sunbursts opening, the item springing up, the words, the hold, and the item dropping away as the shop returned. The HUD and the shop were hidden during it and back after; the blur and the screen were gone after; Space skipped it; the new sound sheet loaded; no script errors. Both were started by sending the `bought` event from the server, so the owner's save stayed as it was. Not verified: the two sounds by ear, a purchase from the Buy button after this change (the server's side did not change), two reveals in a row, phones.
 
+**Checked on 2026-12-12** (one player, desktop; the `bought` event sent from the server, so the save was not touched): Astral Compass turned with its white bloom, gold halo and arcs over it, and no client errors. Not checked: a purchase from the Buy button, phones.
 ## Decisions
 
 - **2026-12-08 — Getting an item is a moment of its own.** The owner asked for an item acquisition animation like the one in an article they linked, "maybe even nicer", for things bought and things collected in missions later ([[feedback-2026-12-08-item-acquisition-animation]]). *Instead of:* the "<item> is yours!" toast and the purchase sound.
@@ -51,6 +52,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - **2026-12-08 — The sunburst is drawn by script; the sounds come from sonilo.** *Why:* the sunburst must be white and even, so the game can tint and turn it ([[gui-art]]). `reveal` took the place of `purchase` on the second sound sheet, and `stash` is new ([[audio]]).
 - **2026-12-08 — Runes and ready spells bought get the reveal too.** "RUNE LEARNED" or "SPELL LEARNED" over the picture. *Why:* the design asks for a short reveal in the style of the item reveal after every purchase in the Spells Market ([[spells-market]]). *Instead of:* a toast.
 - **2026-12-09 — A rune and a ready spell have their own sound as they appear.** `learned_rune` and `learned_spell`, on the third sound sheet; a wand or staff keeps `reveal`, and everything is put away with `stash`. Checked in a playtest by sending the `learned` and `bought` events from the server. From the plan of checkpoint 2 ([[audio]]). *Instead of:* `reveal` for everything.
+- **2026-12-12 — The revealed item shows its particles.** *Why:* the owner asked for the effects before buying as well as after; the reveal uses the shop's preview, so it draws them too. *Instead of:* a bare model.
 
 ## Open questions
 

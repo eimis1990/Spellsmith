@@ -27,7 +27,8 @@ assets/ui/
 # Stud texture images: drawn by assets/kit/stud_texture.py, the images live on Roblox
 assets/kit/studs/
 
-# Aim circle and crosshair working files: made by tools/vfx/aim_textures.py, the images live on Roblox
+# VFX working files (aim circle and crosshair from tools/vfx/aim_textures.py; the shop's particle sprites from
+# tools/vfx/shop_particle_sprites.py, made from the owner's VFX packs, so never committed): the images live on Roblox
 assets/vfx/
 
 # Sound effects and music working files (fal.ai downloads, the sound sheet, music loops): made by tools/audio, the audio lives on Roblox
@@ -52,3 +53,4 @@ assets/models/*/exports/
 # they are not ours to share; their wiki source pages describe them
 raw/2026-12-11-art-magic-circle-references.webp
 raw/2026-12-11-art-shield-reference.webp
+raw/2026-12-12-art-epic-staffs-reference.webp

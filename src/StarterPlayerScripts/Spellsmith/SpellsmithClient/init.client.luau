@@ -489,6 +489,7 @@ Tutorial.init({
 	notify = HUD.notifyNews,
 	bossGate = Mission.bossGate,
 	sound = Effects.ui,
+	menuRow = HUD.menuRow,
 })
 Book.setGuideHook(Tutorial.on)
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads

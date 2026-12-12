@@ -22,6 +22,7 @@ local player = Players.LocalPlayer
 local SPACING = 4 -- studs: the length of one chevron
 local HEIGHT = 2.6 -- the line floats this far above the ground: about waist height
 local GOLD = Color3.fromRGB(255, 214, 110)
+local MARKER_W, MARKER_H = 150, 104 -- the hovering arrow and its label, in pixels on screen
 -- Each step: where the line leads (the last point of `route`, x and z on the lobby's ground; the earlier points are
 -- the walk it used to follow, kept for reference), where the arrow hovers, and what it says. The coordinates follow studio/build_map.luau: the spawn at (24, 64) on the loam ground east of the
 -- training wing, the bridge and main path along x = 0, the crossroads at (0, -8), the markets' paths east to Wands &
@@ -137,8 +138,8 @@ local function build(step)
 	anchor.Parent = holder
 	marker = Instance.new("BillboardGui")
 	marker.Name = "Marker"
-	marker.Size = UDim2.fromOffset(150, 104)
-	marker.AlwaysOnTop = true -- seen from the spawn, through the trees and the stall's awning
+	marker.Size = UDim2.fromOffset(MARKER_W, MARKER_H)
+	marker.AlwaysOnTop = true -- seen from the spawn, through the trees and the stall's awning; never over the player (placeMarker)
 	marker.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -195,18 +196,47 @@ function Guide.show(step)
 	end
 end
 
+-- The hovering arrow is never drawn over the player (since 2026-12-12: before, always on top, it covered the
+-- character standing in front of it). While it is farther from the camera than the player, it is drawn in the world,
+-- depth-tested, but slid along the camera's line of sight to just behind the player: the same place and size on screen,
+-- in front of everything behind the player (the trees and awnings it must show through), behind the player. Nearer
+-- than the player, it shows through everything as before.
+local function placeMarker(char, bob)
+	local camera = workspace.CurrentCamera
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local point = marker.Parent.Position + Vector3.new(0, bob, 0)
+	local depth = (point - eye):Dot(look)
+	local frame, size = char:GetBoundingBox()
+	-- the character's farthest point from the camera, along the line of sight
+	local far = (frame.Position - eye):Dot(look) + math.abs(frame.RightVector:Dot(look)) * size.X / 2
+		+ math.abs(frame.UpVector:Dot(look)) * size.Y / 2 + math.abs(frame.LookVector:Dot(look)) * size.Z / 2
+	local behind = depth > far + 1
+	if marker.AlwaysOnTop == behind then
+		marker.AlwaysOnTop = not behind
+	end
+	if behind then
+		local pulled = eye + (point - eye) * ((far + 1) / depth) -- the same ray from the eye, at the new depth
+		marker.StudsOffsetWorldSpace = pulled - marker.Parent.Position
+	else
+		marker.StudsOffsetWorldSpace = Vector3.new(0, bob, 0)
+	end
+end
+
 -- Every frame: the arrow bobs, and the line is tied to the player's waist and shown once they need it (above).
 function Guide.update()
 	if not marker then
 		return
 	end
-	marker.StudsOffset = Vector3.new(0, 0.7 * math.sin(os.clock() * 3.2), 0)
+	local bob = 0.7 * math.sin(os.clock() * 3.2)
 
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
+		marker.AlwaysOnTop = true
+		marker.StudsOffsetWorldSpace = Vector3.new(0, bob, 0)
 		lead.Enabled = false
 		return
 	end
+	placeMarker(player.Character, bob)
 	local start = root:FindFirstChild("GuideStart")
 	if not start then
 		start = Instance.new("Attachment")

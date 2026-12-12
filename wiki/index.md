@@ -65,6 +65,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-mobile-hud]] — The owner's four fixes for the HUD on a phone: the minimap level with Roblox's buttons, the menu buttons in a row, a compact goals panel clear of the ability buttons, and the guide arrow never over the player; what was built for each.
 - [[feedback-2026-12-12-onboarding-and-goals]] — The owner's request for new loading wallpapers with Nano Banana 3, and a checklist: loading screens of 5 s with instance streaming on, a tutorial of timed pointers instead of text, celebrated rewards, and goals always in sight; what was built for each.
 - [[feedback-2026-12-12-training-wing]] — The owner's request for a larger training side with four training grounds, each longer on its entrance side, so more players can train at once, and the layout they chose (two rows of two in a wing grown south-west).
 - [[feedback-2026-12-12-wand-staff-colours]] — The owner's request for the wands' and staffs' ornaments on both sides, a colour per tier instead of purple everywhere (named for each wand; the staffs after a sheet of five themed staffs), and the items' particle effects in the shop.

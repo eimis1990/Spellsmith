@@ -976,9 +976,9 @@ table.insert(checks, { "tutorial: the first rune leads on to the forge step (goa
 	expectGoal(table.unpack(FORGE))
 	assert(not arrows(), "arrows at the forge step, to " .. tostring(arrows()))
 	assert(bookNudged(), "the Spellbook button does not glow and bob")
-	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11, slid in from the left
+	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11 (under the buttons on phones since 2026-12-12), slid in from the left
 	assert(waitFor(function()
-		return notify.Position.X.Offset > 0 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
+		return notify.Position.X.Offset > -100 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
 	end), "no NEW RUNE LEARNED notification: " .. texts(notify))
 	local said = texts(notify)
 	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "OPEN", 1, true), "the notification says " .. said)
@@ -1133,9 +1133,9 @@ table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's
 	assert(waitFor(function()
 		return count("levelUp") > 0
 	end), "no level-up")
-	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11, slid in from the left
+	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11 (under the buttons on phones since 2026-12-12), slid in from the left
 	assert(waitFor(function() -- it may wait behind a rune's notification
-		return notify.Position.X.Offset > 0 and string.find(texts(notify), "Level 3", 1, true) ~= nil
+		return notify.Position.X.Offset > -100 and string.find(texts(notify), "Level 3", 1, true) ~= nil
 	end, 12), "no level-up notification: " .. texts(notify))
 	local said = texts(notify)
 	assert(string.find(said, "New in the Spells Market: Lightning, Vortex, Echo", 1, true), "the level-up says " .. said)

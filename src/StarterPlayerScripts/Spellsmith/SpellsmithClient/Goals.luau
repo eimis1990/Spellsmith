@@ -11,7 +11,8 @@
 -- On its own generated parchment (since 2026-12-12 the same evening; the HUD sheet's parchment sprite before), 400 wide.
 -- In a mission the mission's own panel has this place (MissionController), and in the Battle Arena its slots: the panel
 -- steps out there. The HUD builds it, places it and redraws it (HUDController); the Quests button folds it to its first
--- row and back. Nothing here decides anything: it only reads the player's state.
+-- row and back. Where the full panel would reach the ability buttons (phones), the HUD switches it to a compact style of
+-- one line a row. Nothing here decides anything: it only reads the player's state.
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,12 +40,19 @@ local SLICE_CENTER = Rect.new(160, 160, 864, 494)
 local SLICE = 0.28
 local W, ROW, TOP, BOTTOM = 400, 64, 30, 30 -- the panel's width, a row's height, the margins above and below the rows
 local TEXT_X, TEXT_R = 92, 360 -- the text column: right of the icon, and clear of the right-hand brackets
+-- The compact style (since 2026-12-12, for phones: the HUD picks it when the full panel would reach the ability
+-- buttons): one line a row, the heading's first word as a tag ("NOW"), the title and the numbers, a slim bar under
+-- them; the same art with its corners drawn at a third of the size (16 px at scale 1).
+local CW, CROW, CTOP, CBOTTOM, CSLICE = 340, 26, 9, 9, 0.1
+local C_TEXT_X, C_TITLE_X, C_TEXT_R = 44, 84, 322 -- the tag, the title, the right end of the numbers and the bar
+local BAR_GOLD = Color3.fromRGB(226, 164, 46)
 local TURN = 7 -- seconds each long-term goal shows before the next
 local STEPS = { "wand", "rune", "forge", "train", "portal" } -- the tutorial's steps, for "Step n / 5"
 
 local panel, rows = nil, {}
 local state
-local folded = UserInputService.TouchEnabled and not UserInputService.MouseEnabled -- phones start with the first row only
+local folded = false -- the Quests button folds it to its first row (phones started folded until the compact style came)
+local compact = false
 local longGoals, longIndex, longAt = {}, 1, 0
 local nowKey = nil -- what the first row showed last, to celebrate when it changes
 
@@ -200,42 +208,75 @@ local function gauge(parent, x, y, w, h)
 	local clip = UI.new("Frame", { Name = "Fill", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(0, 1) }, channel)
 	local full = UI.new("ImageLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(-inset, 0), Size = UDim2.fromOffset(w, h) }, clip)
 	HUDArt.set(full, "XPFull")
-	return clip
+	return empty, clip
+end
+
+-- The compact style's bar: a faint ink groove with a gold fill (the XP bar's art is unreadable this thin).
+local function slimBar(parent)
+	local track = UI.new("Frame", { Name = "Slim", BackgroundColor3 = INK, BackgroundTransparency = 0.8, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, parent)
+	UI.corner(track, UDim.new(0.5, 0))
+	local fill = UI.new("Frame", { Name = "Fill", BackgroundColor3 = BAR_GOLD, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = 4 }, track)
+	UI.corner(fill, UDim.new(0.5, 0))
+	UI.gradient(fill, Color3.fromRGB(255, 214, 110), BAR_GOLD)
+	return track, fill
 end
 
 -- A row: the icon in its tile; the heading and, at the right of the same line, the numbers; the title; a bar across the
--- whole text column; a faint line under it, between rows.
+-- whole text column; a faint line under it, between rows. Places and sizes come from style(), for the full or compact look.
 local function buildRow(index)
-	local y = TOP + (index - 1) * ROW
-	local row = UI.new("Frame", { Name = "Row" .. index, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(W, ROW) }, panel)
-	local flash = UI.image("glow_soft", { Name = "Flash", Position = UDim2.fromOffset(24, 2), Size = UDim2.fromOffset(W - 48, ROW - 4), ImageColor3 = T.Gold,
-		ImageTransparency = 1, ZIndex = 1 }, row, 12)
-	local tile = UI.image("frame_octagon", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(56, ROW / 2),
-		Size = UDim2.fromOffset(50, 50), ZIndex = 3 }, row)
+	local row = UI.new("Frame", { Name = "Row" .. index, BackgroundTransparency = 1 }, panel)
+	local flash = UI.image("glow_soft", { Name = "Flash", ImageColor3 = T.Gold, ImageTransparency = 1, ZIndex = 1 }, row, 12)
+	local tile = UI.image("frame_octagon", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 3 }, row)
 	local pop = UI.new("UIScale", {}, tile)
 	local icon = UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.7, 0.7), ZIndex = 4 }, tile)
 	local picture = UI.new("ImageLabel", { Name = "Picture", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.78, 0.78), ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = 4 }, tile)
 	UI.corner(picture, UDim.new(0.5, 0))
-	local value = UI.label({ Name = "Value", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(TEXT_R, 6), Size = UDim2.fromOffset(96, 16),
-		FontFace = T.Heavy, TextSize = 13, TextColor3 = INK, TextXAlignment = RIGHT, ZIndex = 3 }, row, false)
-	local head = UI.label({ Name = "Head", Position = UDim2.fromOffset(TEXT_X, 7), Size = UDim2.fromOffset(TEXT_R - TEXT_X - 100, 14), FontFace = T.Heavy,
-		TextSize = 12, TextColor3 = PLUM, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	local title = UI.label({ Name = "Title", Position = UDim2.fromOffset(TEXT_X, 22), Size = UDim2.fromOffset(TEXT_R - TEXT_X, 22), FontFace = T.Title,
-		TextSize = 17, TextColor3 = INK, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	local fill = gauge(row, TEXT_X, 47, TEXT_R - TEXT_X, 12)
-	local rule = UI.new("Frame", { Name = "Rule", Position = UDim2.fromOffset(32, ROW - 1), Size = UDim2.fromOffset(W - 64, 1), BackgroundColor3 = INK,
-		BackgroundTransparency = 0.85, ZIndex = 2 }, row)
-	rows[index] = { frame = row, rule = rule, flash = flash, tile = tile, pop = pop, icon = icon, picture = picture, head = head, title = title, fill = fill, value = value }
+	local value = UI.label({ Name = "Value", AnchorPoint = Vector2.new(1, 0), FontFace = T.Heavy, TextColor3 = INK, TextXAlignment = RIGHT, ZIndex = 3 }, row, false)
+	local head = UI.label({ Name = "Head", FontFace = T.Heavy, TextSize = 12, TextColor3 = PLUM, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 3 }, row, false)
+	local tag = UI.label({ Name = "Tag", FontFace = T.Heavy, TextSize = 12, TextColor3 = PLUM, TextXAlignment = LEFT, Visible = false, ZIndex = 3 }, row, false)
+	local title = UI.label({ Name = "Title", FontFace = T.Title, TextColor3 = INK, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
+	local gaugeFrame, fill = gauge(row, TEXT_X, 47, TEXT_R - TEXT_X, 12)
+	local slim, slimFill = slimBar(row)
+	local rule = UI.new("Frame", { Name = "Rule", BackgroundColor3 = INK, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 2 }, row)
+	rows[index] = { index = index, frame = row, rule = rule, flash = flash, tile = tile, pop = pop, icon = icon, picture = picture, head = head, tag = tag,
+		title = title, gauge = gaugeFrame, fill = fill, slim = slim, slimFill = slimFill, value = value }
+end
+
+-- Lays a row out in the full or the compact style.
+local function style(r)
+	local w, h = if compact then CW else W, if compact then CROW else ROW
+	r.frame.Position = UDim2.fromOffset(0, (if compact then CTOP else TOP) + (r.index - 1) * h)
+	r.frame.Size = UDim2.fromOffset(w, h)
+	r.flash.Position, r.flash.Size = UDim2.fromOffset(if compact then 10 else 24, 1), UDim2.fromOffset(w - (if compact then 20 else 48), h - 2)
+	r.rule.Position, r.rule.Size = UDim2.fromOffset(if compact then 16 else 32, h - 1), UDim2.fromOffset(w - (if compact then 32 else 64), 1)
+	r.head.Visible, r.gauge.Visible = not compact, not compact
+	r.tag.Visible, r.slim.Visible = compact, compact
+	if compact then
+		r.tile.Position, r.tile.Size = UDim2.fromOffset(27, h / 2), UDim2.fromOffset(24, 24)
+		r.tag.Position, r.tag.Size = UDim2.fromOffset(C_TEXT_X, 1), UDim2.fromOffset(C_TITLE_X - C_TEXT_X, 15)
+		r.title.Position, r.title.Size, r.title.TextSize = UDim2.fromOffset(C_TITLE_X, 0), UDim2.fromOffset(C_TEXT_R - C_TITLE_X - 74, 17), 15
+		r.value.Position, r.value.Size, r.value.TextSize = UDim2.fromOffset(C_TEXT_R, 1), UDim2.fromOffset(72, 15), 12
+		r.slim.Position, r.slim.Size = UDim2.fromOffset(C_TEXT_X, 18), UDim2.fromOffset(C_TEXT_R - C_TEXT_X, 5)
+	else
+		r.tile.Position, r.tile.Size = UDim2.fromOffset(56, h / 2), UDim2.fromOffset(50, 50)
+		r.head.Position, r.head.Size = UDim2.fromOffset(TEXT_X, 7), UDim2.fromOffset(TEXT_R - TEXT_X - 100, 14)
+		r.title.Position, r.title.Size, r.title.TextSize = UDim2.fromOffset(TEXT_X, 22), UDim2.fromOffset(TEXT_R - TEXT_X, 22), 17
+		r.value.Position, r.value.Size, r.value.TextSize = UDim2.fromOffset(TEXT_R, 6), UDim2.fromOffset(96, 16), 13
+	end
 end
 
 local function show(index, goal)
 	local r = rows[index]
 	r.head.Text = goal.head
+	r.tag.Text = string.match(goal.head, "^%u+") or ""
 	r.title.Text = goal.title
 	local share = if goal.need > 0 then math.clamp(goal.have / goal.need, 0, 1) else 1
-	TweenService:Create(r.fill, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(share, 1) }):Play()
+	local ease = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(r.fill, ease, { Size = UDim2.fromScale(share, 1) }):Play()
+	TweenService:Create(r.slimFill, ease, { Size = UDim2.fromScale(share, 1) }):Play()
 	r.value.Text = goal.value or (if goal.coins then UI.number(math.min(goal.have, goal.need)) .. " / " .. UI.number(goal.need)
 		else math.min(goal.have, goal.need) .. " / " .. goal.need)
 	r.value.TextColor3 = if share >= 1 then DONE else INK
@@ -265,10 +306,18 @@ local function celebrate(index)
 	TweenService:Create(r.pop, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
+-- The panel's size at scale 1, in either style, for the rows on show.
+local function sizeOf(compactStyle)
+	local count = if folded then 1 else 3
+	return if compactStyle then Vector2.new(CW, CTOP + CBOTTOM + CROW * count) else Vector2.new(W, TOP + BOTTOM + ROW * count)
+end
+
 local function layout()
 	local count = if folded then 1 else 3
-	panel.Size = UDim2.fromOffset(W, TOP + BOTTOM + ROW * count)
+	panel.Size = UDim2.fromOffset(sizeOf(compact).X, sizeOf(compact).Y)
+	panel.SliceScale = if compact then CSLICE else SLICE
 	for i, r in ipairs(rows) do
+		style(r)
 		r.frame.Visible = i <= count
 		r.rule.Visible = i < count -- a line between rows, none under the last
 	end
@@ -327,6 +376,19 @@ end
 function Goals.toggle()
 	folded = not folded
 	layout()
+end
+
+-- The panel's size at scale 1 in the full style and in the compact one, for the HUD to choose where it fits.
+function Goals.sizes()
+	return sizeOf(false), sizeOf(true)
+end
+
+-- Switches between the full style and the compact one (the HUD decides, from the room it has).
+function Goals.setCompact(on)
+	if panel and on ~= compact then
+		compact = on
+		layout()
+	end
 end
 
 -- What the first row says: its head, title and value (for the checks in studio/check_casts.luau).

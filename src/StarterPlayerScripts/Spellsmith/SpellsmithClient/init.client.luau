@@ -682,17 +682,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		-- a click on an enemy locks onto it (TargetLock.luau); on the locked one it casts at it; anywhere else it lets the
-		-- lock go and casts at the cursor
+		-- a click on an enemy locks onto it (TargetLock.luau) and casts at it; anywhere else it lets the lock go and casts at
+		-- the cursor. Held, either keeps casting.
 		local picked = Lock.pick(UserInputService:GetMouseLocation(), 10)
-		if picked and picked ~= Lock.get() then
-			Lock.set(picked)
-			Effects.ui("click")
-			return
-		end
-		if not picked then
-			Lock.set(nil)
-		end
+		Lock.set(picked)
 		holding, aimMode = true, if picked then "lock" else "cursor"
 		tryCast()
 	elseif input.UserInputType == Enum.UserInputType.Touch then
@@ -721,16 +714,17 @@ UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then
 		holding = false
 	elseif input.UserInputType == Enum.UserInputType.Touch and touches[input] then
-		-- touch: a tap (under 0.4 s, moved under 12 px) on an enemy locks onto it; a tap elsewhere changes nothing, so the
-		-- thumbstick and the camera never let a lock go by accident
+		-- touch: a tap (under 0.4 s, moved under 12 px) on an enemy locks onto it and casts at it; a tap elsewhere changes
+		-- nothing, so the thumbstick and the camera never let a lock go by accident
 		local touch = touches[input]
 		touches[input] = nil
 		if os.clock() - touch.t < 0.4 and (input.Position - touch.at).Magnitude < 12 then
 			local inset = GuiService:GetGuiInset() -- a touch's Position leaves out the top bar; the pick wants the screen's
 			local picked = Lock.pick(Vector2.new(input.Position.X, input.Position.Y) + inset, 36)
-			if picked and picked ~= Lock.get() then
+			if picked then -- locked onto, or still, and the first spell goes at it (since 2026-12-13)
 				Lock.set(picked)
-				Effects.ui("click")
+				aimMode = "lock"
+				tryCast()
 			end
 		end
 	end

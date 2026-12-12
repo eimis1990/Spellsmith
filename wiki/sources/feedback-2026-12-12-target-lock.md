@@ -15,7 +15,7 @@ The owner's second round on the phone layout the same evening: the shield bar to
 |---|---|---|
 | The shield bar much more compact on phones, its top level with Roblox's buttons, half the height, no timer, only the progress line | 240 × 20 px with the emblem and the fill, at the top of Roblox's buttons, narrowed to stay clear of them; 380 × 42 with "SHIELD" and the seconds elsewhere | [[combat-and-controls]] |
 | On phones the books' title turned 90° and centred on the left side of the book | The Spellbook's, the Spells Market's and Wands & Staffs' lettering stands on its side in the margin left of the book, reading upwards, centred on the pages' height | [[hud-and-spellbook]], [[spells-market]], [[equipment]] |
-| Tap an enemy to track it, every spell aimed at it until it dies, another tap to switch; the same with the mouse on PC | The target lock: a click or tap on an enemy locks onto it, with a gold outline and a turning red reticle; casts follow it until it falls or goes 150 studs away | [[combat-and-controls]] |
+| Tap an enemy to track it, every spell aimed at it until it dies, another tap to switch; the same with the mouse on PC | The target lock: a click or tap on an enemy locks onto it and marks it with a turning red reticle (with a gold outline too, until 2026-12-13); casts follow it until it falls or goes 150 studs away. Since 2026-12-13 picking it also casts at it ([[feedback-2026-12-13-target-lock-first-shot]]) | [[combat-and-controls]] |
 | On PC, F fires the selected spell at the target, G raises the shield | F casts at the locked target (held, it keeps casting; with no lock, at the cursor); G raises the shield | [[combat-and-controls]], [[onboarding]] |
 
 ## Decisions

@@ -1,9 +1,10 @@
 -- The target lock (wiki/concepts/combat-and-controls.md, since 2026-12-12): a click or a tap on an enemy (in the Battle
 -- Arena also another wizard) locks onto it, and casts aim at it wherever it moves (F or a click on it on desktop, the
--- Cast button on touch), until it falls, goes farther than Config.TargetLockRange, or another one is picked. On desktop
--- a click on anything else lets it go (and casts at the cursor, as before). The locked one has a gold outline and a red
--- reticle turning round it, both seen through walls. Only this player sees them; the server still decides where spells
--- land, from the aim point the client sends, as it always has.
+-- Cast button on touch), until it falls, goes farther than Config.TargetLockRange, or another one is picked. Picking it
+-- casts the first spell at it (since 2026-12-13). On desktop a click on anything else lets it go (and casts at the
+-- cursor, as before). A red reticle turns round the locked one's body, seen through walls but never over the player.
+-- Only this player sees it; the server still decides where spells land, from the aim point the client sends, as it
+-- always has.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,12 +14,16 @@ local Lock = {}
 
 local player = Players.LocalPlayer
 local RETICLE = "rbxassetid://128487731868407" -- the aim crosshair's ring (AimIndicator.luau)
-local GOLD = Color3.fromRGB(255, 214, 110)
 local RED = Color3.fromRGB(255, 70, 70)
 local SPIN = 70 -- degrees a second
+-- The reticle is the body's size (its root part's, which EnemyService sizes to the body; a wizard's 5 studs) times
+-- RETICLE_BODY, in studs, plus RETICLE_PAD pixels so a far one stays easy to see. Since 2026-12-13: until then it was
+-- sized from the whole model, whose aura disc (a slowing enemy's, up to 24 studs across) blew it up to 48 studs, and a
+-- gold Highlight outlined the model, aura disc included.
+local RETICLE_BODY, RETICLE_PAD, WIZARD = 1.3, 20, 5
 
 local ctx -- { enemies = Folder, rivals() -> { character models }, root() -> BasePart? }
-local target, outline, reticle = nil, nil, nil
+local target, reticle, anchor, span = nil, nil, nil, 0
 local pickParams = RaycastParams.new()
 pickParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -41,6 +46,15 @@ end
 local function inRange(model)
 	local root = ctx.root()
 	return root ~= nil and (model.PrimaryPart.Position - root.Position).Magnitude <= Config.TargetLockRange
+end
+
+-- How big a body is, in studs: an enemy's root part, which EnemyService sizes to the body (not the whole model, whose
+-- aura disc can be 24 studs across), or a wizard's WIZARD.
+local function bodySize(model)
+	if Players:GetPlayerFromCharacter(model) then
+		return WIZARD
+	end
+	return math.max(model.PrimaryPart.Size.X, model.PrimaryPart.Size.Y)
 end
 
 -- The enemy or rival wizard that `part` belongs to, among `candidates`.
@@ -84,8 +98,7 @@ function Lock.pick(point, slack)
 	for _, candidate in candidates do
 		local at = camera:WorldToViewportPoint(candidate.PrimaryPart.Position)
 		if at.Z > 0 then
-			local _, size = candidate:GetBoundingBox()
-			local radius = math.max(size.X, size.Y) / 2 * focal / at.Z -- its outline, roughly, as a circle on screen
+			local radius = bodySize(candidate) / 2 * focal / at.Z -- its body's outline, roughly, as a circle on screen
 			local gap = (Vector2.new(at.X, at.Y) - point).Magnitude - radius
 			if gap < bestGap then
 				best, bestGap = candidate, gap
@@ -100,31 +113,28 @@ function Lock.set(model)
 	if model == target then
 		return
 	end
-	if outline then
-		outline:Destroy()
-	end
 	if reticle then
 		reticle:Destroy()
+		anchor:Destroy()
 	end
-	outline, reticle, target = nil, nil, nil
+	reticle, anchor, target = nil, nil, nil
 	if not alive(model) then
 		return
 	end
 	target = model
-	outline = Instance.new("Highlight") -- made here, so only this player has it
-	outline.Name = "SpellsmithLock"
-	outline.FillColor, outline.FillTransparency = RED, 0.82
-	outline.OutlineColor, outline.OutlineTransparency = GOLD, 0
-	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	outline.Adornee = model
-	outline.Parent = model
-	local frame, size = model:GetBoundingBox()
-	local span = math.clamp(math.max(size.X, size.Y) * 1.35, 4, 48) -- studs: round the whole body
+	span = bodySize(model) * RETICLE_BODY
+	-- the reticle hangs on an invisible part of its own, moved every frame (placeReticle): an offset from the enemy's
+	-- own part went astray on a turned enemy and the reticle never showed
+	anchor = Instance.new("Part") -- made here, so only this player has it
+	anchor.Name = "SpellsmithLockAnchor"
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+	anchor.Transparency, anchor.Size, anchor.CastShadow = 1, Vector3.one * 0.1, false
+	anchor.CFrame = CFrame.new(model.PrimaryPart.Position)
+	anchor.Parent = workspace.CurrentCamera
 	reticle = Instance.new("BillboardGui")
 	reticle.Name = "SpellsmithLockReticle"
-	reticle.Adornee = model.PrimaryPart
-	reticle.StudsOffsetWorldSpace = frame.Position - model.PrimaryPart.Position -- on the body's middle
-	reticle.Size = UDim2.fromScale(span, span)
+	reticle.Adornee = anchor
+	reticle.Size = UDim2.new(span, RETICLE_PAD, span, RETICLE_PAD)
 	reticle.AlwaysOnTop = true
 	reticle.LightInfluence = 0
 	local ring = Instance.new("ImageLabel")
@@ -148,7 +158,32 @@ function Lock.point()
 	return target and target.PrimaryPart and target.PrimaryPart.Position
 end
 
--- Every frame: the reticle turns, and the lock lets go once its target has fallen, gone, or got too far.
+-- The reticle is never drawn over the player, as the guide's hovering arrow is not (GuideArrows.luau): while the target
+-- is farther from the camera than the player, it is drawn in the world, depth-tested, slid along the camera's line of
+-- sight to just behind the player, its studs scaled down to match, so it looks the same on screen and shows through
+-- whatever stands behind the player. Nearer than the player, it is drawn on top of everything.
+local function placeReticle()
+	local camera = workspace.CurrentCamera
+	local char = player.Character
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local point = target.PrimaryPart.Position
+	local depth = (point - eye):Dot(look)
+	local k = 1
+	if char then
+		local frame, size = char:GetBoundingBox()
+		local far = (frame.Position - eye):Dot(look) + math.abs(frame.RightVector:Dot(look)) * size.X / 2
+			+ math.abs(frame.UpVector:Dot(look)) * size.Y / 2 + math.abs(frame.LookVector:Dot(look)) * size.Z / 2
+		if depth > far + 1 then
+			k = (far + 1) / depth
+		end
+	end
+	reticle.AlwaysOnTop = k == 1
+	anchor.CFrame = CFrame.new(eye + (point - eye) * k) -- on the body's middle, or along the line of sight to it
+	reticle.Size = UDim2.new(span * k, RETICLE_PAD, span * k, RETICLE_PAD)
+end
+
+-- Every frame: the reticle turns and keeps behind the player, and the lock lets go once its target has fallen, gone, or
+-- got too far.
 function Lock.update(dt)
 	if not target then
 		return
@@ -157,7 +192,8 @@ function Lock.update(dt)
 		Lock.set(nil)
 		return
 	end
-	local ring = reticle and reticle:FindFirstChild("Ring")
+	placeReticle()
+	local ring = reticle:FindFirstChild("Ring")
 	if ring then
 		ring.Rotation = (ring.Rotation + SPIN * dt) % 360
 	end

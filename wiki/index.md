@@ -66,6 +66,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-13-target-lock-first-shot]] — The owner's follow-up on the target lock: fire the first spell when a target is picked, and fix the reticle that blew up round a far Frost Slime; what was built.
 - [[feedback-2026-12-12-target-lock]] — The owner's second round on phones: a slim shield bar, the books' titles on their side, and a target lock for touch and desktop with F to cast at the target and G for the shield; what was built for each.
 - [[feedback-2026-12-12-mobile-hud]] — The owner's four fixes for the HUD on a phone: the minimap level with Roblox's buttons, the menu buttons in a row, a compact goals panel clear of the ability buttons, and the guide arrow never over the player; what was built for each.
 - [[feedback-2026-12-12-coin-shop-and-sounds]] — The owner's request for a click on every button, a louder wand-to-staff swap, and a coin shop of at least four Robux packs with generated art and tempting prices; what was built for each.

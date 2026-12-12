@@ -8,6 +8,7 @@
 --   GOAL  the long run, turning every few seconds through what is still out of reach: the legendary staff, the
 --         strongest ready spell not owned yet, the next area, the whole rune collection.
 --
+-- On its own generated parchment (since 2026-12-12 the same evening; the HUD sheet's parchment sprite before), 400 wide.
 -- In a mission the mission's own panel has this place (MissionController), and in the Battle Arena its slots: the panel
 -- steps out there. The HUD builds it, places it and redraws it (HUDController); the Quests button folds it to its first
 -- row and back. Nothing here decides anything: it only reads the player's state.
@@ -30,8 +31,14 @@ local PLUM = Color3.fromRGB(120, 58, 112)
 local DONE = Color3.fromRGB(58, 118, 56)
 local LEFT = Enum.TextXAlignment.Left
 local RIGHT = Enum.TextXAlignment.Right
-local W, ROW, TOP = 300, 58, 14 -- the panel's width, a row's height, the parchment's margin above the first row
-local BOTTOM = 22 -- the parchment's margin under the last row (its curled corner)
+-- The panel's own art since 2026-12-12 (tools/ui_art/gen_ui.py goals, Nano Banana 3 at 2K, 1024 x 654): cream
+-- parchment in a slim brass frame with a filigree bracket in each corner, nine-sliced so it fits one row or three. The
+-- brackets reach 155 px into the picture: the slice keeps 160 of each corner, drawn at SLICE (45 px at scale 1).
+local PANEL_ART = "rbxassetid://92902771586561"
+local SLICE_CENTER = Rect.new(160, 160, 864, 494)
+local SLICE = 0.28
+local W, ROW, TOP, BOTTOM = 400, 64, 30, 30 -- the panel's width, a row's height, the margins above and below the rows
+local TEXT_X, TEXT_R = 92, 360 -- the text column: right of the icon, and clear of the right-hand brackets
 local TURN = 7 -- seconds each long-term goal shows before the next
 local STEPS = { "wand", "rune", "forge", "train", "portal" } -- the tutorial's steps, for "Step n / 5"
 
@@ -196,27 +203,31 @@ local function gauge(parent, x, y, w, h)
 	return clip
 end
 
+-- A row: the icon in its tile; the heading and, at the right of the same line, the numbers; the title; a bar across the
+-- whole text column; a faint line under it, between rows.
 local function buildRow(index)
 	local y = TOP + (index - 1) * ROW
 	local row = UI.new("Frame", { Name = "Row" .. index, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(W, ROW) }, panel)
-	local flash = UI.image("glow_soft", { Name = "Flash", Position = UDim2.fromOffset(18, 2), Size = UDim2.fromOffset(W - 36, ROW - 4), ImageColor3 = T.Gold,
+	local flash = UI.image("glow_soft", { Name = "Flash", Position = UDim2.fromOffset(24, 2), Size = UDim2.fromOffset(W - 48, ROW - 4), ImageColor3 = T.Gold,
 		ImageTransparency = 1, ZIndex = 1 }, row, 12)
-	local tile = UI.image("frame_octagon", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(48, ROW / 2),
-		Size = UDim2.fromOffset(44, 44), ZIndex = 3 }, row)
+	local tile = UI.image("frame_octagon", { Name = "Tile", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(56, ROW / 2),
+		Size = UDim2.fromOffset(50, 50), ZIndex = 3 }, row)
 	local pop = UI.new("UIScale", {}, tile)
 	local icon = UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.7, 0.7), ZIndex = 4 }, tile)
 	local picture = UI.new("ImageLabel", { Name = "Picture", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.78, 0.78), ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = 4 }, tile)
 	UI.corner(picture, UDim.new(0.5, 0))
-	local head = UI.label({ Name = "Head", Position = UDim2.fromOffset(78, 6), Size = UDim2.fromOffset(196, 13), FontFace = T.Heavy, TextSize = 11,
-		TextColor3 = PLUM, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	local title = UI.label({ Name = "Title", Position = UDim2.fromOffset(78, 18), Size = UDim2.fromOffset(196, 20), FontFace = T.Title, TextSize = 15,
-		TextColor3 = INK, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	local fill = gauge(row, 78, 40, 104, 12)
-	local value = UI.label({ Name = "Value", Position = UDim2.fromOffset(184, 38), Size = UDim2.fromOffset(84, 16), FontFace = T.Heavy, TextSize = 12,
-		TextColor3 = INK, TextXAlignment = RIGHT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	rows[index] = { frame = row, flash = flash, tile = tile, pop = pop, icon = icon, picture = picture, head = head, title = title, fill = fill, value = value }
+	local value = UI.label({ Name = "Value", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromOffset(TEXT_R, 6), Size = UDim2.fromOffset(96, 16),
+		FontFace = T.Heavy, TextSize = 13, TextColor3 = INK, TextXAlignment = RIGHT, ZIndex = 3 }, row, false)
+	local head = UI.label({ Name = "Head", Position = UDim2.fromOffset(TEXT_X, 7), Size = UDim2.fromOffset(TEXT_R - TEXT_X - 100, 14), FontFace = T.Heavy,
+		TextSize = 12, TextColor3 = PLUM, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
+	local title = UI.label({ Name = "Title", Position = UDim2.fromOffset(TEXT_X, 22), Size = UDim2.fromOffset(TEXT_R - TEXT_X, 22), FontFace = T.Title,
+		TextSize = 17, TextColor3 = INK, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
+	local fill = gauge(row, TEXT_X, 47, TEXT_R - TEXT_X, 12)
+	local rule = UI.new("Frame", { Name = "Rule", Position = UDim2.fromOffset(32, ROW - 1), Size = UDim2.fromOffset(W - 64, 1), BackgroundColor3 = INK,
+		BackgroundTransparency = 0.85, ZIndex = 2 }, row)
+	rows[index] = { frame = row, rule = rule, flash = flash, tile = tile, pop = pop, icon = icon, picture = picture, head = head, title = title, fill = fill, value = value }
 end
 
 local function show(index, goal)
@@ -259,6 +270,7 @@ local function layout()
 	panel.Size = UDim2.fromOffset(W, TOP + BOTTOM + ROW * count)
 	for i, r in ipairs(rows) do
 		r.frame.Visible = i <= count
+		r.rule.Visible = i < count -- a line between rows, none under the last
 	end
 end
 
@@ -267,8 +279,8 @@ end
 -- Builds the panel in the HUD's ScreenGui; the HUD places and scales it (its UIScale).
 function Goals.build(parent, context)
 	state = context.state
-	panel = UI.new("ImageLabel", { Name = "Goals", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(W, TOP + BOTTOM + ROW * 3) }, parent)
-	HUDArt.set(panel, "parchment")
+	panel = UI.new("ImageLabel", { Name = "Goals", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(W, TOP + BOTTOM + ROW * 3),
+		Image = PANEL_ART, ScaleType = Enum.ScaleType.Slice, SliceCenter = SLICE_CENTER, SliceScale = SLICE }, parent)
 	UI.new("UIScale", {}, panel)
 	for i = 1, 3 do
 		buildRow(i)

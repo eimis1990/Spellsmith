@@ -753,15 +753,26 @@ end })
 
 -- tutorial section (Task 9): a new player's way from the first wand to the training ground (wand, rune, forge, train)
 -- and what the client shows on it: the goals panel's first row, the arrows, the shop, the forge and the HUD's nudges ("tutorial:"); the
--- forge's rows ("forge:"); the Runes popover and a level-up's news ("hud:"). A script cannot click or press a key, so a
+-- Spellbook's rune rows and ready spells ("forge:"); the Runes popover and a level-up's news ("hud:"). A script cannot click or press a key, so a
 -- check asks for each in the player's CheckInput attribute ("key B", or "click <path under LocalPlayer.PlayerGui>") and
 -- waits until it is cleared. Run it with `python3 tools/run_checks.py <studio id> "tutorial:"`, which polls the attribute
 -- and does each with the Studio MCP's user_keyboard_input or user_mouse_input (the MCP serves those while this script
 -- waits). Every check starts from a test save: saving must be off.
 local pg = player.PlayerGui
+local Defs = require(RS.Spellsmith.SpellDefinitions)
 -- what the goals panel's first row says at each step (since 2026-12-12 it holds what the banner said: Goals.luau)
 local RUNE = { "STEP 2 OF 5", "Learn a rune" }
 local FORGE = { "STEP 3 OF 5", "Forge a new spell" }
+-- The Spellbook since its restyle of 2026-12-11 (SpellbookController.luau). SpellsmithSpellbook is the library behind
+-- the book, enabled while the book is open; the book itself is in SpellsmithSpellbookControls, under BOOK: the Header
+-- (ForgeTab, SpellsTab, Close), the left page's ForgePane (a holder per rune named by its id, holding its Tile button
+-- with Shade and Lock) and SpellsPane (SpellsScroll: a row per spell, "S:<ready spell id>" or "F:<element>|<behavior>|
+-- <modifier>"), and the right page's RightPane (SpellName, SlotRow.SlotWrap<n>.Slot<n> for the target slot cards,
+-- Primary for Forge & Equip or Equip, PrimaryGlow behind it). A path under BOOK is what a "click" asks for.
+local BOOK = "SpellsmithSpellbookControls.SafeArea.BookShell"
+local function book()
+	return pg.SpellsmithSpellbookControls.SafeArea.BookShell
+end
 
 local function ask(what)
 	player:SetAttribute("CheckInput", what)
@@ -816,7 +827,7 @@ local function progress() -- the server's view of the player's progress: a refus
 	return market("buy", "Element", "Nope")
 end
 
-local function calm() -- no reveal up, the shop and the forge closed: where every check starts
+local function calm() -- no reveal up, the shop and the Spellbook closed: where every check starts
 	waitFor(function()
 		return pg:FindFirstChild("SpellsmithReveal") == nil
 	end, 8)
@@ -824,7 +835,8 @@ local function calm() -- no reveal up, the shop and the forge closed: where ever
 		ask("click WandMarketControls.SafeArea.Shop.Header.Close")
 	end
 	if pg.SpellsmithSpellbook.Enabled then
-		ask("click SpellsmithSpellbook.Forge.Close")
+		ask("click " .. BOOK .. ".Header.Close")
+		assert(not pg.SpellsmithSpellbook.Enabled, "the Spellbook's close button did not close it")
 	end
 end
 
@@ -840,16 +852,41 @@ local function openShop() -- E at the Spell Merchant: its prompt, as the key doe
 	return pg.WandMarketControls.SafeArea.Shop
 end
 
-local function openForge()
+local function openBook() -- B; the book opens on the tab it was left at
 	ask("key B")
-	assert(pg.SpellsmithSpellbook.Enabled, "B did not open the forge")
-	return pg.SpellsmithSpellbook.Forge
+	assert(pg.SpellsmithSpellbook.Enabled, "B did not open the Spellbook")
+	return book()
 end
 
-local function forgeShows() -- the forge's spell name, the target slot, and what its main button says
-	local f = pg.SpellsmithSpellbook.Forge
-	return f.NameRow:FindFirstChildOfClass("TextLabel").Text, f.TargetSlot:FindFirstChildOfClass("TextLabel").Text,
-		f.Create:FindFirstChildOfClass("TextLabel").Text
+local function openForge() -- the book on its Forge tab
+	local b = openBook()
+	if not b.ForgePane.Visible then
+		ask("click " .. BOOK .. ".Header.ForgeTab")
+		assert(b.ForgePane.Visible, "the Forge tab did not open")
+	end
+	return b
+end
+
+local function openSpells(b) -- the open book's Spells tab
+	ask("click " .. BOOK .. ".Header.SpellsTab")
+	assert(b.SpellsPane.Visible and not b.ForgePane.Visible, "the Spells tab did not open")
+	return b.SpellsPane.SpellsScroll
+end
+
+-- the right page: the spell's name, the target slot (the one card whose banner says "✓ TARGET · SLOT n"; "none" without,
+-- "n,m" if more than one), what the main button says, and the target card's caption
+local function forgeShows()
+	local right = book().RightPane
+	local targets, caption = {}, ""
+	for i = 1, 4 do
+		local wrap = right.SlotRow:FindFirstChild("SlotWrap" .. i)
+		local card = wrap and wrap:FindFirstChild("Slot" .. i)
+		if wrap and wrap.Visible and card.Banner:FindFirstChild("Text").Text == "✓ TARGET · SLOT " .. i then
+			table.insert(targets, tostring(i))
+			caption = card.Caption.Text
+		end
+	end
+	return right.SpellName.Text, if #targets == 0 then "none" else table.concat(targets, ","), right.Primary.Content.Caption.Text, caption
 end
 
 local function bookNudged() -- the HUD's Spellbook button glows, and bobs: its height on screen changes
@@ -947,14 +984,17 @@ table.insert(checks, { "tutorial: the first rune leads on to the forge step (goa
 	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "OPEN", 1, true), "the notification says " .. said)
 end, alone = true })
 
-table.insert(checks, { "tutorial: at the forge step the forge starts from the new rune, aims at slot 2 and Create & Equip glows", function()
+table.insert(checks, { "tutorial: at the forge step the forge starts from the new rune, aims at slot 2 and Forge & Equip glows", function()
 	calm()
 	restored({ unlocked = { "Fire", "Projectile", "None", "Frost" }, tutorial = "forge" })
-	local f = openForge()
-	local name, slot = forgeShows()
+	local b = openBook()
+	assert(b.ForgePane.Visible, "the Spellbook opened on its Spells tab, not the forge")
+	local name, slot, button = forgeShows()
 	assert(name == "Ice Bolt" and slot == "2", "the forge opened at " .. name .. " for slot " .. slot .. ", want Ice Bolt for slot 2")
-	local glow = f:FindFirstChild("CreateGlow")
-	assert(glow and glow.Visible, "Create & Equip does not glow")
+	assert(button == "FORGE & EQUIP  →  SLOT 2", "the main button says " .. button)
+	assert(b.ForgePane.Frost.TileGlow.Visible and not b.ForgePane.Fire.TileGlow.Visible, "the Element row has not chosen Frost") -- the chosen rune's glow
+	local glow = b.RightPane:FindFirstChild("PrimaryGlow")
+	assert(glow and glow.Visible, "Forge & Equip does not glow")
 	ask("key B")
 end, alone = true })
 
@@ -978,16 +1018,17 @@ table.insert(checks, { "tutorial: a second rune bought at the forge step keeps t
 	expectGoal(table.unpack(FORGE))
 end, alone = true })
 
-table.insert(checks, { "tutorial: Create & Equip at the forge step moves on to the training ground", function()
+table.insert(checks, { "tutorial: Forge & Equip at the forge step moves on to the training ground", function()
 	calm()
-	openForge()
+	local b = openBook()
+	assert(b.ForgePane.Visible, "the Spellbook opened on its Spells tab, not the forge")
 	local name, slot = forgeShows()
 	assert(name == "Flame Nova" and slot == "2", "the forge opened at " .. name .. " for slot " .. slot .. ", want Flame Nova (Burst, the newest rune) for slot 2")
-	ask("click SpellsmithSpellbook.Forge.Create")
+	ask("click " .. BOOK .. ".RightPane.Primary")
 	assert(not pg.SpellsmithSpellbook.Enabled, "the forge stayed open")
 	local s = progress()
 	local second = slotOf(s, 2)
-	assert(s.tutorial == "train" and second and second.BehaviorId == "Burst", "after Create & Equip: " .. tostring(s.tutorial))
+	assert(s.tutorial == "train" and second and second.BehaviorId == "Burst", "after Forge & Equip: " .. tostring(s.tutorial))
 	expectGoal("STEP 4 OF 5", "Hit the training dummy")
 	assert(waitFor(function()
 		return arrows() == "Training dummy"
@@ -997,44 +1038,82 @@ end, alone = true })
 table.insert(checks, { "forge: ten runes a row inside the rune pane; a rune not owned is dimmed and locked and says where to learn it", function()
 	calm()
 	restored({ unlocked = { "Fire", "Projectile", "None", "Frost" } })
-	local f = openForge()
-	local pane = f.Art.AbsolutePosition.X -- the preview starts right of the runes
-	for _, id in { "Fire", "Arcane", "Projectile", "Rain", "None", "Volatile" } do -- each row's first and last
-		local b = f:FindFirstChild(id)
-		assert(b and b.Visible and b.AbsolutePosition.X >= f.AbsolutePosition.X and b.AbsolutePosition.X + b.AbsoluteSize.X < pane,
-			id .. "'s button is not inside the rune pane")
+	local b = openForge()
+	local f = b.ForgePane
+	local left, right = f.AbsolutePosition.X, f.AbsolutePosition.X + f.AbsoluteSize.X
+	local preview = b.RightPane.Art.AbsolutePosition.X -- the preview, on the right page, starts right of the runes
+	for _, category in Defs.Categories do
+		local row, y = Defs.sorted(category.defs), nil
+		assert(#row == 10, category.title .. " has " .. #row .. " runes, want ten")
+		for _, def in row do
+			local holder = f:FindFirstChild(def.id)
+			local tile = holder and holder:FindFirstChild("Tile")
+			local x = tile and tile.AbsolutePosition.X
+			assert(tile and holder.Visible and tile.Visible and x >= left and x + tile.AbsoluteSize.X <= right + 0.5 and x + tile.AbsoluteSize.X < preview,
+				def.id .. "'s button is not inside the rune pane")
+			y = y or tile.AbsolutePosition.Y
+			assert(math.abs(tile.AbsolutePosition.Y - y) < 1, def.id .. " is not in the " .. category.title .. " row")
+		end
 	end
-	local locked, owned = f.Arcane.Button, f.Frost.Button
+	local locked, owned = f.Arcane.Tile, f.Frost.Tile
 	assert(locked.Lock.Visible and locked.Shade.Visible and not owned.Lock.Visible and not owned.Shade.Visible, "Arcane is not shown locked, or Frost is")
-	assert(f.NoSpells.Visible, "the empty Ready spells row does not say where to buy them")
-	ask("click SpellsmithSpellbook.Forge.Arcane.Button")
-	local toast = pg.SpellsmithToast.Toast:FindFirstChild("Text").Text
+	-- the toast clears itself after 2.2 s, which a slow runner can take to report the click: note what it says as it says it
+	local label, toast = pg.SpellsmithToast.Toast:FindFirstChild("Text"), ""
+	local said = label:GetPropertyChangedSignal("Text"):Connect(function()
+		if label.Text ~= "" then
+			toast = label.Text
+		end
+	end)
+	ask("click " .. BOOK .. ".ForgePane.Arcane.Tile")
+	said:Disconnect()
 	assert(toast == "Learn Arcane at the Spells Market  ·  Level 12", "a locked rune's toast: " .. toast)
+	-- the ready spells are on the Spells tab since 2026-12-11: with none owned, each is locked and says where to buy it
+	local list = openSpells(b)
+	for _, def in Defs.byKind("Spell") do
+		local row = list:FindFirstChild("S:" .. def.id)
+		local sub = row and row:FindFirstChild("Sub")
+		assert(row and row:FindFirstChild("Padlock") and sub.Text == string.format("Buy in Spells Market  ·  Level %d", def.level),
+			def.id .. " is not shown locked with where to buy it: " .. (if sub then sub.Text else "no row"))
+	end
+	ask("click " .. BOOK .. ".Header.ForgeTab") -- the next check finds the book as a player left it
 	ask("key B")
 end, alone = true })
 
-table.insert(checks, { "forge: a ready spell is chosen in its row, tested, equipped with Equip, and chosen again on its slot", function()
+-- Test Spell left the Spellbook in its restyle of 2026-12-11 (no button calls it), so this check no longer tests the spell
+table.insert(checks, { "forge: a ready spell is chosen in the Spells tab, equipped with Equip, and chosen again on its slot", function()
 	calm()
 	restored({ level = 5, spells = { "BoulderCrash" } }) -- Fireball in slot 1; Boulder Crash owned, in no slot
-	standAt(25) -- near the training dummy, for Test Spell
-	local f = openForge()
-	assert(f:FindFirstChild("BoulderCrash") and f.BoulderCrash.Visible and not f.TidalBarrage.Visible and not f.NoSpells.Visible,
-		"the Ready spells row does not show Boulder Crash alone")
-	ask("click SpellsmithSpellbook.Forge.BoulderCrash.Button")
+	local b = openForge()
+	local list = openSpells(b)
+	for _, def in Defs.byKind("Spell") do -- Boulder Crash owned, the other nine locked
+		local row = list:FindFirstChild("S:" .. def.id)
+		local mine = def.id == "BoulderCrash"
+		assert(row and (row:FindFirstChild("Padlock") == nil) == mine and (row:FindFirstChild("OwnedPill") ~= nil) == mine,
+			"the Spells tab does not show Boulder Crash alone owned: " .. def.id)
+	end
+	ask("click " .. BOOK .. ".SpellsPane.SpellsScroll.S:BoulderCrash")
 	local name, slot, button = forgeShows()
-	assert(name == "Boulder Crash" and slot == "2" and button == "Equip", string.format("chosen: %s for slot %s, button %s", name, slot, button))
-	seen = {}
-	ask("click SpellsmithSpellbook.Forge.Test")
-	assert(waitFor(function()
-		return seen.cast ~= nil and seen.cast[1].spell == "BoulderCrash"
-	end), "Test Spell did not cast Boulder Crash")
-	task.wait(2.2) -- the window steps aside while the test is watched
-	ask("click SpellsmithSpellbook.Forge.Create")
+	assert(name == "Boulder Crash" and slot == "2" and button == "EQUIP TO SLOT 2", string.format("chosen: %s for slot %s, button %s", name, slot, button))
+	ask("click " .. BOOK .. ".RightPane.Primary")
 	local s = progress()
 	assert(slotOf(s, 2) and slotOf(s, 2).SpellId == "BoulderCrash", "Equip did not put Boulder Crash in slot 2")
-	openForge() -- on the slot just filled: it holds the ready spell
+	assert(pg.SpellsmithSpellbook.Enabled and b.SpellsPane.Visible, "the Spellbook closed after Equip, or left its Spells tab")
+	local caption
+	name, slot, button, caption = forgeShows()
+	assert(name == "Boulder Crash" and slot == "2" and button == "EQUIPPED IN SLOT 2" and caption == "Already here",
+		string.format("after Equip: %s for slot %s, button %s, slot card %s", name, slot, button, caption))
+	local row = list:FindFirstChild("S:BoulderCrash")
+	assert(row and row:FindFirstChild("EquippedPill") and row.EquippedPill:FindFirstChild("Text").Text == "SLOT 2", "Boulder Crash's row is not marked SLOT 2")
+	ask("key B")
+	openBook() -- again: the Spells tab with Boulder Crash chosen, aimed at the empty slot 3
 	name, slot, button = forgeShows()
-	assert(name == "Boulder Crash" and button == "Equip", "the forge opened on Boulder Crash's slot at " .. name .. " (" .. button .. ")")
+	assert(b.SpellsPane.Visible and name == "Boulder Crash" and slot == "3" and button == "EQUIP TO SLOT 3",
+		string.format("reopened at %s for slot %s, button %s", name, slot, button))
+	ask("click " .. BOOK .. ".RightPane.SlotRow.SlotWrap2.Slot2") -- its slot
+	name, slot, button, caption = forgeShows()
+	assert(name == "Boulder Crash" and slot == "2" and button == "EQUIPPED IN SLOT 2" and caption == "Already here",
+		string.format("on slot 2: %s, button %s, slot card %s", name, button, caption))
+	ask("click " .. BOOK .. ".Header.ForgeTab")
 	ask("key B")
 end, alone = true })
 
@@ -1072,7 +1151,6 @@ end, alone = true })
 -- tools/push_src.py afterwards:
 --   for _, dx in { -7, 7 } do Enemy.spawn("Dummy", marker.Position + marker.CFrame.RightVector * dx) end
 -- Every cast of "vfx: leftovers" comes from the one player, so the effects of two casters at once are not covered.
-local Defs = require(RS.Spellsmith.SpellDefinitions)
 
 local function test(element, behavior, modifier) -- a Test Spell, then the 0.6 s it allows between two
 	Remotes.TestSpell:FireServer({ ElementId = element, BehaviorId = behavior, ModifierId = modifier })

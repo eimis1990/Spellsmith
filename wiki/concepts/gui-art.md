@@ -13,7 +13,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two ability buttons, Teleport and Shield, are separate images since 2026-12-11; that evening they were generated (below), replacing the ones `tools/vfx/ability_buttons.py` draws from the atlas's dash button frame; their ids are in `HUDController.luau`.
 
-**Generated pieces** (since 2026-12-11): `tools/ui_art/gen_ui.py <set>` (sets `guide` and `book`) asks fal.ai's Nano Banana 3 (`google/nano-banana-3/edit`, `FAL_KEY` in the environment) for each piece on a transparent background, two takes each, with a board of the HUD's own sprites (cast, dash, menu, selected, scroll, nameplate from `hud1.png`) as the style reference and a system prompt for the style (gold filigree frames, small purple gems, parchment and brown leather, no text). `--finish name=take …` trims the chosen takes and sizes them; they were uploaded through Studio's `upload_image`. Working files are in the git-ignored `assets/ui/gen/guide/`.
+**Generated pieces** (since 2026-12-11): `tools/ui_art/gen_ui.py <set>` (sets `guide`, `book` and, since 2026-12-12, `goals`) asks fal.ai's Nano Banana 3 (`google/nano-banana-3/edit`, `FAL_KEY` in the environment) for each piece on a transparent background, two takes each, with a board of the HUD's own sprites (cast, dash, menu, selected, scroll, nameplate from `hud1.png`) as the style reference and a system prompt for the style (gold filigree frames, small purple gems, parchment and brown leather, no text). `--finish name=take …` trims the chosen takes and sizes them; they were uploaded through Studio's `upload_image`. Working files are in the git-ignored `assets/ui/gen/guide/`.
 
 | Piece | Size | Asset | Used in |
 |---|---|---|---|
@@ -22,6 +22,7 @@ The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `
 | "Got it" button: gold and amber | 768 × 157 | `rbxassetid://87392550445044` | Unused since 2026-12-12; was `MissionGuide.luau` |
 | Teleport button | 512 × 512 | `rbxassetid://109880245344231` | `HUDController.luau` |
 | Shield button | 512 × 512 | `rbxassetid://78993566939325` | `HUDController.luau` |
+| Goals panel: cream parchment, slim brass frame, a filigree bracket with rivets in each corner (set `goals`, at 2K, take 1; referenced on the HUD sheet's parchment, nameplate and scroll and the owner's screenshot `raw/2026-12-12-screenshot-goals-panel.webp`) | 1024 × 654 | `rbxassetid://92902771586561` | `Goals.luau`, nine-sliced (centre 160, 160 to 864, 494; scale 0.28) |
 
 The `book` set takes the owner's Wands & Staffs mock-up (`raw/2026-12-11-art-wands-staffs-book-reference.webp`) and the market book's sprites as references; its ids are in `MarketBookArt.luau`. Two of its pieces are edits of the market's own pages (`blankLeft`, `blankRight`: the list frame and astrolabe painted out, scaled back to the page's 1024 × 979). The title is the one piece asked for with words.
 

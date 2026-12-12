@@ -12,6 +12,9 @@ Sets:
          (MarketBookView.luau, SpellbookController.luau); referenced on the owner's Wands & Staffs mock-up
          (raw/2026-12-11-art-wands-staffs-book-reference.webp) and the market book's sprites. Owner's request of
          2026-12-11.
+  goals  the goals panel's parchment (Goals.luau), wider and crisper than the HUD sheet's parchment it replaces;
+         referenced on that sprite and the owner's screenshot of the first panel
+         (raw/2026-12-12-screenshot-goals-panel.webp). Owner's request of 2026-12-12; made at 2K.
 
 `--finish` trims each chosen take to its art (a 4 px margin) and scales it to the piece's longest side; round pieces
 are kept square. Upload the finals through Studio's upload_image (serve the folder on localhost) and put the ids in
@@ -63,7 +66,37 @@ def book_refs(out):
     return [out / "refs.png", out / "sprites.png"]
 
 
+def goals_refs(out):
+    sheet = Image.open("hud/out/hud1.png").convert("RGBA")
+    board = Image.new("RGBA", (1240, 520), (70, 70, 70, 255))
+    parchment = sheet.crop((2, 225, 302, 418)).resize((600, 386), Image.LANCZOS)  # the HUD's parchment sprite
+    board.alpha_composite(parchment, (20, 20))
+    board.alpha_composite(sheet.crop((306, 422, 621, 514)), (660, 20))  # the nameplate, for the brass and ink
+    board.alpha_composite(sheet.crop((2, 2, 582, 221)).resize((540, 204), Image.LANCZOS), (660, 140))  # the scroll
+    board.save(out / "refs.png")
+    shot = Image.open("../../raw/2026-12-12-screenshot-goals-panel.webp").convert("RGB")
+    shot.save(out / "screenshot.png")
+    return [out / "refs.png", out / "screenshot.png"]
+
+
 SETS = {
+    "goals": {
+        "refs": goals_refs,
+        "final": {"panel": 1024},
+        "round": set(),
+        "resolution": "2K",
+        "pieces": {
+            "panel": ("4:3", "The parchment panel in the references (the HUD's goals panel in the screenshot, and the "
+                      "parchment sprite on the first board), redrawn as a clean, crisp, high-detail game UI panel and "
+                      "slightly wider: a flat sheet of warm cream parchment with a faint paper grain, framed by a slim "
+                      "aged-brass and gold border with compact ornate filigree corner brackets at all four corners, "
+                      "each with a small round brass rivet, and a fine dark-brown inner line just inside the border. "
+                      "Perfectly rectangular with straight, even edges and four matching corners. The inside is plain, "
+                      "flat and evenly lit, with no stains, scrolls, curls or ornaments, so icons and dark text can be "
+                      "laid over every part of it; the border and corners are slim so nearly all of the panel is "
+                      "empty parchment."),
+        },
+    },
     "guide": {
         "refs": hud_refs,
         "final": {"card": 1024, "chip": 384, "okbutton": 768, "teleport": 512, "shield": 512},
@@ -160,7 +193,7 @@ def main(name, args):
                                                        "No other text than the words asked for; no watermark.")
         result = run("google/nano-banana-3/edit", {
             "prompt": prompt, "system_prompt": style, "image_urls": refs, "aspect_ratio": aspect,
-            "background": "transparent", "output_format": "png", "resolution": "1K", "num_images": 2,
+            "background": "transparent", "output_format": "png", "resolution": spec.get("resolution", "1K"), "num_images": 2,
         })
         for i, image in enumerate(result["images"]):
             path = download(image["url"], out / f"{piece}_{i}.png")

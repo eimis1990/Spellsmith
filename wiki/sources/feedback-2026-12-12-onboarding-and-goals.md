@@ -25,6 +25,8 @@ The owner asked for new loading-screen wallpapers made with fal.ai's Nano Banana
 | The next actionable goal and its progress, always | The goals panel under the minimap: NOW (the tutorial's step with "Step n of 5" or "2 / 5" hits, an upgrade ready to buy, the next mission, the next defeats milestone) | [[hud-and-spellbook]] |
 | Short-, medium- and long-term objectives; locked content and upcoming areas on show | NEXT: the next wand or staff against the purse, or the next level and what it unlocks. GOAL: turning every 7 s through the legendary staff, the strongest ready spell not owned, the next area with its wallpaper, the rune collection | [[hud-and-spellbook]] |
 
+**Follow-up the same evening.** With a screenshot of the goals panel (saved as `raw/2026-12-12-screenshot-goals-panel.webp`), the owner asked to regenerate it: "a bit low quality and it could be wider cuz now things inside not fitting nicely". The panel got its own Nano Banana 3 art at 2K and grew from 300 to 400 wide, with the numbers beside the heading ([[hud-and-spellbook]], [[gui-art]]).
+
 ## Decisions
 
 - **2026-12-12 — Pointers and arrows that wait, instead of cards that stop the game.** *Why:* the owner's checklist: "show guidance only if the player has not completed the expected action within a defined time", "do not interrupt players who progress independently". It supersedes the owner's own request of 2026-12-11 for a guide that "should stop the action" ([[feedback-2026-12-11-notifications-gate-forge-guide]], [[feedback-2026-12-11-mission-1-guide]]). *Instead of:* keeping the cards for first-timers only.

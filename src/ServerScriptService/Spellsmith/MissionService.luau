@@ -299,10 +299,20 @@ local function arrival()
 	return workspace.Map.Lobby.MissionPortal.PortalTrigger:GetAttribute("Arrival")
 end
 
+-- With workspace.StreamingEnabled the client only has the world near its character: the area a player is moved to is
+-- streamed to them first (at most 6 s, behind their loading screen), so they do not land on nothing. Outside streaming
+-- the call fails and is ignored.
+local function streamTo(player, position)
+	pcall(player.RequestStreamAroundAsync, player, position, 6)
+end
+
 local function move(player, cf)
 	local char = player.Character
 	if char and typeof(cf) == "CFrame" then
-		char:PivotTo(cf)
+		streamTo(player, cf.Position)
+		if player.Character == char then
+			char:PivotTo(cf)
+		end
 	end
 end
 
@@ -523,10 +533,24 @@ function Mission.start()
 			if not inRun[player] then
 				return
 			end
+			-- while they are down, the trail head streams to them, so the new character lands on loaded ground
+			local hum = char:WaitForChild("Humanoid", 5)
+			if hum then
+				hum.Died:Connect(function()
+					local at = inRun[player] and arrival()
+					if typeof(at) == "CFrame" then
+						streamTo(player, at.Position)
+					end
+				end)
+			end
 			char:WaitForChild("HumanoidRootPart", 5)
 			task.wait(0.1) -- after the engine has placed the new character on the spawn
+			local at = inRun[player] and arrival()
+			if typeof(at) == "CFrame" then
+				streamTo(player, at.Position) -- at once when it streamed in while they were down
+			end
 			if inRun[player] and player.Character == char then
-				char:PivotTo(arrival())
+				char:PivotTo(at)
 				Enemy.healBosses()
 				-- If the player fell inside the sealed boss arena and nobody remains inside, reopen the gate (they keep their keys)
 				if run and (run.gateState == "sealed" or run.gateState == "sealing") and not run.complete and not anyPlayerInArena() then

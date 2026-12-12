@@ -17,9 +17,9 @@ The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `
 
 | Piece | Size | Asset | Used in |
 |---|---|---|---|
-| Guide card: parchment in a slim gold frame, a purple gem on top | 1024 × 417 | `rbxassetid://98724278280310` | `MissionGuide.luau`, nine-sliced (centre 130, 100 to 894, 317) |
-| Key chip: plum key-cap, gold rim | 384 × 261 | `rbxassetid://99425166800103` | `MissionGuide.luau`, nine-sliced (centre 70, 70 to 314, 191; scale 0.2) |
-| "Got it" button: gold and amber | 768 × 157 | `rbxassetid://87392550445044` | `MissionGuide.luau` |
+| Guide card: parchment in a slim gold frame, a purple gem on top | 1024 × 417 | `rbxassetid://98724278280310` | Unused since 2026-12-12 (the guide's cards went: [[onboarding]]); was `MissionGuide.luau`, nine-sliced (centre 130, 100 to 894, 317) |
+| Key chip: plum key-cap, gold rim | 384 × 261 | `rbxassetid://99425166800103` | The tutorial's pointers' key cap, `Tutorial.luau` (since 2026-12-12; `MissionGuide.luau` before), nine-sliced (centre 70, 70 to 314, 191; scale 0.18) |
+| "Got it" button: gold and amber | 768 × 157 | `rbxassetid://87392550445044` | Unused since 2026-12-12; was `MissionGuide.luau` |
 | Teleport button | 512 × 512 | `rbxassetid://109880245344231` | `HUDController.luau` |
 | Shield button | 512 × 512 | `rbxassetid://78993566939325` | `HUDController.luau` |
 
@@ -50,7 +50,7 @@ The [[spells-market]] uses five additional Roblox images registered in `MarketBo
 | Frames | window, title plaque, close, rune and selected rune, octagon, tile and gold tile, stat box, gold, purple and square buttons, portrait ring, level badge, bar, hotbar, slot and selected slot, badge, dash | 20 |
 | Glows | `glow_soft` (9-slice) and `glow_round`, tinted in code | 2 |
 | Spell previews | `preview_<element>_<behavior>_<modifier>`, 768 × 429 | 27 |
-| Loading screens (2026-12-08) | `wallpaper_lobby`, `wallpaper_mission1`, and since 2026-12-12 `wallpaper_arena` (`rbxassetid://93419436099011`): 1024 × 576, the most Roblox keeps of an image ([[missions]], [[battle-arena]]) | 3 |
+| Loading screens (2026-12-08; all painted anew on 2026-12-12) | `wallpaper_lobby` (`rbxassetid://75806677127069`), `wallpaper_mission1` (`rbxassetid://82106156402064`), `wallpaper_mission2` (`rbxassetid://120859881919962`, its first) and `wallpaper_arena` (`rbxassetid://117431381940789`): 1024 × 576, the most Roblox keeps of an image ([[missions]], [[battle-arena]]) | 4 |
 | The arena's player slot (2026-12-12) | `frame_player_slot` (`rbxassetid://121338474578013`), 256 × 256: the first slot of the hotbar's wand tray with its round socket, cut by `add_icons.py` (`player_slot`, a drawn image) from the owner's HUD sheet with the tray's wood made clear ([[battle-arena]]) | 1 |
 | Coins and the tutorial (2026-12-08) | `icon_coin` (the purse, the shop, the coin popup), `icon_arrow` (the tutorial's hovering arrow), `guide_chevron` (the tutorial trail's tile, drawn by script) | 3 |
 | Item reveal (2026-12-08) | `fx_rays`: a white sunburst of twelve rays, every other one shorter, 512 × 512, drawn by script; the game tints it and turns it ([[item-reveal]]) | 1 |
@@ -85,8 +85,17 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 | 5 | `build_assets_module.py` | Writes `src/StarterPlayerScripts/Spellsmith/SpellsmithClient/UIAssets.luau` |
 
 - **Adding single icons**: `add_icons.py`, run from `assets/ui/`, makes each icon in its `ICONS` list as one fal.ai image (`fal-ai/nano-banana-2.1/edit`, with two crops of the HUD concept as the style reference) on flat green, keys it and fits it to 256 px into `out/`. Images in its `DRAWN` list are drawn by the script instead: the trail's chevron, which must tile and have a clean edge, and the item reveal's sunburst, which must be white and even so it can be tinted and turned. Then upload the new files, add their ids to `out/ids.json`, and run step 5. On a machine without `out/manifest.json` and `out/ids.json` (they exist only on the PC that made the first art) it first rebuilds both from `UIAssets.luau`; the module it then writes was checked to equal the old one plus the new lines.
-- **Wallpapers**: `add_icons.py` also makes each picture in its `WALLPAPERS` list. A clean screenshot of the place, taken in Studio's Edit mode and saved by hand as `refs/<name>.jpg`, is painted over by fal.ai (the same model, 16:9) into key art that keeps the place's layout and its stud-brick look, then cut to 1024 × 576. The lobby's is the hub at golden hour from above the training ground; Mission 1's is the trail into the Guardian's court at dusk, with the Guardian glowing in it. A new mission's wallpaper is named `wallpaper_mission<id>`.
-- **The arena's wallpaper** (2026-12-12): painted the same way from a screenshot of the [[battle-arena-map]] under its night look, from above the south safe zone: the stage, its spires and circle, the glowing rune wall and the starry sky, with nobody in it.
+- **Wallpapers**: `add_icons.py` also makes each picture in its `WALLPAPERS` list. A clean screenshot of the place, taken in Studio's Edit mode and saved by hand as `refs/<name>.jpg`, is painted over by fal.ai into key art that keeps the place's layout and its stud-brick look, then centre-cropped to 16:9 and cut to 1024 × 576. Since 2026-12-12 the model is Nano Banana 3 (`WALLPAPER_MODEL`, `google/nano-banana-3/edit`, 16:9 at 2K, two takes each, `gen/<name>_1.png` and `_2.png`); the first take goes to `out/`, and `--take wallpaper_lobby=2` puts the other there instead. Until then it was nano-banana-2.1, one take. A new mission's wallpaper is named `wallpaper_mission<id>`.
+- **The wallpapers of 2026-12-12** ([[feedback-2026-12-12-onboarding-and-goals]]): the screenshots were taken through the Studio MCP with the edit camera set by script (its `Focus` set too, or Studio's camera turns it back), with nobody in them.
+
+| Wallpaper | Screenshot | Painted as | Take |
+|---|---|---|---|
+| `wallpaper_lobby` | From above the training wing at (−95, 48, 150), looking north-east over the yards, the spawn ground and the stream to the gate | The hub at golden hour: the four fenced yards and their lane, the loam with its gold star sigil, the bridge and waterfall, both markets, the willow and the maple, the gate with its pink portal | 2 |
+| `wallpaper_mission1` | Over the Blossom Crossroads of the Studio-made Forest Path, (3000, 55, −2930) looking south | A bright afternoon valley: the pink blossom tree on its stone plaza, the frozen brook with snowy pines on the left, the overgrown keep and its tower on the right, a ring of violet crystals round a glowing gate far off | 2 |
+| `wallpaper_mission2` | From the trail head of Whispering Mire, (6006, 40, −2752), up the path and stairs to the sanctum | A misty marsh at twilight: a plank bridge over dark water, stone stairs to the sanctum, white birches, glowing blue and purple mushrooms, fireflies | 1 |
+| `wallpaper_arena` | The screenshot of the arena's first wallpaper (`refs/arena.jpg`) | The ring at night under a starry sky, the stage and its spires, the glowing wall, the stands and the scoreboard | 2 |
+
+- The old pictures showed the lobby before its training wing and the first Mission 1, deleted on 2026-12-11; Mission 2 had none.
 - On the Mac the upload was done by calling the Studio MCP's `upload_image` tool directly on files served from `assets/ui/out` on localhost; `upload_all.py` does the same through `studio_mcp.py`.
 - fal.ai needs the `FAL_KEY` environment variable. It is never stored in the repo.
 - Every fal.ai call is logged without images to `assets/ui/fal_log.jsonl`. The first run logged 35 generations: 26 at 1K and 9 at 2K.
@@ -116,6 +125,8 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 
 - **2026-12-11 — The book shops' missing pieces are generated too.** *Why:* the owner wanted Wands & Staffs in the Spells Market's style after a mock-up, and the Spellbook with the market's look; the market's sheets have neither blank pages nor the mock-up's pieces. *Instead of:* cutting them from the mock-up image, which is a single flat picture.
 - **2026-12-12 — The arena's slots reuse the hotbar's slot, cut clean.** *Why:* the owner asked for "same style slots like we have our spells"; cutting the slot from the owner's own sheet keeps the art exact, and clearing the tray's wood lets each slot stand apart. *Instead of:* a new generated frame.
+
+- **2026-12-12 — The wallpapers are painted again, with Nano Banana 3, two takes each.** *Why:* the owner: the maps and the lobby had changed and the screens showed old images; "generate them with new nano banana 3 in fal.ai". Two takes give a choice, which costs one call. *Instead of:* nano-banana-2.1 and one take, as on 2026-12-08.
 
 ## Open questions
 

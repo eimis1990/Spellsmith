@@ -40,9 +40,9 @@ local ctx
 local gui, top, bar, barScale, feed, panel, zoneLine, scoreLine
 local slots = {} -- [player] = the slot's parts
 local heads = {} -- [userId] = the avatar picture, once fetched
-local scrolling = {} -- { texture, u, v }
-local spinning = {} -- { image, speed }
-local bobbing = {} -- { part, base, phase }
+local scrolling = {} -- [texture] = { u, v }
+local spinning = {} -- [image] = degrees a second
+local bobbing = {} -- [part] = { base CFrame, phase }
 local decorReady = false
 local wasIn = false
 
@@ -357,20 +357,32 @@ end
 
 ---------------------------------------------------------------- the arena's moving decor
 
+-- With workspace.StreamingEnabled the arena's parts (at x -3000) reach the client only when the player comes near, and
+-- may leave again: the moving pieces are kept as they arrive (DescendantAdded) and dropped as they go, not scanned once.
+local function addDecor(d)
+	if d:IsA("Texture") and (d:GetAttribute("ScrollU") or d:GetAttribute("ScrollV")) then
+		scrolling[d] = { d:GetAttribute("ScrollU") or 0, d:GetAttribute("ScrollV") or 0 }
+	elseif d:IsA("ImageLabel") and d:GetAttribute("Spin") then
+		spinning[d] = d:GetAttribute("Spin")
+	elseif d:IsA("BasePart") and d:GetAttribute("Bob") then
+		bobbing[d] = { d.CFrame, math.random() * math.pi * 2 } -- the server's place, where it bobs round
+	end
+end
+
+local function dropDecor(d)
+	scrolling[d], spinning[d], bobbing[d] = nil, nil, nil
+end
+
 local function collectDecor()
 	local map = workspace:WaitForChild("Map")
 	local folder = map:WaitForChild("Arena", 30)
 	if not folder then
 		return
 	end
+	folder.DescendantAdded:Connect(addDecor)
+	folder.DescendantRemoving:Connect(dropDecor)
 	for _, d in ipairs(folder:GetDescendants()) do
-		if d:IsA("Texture") and (d:GetAttribute("ScrollU") or d:GetAttribute("ScrollV")) then
-			table.insert(scrolling, { d, d:GetAttribute("ScrollU") or 0, d:GetAttribute("ScrollV") or 0 })
-		elseif d:IsA("ImageLabel") and d:GetAttribute("Spin") then
-			table.insert(spinning, { d, d:GetAttribute("Spin") })
-		elseif d:IsA("BasePart") and d:GetAttribute("Bob") then
-			table.insert(bobbing, { d, d.CFrame, math.random() * math.pi * 2 })
-		end
+		addDecor(d)
 	end
 	decorReady = true
 end
@@ -441,20 +453,19 @@ function Arena.update(dt)
 		return
 	end
 	clock += dt
-	for _, s in ipairs(scrolling) do
-		local tex = s[1]
+	for tex, s in pairs(scrolling) do
+		if s[1] ~= 0 then
+			tex.OffsetStudsU = (tex.OffsetStudsU + s[1] * dt) % tex.StudsPerTileU
+		end
 		if s[2] ~= 0 then
-			tex.OffsetStudsU = (tex.OffsetStudsU + s[2] * dt) % tex.StudsPerTileU
-		end
-		if s[3] ~= 0 then
-			tex.OffsetStudsV = (tex.OffsetStudsV - s[3] * dt) % tex.StudsPerTileV
+			tex.OffsetStudsV = (tex.OffsetStudsV - s[2] * dt) % tex.StudsPerTileV
 		end
 	end
-	for _, s in ipairs(spinning) do
-		s[1].Rotation = (s[1].Rotation + s[2] * dt) % 360
+	for image, speed in pairs(spinning) do
+		image.Rotation = (image.Rotation + speed * dt) % 360
 	end
-	for _, b in ipairs(bobbing) do
-		b[1].CFrame = b[2] * CFrame.new(0, math.sin(clock * 0.9 + b[3]) * 1.6, 0) * CFrame.Angles(0, clock * 0.4 + b[3], 0)
+	for part, b in pairs(bobbing) do
+		part.CFrame = b[1] * CFrame.new(0, math.sin(clock * 0.9 + b[2]) * 1.6, 0) * CFrame.Angles(0, clock * 0.4 + b[2], 0)
 	end
 end
 

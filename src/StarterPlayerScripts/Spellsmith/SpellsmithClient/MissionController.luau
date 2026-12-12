@@ -18,8 +18,9 @@ local player = Players.LocalPlayer
 local LEFT = Enum.TextXAlignment.Left
 local RIGHT = Enum.TextXAlignment.Right
 local CENTER = Vector2.new(0.5, 0.5)
-local TRAVEL_SECONDS = 2.6 -- the least a trip's loading screen stays up; the server moves the character at 0.8 s
-local JOIN_SECONDS = 1.5 -- the least it stays up when the game is joined
+-- A loading screen stays up at least Config.LoadingMinSeconds (5 s since 2026-12-12; 2.6 on a trip and 1.5 on joining
+-- before), and on until the ground under the player has streamed in. The server moves the character 0.8 s into a trip.
+local MOVED = 60 -- studs: on a trip, the character counts as moved once this far from where the screen came up
 local RETURN_SECONDS = 20 -- the completion view goes back to the lobby by itself after this long
 local BOSS_GATE_POS = {
 	[1] = Vector3.new(3000, 7, -3212), -- Mission 1 Option B Crystal Zone Gate center
@@ -45,18 +46,33 @@ local function setControls(on)
 	end
 end
 
--- For Mission 1's first-run guide (MissionGuide.luau): freezing the player's movement, and the key slots to point at.
-Mission.setControls = function(on)
-	setControls(on)
-end
-function Mission.keySlot(index)
-	local slot = keySlots and keySlots.Slots[index]
-	return slot and slot.Box
+-- Where a mission's Boss Gate stands, for the tutorial's hovering arrow on a first Mission 1 run (Tutorial.luau).
+function Mission.bossGate(missionId)
+	return BOSS_GATE_POS[missionId]
 end
 
 -- True while a loading screen, cinematic, mission selector or completion view has the screen: the game takes no input then.
 function Mission.busy()
 	return traveling or Loading.active() or Cutscene.active() or complete ~= nil or selector ~= nil
+end
+
+-- Whether the world under the player has streamed in (workspace.StreamingEnabled): the character stands on, or just
+-- above, something solid. A trip's screen also waits for the server to have moved the character (from: where it was).
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+local function groundReady(from)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root or (from and (root.Position - from).Magnitude < MOVED) then
+		return false
+	end
+	groundParams.FilterDescendantsInstances = { char }
+	return workspace:Raycast(root.Position, Vector3.new(0, -40, 0), groundParams) ~= nil
+end
+
+local function rootPosition()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root and root.Position
 end
 
 ---------------------------------------------------------------- objective panel
@@ -837,13 +853,16 @@ function handlers.travel(d)
 	closeSelector()
 	closeComplete()
 	setControls(false)
+	local from = rootPosition()
 	Loading.cover(d.to, d.mission)
 	if d.teleport then -- another place: the engine keeps this screen up until that place's own takes over
 		TeleportService:SetTeleportGui(Loading.gui())
 		Loading.creep()
 		return
 	end
-	Loading.fill(TRAVEL_SECONDS)
+	Loading.fill(nil, function()
+		return from == nil or groundReady(from)
+	end)
 	if d.to == "mission" then
 		arrive(d.mission)
 	else -- the lobby, or the Battle Arena: no cinematic
@@ -851,9 +870,6 @@ function handlers.travel(d)
 	end
 	setControls(true)
 	traveling = false
-	if d.to == "mission" and ctx.arrived then
-		ctx.arrived(d.mission) -- the cinematic is over: Mission 1's first-run guide may begin
-	end
 end
 
 function handlers.travelFailed(d)
@@ -868,9 +884,6 @@ function handlers.missionComplete(d)
 end
 
 function handlers.chestUnlocked(d)
-	if ctx.missionEvent then
-		ctx.missionEvent("chestUnlocked", d)
-	end
 	ctx.sound("shatter")
 	local color = d.keyIndex == 2 and Color3.fromRGB(196, 98, 255) or Color3.fromRGB(96, 210, 255)
 	if typeof(d.pos) == "Vector3" then
@@ -881,9 +894,6 @@ function handlers.chestUnlocked(d)
 end
 
 function handlers.keyCollected(d)
-	if ctx.missionEvent then
-		ctx.missionEvent("keyCollected", d)
-	end
 	local idx = d.index or 1
 	local total = d.total or 2
 	ctx.sound("unlock")
@@ -937,7 +947,17 @@ function Mission.arrive()
 	local mission = Config.missionHere()
 	traveling = true
 	Loading.cover(mission and "mission" or "lobby", mission and mission.id, true)
-	Loading.fill(JOIN_SECONDS, ctx.synced)
+	-- on a mission's own server the character first appears on the lobby's spawn, until the server moves it to the
+	-- trail head: the screen waits for that too
+	local folder = mission and workspace:WaitForChild("Map"):FindFirstChild(mission.folder)
+	local function atTrailHead()
+		local at = folder and folder:GetAttribute("Arrival")
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		return typeof(at) ~= "CFrame" or (root ~= nil and (root.Position - at.Position).Magnitude < 300)
+	end
+	Loading.fill(nil, function()
+		return ctx.synced() and groundReady(nil) and atTrailHead()
+	end)
 	if mission then
 		setControls(false)
 		arrive(mission.id)

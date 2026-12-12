@@ -107,9 +107,10 @@ local Images = {
 	spell_thunderjudgement = { id = "rbxassetid://81472146923423", w = 768, h = 429 },
 	spell_tidalbarrage = { id = "rbxassetid://140437958411274", w = 768, h = 429 },
 	spell_voidlance = { id = "rbxassetid://80068995638829", w = 768, h = 429 },
-	wallpaper_arena = { id = "rbxassetid://93419436099011", w = 1024, h = 576 },
-	wallpaper_lobby = { id = "rbxassetid://116264278140204", w = 1024, h = 576 },
-	wallpaper_mission1 = { id = "rbxassetid://71984998453077", w = 1024, h = 576 },
+	wallpaper_arena = { id = "rbxassetid://117431381940789", w = 1024, h = 576 },
+	wallpaper_lobby = { id = "rbxassetid://75806677127069", w = 1024, h = 576 },
+	wallpaper_mission1 = { id = "rbxassetid://82106156402064", w = 1024, h = 576 },
+	wallpaper_mission2 = { id = "rbxassetid://120859881919962", w = 1024, h = 576 },
 }
 
 -- Spell Forge preview art, one per Element|Behavior|Modifier.

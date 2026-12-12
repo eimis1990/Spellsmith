@@ -32,7 +32,8 @@ local Reveal = require(script:WaitForChild("ItemReveal"))
 local Gestures = require(script:WaitForChild("CastGestures"))
 local Teleport = require(script:WaitForChild("Teleport"))
 local ShieldEffects = require(script:WaitForChild("ShieldEffects"))
-local MissionGuide = require(script:WaitForChild("MissionGuide"))
+local Tutorial = require(script:WaitForChild("Tutorial"))
+local Rewards = require(script:WaitForChild("Rewards"))
 local Arena = require(script:WaitForChild("ArenaController"))
 
 local player = Players.LocalPlayer
@@ -51,6 +52,8 @@ local state = {
 	carry = 1, -- how many items may be carried at this level
 	tutorial = "wand", -- "wand", "rune", "forge", "train", "portal" or "done" (GuideArrows)
 	trainHits = 0, -- casts that hit the training dummy during the "train" step
+	missions = {}, -- [mission id as text] = times cleared
+	hints = {}, -- [hint id] = true: the contextual introductions already had (Tutorial.luau)
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
 	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
 	readySpells = {}, -- ids of the ready spells owned (the State's "spells")
@@ -249,7 +252,7 @@ local function tryCast()
 	state.cooldownEnd[slot] = now + cooldown
 	state.cooldownLen[slot] = cooldown
 	Remotes.Cast:FireServer(slot, aim)
-	MissionGuide.on("cast")
+	Tutorial.on("cast")
 
 	-- instant local feedback; the spell itself appears when the server confirms
 	local dir = Vector3.new(aim.X - root.Position.X, 0, aim.Z - root.Position.Z)
@@ -258,7 +261,6 @@ local function tryCast()
 	end
 	Effects.castFeedback(char, spell.ElementId, spell.BehaviorId, spell.tier)
 	Aim.cast(spell, root, aim)
-	HUD.clearHint()
 end
 
 local function selectSlot(index)
@@ -287,6 +289,7 @@ local function swap()
 	Remotes.Gear:FireServer("swap")
 	HUD.toast(state.item.name .. " in hand", UI.Theme.Gold)
 	Effects.ui("swap")
+	Tutorial.on("swap")
 end
 
 -- The teleport (Q or the round button; the dash until 2026-12-11): rise, vanish, reappear ahead (Teleport.luau).
@@ -299,7 +302,7 @@ local function dash()
 	if Teleport.go(char, hum, root, Gestures, Effects) then
 		dashReady = now + Config.TeleportCooldown
 		HUD.dashUsed(Config.TeleportCooldown)
-		MissionGuide.on("teleport")
+		Tutorial.on("teleport")
 	else
 		HUD.toast("No room to teleport", UI.Theme.Muted)
 	end
@@ -317,7 +320,7 @@ local function shield()
 	shieldReady = now + Config.ShieldCooldown
 	Remotes.Shield:FireServer()
 	HUD.shieldUsed(Config.ShieldCooldown)
-	MissionGuide.on("shield")
+	Tutorial.on("shield")
 end
 
 local function nearDummy() -- within Test Spell's reach of a training dummy (one in each training ground)
@@ -401,7 +404,6 @@ local ctx = {
 			Remotes.SaveSpell:FireServer(slot, config)
 		end
 		HUD.toast(state.built[slot].name .. " equipped in slot " .. slot, UI.Theme.Gold)
-		HUD.clearHint()
 		Effects.ui("equip")
 	end,
 	testSpell = function(config)
@@ -457,29 +459,38 @@ Market.init(ctx, function()
 	if Book.isOpen() then Book.close() end
 end)
 SpellMarket.init(ctx)
--- Mission 1's first-run guide: it starts after the cinematic (ctx.arrived) and follows the chests and keys
--- (ctx.missionEvent) that MissionController reports
-ctx.arrived = function(missionId)
-	MissionGuide.start(missionId)
-end
-ctx.missionEvent = MissionGuide.on
 Mission.init(ctx)
 Arena.init(ctx)
-MissionGuide.init({
-	state = state,
-	remote = function(what)
-		Remotes.Mission:FireServer("guide", what)
+-- the rewards' celebrations, and the tutorial's pointers, places and contextual introductions
+Rewards.init({
+	wallet = HUD.wallet,
+	bump = HUD.bumpWallet,
+	sound = function(name, pitch, volume)
+		Effects.sound(name, nil, pitch, volume)
 	end,
-	target = HUD.target,
-	keySlot = Mission.keySlot,
-	setControls = Mission.setControls,
-	arrows = Guide.show,
-	sound = Effects.ui,
-	topCard = HUD.setGuideCard,
-	bookOpen = Book.isOpen, -- the first-forge walkthrough (also in MissionGuide)
-	bookTargets = Book.guideTargets,
 })
-Book.setGuideHook(MissionGuide.on)
+Tutorial.init({
+	state = state,
+	target = HUD.target,
+	bookOpen = Book.isOpen,
+	bookTargets = Book.guideTargets,
+	marketOpen = Market.isOpen,
+	marketBuy = Market.buyTarget,
+	spellMarketOpen = SpellMarket.isOpen,
+	spellMarketBuy = SpellMarket.buyTarget,
+	busy = function() -- a loading screen, cinematic, selector, completion view or item reveal has the screen
+		return Mission.busy() or Reveal.active()
+	end,
+	canCast = ctx.canCast,
+	arrows = Guide.show,
+	seen = function(id) -- saved, so each contextual introduction comes once
+		Remotes.Mission:FireServer("hint", id)
+	end,
+	notify = HUD.notifyNews,
+	bossGate = Mission.bossGate,
+	sound = Effects.ui,
+})
+Book.setGuideHook(Tutorial.on)
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
@@ -508,10 +519,12 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions" }) do
 		state[field] = snapshot[field]
 	end
 	state.forged = state.forged or {}
+	state.hints = state.hints or {}
+	state.missions = state.missions or {} -- [mission id as text] = times cleared (the goals panel, the tutorial)
 	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then
@@ -523,7 +536,6 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	Market.refresh()
 	SpellMarket.refresh()
 	Guide.set(state.tutorial)
-	MissionGuide.forgeStep(state.tutorial)
 end)
 
 Remotes.Fx.OnClientEvent:Connect(function(kind, data)
@@ -536,6 +548,13 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "levelUp" then
 		HUD.notifyLevel(data.level, data.carry, data.from)
 		Effects.ui("levelup")
+		Rewards.levelUp(data.level)
+	elseif kind == "coins" then -- an enemy fell: its coins and XP pop there and the coins fly to the purse
+		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos })
+		Effects.ui("coin")
+	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }
+		Rewards.earned(data)
+		Effects.ui("coin")
 	elseif kind == "bought" then
 		local item = Config.item(data.id)
 		if item then

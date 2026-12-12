@@ -322,6 +322,11 @@ function SpellMarket.open(tabName, selectId)
 	end
 end
 
+-- The Buy button while the shop is open: the tutorial points at it (Tutorial.luau).
+function SpellMarket.buyTarget()
+	return view and view.buy
+end
+
 function SpellMarket.isOpen()
 	return view ~= nil
 end

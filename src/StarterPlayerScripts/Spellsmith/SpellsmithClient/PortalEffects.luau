@@ -269,9 +269,14 @@ function PortalEffects.start()
 		if not gate then
 			return
 		end
-		rig = build(gate)
-		if rig then
-			RunService.RenderStepped:Connect(step)
+		-- the gate is Persistent (Main.server.luau), so it comes whole; if it is not complete yet, try again
+		for _ = 1, 60 do
+			rig = build(gate)
+			if rig then
+				RunService.RenderStepped:Connect(step)
+				return
+			end
+			task.wait(1)
 		end
 	end)
 end

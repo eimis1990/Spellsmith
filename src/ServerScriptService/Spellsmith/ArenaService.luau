@@ -25,6 +25,18 @@ local Arena = {}
 
 local SETTINGS = Config.Arena
 local COVER = 0.8 -- seconds the client's loading screen takes to cover the view before the character moves
+
+-- Moves a character a long way: with workspace.StreamingEnabled the place it goes to is streamed to its player first
+-- (at most 6 s, behind the loading screen), so they do not land on nothing (as MissionService's move).
+local function moveFar(player, char, cf)
+	if typeof(cf) ~= "CFrame" then
+		return
+	end
+	pcall(player.RequestStreamAroundAsync, player, cf.Position, 6)
+	if player.Character == char and char.Parent then
+		char:PivotTo(cf)
+	end
+end
 local STEP = 0.15 -- the status loop
 local WALK = 16 -- a player's own walk speed (the Humanoid's default)
 local RADIUS = 1.6 -- a player's body for the spells' hit tests (an enemy's def.radius)
@@ -369,7 +381,7 @@ function Arena.enter(player)
 	if player.Character then
 		bind(rec, player.Character)
 		heal(player)
-		player.Character:PivotTo(arrival or spawnPoint())
+		moveFar(player, player.Character, arrival or spawnPoint())
 	end
 	updateBoard()
 	news("arenaNews", { text = player.DisplayName .. " entered the arena" })
@@ -387,7 +399,7 @@ function Arena.leave(player)
 	remove(player)
 	if player.Parent and player.Character then
 		heal(player)
-		player.Character:PivotTo(workspace.SpawnLocation.CFrame + Vector3.new(0, 3, 0))
+		moveFar(player, player.Character, workspace.SpawnLocation.CFrame + Vector3.new(0, 3, 0))
 	end
 end
 
@@ -491,11 +503,19 @@ function Arena.start()
 				return
 			end
 			char:WaitForChild("HumanoidRootPart", 5)
-			char:WaitForChild("Humanoid", 5)
+			local hum = char:WaitForChild("Humanoid", 5)
+			if hum then -- while they are down, the arena streams to them, so the new character lands on loaded ground
+				hum.Died:Connect(function()
+					local at = records[player] and spawnPoint()
+					if typeof(at) == "CFrame" then
+						pcall(player.RequestStreamAroundAsync, player, at.Position, 6)
+					end
+				end)
+			end
 			task.wait(0.1) -- after the engine has placed the new character on the spawn
 			if records[player] == rec and player.Character == char then
 				bind(rec, char)
-				char:PivotTo(spawnPoint())
+				moveFar(player, char, spawnPoint())
 			end
 		end)
 	end

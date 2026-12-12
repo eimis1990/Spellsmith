@@ -752,15 +752,16 @@ table.insert(checks, { "progression: the tutorial goes wand, rune, forge, train,
 end })
 
 -- tutorial section (Task 9): a new player's way from the first wand to the training ground (wand, rune, forge, train)
--- and what the client shows on it: the banner, the arrows, the shop, the forge and the HUD's nudges ("tutorial:"); the
+-- and what the client shows on it: the goals panel's first row, the arrows, the shop, the forge and the HUD's nudges ("tutorial:"); the
 -- forge's rows ("forge:"); the Runes popover and a level-up's news ("hud:"). A script cannot click or press a key, so a
 -- check asks for each in the player's CheckInput attribute ("key B", or "click <path under LocalPlayer.PlayerGui>") and
 -- waits until it is cleared. Run it with `python3 tools/run_checks.py <studio id> "tutorial:"`, which polls the attribute
 -- and does each with the Studio MCP's user_keyboard_input or user_mouse_input (the MCP serves those while this script
 -- waits). Every check starts from a test save: saving must be off.
 local pg = player.PlayerGui
-local RUNE = { "Learn your first rune!", "Follow the arrows to the Spells Market" }
-local FORGE = { "Forge a new spell!", "Open your Spellbook (B) and combine your new rune" } -- desktop wording
+-- what the goals panel's first row says at each step (since 2026-12-12 it holds what the banner said: Goals.luau)
+local RUNE = { "STEP 2 OF 5", "Learn a rune" }
+local FORGE = { "STEP 3 OF 5", "Forge a new spell" }
 
 local function ask(what)
 	player:SetAttribute("CheckInput", what)
@@ -793,15 +794,15 @@ local function texts(gui) -- what a GUI says: the text of every label in it, joi
 	return table.concat(all, " | ")
 end
 
-local function banner() -- what the banner says while it is in sight, "" while it is out of sight
-	local b = pg.SpellsmithHUD.Banner
-	return if b.Position.Y.Offset >= 0 then texts(b) else ""
+local function goalNow() -- what the goals panel's first row says while the panel is in sight, "" while it is not
+	local goals = pg.SpellsmithHUD:FindFirstChild("Goals")
+	return if goals and goals.Visible then texts(goals.Row1) else ""
 end
 
-local function expectBanner(title, line)
+local function expectGoal(head, title)
 	assert(waitFor(function()
-		return string.find(banner(), title, 1, true) ~= nil and string.find(banner(), line, 1, true) ~= nil
-	end), "the banner says '" .. banner() .. "', want " .. title .. " · " .. line)
+		return string.find(goalNow(), head, 1, true) ~= nil and string.find(goalNow(), title, 1, true) ~= nil
+	end), "the goals panel says '" .. goalNow() .. "', want " .. head .. " · " .. title)
 end
 
 local function arrows() -- the label over the place the arrows lead to, and where it hovers; nil without arrows
@@ -875,11 +876,11 @@ local function portalSays() -- steps into the mission portal, which must refuse;
 	return seen.notice and seen.notice[1].text
 end
 
-table.insert(checks, { "tutorial: a new player's first wand leads on to the Spells Market (banner and arrows)", function()
+table.insert(checks, { "tutorial: a new player's first wand leads on to the Spells Market (goal and arrows)", function()
 	calm()
 	local s = restored({ owned = {}, carried = {}, coins = 250 }) -- no wand: a new player's step and purse
 	assert(s.tutorial == "wand" and s.coins == 250, "the test player is at " .. tostring(s.tutorial))
-	expectBanner("Get your first wand!", "Follow the arrows to Wands & Staffs")
+	expectGoal("STEP 1 OF 5", "Buy your first wand")
 	assert(waitFor(function()
 		return arrows() == "Wands & Staffs"
 	end), "no arrows to Wands & Staffs")
@@ -889,7 +890,7 @@ table.insert(checks, { "tutorial: a new player's first wand leads on to the Spel
 	end)
 	assert(s.tutorial == "rune" and s.coins == 150, "after the first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
 	calm() -- the wand's reveal
-	expectBanner(table.unpack(RUNE))
+	expectGoal(table.unpack(RUNE))
 	assert(waitFor(function()
 		return arrows() == "Spells Market"
 	end), "the arrows lead to " .. tostring(arrows()) .. ", want the Spells Market")
@@ -898,7 +899,7 @@ table.insert(checks, { "tutorial: a new player's first wand leads on to the Spel
 	assert(Vector3.new(at.X - merchant.X, 0, at.Z - merchant.Z).Magnitude < 6, "the arrow hovers at " .. tostring(at) .. ", not over the Spell Merchant")
 end, alone = true })
 
-table.insert(checks, { "tutorial: closing the Spells Market without buying keeps the rune step and its banner", function()
+table.insert(checks, { "tutorial: closing the Spells Market without buying keeps the rune step and its goal", function()
 	calm()
 	restored({ coins = 150, tutorial = "rune" }) -- a Set Spark with Fireball and 150 coins, as after the first wand
 	local shop = openShop()
@@ -907,7 +908,7 @@ table.insert(checks, { "tutorial: closing the Spells Market without buying keeps
 	assert(not pg:FindFirstChild("WandMarketControls"), "the shop did not close")
 	local s = progress()
 	assert(s.tutorial == "rune" and s.coins == 150, "after closing the shop: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
-	expectBanner(table.unpack(RUNE))
+	expectGoal(table.unpack(RUNE))
 end, alone = true })
 
 table.insert(checks, { "tutorial: opening the forge at the rune step changes nothing; the portal asks for a rune", function()
@@ -918,12 +919,12 @@ table.insert(checks, { "tutorial: opening the forge at the rune step changes not
 	ask("key B")
 	assert(not pg.SpellsmithSpellbook.Enabled, "B did not close the forge")
 	assert(progress().tutorial == "rune", "the forge moved the step on")
-	expectBanner(table.unpack(RUNE))
+	expectGoal(table.unpack(RUNE))
 	local said = portalSays()
 	assert(said == "Learn a rune at the Spells Market first", "the portal says " .. tostring(said))
 end, alone = true })
 
-table.insert(checks, { "tutorial: the first rune leads on to the forge step (banner, Spellbook nudge, no arrows, notification)", function()
+table.insert(checks, { "tutorial: the first rune leads on to the forge step (goal, Spellbook nudge, no arrows, notification)", function()
 	calm()
 	restored({ coins = 150, tutorial = "rune" })
 	local shop = openShop()
@@ -935,15 +936,15 @@ table.insert(checks, { "tutorial: the first rune leads on to the forge step (ban
 		return pg:FindFirstChild("WandMarketControls") == nil
 	end), "the shop did not close behind the reveal")
 	calm() -- the rune's reveal
-	expectBanner(table.unpack(FORGE))
+	expectGoal(table.unpack(FORGE))
 	assert(not arrows(), "arrows at the forge step, to " .. tostring(arrows()))
 	assert(bookNudged(), "the Spellbook button does not glow and bob")
-	local notify = pg.SpellsmithHUD.Top.Notify
+	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11, slid in from the left
 	assert(waitFor(function()
-		return notify.Position.Y.Offset > 0 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
+		return notify.Position.X.Offset > 0 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
 	end), "no NEW RUNE LEARNED notification: " .. texts(notify))
 	local said = texts(notify)
-	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "Open Spellbook", 1, true), "the notification says " .. said)
+	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "OPEN", 1, true), "the notification says " .. said)
 end, alone = true })
 
 table.insert(checks, { "tutorial: at the forge step the forge starts from the new rune, aims at slot 2 and Create & Equip glows", function()
@@ -957,11 +958,11 @@ table.insert(checks, { "tutorial: at the forge step the forge starts from the ne
 	ask("key B")
 end, alone = true })
 
-table.insert(checks, { "tutorial: a rejoin at the forge step shows the forge banner; the portal asks for the forge", function()
+table.insert(checks, { "tutorial: a rejoin at the forge step shows the forge goal; the portal asks for the forge", function()
 	calm()
 	local s = restored({ unlocked = { "Fire", "Projectile", "None", "Frost" }, tutorial = "forge" }) -- as a join restores it
 	assert(s.tutorial == "forge", "the save came back at " .. tostring(s.tutorial))
-	expectBanner(table.unpack(FORGE))
+	expectGoal(table.unpack(FORGE))
 	assert(bookNudged(), "the Spellbook button does not glow and bob")
 	local said = portalSays()
 	assert(said == "Forge your new spell first", "the portal says " .. tostring(said))
@@ -974,7 +975,7 @@ table.insert(checks, { "tutorial: a second rune bought at the forge step keeps t
 	local s = market("buy", "Behavior", "Burst")
 	assert(s.unlocked.Burst and s.tutorial == "forge", "after a second rune: " .. tostring(s.tutorial))
 	calm() -- its reveal
-	expectBanner(table.unpack(FORGE))
+	expectGoal(table.unpack(FORGE))
 end, alone = true })
 
 table.insert(checks, { "tutorial: Create & Equip at the forge step moves on to the training ground", function()
@@ -987,7 +988,7 @@ table.insert(checks, { "tutorial: Create & Equip at the forge step moves on to t
 	local s = progress()
 	local second = slotOf(s, 2)
 	assert(s.tutorial == "train" and second and second.BehaviorId == "Burst", "after Create & Equip: " .. tostring(s.tutorial))
-	expectBanner("Learn to cast!", "Follow the arrows to the training ground")
+	expectGoal("STEP 4 OF 5", "Hit the training dummy")
 	assert(waitFor(function()
 		return arrows() == "Training dummy"
 	end), "no arrows to the training dummy")
@@ -1053,13 +1054,13 @@ table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's
 	assert(waitFor(function()
 		return count("levelUp") > 0
 	end), "no level-up")
-	local notify = pg.SpellsmithHUD.Top.Notify
+	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11, slid in from the left
 	assert(waitFor(function() -- it may wait behind a rune's notification
-		return notify.Position.Y.Offset > 0 and string.find(texts(notify), "Level 3", 1, true) ~= nil
+		return notify.Position.X.Offset > 0 and string.find(texts(notify), "Level 3", 1, true) ~= nil
 	end, 12), "no level-up notification: " .. texts(notify))
-	local said, button = texts(notify), notify.Panel.Open
-	assert(string.find(said, "New in the Spells Market: Lightning, Vortex, Echo.", 1, true), "the level-up says " .. said)
-	assert(button.Visible and button:FindFirstChildOfClass("TextLabel").Text == "Spells Market", "its button does not say where: " .. said)
+	local said = texts(notify)
+	assert(string.find(said, "New in the Spells Market: Lightning, Vortex, Echo", 1, true), "the level-up says " .. said)
+	assert(string.find(said, "AT THE MARKET", 1, true), "it does not say where: " .. said)
 	standAt(25)
 end, alone = true })
 

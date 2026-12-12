@@ -332,6 +332,7 @@ function EnemyService.spawn(typeId, position, opts)
 	root.Parent = model
 	model.PrimaryPart = root
 	def.build(model, root, def, typeId)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the training dummy too: whole on a client, or not there
 
 	local hum
 	if def.dummy then
@@ -678,7 +679,7 @@ function EnemyService.telegraph(pos, radius, delay, damage, source)
 			local char = player.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if hum and root and hum.Health > 0 and not player:GetAttribute("GuideHold") and flat(root.Position - pos).Magnitude <= radius then
+			if hum and root and hum.Health > 0 and flat(root.Position - pos).Magnitude <= radius then
 				hum:TakeDamage(damage * EnemyService.defense(player))
 			end
 		end
@@ -687,15 +688,14 @@ end
 
 ---------------------------------------------------------------- AI
 
--- The players enemies may notice and attack: alive, and not held by Mission 1's first-run guide (GuideHold, set by
--- ProgressionService while the guide waits for the player to press a button).
+-- The players enemies may notice and attack: alive. (Until 2026-12-12 not those Mission 1's first-run guide held still.)
 local function livePlayers()
 	local list = {}
 	for _, player in ipairs(Players:GetPlayers()) do
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if hum and root and hum.Health > 0 and not player:GetAttribute("GuideHold") then
+		if hum and root and hum.Health > 0 then
 			table.insert(list, { player = player, hum = hum, pos = root.Position })
 		end
 	end

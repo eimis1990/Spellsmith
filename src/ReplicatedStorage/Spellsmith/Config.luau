@@ -14,7 +14,10 @@ local Config = {
 	ShieldDuration = 5, -- seconds it lasts
 	ShieldCooldown = 10, -- seconds from raising it until it can be raised again
 	ShieldReduction = 0.5, -- share of every enemy hit it takes off while up
-	GuideHoldMax = 30, -- seconds at most that Mission 1's first-run guide keeps enemies off a player while it explains
+
+	-- Loading screens (LoadingScreen.luau, wiki/concepts/missions.md): the least time one stays up, on joining and on every
+	-- trip (since 2026-12-12). It stays longer while the world round the player streams in.
+	LoadingMinSeconds = 5,
 
 	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
 	-- Spell tiers (wiki/concepts/spell-tiers.md). A tier 5 spell (an ultimate) is invoked for this long before it is
@@ -41,6 +44,11 @@ local Config = {
 	-- Coins (wiki/concepts/progression.md). Enemies pay the `coins` in EnemyService's Types.
 	StartCoins = 250, -- a new player's purse
 	TrainingHits = 5, -- casts that must hit the training dummy in the tutorial; together they pay the XP to level 2
+	TrainingHitCoins = 10, -- coins each of those hits pays (since 2026-12-12), so the first minute already earns
+	-- Tutorial hints (Tutorial.luau, wiki/concepts/onboarding.md): a hint shows only when the player has not done the
+	-- expected thing within this many seconds, and goes the moment they do it
+	HintDelay = 5, -- seconds before a button or row is pointed at
+	LineDelay = 6, -- seconds without getting closer before the line of arrows to a place appears
 
 	-- The admin menu (wiki/concepts/admin-menu.md). Admins: the Roblox user ids that get it on live servers, the owner's
 	-- (the place's CreatorId) first; add more ids here. The server checks the sender of every admin request against this

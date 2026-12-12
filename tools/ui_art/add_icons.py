@@ -3,12 +3,15 @@
     cd assets/ui
     python ../../tools/ui_art/add_icons.py            # generate the missing icons in ICONS, cut them out, list them
     python ../../tools/ui_art/add_icons.py icon_coin  # generate that one again
+    python ../../tools/ui_art/add_icons.py wallpaper_lobby wallpaper_mission1   # paint these wallpapers again
+    python ../../tools/ui_art/add_icons.py --take wallpaper_lobby=2            # use the other take
 
 Each icon is one fal.ai image on flat green, in the style of the owner's GUI concepts, keyed and fitted to 256 px
 like the first icons. Images in DRAWN are drawn here instead (the tutorial trail's chevron, which must tile).
-WALLPAPERS are the loading screens' pictures: each is one fal.ai image painted over a clean Studio screenshot of the
-place (saved by hand as refs/<name>.jpg), at 16:9 and cut to 1024 x 576, the most Roblox keeps of an image. They
-show no player character: asked for a "blocky toy wizard", the model drew a branded toy figure. out/manifest.json and out/ids.json exist only on the PC that made the first art, so on any
+WALLPAPERS are the loading screens' pictures: each is painted by Nano Banana 3 (WALLPAPER_MODEL, two takes at 2K, since
+2026-12-12) over a clean Studio screenshot of the place (saved by hand as refs/<name>.jpg), at 16:9 and cut to
+1024 x 576, the most Roblox keeps of an image. The first take goes to out/; `--take wallpaper_lobby=2` puts the other
+there instead. They show no player character: asked for a "blocky toy wizard", the model drew a branded toy figure. out/manifest.json and out/ids.json exist only on the PC that made the first art, so on any
 other machine they are first rebuilt from UIAssets.luau. Then upload the new out/<name>.png files to Roblox, add
 their ids to out/ids.json and run build_assets_module.py. Needs the FAL_KEY environment variable.
 """
@@ -26,6 +29,7 @@ from process import fit, key_green, trim  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "src/StarterPlayerScripts/Spellsmith/SpellsmithClient/UIAssets.luau"
 MODEL = "fal-ai/nano-banana-2.1/edit"
+WALLPAPER_MODEL = "google/nano-banana-3/edit"  # the loading screens' pictures since 2026-12-12 (nano-banana-2.1 before)
 STYLE = ("Using the game UI in the reference images as the exact style reference (glossy cartoon fantasy game icons, "
          "warm gold with dark purple outlines), create ONE icon: {what} Centered, with generous empty space around "
          "it, on a perfectly flat solid pure green (#00FF00) background. No text, no numbers, no letters, no drop "
@@ -43,16 +47,30 @@ PAINT = ("Turn this screenshot of a toy-brick game world into polished key art f
          "beautiful cinematic illustration: {what} Rich colours, depth and atmosphere, soft light shafts, glowing "
          "magic sparkles in the air. Wide 16:9. No text, no logo, no user interface, no watermark.")
 WALLPAPERS = {
+    # the lobby since 2026-12-12: from above the training wing, looking north over the spawn to the gate
     "wallpaper_lobby": ("refs/lobby.jpg",
-                        "a cosy magic village hub at golden hour: the glowing pink portal in its stone gate, market "
-                        "stalls with purple striped awnings, a wooden bridge over a blue stream, warm lit lanterns, "
-                        "pink crystals, the round dirt plaza with its gold star sigil, a fenced training lawn, tall "
-                        "blocky trees all around. No people, characters or figures anywhere."),
+                        "a cosy magic village hub at golden hour, seen from above: four fenced checkered training "
+                        "lawns with a loam lane between them in the foreground, a round loam plaza with a gold star "
+                        "sigil, a little wooden bridge over a sparkling blue stream with a small waterfall, two market "
+                        "stalls with purple and white striped awnings, a weeping willow and an orange maple, and at "
+                        "the back a grand stone gate on a stair dais with a swirling glowing pink portal, purple "
+                        "banners and glowing pink crystals, low cream stone walls with gold caps, tall blocky trees "
+                        "all around. No people, characters or figures anywhere."),
+    # Mission 1 since 2026-12-12: the Studio-made Forest Path (Mission1B), from above the Blossom Crossroads
     "wallpaper_mission1": ("refs/mission1.jpg",
-                           "a deep enchanted forest at dusk: a dirt trail between huge blocky trees leads to an "
-                           "ancient stone court ringed with tall pillars and purple star banners, where a towering "
-                           "guardian made of glowing violet crystals waits in a haze of violet light. Fireflies and "
-                           "drifting motes, an adventurous, slightly ominous mood. No people or other figures."),
+                           "an enchanted valley on a bright, adventurous afternoon: a giant pink blossom tree on a "
+                           "round stone plaza where dirt trails cross, a frozen brook with snowy blue pines and ice "
+                           "on the left, an overgrown ruined keep with a lilac stone tower on the right, lush green "
+                           "meadows, round trees, and far away a ring of tall violet crystals round a glowing pink "
+                           "boss gate under a soft lilac haze. Petals and sparkles drifting in the air. No people "
+                           "or other figures."),
+    # Mission 2 (2026-12-12, its first): Whispering Mire, from the trail head up the stairs to the sanctum
+    "wallpaper_mission2": ("refs/mission2.jpg",
+                           "a mysterious enchanted marsh at twilight: a dirt path crosses a dark still stream to "
+                           "worn stone stairs that climb to an ancient sanctum gate on a high terrace, white birch "
+                           "trees with bright green crowns, giant glowing blue and purple mushrooms, mossy grey stone "
+                           "walls, drifting low mist over the water, fireflies and soft teal and violet light. "
+                           "Moody but inviting. No people or other figures."),
     "wallpaper_arena": ("refs/arena.jpg",
                         "a magical battle arena at night under a purple starry sky: a square white stone tournament "
                         "stage with four tall pointed spires and a glowing magic circle, inside a great ring of "
@@ -118,6 +136,17 @@ def player_slot(size=256):
     return slot.crop((15, 18, 247, 248)).resize((size, size), Image.LANCZOS)
 
 
+def finish_wallpaper(name, take, manifest):
+    """A take of a wallpaper, centre-cropped to 16:9 and cut to 1024 x 576, into out/."""
+    picture = Image.open(f"gen/{name}_{take}.png").convert("RGB")
+    w, h = picture.size
+    crop = min(w, h * 16 // 9)  # centre crop to 16:9, whatever came back
+    picture = picture.crop(((w - crop) // 2, (h - crop * 9 // 16) // 2, (w + crop) // 2, (h + crop * 9 // 16) // 2))
+    picture.resize((1024, 576), Image.LANCZOS).save(f"out/{name}.png", optimize=True)
+    manifest[name] = {"w": 1024, "h": 576}
+    Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
+
+
 DRAWN = {"guide_chevron": chevron, "fx_rays": rays, "frame_player_slot": player_slot}
 
 
@@ -164,19 +193,18 @@ if __name__ == "__main__":
             manifest[name] = {"w": picture.width, "h": picture.height}
             Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
             print("drew", name)
+    takes = dict(arg.split("=", 1) for arg in sys.argv[1:] if "=" in arg and arg.split("=")[0] in WALLPAPERS)
     for name, (ref, what) in WALLPAPERS.items():
-        if name not in manifest or name in sys.argv[1:]:
-            result = run(MODEL, {"prompt": PAINT.format(what=what), "image_urls": [data_uri(ref)], "aspect_ratio": "16:9",
-                                 "output_format": "png"})
-            download(result["images"][0]["url"], f"gen/{name}.png")
-            picture = Image.open(f"gen/{name}.png").convert("RGB")
-            w, h = picture.size
-            crop = min(w, h * 16 // 9)  # centre crop to 16:9, whatever came back
-            picture = picture.crop(((w - crop) // 2, (h - crop * 9 // 16) // 2, (w + crop) // 2, (h + crop * 9 // 16) // 2))
-            picture.resize((1024, 576), Image.LANCZOS).save(f"out/{name}.png", optimize=True)
-            manifest[name] = {"w": 1024, "h": 576}
-            Path("out/manifest.json").write_text(json.dumps(manifest, indent=1))
-            print("painted", name)
+        if name in takes:  # --take name=2: the other take of the last generation
+            finish_wallpaper(name, int(takes[name]), manifest)
+        elif name not in manifest or name in sys.argv[1:]:
+            result = run(WALLPAPER_MODEL, {"prompt": PAINT.format(what=what), "image_urls": [data_uri(ref)],
+                                           "aspect_ratio": "16:9", "resolution": "2K", "num_images": 2,
+                                           "output_format": "png"})
+            for i, image in enumerate(result["images"], 1):
+                download(image["url"], f"gen/{name}_{i}.png")
+            finish_wallpaper(name, 1, manifest)
+            print("painted", name, len(result["images"]), "takes")
     refs = None
     for name in [n for n in sys.argv[1:] if n in ICONS] or [n for n in ICONS if n not in manifest]:
         refs = refs or [data_uri(p) for p in references()]

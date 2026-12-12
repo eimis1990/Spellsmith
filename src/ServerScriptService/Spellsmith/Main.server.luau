@@ -20,6 +20,34 @@ end
 
 local library = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 
+-- workspace.StreamingEnabled (on since 2026-12-12): a client has only the world near its character. What it needs
+-- whole and wherever the player is, is kept Persistent: the lobby's portal (PortalEffects animates it as one) and every
+-- mission's Golden Key chests (Tutorial.luau points at them from the trail head). The wands on Wands & Staffs' rack
+-- come whole or not at all (Atomic), so the shop never shows half a wand; the staffs are Atomic already
+-- (studio/build_staffs.luau), and so are enemies (EnemyService).
+local function streamAs(model, mode)
+	if model and model:IsA("Model") then
+		model.ModelStreamingMode = mode
+	end
+end
+do
+	local map = workspace:WaitForChild("Map")
+	local lobby = map:FindFirstChild("Lobby")
+	streamAs(lobby and lobby:FindFirstChild("MissionPortal"), Enum.ModelStreamingMode.Persistent)
+	for _, mission in ipairs(Config.Missions) do
+		local folder = map:FindFirstChild(mission.folder)
+		local boxes = folder and folder:FindFirstChild("KeyBoxes")
+		for _, box in ipairs(boxes and boxes:GetChildren() or {}) do
+			streamAs(box, Enum.ModelStreamingMode.Persistent)
+		end
+	end
+	local stall = lobby and lobby:FindFirstChild("WandsMarket")
+	local rack = stall and stall:FindFirstChild("WandDisplay", true)
+	for _, wand in ipairs(rack and rack:GetChildren() or {}) do
+		streamAs(wand, Enum.ModelStreamingMode.Atomic)
+	end
+end
+
 -- A wand's or staff's own particle effects (wiki/entities/vfx-library.md): attachments from the place's effect library
 -- put on its Grip. Wand I has none; a place without the library (a fresh rebuild) shows none.
 local function adorn(model, id)
@@ -284,8 +312,8 @@ Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 		end
 	elseif action == "leaveArena" then
 		Arena.leave(player)
-	elseif action == "guide" then -- Mission 1's first-run guide: "hold", "release", "done" (ProgressionService)
-		Progression.guide(player, missionId)
+	elseif action == "hint" then -- a contextual introduction the player has had (Tutorial.luau): saved, shown once
+		Progression.hintSeen(player, missionId)
 	end
 end)
 

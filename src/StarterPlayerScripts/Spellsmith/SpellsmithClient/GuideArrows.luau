@@ -7,8 +7,14 @@
 -- The line is one beam of chevrons, straight from the player's waist to the place, the shortest way, redrawn every
 -- frame as they move (since 2026-12-11, at the owner's request: a fixed route along the paths broke up into odd bends
 -- when the player strayed from it). Near the place the line goes and the hovering arrow takes over.
+--
+-- Since 2026-12-12 the hovering arrow shows at once, but the line only when the player needs it: after
+-- Config.LineDelay seconds in which they have not come closer to the place (standing still, or walking off). A player
+-- who heads there on their own never sees it. Once shown it stays until they arrive or the step changes. A step with
+-- noLine (a contextual introduction, Tutorial.luau) only ever shows the hovering arrow.
 local Players = game:GetService("Players")
 local Images = require(script.Parent:WaitForChild("UIAssets")).Images
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Spellsmith"):WaitForChild("Config"))
 
 local Guide = {}
 local player = Players.LocalPlayer
@@ -49,7 +55,13 @@ local holder, marker, lead = nil, nil, nil
 local points, beams = {}, {} -- the route's attachments, and beams[i] from points[i] to points[i + 1]
 local first = 0 -- the route point the lead beam runs to; the chain before it is off
 local current = nil -- the STEPS entry on show
-local custom = false -- a step shown by Guide.show (Mission 1's first-run guide): the lobby tutorial's steps wait
+local custom = false -- a step shown by Guide.show (Tutorial.luau's own places): the lobby tutorial's steps wait
+local tutorialStep = nil -- the lobby tutorial's step, kept while a place of Guide.show's is up, to come back to
+local closest, progressAt, lineOn = math.huge, 0, false -- the nearest the player has come, when, and the line's state
+local GETTING_CLOSER = 3 -- studs nearer than the closest so far that count as heading there
+local grounded = false -- the line's far end has found the ground under it
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
 
 -- A beam of chevrons from behind to ahead. The texture's top, the chevron's tip, is at Attachment0, so that is the
 -- end ahead; a negative speed runs the texture from Attachment1 to Attachment0, the way the chevrons point.
@@ -79,6 +91,7 @@ local function clear()
 	table.clear(points)
 	table.clear(beams)
 	first = 0
+	closest, progressAt, lineOn = math.huge, os.clock(), false
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local start = root and root:FindFirstChild("GuideStart")
 	if start then
@@ -107,9 +120,11 @@ local function build(step)
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { map }
 	local goal = step.route[#step.route]
-	local hit = workspace:Raycast(Vector3.new(goal[1], 13, goal[2]), Vector3.new(0, -20, 0), params) -- under awnings and arches
+	local top = step.rayFrom or 13 -- under the lobby's awnings and arches; a place of Tutorial.luau's says its own
+	local hit = workspace:Raycast(Vector3.new(goal[1], top, goal[2]), Vector3.new(0, -40, 0), params)
 	local attachment = Instance.new("Attachment")
 	attachment.Position = Vector3.new(goal[1], (hit and hit.Position.Y or 0) + HEIGHT, goal[2])
+	grounded = hit ~= nil -- the ground there may not have streamed in yet: Guide.update tries again
 	attachment.Parent = holder
 	points[1] = attachment
 	lead = chevrons(attachment, attachment) -- Guide.update ties its far end to the player
@@ -148,10 +163,11 @@ end
 
 -- Shows the arrows for a tutorial step: "wand", "rune", "train", "portal", or anything else for none.
 function Guide.set(stepName)
+	local step = STEPS[stepName]
+	tutorialStep = step
 	if custom then
 		return
 	end
-	local step = STEPS[stepName]
 	if step == current then
 		return
 	end
@@ -162,13 +178,16 @@ function Guide.set(stepName)
 	end
 end
 
--- Shows a route of one's own, { route = { {x, z}, ... }, marker = Vector3, text = "..." }, in place of the tutorial's
--- (Mission 1's first-run guide); nil takes it away and lets the tutorial's steps show again.
+-- Shows a route of one's own, { route = { {x, z}, ... }, marker = Vector3, text = "...", noLine = true?, rayFrom = the
+-- height to look down for the ground from? }, in place of
+-- the tutorial's (Tutorial.luau: Mission 1's chests and gate, a shop worth a visit); nil takes it away and lets the
+-- tutorial's steps show again.
 function Guide.show(step)
 	if step == current then
 		return
 	end
 	custom = step ~= nil
+	step = step or tutorialStep -- taken away: the tutorial's step, if any, shows again
 	current = step
 	clear()
 	if step then
@@ -176,8 +195,7 @@ function Guide.show(step)
 	end
 end
 
--- Every frame: the arrow bobs, and the line is tied to the player. The lead beam runs from the player's waist to
--- the route point after the one nearest to them; the route before that point is switched off.
+-- Every frame: the arrow bobs, and the line is tied to the player's waist and shown once they need it (above).
 function Guide.update()
 	if not marker then
 		return
@@ -200,10 +218,32 @@ function Guide.update()
 		lead.Attachment1 = start
 	end
 
+	if not grounded and current.route then -- the place's ground has streamed in since: the far end settles on it
+		local goal = current.route[#current.route]
+		groundParams.FilterDescendantsInstances = { workspace:FindFirstChild("Map") }
+		local hit = workspace:Raycast(Vector3.new(goal[1], current.rayFrom or 13, goal[2]), Vector3.new(0, -40, 0), groundParams)
+		if hit then
+			grounded = true
+			points[1].Position = Vector3.new(goal[1], hit.Position.Y + HEIGHT, goal[2])
+		end
+	end
 	local offset = points[1].WorldPosition - root.Position
 	lead.Attachment0 = points[1]
+	local distance = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
+	local now = os.clock()
+	if distance < closest - GETTING_CLOSER or closest == math.huge then
+		closest, progressAt = distance, now
+	end
+	if not lineOn and not current.noLine and now - progressAt >= Config.LineDelay then
+		lineOn = true
+	end
 	-- close to the place there is nothing left to point along: the hovering arrow takes over
-	lead.Enabled = offset.X * offset.X + offset.Z * offset.Z > 81
+	lead.Enabled = lineOn and distance > 9
+end
+
+-- Whether the line of arrows is on show (for the checks in studio/check_casts.luau).
+function Guide.lineShown()
+	return lead ~= nil and lead.Enabled
 end
 
 return Guide

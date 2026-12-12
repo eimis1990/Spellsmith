@@ -29,7 +29,7 @@ function Preview.new(host, source, thumbnail)
 	local origin = grip.CFrame
 	local moving = {}
 	local animateGems = thumbnail ~= true or source:GetAttribute("StaffTier") ~= nil
-	for _, part in source.Pieces:GetDescendants() do
+	for _, part in (source:FindFirstChild("Pieces") or source):GetDescendants() do -- a wand is Atomic, so it is whole (Main.server.luau)
 		if part:IsA("MeshPart") then
 			local mesh = part:Clone()
 			for _, child in mesh:GetChildren() do

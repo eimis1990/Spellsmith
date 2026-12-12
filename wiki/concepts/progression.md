@@ -21,7 +21,7 @@ Code: `ProgressionService.luau`; `StartCoins`, `CarrySlots` and `xpNeeded` in `C
 |---|---|---|
 | Runes | Fire, Projectile, None | Bought in the Spells Market, each from its level (1 to 13) |
 | Ready spells | None | Bought there too, from level 5 to 20 |
-| Coins | 250 (`Config.StartCoins`): the first wand costs 100, and Frost, Burst and Chain 150 each at level 1 | From defeats and completed missions |
+| Coins | 250 (`Config.StartCoins`): the first wand costs 100, and Frost, Burst and Chain 150 each at level 1, so the first two upgrades are affordable from the first second | From the tutorial's five training hits (10 each, `Config.TrainingHitCoins`, since 2026-12-12), defeats and completed missions |
 | Wands and staffs | None | Bought at Wands & Staffs |
 
 The prices and levels of all 40 are on [[spells-market]].
@@ -39,7 +39,7 @@ The prices and levels of all 40 are on [[spells-market]].
 - Coins are spent at Wands & Staffs and in the Spells Market. All the runes together cost 17,100 and the ten ready spells 35,100, so the shelves are meant to last into later missions.
 - Each coin reward shows as "+N" with a coin where the enemy fell, with a coin sound, for the player who earned it. The purse sits under the minimap on the HUD ([[hud-and-spellbook]]).
 - XP needed for the next level: 40 + 20 × current level. Reaching level L takes (L − 1) × (40 + 10 × L) XP in all: 360 for level 5, 840 for level 8 (about two clears), 2,040 for level 13 and 4,560 for level 20 (about ten).
-- In the tutorial's training step, each of the five casts that hit the training dummy pays 12 XP (60 ÷ `Config.TrainingHits`), which is exactly level 2 ([[onboarding]]). Nothing else about the dummy pays.
+- In the tutorial's training step, each of the five casts that hit the training dummy pays 12 XP (60 ÷ `Config.TrainingHits`), which is exactly level 2, and since 2026-12-12 10 coins (`Config.TrainingHitCoins`), 50 in all ([[onboarding]]). Nothing else about the dummy pays. Every coin and XP earned is celebrated where it was earned ([[effects-and-audio]]).
 - Levels open the Spells Market's shelves: a rune or ready spell can be bought from its level on. Level 8 also lets a player carry two wands or staffs instead of one (`Config.CarrySlots`). Nothing is opened after level 20.
 - Every level gained shows a "LEVEL UP" notification with a sound. It names what the levels passed put on the Spells Market's shelves that the player does not own ("New in the Spells Market: Lightning, Vortex, Echo."), and level 8's also says what it unlocked ([[hud-and-spellbook]]).
 
@@ -68,7 +68,8 @@ The prices and levels of all 40 are on [[spells-market]].
 **Checked in a Studio playtest on 2026-12-08** (one player): nine slimes paying 4 coins each, with the purse rising from 1,000 to 1,036; the level-up event at level 2; progress loaded on the next join (coins, items, spells, tutorial step); DEV reset giving a new player, and that surviving a rejoin. Not checked: a failed load, two servers at once, the autosave, the look of the coin popup and the level notification (Studio's capture did not show them), the sounds by ear.
 
 **Checked in Studio playtests on 2026-12-08 and 2026-12-09** (one player, saving switched off in the place's copy of `ProgressionService`, test saves restored with `devRestore`): the progression section of `studio/check_casts.luau`, 13 checks then and 14 since the final review's fixes. An old save keeps its runes, slots, numbers and step; ready spells and their slots are kept only when owned; a save without a wand goes back to `wand` with 250; DEV unlock all and DEV reset; refused purchases cost nothing (too few coins, too low a level, unknown ids, a wrong kind, no wand); a purchase within 24 studs of the Spell Merchant takes the price once and never works from 30; a ready spell goes into the first empty slot, equips and casts; a slot whose runes are not owned is dropped and casts nothing; a restored test save never saves; a first wand that leaves no rune money goes on to the training; the tutorial's order. Added with the final review's fixes on 2026-12-09, and passed: a save at the `rune` step with 149 coins comes back at `train` (with 150 it stays at `rune`); the refusal from 30 studs comes with "Walk back to the Spell Merchant"; `devRestore` without a table changes nothing. The owner's real save was read before and after the change: under the new code it loads with every field equal, plus an empty list of ready spells, and it was never written.
-- **Saved since 2026-12-11**: `guideM1`, `"done"` once the player has finished Mission 1's first-run guide, so it plays only until then ([[onboarding]]).
+- **Saved since 2026-12-11**: `guideM1`, `"done"` once the player has finished Mission 1's first-run guide, so it plays only until then ([[onboarding]]). Since 2026-12-12 the server sets it when the player first clears Mission 1 (the guide's arrows to the chests and the gate show on every run until then).
+- **Saved since 2026-12-12**: `hints`, the list of the tutorial's contextual introductions the player has had (`teleport`, `shield`, `swap`, `staff`, `runes`, `afford:<item id>`, `area:<mission id>`), so each comes once ([[onboarding]]). The client names one through the `Mission` remote's `hint`; the server keeps only ids of a word, optionally a colon and a second word, 40 characters at most, 64 at most per player. An old save without it reads as one that has had none. DEV reset clears it, and the admin action `guide` too ([[admin-menu]]).
 
 ## Decisions
 
@@ -95,6 +96,9 @@ The prices and levels of all 40 are on [[spells-market]].
 - **2026-12-12 — Admins edit any player's progress on live servers, and it saves.** The accounts in `Config.Admins` (the owner's) get the admin menu in the real game; its coin and level edits save like any progress. Coins are clamped to 0 to 1,000,000 and levels to 1 to 100. *Why:* the owner asked for the admin menu in the real game and for giving coins and levels to players in the server ([[feedback-2026-12-12-live-admin-menu]]). *Instead of:* Studio-only, self-only edits. Details and the other options on [[admin-menu]].
 
 - **2026-12-09 — Move Studio progression controls to bottom left.** *Why:* the minimap and coin purse occupy the top-right corner in the new HUD. *Instead of:* opening Admin over the map.
+
+- **2026-12-12 — The tutorial's training pays coins.** 10 a hit, 50 in all. *Why:* the owner asked for an early rewarding experience with visible number pop-ups; the first minute paid only XP. The first meaningful upgrades (the wand and a rune) were already affordable from the first second, so the starting purse stays ([[feedback-2026-12-12-onboarding-and-goals]]). *Instead of:* a smaller starting purse.
+- **2026-12-12 — What the player has been introduced to is saved.** *Why:* contextual introductions come once ever, not once a session. *Instead of:* a per-session memory, which would teach a returning player the teleport again.
 
 ## Open questions
 

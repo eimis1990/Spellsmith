@@ -52,7 +52,15 @@ for _, m in ipairs(oldMarkers and oldMarkers:GetChildren() or {}) do
 	end
 end
 pcall(function()
-	workspace.StreamingEnabled = false -- compact world: everything is always loaded
+	-- Instance streaming, since 2026-12-12 (wiki/concepts/architecture.md): the place holds the lobby, both missions and
+	-- the Battle Arena, some 180,000 instances, and a client gets only what is near its character. The scripts that
+	-- need far things whole have them made Persistent (Main.server.luau); every long move streams the place in first.
+	-- Until then it was off: "compact world: everything is always loaded".
+	workspace.StreamingEnabled = true
+	workspace.StreamingMinRadius = 128 -- the spawn's surroundings, the markets and the gate, before anything else
+	workspace.StreamingTargetRadius = 1024
+	workspace.StreamOutBehavior = Enum.StreamOutBehavior.Opportunistic -- far areas (the missions, the arena) leave again
+	workspace.StreamingIntegrityMode = Enum.StreamingIntegrityMode.PauseOutsideLoadedArea
 end)
 
 -- The stud look (wiki/concepts/art-style.md): a MaterialVariant on SmoothPlastic that draws one small classic stud

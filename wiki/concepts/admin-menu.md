@@ -40,7 +40,7 @@ To add an admin, add their Roblox user id to `Config.Admins`, get `src/` into th
 | Unlock all level gates | `shelves` | Raises the level to the highest shelf or carry threshold (level 20 today), or keeps a higher one | |
 | Unlock all spells and runes | `spells` | All 30 runes and the 10 ready spells owned | |
 | Unlock mission portal | `portal` | The tutorial done, and Wand I in hand if nothing is carried | |
-| (no button) | `guide` | Mission 1's first-run guide plays again on the next trip ([[onboarding]]) | |
+| (no button) | `guide` | Mission 1's first-run guide plays again on the next trip, and since 2026-12-12 the tutorial's contextual introductions come again ([[onboarding]]) | |
 | (picking, opening) | `look` | Nothing; answers with the coins and level | |
 
 Amounts must be whole numbers: a fraction, NaN, an infinity or a string is refused with "Enter a whole number.", and a gift or take below 1 with "Enter a number of coins from 1 up." Values out of range are clamped, not refused.

@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
 local RuneArt = require(script.Parent.RuneArt)
+local Goals = require(script.Parent.Goals)
 local T = UI.Theme
 
 local player = Players.LocalPlayer
@@ -20,25 +21,12 @@ local ctx, state
 local refs = { slots = {} }
 local scaled = {}
 local touch = UserInputService.TouchEnabled
-local castHint = true -- "Cast your spell!" is still owed: until the first cast
-local bannerMode = nil -- what the banner says: a tutorial step ("wand", "rune", "forge", "train", "portal"), "practice"
--- (the training step, standing on the training ground), "cast" (the first-cast hint), or nil when out of sight
-local bannerY = 10
-local bannerX = .5
-local function bannerPosition()
-	return UDim2.new(bannerX, 0, 0, bannerMode and bannerY or -200)
-end
-local BANNER = {
-	wand = { "Get your first wand!", "Follow the arrows to Wands & Staffs" },
-	rune = { "Learn your first rune!", "Follow the arrows to the Spells Market" },
-	forge = { "Forge a new spell!", touch and "Open your Spellbook and combine your new rune" or "Open your Spellbook (B) and combine your new rune" },
-	train = { "Learn to cast!", "Follow the arrows to the training ground" },
-	portal = { "Adventure awaits!", "Follow the arrows and step into the portal" },
-}
+-- Since 2026-12-12 there is no banner at the top: what to do next is the goals panel's first row (Goals.luau), and the
+-- way there is shown by arrows and pointers (Tutorial.luau). The banner's two lines of instructions went with it.
 local forgeOpen = false
+local shownCoins = nil -- the purse's number as drawn: it counts up to the real one when coins come in
 local toastStamp = 0
 local slowTimer = 0
-local guideCard = nil -- MissionGuide's card, set by HUD.setGuideCard
 local arenaBar = nil -- the Battle Arena's player slots at the top (ArenaController), while they show
 local touchPortrait = false -- set by the layout, read by placeAbilities
 local placeAbilities -- defined with the ability buttons' layout below
@@ -199,6 +187,8 @@ local function buildCompass(gui)
 		refs.cardinals[mark[1]] = { label = lbl, angle = mark[2] }
 	end
 	local wallet = sprite("wallet", { Name = "Wallet", Position = UDim2.fromOffset(17, 222), Size = UDim2.fromOffset(158, 46) }, box, true)
+	refs.wallet = wallet
+	refs.walletBump = UI.new("UIScale", { Name = "Bump" }, wallet) -- it pops as coins land (HUD.bumpWallet)
 	refs.coins = caption(wallet, "Coins", "", 40, 10, 78, 24, 17, CREAM)
 	wallet.Activated:Connect(function()
 		HUD.toast("Earn coins by defeating enemies and completing missions.", CREAM)
@@ -284,9 +274,10 @@ local function buildMenu(gui)
 		refs.runes.Visible = not refs.runes.Visible
 		ctx.click()
 	end)
-	menuButton("Quests", 188, function()
+	menuButton("Quests", 188, function() -- folds the goals panel to its first row and back (Goals.luau)
 		ctx.click()
-		HUD.toast("Quests are coming soon", T.Lilac)
+		Goals.toggle()
+		refs.rescale()
 	end)
 
 	-- rune progress, opened from the Runes button
@@ -296,36 +287,6 @@ local function buildMenu(gui)
 	refs.runeFill = fill
 	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 34), TextSize = 13, TextColor3 = INK, FontFace = T.Bold, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, runes, false)
 	refs.runes = runes
-end
-
----------------------------------------------------------------- tutorial banner (top)
-
-local function buildBanner(gui)
-	local banner = container({ Name = "Banner", AnchorPoint = Vector2.new(.5, 0), Size = UDim2.fromOffset(400, 98) }, gui)
-	refs.banner = banner
-	local paper = sprite("scroll", { Name = "Parchment", Size = FULL }, banner)
-	refs.bannerTitle = caption(paper, "Title", "", 48, 12, 304, 40, 28, INK)
-	refs.bannerText = caption(paper, "Instruction", "", 47, 50, 306, 32, 15, INK, T.Bold)
-	refs.bannerText.TextWrapped = true
-end
-
--- Fills the banner for its mode: a tutorial step, or the cast hint with the equipped spell's name.
-local function bannerTexts()
-	local step = BANNER[bannerMode]
-	if step then
-		refs.bannerTitle.Text, refs.bannerText.Text = step[1], step[2]
-	else
-		local spell = state.built[state.slot]
-		local name = spell and spell.name or "spell"
-		local throw = (touch and "Hold the round button to throw " or "Click to throw ") .. (string.find(name, "^[AEIOU]") and "an " or "a ") .. name
-		if bannerMode == "practice" then -- the tutorial's training: the hits so far
-			refs.bannerTitle.Text = "Hit the training dummy!"
-			refs.bannerText.Text = string.format("%s   ·   %d / %d", throw, state.trainHits or 0, Config.TrainingHits)
-		else
-			refs.bannerTitle.Text = "Cast your spell!"
-			refs.bannerText.Text = throw .. " and defeat the slimes!"
-		end
-	end
 end
 
 ---------------------------------------------------------------- hotbar (bottom centre)
@@ -506,7 +467,7 @@ function HUD.init(context)
 	buildCompass(gui)
 	buildCompact(gui)
 	buildMenu(gui)
-	buildBanner(gui)
+	refs.goals = Goals.build(gui, context) -- under the minimap: what the player works towards
 	buildHotbar(gui)
 	buildDash(gui)
 	buildTop(gui)
@@ -535,10 +496,9 @@ function HUD.init(context)
 		refs.player.UIScale.Scale = headerScale
 		refs.compass.UIScale.Scale = headerScale
 		refs.menu.UIScale.Scale = headerScale
-		refs.banner.UIScale.Scale = portrait and math.min(scale, size.X / 670) or headerScale
-		bannerX = portrait and .31 or .5
-		bannerY = portrait and inset + 160*headerScale or math.max(8, inset - 25*scale)
-		local menuY = portrait and bannerY + 100*refs.banner.UIScale.Scale or inset + 12 + 158*headerScale
+		refs.goals.UIScale.Scale = headerScale
+		refs.goals.Position = UDim2.new(1, -10, 0, inset + 2 + 272 * headerScale) -- under the purse
+		local menuY = inset + 12 + 158*headerScale -- under the player panel (in portrait the banner sat between until 2026-12-12)
 		refs.menu.Position = UDim2.fromOffset(math.round(10 + 19.5 * headerScale), menuY)
 		refs.hotbar.UIScale.Scale = math.min(scale, size.X / 570)
 		refs.hotbar.Position = UDim2.new(.5, 0, 1, portrait and -64 or -10)
@@ -557,7 +517,6 @@ function HUD.init(context)
 			refs.dashBox.Position = UDim2.new(1, -14, 1, -14)
 			refs.shieldBox.Position = UDim2.new(1, -14 - step, 1, -14)
 		end
-		refs.banner.Position = bannerPosition()
 		refs.top.Position = UDim2.new(0.5, 0, 0, inset + 4)
 		-- above the hotbar in play; at the bottom edge, under the window, while the forge is open
 		refs.toastBox.Position = UDim2.new(0.5, 0, 1, forgeOpen and -14 or -(10 + 140 * scale))
@@ -609,7 +568,10 @@ function HUD.refresh()
 		refs.bob.Position = UDim2.new()
 	end
 
-	refs.coins.Text = UI.number(state.coins)
+	if shownCoins == nil or state.coins < shownCoins then
+		shownCoins = state.coins -- spending shows at once; earning counts up (HUD.update)
+		refs.coins.Text = UI.number(state.coins)
+	end
 
 	-- the hotbar is the item in hand: three slots on a wand, four on a staff, none before the first wand
 	local count = #state.spells
@@ -628,7 +590,7 @@ function HUD.refresh()
 	if refs.castIcon then
 		refs.castIcon.set(state.built[state.slot])
 	end
-	bannerTexts()
+	Goals.refresh()
 end
 
 local function slowUpdate(char)
@@ -647,29 +609,9 @@ local function slowUpdate(char)
 	end
 	refs.boss.Visible = show and not forgeOpen
 
-	-- The banner. During the tutorial's training step: the way to the training ground, and on it the hits so far.
-	-- During its other steps, in the lobby: the step. Otherwise, where spells work and a wand is in hand, "Cast
-	-- your spell!" until the first cast.
-	local casting = state.item ~= nil and ctx.canCast()
-	local mode = nil
-	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then
-		mode = nil -- Mission 1's first-run guide has the top of the screen: its card says what the banner would
-	elseif player:GetAttribute("Arena") then
-		mode = nil -- the Battle Arena's player slots have the top of the screen
-	elseif state.tutorial == "train" then
-		mode = casting and "practice" or "train"
-	elseif BANNER[state.tutorial] and player:GetAttribute("Mission") == nil then
-		mode = state.tutorial
-	elseif casting then
-		mode = castHint and "cast" or nil
-	end
-	if mode ~= bannerMode then
-		bannerMode = mode
-		if mode then
-			bannerTexts()
-		end
-		TweenService:Create(refs.banner, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = bannerPosition() }):Play()
-	end
+	-- the goals panel: in a mission its own panel has the place, in the Battle Arena the players' slots have the top
+	refs.goals.Visible = not forgeOpen and player:GetAttribute("Mission") == nil and not player:GetAttribute("Arena")
+	Goals.tick()
 end
 
 -- Per-frame: only the bars and cooldown overlays, which need to be smooth.
@@ -702,6 +644,12 @@ function HUD.update(dt)
 		end
 	end
 
+	-- the purse counts up to what it holds, quick when far behind
+	if shownCoins and shownCoins < state.coins then
+		shownCoins = math.min(state.coins, shownCoins + math.max(1, (state.coins - shownCoins) * math.min(1, dt * 6)))
+		refs.coins.Text = UI.number(math.floor(shownCoins))
+	end
+
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if root and refs.compass.Visible then
 		updateCompass(root) -- every frame, so the minimap glides
@@ -728,21 +676,15 @@ function HUD.toast(text, color)
 	end)
 end
 
--- "Cast your spell!" leaves after the first cast (or the first forged spell); the banner follows within 0.2 s.
-function HUD.clearHint()
-	castHint = false
-end
-
 -- While the Spell Forge is open the HUD steps back to a compact level bar.
 function HUD.setForgeMode(open)
 	forgeOpen = open
-	for _, key in ipairs({ "player", "compass", "menu", "dashBox", "shieldBox", "castBox", "top" }) do
+	for _, key in ipairs({ "player", "compass", "menu", "dashBox", "shieldBox", "castBox", "top", "goals" }) do
 		if refs[key] then
 			refs[key].Visible = not open
 		end
 	end
 	refs.hotbar.Visible = not open and state.item ~= nil
-	refs.banner.Visible = not open
 	refs.compact.Visible = open
 	refs.rescale()
 end
@@ -783,7 +725,7 @@ placeAbilities = function()
 	refs.shieldBox.Position = UDim2.fromOffset(jx - w - gap, ty - w / 2)
 end
 
--- The HUD's element for a control, for Mission 1's first-run guide to point at: "cast" (the hotbar, or the Cast button
+-- The HUD's element for a control, for the tutorial's pointers (Tutorial.luau): "cast" (the hotbar, or the Cast button
 -- on touch), "teleport", "shield".
 function HUD.target(name)
 	if name == "cast" then
@@ -794,14 +736,21 @@ function HUD.target(name)
 		return refs.shieldBox
 	elseif name == "spellbook" then
 		return refs.bookButton
+	elseif name == "swap" then
+		return refs.swap
+	elseif name == "slot4" then -- a staff's fourth slot (the first time one is held)
+		return refs.slots[4] and refs.slots[4].button
 	end
 	return nil
 end
 
--- Mission 1's first-run guide's card at the top of the screen (MissionGuide.luau): while its gui shows, the banner
--- steps out and the shield bar sits below it.
-function HUD.setGuideCard(frame)
-	guideCard = frame
+-- The purse (for coins flying into it, Rewards.luau), and its pop as each one lands.
+function HUD.wallet()
+	return refs.wallet
+end
+function HUD.bumpWallet()
+	refs.walletBump.Scale = 1.16
+	TweenService:Create(refs.walletBump, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 -- The Battle Arena's player slots at the top of the screen (ArenaController), or nil: the shield bar sits below them.
@@ -818,7 +767,7 @@ function HUD.shieldUsed(cooldown)
 end
 
 -- Every frame: the shield bar shows the seconds left on the player's shield (from ShieldEffects.left), below the
--- banner when the banner is up.
+-- Battle Arena's slots when they are up.
 function HUD.shieldLeft(left, duration)
 	local bar = refs.shieldBar
 	if not bar then
@@ -831,14 +780,8 @@ function HUD.shieldLeft(left, duration)
 	refs.shieldFill.Size = UDim2.fromScale(math.clamp(left / duration, 0.08, 1), 1)
 	refs.shieldTime.Text = string.format("%.1f", left)
 	local y = 8 + GuiService:GetGuiInset().Y
-	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then -- below the guide's card at the top
-		y = math.max(y, guideCard.AbsolutePosition.Y + guideCard.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
-	end
 	if arenaBar and arenaBar.AbsoluteSize.Y > 0 then -- below the arena's slots and their names
 		y = math.max(y, arenaBar.AbsolutePosition.Y + arenaBar.AbsoluteSize.Y + 34 + GuiService:GetGuiInset().Y)
-	end
-	if refs.banner and refs.banner.Visible and refs.banner.AbsoluteSize.Y > 0 and bannerMode then
-		y = math.max(y, refs.banner.AbsolutePosition.Y + refs.banner.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
 	end
 	bar.Position = UDim2.new(0.5, 0, 0, y)
 end
@@ -876,7 +819,12 @@ local function showNextNotify()
 	notifying = true
 	notifyEntry = entry
 	local news = {}
-	if entry.rune then
+	if entry.header then -- news from a contextual introduction (Tutorial.luau): an upgrade ready, a new area
+		UI.setImage(refs.notifyIcon, entry.icon or "orn_crest")
+		refs.notifyHeader.Text = entry.header
+		refs.notifyName.Text = entry.name
+		refs.notifyBlurb.Text = entry.blurb or ""
+	elseif entry.rune then
 		local def = Defs.find(entry.rune)
 		RuneArt.apply(refs.notifyIcon, def)
 		refs.notifyHeader.Text = "NEW RUNE LEARNED"
@@ -895,7 +843,7 @@ local function showNextNotify()
 	refs.notifyOpen.Visible = entry.rune ~= nil or #news > 0
 	refs.notifyOpenText.Text = if entry.rune then "OPEN ›" else "AT THE MARKET"
 	TweenService:Create(refs.notify, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = NOTIFY_SHOWN }):Play()
-	task.delay(entry.rune and 8 or ((entry.carry or #news > 0) and 6 or 3.5), function()
+	task.delay(entry.rune and 8 or ((entry.header or entry.carry or #news > 0) and 6 or 3.5), function()
 		if notifyEntry == entry then
 			HUD.hideNotify()
 		end
@@ -929,5 +877,13 @@ end
 function HUD.notifyLevel(level, carry, from)
 	notify({ level = level, carry = carry, from = from })
 end
+
+-- { header, name, blurb, icon }: news from the tutorial's contextual introductions.
+function HUD.notifyNews(entry)
+	notify(entry)
+end
+
+-- What the goals panel's first row says (for the checks in studio/check_casts.luau).
+HUD.goalNow = Goals.nowText
 
 return HUD

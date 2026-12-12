@@ -1,6 +1,8 @@
 -- The loading screen (wiki/concepts/missions.md): a painted wallpaper of the place being loaded, its name, a tip
 -- and a gold progress line. It covers the view when the game is joined, while the portal takes a player into a
 -- mission and while they come back to the lobby. During a real teleport the engine keeps it up (SetTeleportGui).
+-- Every screen stays up at least Config.LoadingMinSeconds (5 s since 2026-12-12), and longer until the world round the
+-- player has streamed in (the caller's ready()); the wallpaper drifts slowly closer meanwhile.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -13,6 +15,8 @@ local T = UI.Theme
 local Loading = {}
 
 local FADE_IN, FADE_OUT = 0.35, 0.5
+local DRIFT = 1.07 -- the wallpaper grows to this over the least time the screen stays up, a slow push in
+local MAX_WAIT = 15 -- seconds at most that the line waits for ready() (the world streaming in) after the least time
 local LOBBY = {
 	image = "wallpaper_lobby", sub = "SPELLSMITH", title = "The Lobby",
 	tips = {
@@ -37,7 +41,7 @@ local MISSION_TIPS = {
 	"Hold the cast button to keep casting. Teleport (Q) out of a slam's circle.",
 }
 
-local gui, group, wallpaper, sub, title, tip, fill, percent
+local gui, group, wallpaper, drift, sub, title, tip, fill, percent
 local tips = LOBBY.tips -- the lines the tip cycles through while the screen is up
 local shownAt = 0
 local active = false
@@ -46,7 +50,9 @@ local function build()
 	gui = UI.new("ScreenGui", { Name = "SpellsmithLoading", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100, Enabled = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	-- one group, so the whole screen fades as one
 	group = UI.new("CanvasGroup", { Name = "Screen", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(12, 8, 22), Active = true }, gui)
-	wallpaper = UI.new("ImageLabel", { Name = "Wallpaper", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, group)
+	wallpaper = UI.new("ImageLabel", { Name = "Wallpaper", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop }, group)
+	drift = UI.new("UIScale", { Name = "Drift" }, wallpaper)
 	local shade = UI.new("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.55), BackgroundColor3 = Color3.fromRGB(12, 6, 24) }, group)
 	UI.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.35), NumberSequenceKeypoint.new(1, 0.05) }) }, shade)
 
@@ -101,8 +107,9 @@ function Loading.cover(place, missionId, instant)
 	else
 		tip.Text = info.tips[math.random(#info.tips)]
 	end
-	UI.setImage(wallpaper, info.image)
+	UI.setImage(wallpaper, if UI.Images[info.image] then info.image else LOBBY.image) -- a mission without its own picture yet
 	wallpaper.ScaleType = Enum.ScaleType.Crop
+	drift.Scale = 1
 	sub.Text, title.Text = info.sub, info.title
 	tips = info.tips
 	setProgress(0)
@@ -118,9 +125,12 @@ function Loading.cover(place, missionId, instant)
 	end
 end
 
--- Fills the line while the game's images load, for at least minSeconds since the view was covered and until
--- ready() is true (or 8 s have passed). Yields until the line is full; the caller then calls Loading.hide.
+-- Fills the line while the game's images load, for at least minSeconds (Config.LoadingMinSeconds when nil) since the
+-- view was covered and until ready() is true (or MAX_WAIT more seconds have passed: the world round the player may
+-- never finish streaming on a weak device). Yields until the line is full; the caller then calls Loading.hide.
 function Loading.fill(minSeconds, ready)
+	minSeconds = math.max(minSeconds or 0, Config.LoadingMinSeconds)
+	TweenService:Create(drift, TweenInfo.new(minSeconds + 1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Scale = DRIFT }):Play()
 	local ids = {}
 	for _, image in pairs(UI.Images) do
 		table.insert(ids, image.id)
@@ -137,7 +147,7 @@ function Loading.fill(minSeconds, ready)
 		local elapsed = os.clock() - shownAt
 		-- the line shows whichever is further behind: the images, or the least time the screen stays up
 		local fraction = math.min(loaded / #ids, elapsed / minSeconds)
-		if ready and not ready() and elapsed < 8 then
+		if ready and not ready() and elapsed < minSeconds + MAX_WAIT then
 			fraction = math.min(fraction, 0.95)
 		end
 		setProgress(fraction)

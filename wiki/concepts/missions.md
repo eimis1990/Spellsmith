@@ -18,7 +18,7 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 | Step | What happens |
 |---|---|
 | 1. The portal | A player with a wand or staff steps into the lobby's portal ([[lobby]]). The portal sounds and flares, and the server starts the trip |
-| 2. Loading screen | The mission's wallpaper covers the view in 0.35 s, with "MISSION 1", the mission's name, its goal, and a gold progress line. 0.8 s after the trip starts, the server begins the run and puts the player at the trail head. The screen stays for at least 2.6 s |
+| 2. Loading screen | The mission's wallpaper covers the view in 0.35 s, with "MISSION 1", the mission's name, its goal, and a gold progress line. 0.8 s after the trip starts, the server begins the run, streams the trail head to the player and puts them there. The screen stays for at least 5 s (`Config.LoadingMinSeconds`, since 2026-12-12; 2.6 s before), and on until the player has been moved and the ground under them has streamed in (at most 15 s more) |
 | 3. Cinematic | Three shots of what lies ahead, about 10 s, between black bars. Any key, click or tap skips it. The HUD is hidden and the player cannot move or cast meanwhile |
 | 4. The run | The mission's enemies spawned when the run began: one per marker, 14 in Mission 1. A defeated enemy is gone for the rest of the run. The compass ribbon switches to the mission number. A parchment objective panel below the top-right minimap and wallet shows the mission, the goal and "Enemies defeated N / 14" |
 | 5. Falling | A player who dies comes back at the trail head after Roblox's respawn time, with everything they defeated still defeated. A boss that is still standing is back at full health |
@@ -27,7 +27,7 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 | 8. Back | The lobby's wallpaper covers the view, the player is put on the lobby's spawn, and the run ends: what was still standing is removed. The next trip through the portal starts a new run with every enemy back |
 
 - **Leaving early**: "Leave" on the objective panel, clicked twice within 3 s, goes back to the lobby the same way, without the bonus.
-- **Joining the game** shows the same loading screen with the lobby's wallpaper (in a mission's own place, the mission's) until the game's images and the player's progress have loaded, at least 1.5 s.
+- **Joining the game** shows the same loading screen with the lobby's wallpaper (in a mission's own place, the mission's) until the game's images and the player's progress have loaded and the ground under the player has streamed in, at least 5 s (1.5 s until 2026-12-12). On a mission's own server it also waits for the player to be at the trail head, since a character first appears on the lobby's spawn there.
 - The trail head is 27 studs from the nearest slime, outside its territory, so nothing attacks during the cinematic.
 - The Guardian's summoned slimes are not counted in the tally. They pay coins and XP like any slime.
 
@@ -39,7 +39,7 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 | The mission server | A reserved server with no private-server owner (`game.PrivateServerId ~= ""`, `PrivateServerOwnerId == 0`) is a mission server: its player's join data names the mission, it sets the workspace's `MissionServer` attribute, and the run starts as the player arrives. The client knows from its own teleport data (`Config.missionHere`) | |
 | The run | One player's alone: nobody else can join a reserved server, so a friend who enters the portal gets a run of their own | Belongs to the server: players who enter while it is going join it and share its enemies |
 | Back | The mission server saves and teleports them to the lobby server they came from (`ServerInstanceId`), so friends who came together find each other again; if that server is closed or full (`TeleportInitFailed`), to any lobby server | The server moves the player to the lobby's spawn |
-| Loading screen | The same screen, handed to the engine with `SetTeleportGui`, its line creeping; the server that is reached shows its own when it starts | The game's own, for at least 2.6 s |
+| Loading screen | The same screen, handed to the engine with `SetTeleportGui`, its line creeping; the server that is reached shows its own when it starts | The game's own, for at least 5 s |
 
 Everything else is the same code in both: the run, the goal, the cinematic, the completion view. Code: `MissionService.luau` (`isSplit`, `teleport`, `RESERVED`, `cameFrom`) and `Config.missionHere`.
 
@@ -69,7 +69,7 @@ Checked in Studio playtests on 2026-12-11 by setting and clearing the `Mission` 
 
 **The loading screen**
 
-A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. On a touch screen the tip about the Spellbook leaves out its key, "(B)", as the HUD's banner does. The wallpapers are on [[gui-art]].
+A full-screen painted wallpaper of the place being loaded, dark towards the bottom, with a small heading, the place's name in gold, one line of text and the progress line with "Loading N%". The line shows whichever is further behind: the share of the game's images that have loaded, or the share of the least time the screen stays up. The mission's screen names the goal first, then cycles tips; the lobby's cycles tips. On a touch screen the tip about the Spellbook leaves out its key, "(B)". Since 2026-12-12 every screen stays up at least 5 s (`Config.LoadingMinSeconds`), on joining and on every trip, and the wallpaper drifts slowly closer (to 107 % over that time); after the least time the line waits at 95 % for the world round the player to stream in, at most 15 s more ([[architecture]]). Each place has its own wallpaper, all four painted anew on 2026-12-12 with Nano Banana 3: the lobby, Mission 1, Mission 2 (its first; until then its screen stopped on "unknown UI image") and the Battle Arena; a mission without one would show the lobby's. The wallpapers are on [[gui-art]].
 
 **The cinematic** (Mission 1)
 
@@ -81,6 +81,8 @@ A full-screen painted wallpaper of the place being loaded, dark towards the bott
 
 Shots are cuts; the first comes up as the loading screen lifts, and the last dips to black and back to the player. The shots are camera points in `Cutscene.luau`, taken from `studio/build_map.luau`; a mission without shots has no cinematic.
 
+**Checked in Studio playtests on 2026-12-12** (one player, desktop): the Mission 1 trip's screen up 5.57 s and 5.55 s with the new wallpaper and "Forest Path", the player at the trail head with Mission 1 streamed in (53,032 parts on the client, 12 before: its two chests); the arena trip's 5.55 s with its wallpaper; the way back to the lobby. Not checked: joining on a live server, a mission's own server, a slow connection.
+
 **Checked in Studio playtests on 2026-12-08** (one player, desktop): the join screen gone within 5 s, with only the dummy standing; the trip in (the screen up at 0.5 s, the player at the trail head and 14 enemies by 1.8 s, the cinematic from 3.4 s as the screen lifts); the mission's and the lobby's loading screens by eye, the lobby's with its line at 62%; the cinematic's captions, the HUD hidden during it, a key and a click skipping it; the objective panel; dying and coming back at the trail head with the Guardian healed from 32 to 60; the completion view by eye, with 150 coins the first time and 50 the second; the automatic return after 20 s and the Leave button; a second and a third run each starting with 14 enemies; no errors from the game's scripts on client or server. The Guardian had 60 health for these runs, restored afterwards. The three shots' paths were checked to be clear of parts, with the Guardian in sight all through the third, and each was looked at as a still in Edit mode, where no enemies stand. Not checked: a real teleport in either direction, the cinematic at full length by eye, a full fight with the real Guardian, phones, two players sharing a run.
 
 ## Decisions
@@ -90,7 +92,7 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 - **2026-12-08 — Staged real split.** *Superseded on 2026-12-12 by "Every live run is one player's, in a reserved server of this place" below.* Build the trip so it works inside one place, with the real teleport to a solo server in the same code, switched on by a place id. *Why:* the owner's choice among three: teleports cannot run in Studio, so the whole trip stays testable there, and the real one needs only a place and a published build from the owner. *Instead of:* staying in one place with no teleport code, or two places at once, each with only its own map, where the trip could no longer be tried in Studio at all.
 - **2026-12-08 — Fall, and come back at the mission's start with progress kept.** The boss heals. *Why:* the owner's choice among three. *Instead of:* "Mission failed" and back to the lobby, or three checkpoints along the trail.
 - **2026-12-08 — A completion bonus: 150 coins the first time, 50 after.** *Why:* a run's enemies pay the same every time; the first clear should feel like more, and a repeat should still be worth the walk. Claude's call; first guesses ([[progression]]).
-- **2026-12-08 — The loading screen stays at least 2.6 s on a trip and 1.5 s on joining.** *Why:* inside one place nothing needs loading, and a screen that flashes by reads as a glitch; the owner asked for a wallpaper and a progress line. *Instead of:* showing it only as long as loading takes.
+- **2026-12-08 — The loading screen stays at least 2.6 s on a trip and 1.5 s on joining.** *Why:* inside one place nothing needs loading, and a screen that flashes by reads as a glitch; the owner asked for a wallpaper and a progress line. *Instead of:* showing it only as long as loading takes. Superseded on 2026-12-12 by "Every loading screen stays at least 5 s, and until the world has streamed in" below.
 - **2026-12-08 — The cinematic is skippable and client-side.** *Why:* a player on their fifth run should not sit through it, and a camera move concerns nobody else. *Instead of:* a cinematic the server times.
 - **2026-12-08 — The run's state is on the server, shown through attributes.** `Mission` on the player, `MissionDefeated` and `MissionTotal` on the workspace. *Why:* the client only draws; attributes replicate by themselves.
 
@@ -103,6 +105,8 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 - **2026-12-11 — The locked Boss Gate's bars are gold, not neon.** *Why:* "nicer and cleaner": the neon bars glared over the whole gate. *Instead of:* the yellow Neon bars.
 - **2026-12-12 — Every live run is one player's, in a reserved server of this place.** The portal on a live server always teleports the player alone to a new reserved server, of the mission's own place if it has one, else of the same place; the way back returns them to the lobby server they came from. *Why:* the owner joined Mission 1 after a friend and landed in the friend's run: "it should be individual mission per player". A reserved server of the same place needs no new place to publish, so it works with the one place the game has today. *Instead of:* waiting for a separate mission place (the 2026-12-08 plan), or copies of the mission map per player inside one server, which would need the map, its Terrain river, the cutscene's camera points and every enemy moved per copy.
 - **2026-12-12 — Mission Select always opens on a lobby server, with the Battle Arena last.** *Why:* the owner asked for an extra choice at the portal to go to the arena ([[feedback-2026-12-12-battle-arena]]). *Instead of:* a portal of its own for the arena.
+
+- **2026-12-12 — Every loading screen stays at least 5 s, and until the world has streamed in.** Superseding "The loading screen stays at least 2.6 s on a trip and 1.5 s on joining" (2026-12-08). *Why:* the owner: "Make sure loading screen loads at least 5s"; with instance streaming on, the time also lets the place round the player arrive before the screen lifts ([[feedback-2026-12-12-onboarding-and-goals]]). *Instead of:* the shorter times, which with streaming could lift the screen over a world still arriving.
 
 ## Open questions
 

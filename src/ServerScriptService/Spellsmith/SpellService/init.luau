@@ -99,7 +99,7 @@ local function impact(cast, pos, targets, power, secondary)
 		for _, e in ipairs(targets) do
 			if e.def.dummy then
 				cast.trains = false
-				Progression.trainingHit(cast.player)
+				Progression.trainingHit(cast.player, e.root.Position)
 				break
 			end
 		end

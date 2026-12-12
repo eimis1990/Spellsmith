@@ -18,7 +18,7 @@ Code: `ArenaService.luau` (the trip, the fighters, damage, statuses, kills, resp
 | Step | What happens |
 |---|---|
 | The portal | On a lobby server the portal always opens Mission Select, now titled "Choose Your Path": the missions, then "Battle Arena" in a lilac row ("PLAYER VS PLAYER · N / 10 IN THE ARENA", "Defeat other wizards inside the glowing ring", a Fight button). The portal's own refusals apply first (no wand, the tutorial not done) |
-| The trip | The `Mission` remote's `arena` action. The arena's loading screen ("PLAYER VS PLAYER", "Battle Arena", arena tips over `wallpaper_arena`) covers the view; 0.8 s in, the player is moved 26 studs in front of the return portal in the south, at full health, with the `Arena` attribute. No cinematic. Entering also ends the tutorial, like a mission trip (the last step is stepping into the portal) |
+| The trip | The `Mission` remote's `arena` action. The arena's loading screen ("PLAYER VS PLAYER", "Battle Arena", arena tips over `wallpaper_arena`, repainted on 2026-12-12) covers the view for at least 5 s while the arena streams in (since 2026-12-12: [[architecture]]); 0.8 s in, the player is moved 26 studs in front of the return portal in the south, at full health, with the `Arena` attribute. No cinematic. Entering also ends the tutorial, like a mission trip (the last step is stepping into the portal) |
 | Full | At most `Config.Arena.maxPlayers` (10) at once: an eleventh is told "The Battle Arena is full (10 / 10)" |
 | Back | The return portal's prompt "Return to the Lobby" (hold 0.4 s), or Leave on the arena panel (two clicks within 3 s): the lobby's loading screen, the lobby's spawn, full health, the attributes cleared |
 

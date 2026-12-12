@@ -242,6 +242,11 @@ function Market.isOpen()
 	return view ~= nil
 end
 
+-- The Buy (or Equip) button while the shop is open: the tutorial points at it (Tutorial.luau).
+function Market.buyTarget()
+	return view and view.buy
+end
+
 -- The model of a wand or staff, for the item reveal.
 Market.displayModel = rackModel
 

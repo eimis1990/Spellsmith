@@ -53,7 +53,7 @@ local selectedSpellEntry = nil
 local spellEntries = {}
 local hovered = nil
 local targetSlot = 1
-local guideHook = nil -- the first-forge walkthrough's listener (MissionGuide.luau): "bookOpen", "bookClosed", "pick", "slot", "forged"
+local guideHook = nil -- the tutorial's listener (Tutorial.luau): "bookOpen", "bookClosed", "pick", "slot", "forged"
 local function guide(kind, data)
 	if guideHook then
 		guideHook(kind, data)
@@ -622,7 +622,7 @@ function Book.close()
 	guide("bookClosed")
 end
 
--- For the first-forge walkthrough: who listens, and the buttons to ring: "Element", "Behavior", "Modifier" (that
+-- For the tutorial (Tutorial.luau): who listens, and the buttons it points at: "Element", "Behavior", "Modifier" (that
 -- row's rune tiles), "slots" (the target slot cards), "forge" (Forge & Equip), "forgeTab" (the Forge tab's button).
 function Book.setGuideHook(fn)
 	guideHook = fn

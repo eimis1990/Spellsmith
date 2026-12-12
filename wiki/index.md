@@ -14,7 +14,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[spell-system]] — Spell = Element + Behavior + Modifier, ten runes of each and 1,000 spells, plus ten ready spells; how stats are derived and a cast is executed; the safety limits; how the wand or staff in hand stores the spells and scales them.
 - [[spell-tiers]] — Every spell's tier 1-5 (forged 1-4 by behavior, Overcharge one more; ready spells 4-5) and the weight it adds: sound layers, trauma camera shake, screen pulses from tier 4, and tier 5 ultimates with a 0.75 s invoke, a cinematic on the caster's camera and broken ground (glowing cracks, heaved slabs from Blender rocks).
 - [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
-- [[onboarding]] — A new player's first minutes: no wand, 250 coins, the line of arrows from the player to Wands & Staffs, then to the Spells Market for a first rune, the forge to combine it, the training ground for five hits and level 2, then the portal.
+- [[onboarding]] — A new player's first minutes: no wand, 250 coins, Wands & Staffs, the Spells Market for a first rune, the forge, the training ground for five hits (12 XP and 10 coins each) and level 2, then the portal; since 2026-12-12 shown by the goals panel, a hovering arrow, a line of arrows only after 6 s, and pointers only after 5 s without the action; contextual introductions, once each.
 - [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, or a rune or ready spell "LEARNED"; its two sounds, how it ends, and how a mission pickup can use it.
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun, crack, knockback, soak, poison, daze, drain, and pulls; how tough enemies shorten them, which enemies resist them, their known limits.
@@ -22,16 +22,16 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[admin-menu]] — The Admin button and panel: who gets it (`Config.Admins` on live servers, everyone in Studio), picking any player in the server, giving, taking or setting coins and levels, the unlocks, the limits, the server's check and log, and what saves.
 - [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, the teleport, the shield, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks; no respawning.
-- [[hud-and-spellbook]] — The HUD, the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
+- [[hud-and-spellbook]] — The HUD (with the goals panel since 2026-12-12: now, next and the long run), the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
 - [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin, the tutorial's arrows, the loading wallpapers), `RuneArt`'s fallbacks for runes and spells without art, the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
-- [[effects-and-audio]] — How visuals mirror the runes, each behavior's and modifier's look, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
+- [[effects-and-audio]] — How visuals mirror the runes, each behavior's and modifier's look, the casting gestures and aim markers in brief, element sounds, the rewards' celebrations (number pops, coins flying to the purse, the level-up burst) and the tutorial's arrows.
 - [[audio]] — The fal.ai sound effects and music (model links for next time), the four sound sheets (the fourth: heavier spell sounds, magic mixed with physics, and the tier layers) and who plays what, the music loops and switch, `tools/audio/`, `AudioAssets`.
 - [[level-structure]] — Lobby hub with one portal, straight missions with a boss near the end; separate places and solo runs decided, and the trip built to split.
 - [[battle-arena]] — The Battle Arena: players fight each other inside its holographic ring, safe outside it; the trip from Mission Select and back, half damage and crowd control on players, statuses on players, kills and falls, respawning on spawn pads, the player slots across the top and the kill feed, its night look.
 - [[missions]] — A mission as a run: the trip through the portal, loading screens, the cinematic, enemies that spawn once, the goal, completion and the way back; how the real split is switched on.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
 - [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture. It also covers mesh assets made from images in `assets/models/`.
-- [[architecture]] — Modules, server and client roles, remotes, saving, the checks run in Studio, where code, map and wiki live, getting `src/` into Studio.
+- [[architecture]] — Modules, server and client roles, remotes, instance streaming (on since 2026-12-12), saving, the checks run in Studio, where code, map and wiki live, getting `src/` into Studio.
 - [[open-questions]] — Everything undecided, unverified or known to be limited.
 
 ## Entities: things in the game
@@ -65,6 +65,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-onboarding-and-goals]] — The owner's request for new loading wallpapers with Nano Banana 3, and a checklist: loading screens of 5 s with instance streaming on, a tutorial of timed pointers instead of text, celebrated rewards, and goals always in sight; what was built for each.
 - [[feedback-2026-12-12-training-wing]] — The owner's request for a larger training side with four training grounds, each longer on its entrance side, so more players can train at once, and the layout they chose (two rows of two in a wing grown south-west).
 - [[feedback-2026-12-12-wand-staff-colours]] — The owner's request for the wands' and staffs' ornaments on both sides, a colour per tier instead of purple everywhere (named for each wand; the staffs after a sheet of five themed staffs), and the items' particle effects in the shop.
 - [[feedback-2026-12-12-battle-arena]] — The owner's request for a PvP battle arena after a concept image (a safe zone round a holographic wall, a tournament stage, player slots with kills at the top, a choice at the portal, a wallpaper), and their follow-up: fewer objects, a more magical wall, checkered grass.

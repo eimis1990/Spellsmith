@@ -92,7 +92,8 @@ local function fresh()
 		tutorial = "wand",
 		trainHits = 0, -- casts that hit the training dummy during the "train" step
 		missions = {}, -- [mission id as text] = how many times it was completed
-		guideM1 = nil, -- "done" once the player has finished Mission 1's first-run guide (MissionGuide.luau)
+		guideM1 = nil, -- "done" once the player has cleared Mission 1, which ends its first-run guide (Tutorial.luau)
+		hints = {}, -- [hint id] = true: the contextual introductions this player has had (Progression.hintSeen)
 	}
 end
 
@@ -209,6 +210,7 @@ function Progression.push(player)
 		trainHits = data.trainHits,
 		missions = data.missions,
 		guideM1 = data.guideM1,
+		hints = data.hints,
 	})
 end
 
@@ -225,6 +227,7 @@ local function pack(data)
 		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
 		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
+		hints = list(data.hints),
 	}
 end
 
@@ -314,6 +317,11 @@ local function restore(data, saved)
 	end
 	if saved.guideM1 == "done" then
 		data.guideM1 = "done"
+	end
+	for _, id in ipairs(type(saved.hints) == "table" and saved.hints or {}) do
+		if Progression.validHint(id) then
+			data.hints[id] = true
+		end
 	end
 end
 
@@ -420,15 +428,19 @@ local function gainXp(player, data, amount)
 	end
 end
 
--- A cast of this player's hit the training dummy (SpellService). During the tutorial's training step each hit pays
--- an equal share of the XP from level 1 to level 2, so the last one levels the player up and ends the step.
-function Progression.trainingHit(player)
+-- A cast of this player's hit the training dummy at pos (SpellService). During the tutorial's training step each hit
+-- pays an equal share of the XP from level 1 to level 2, so the last one levels the player up and ends the step, and
+-- Config.TrainingHitCoins coins; the client pops both numbers over the dummy ("reward").
+function Progression.trainingHit(player, pos)
 	local data = store[player]
 	if not data or data.tutorial ~= "train" then
 		return
 	end
 	data.trainHits += 1
-	gainXp(player, data, math.ceil(Config.xpNeeded(1) / Config.TrainingHits))
+	local xp = math.ceil(Config.xpNeeded(1) / Config.TrainingHits)
+	data.coins += Config.TrainingHitCoins
+	Remotes.Fx:FireClient(player, "reward", { coins = Config.TrainingHitCoins, xp = xp, pos = pos })
+	gainXp(player, data, xp)
 	if data.trainHits >= Config.TrainingHits then
 		data.tutorial = "portal"
 	end
@@ -445,7 +457,9 @@ function Progression.onDefeat(player, enemy)
 	local coins = enemy.def.coins or 0
 	if coins > 0 then
 		data.coins += coins
-		Remotes.Fx:FireClient(player, "coins", { amount = coins, pos = enemy.root.Position })
+	end
+	if coins > 0 or (enemy.def.xp or 0) > 0 then -- the numbers pop where it fell, and the coins fly to the purse
+		Remotes.Fx:FireClient(player, "coins", { amount = coins, xp = enemy.def.xp or 0, pos = enemy.root.Position })
 	end
 	gainXp(player, data, enemy.def.xp or 0)
 
@@ -643,37 +657,32 @@ function Progression.completeMission(player, id)
 	local bonus = first and mission.firstBonus or mission.bonus
 	data.missions[key] = (data.missions[key] or 0) + 1
 	data.coins += bonus
+	if id == 1 then
+		data.guideM1 = "done" -- Mission 1 cleared: its first-run guide is over (Tutorial.luau)
+	end
 	changed(player, data)
 	return bonus, first
 end
 
--- Mission 1's first-run guide (MissionGuide.luau on the client) asks: "hold" while it waits for the player to press a
--- button, so enemies leave them alone (EnemyService skips players whose GuideHold attribute is set), "release" when
--- it lets them go, "done" when it has finished, which is saved so it never plays again. A hold is refused once the
--- guide is done and lifts by itself after Config.GuideHoldMax seconds, so it cannot be used to hide from enemies.
-local holdToken = {}
-function Progression.guide(player, what)
+-- The contextual introductions (Tutorial.luau on the client): which ones a player has had is saved, so each comes
+-- once. An id is a short word, optionally with a colon and an item id ("swap", "afford:Wand02"); at most MAX_HINTS.
+local MAX_HINTS = 64
+function Progression.validHint(id)
+	return type(id) == "string" and #id <= 40 and string.match(id, "^[%w_]+:?[%w_]*$") ~= nil
+end
+
+function Progression.hintSeen(player, id)
 	local data = store[player]
-	if not data then
+	if not data or not Progression.validHint(id) or data.hints[id] then
 		return
 	end
-	if what == "hold" and data.guideM1 ~= "done" then
-		local token = {}
-		holdToken[player] = token
-		player:SetAttribute("GuideHold", true)
-		task.delay(Config.GuideHoldMax, function()
-			if holdToken[player] == token and player.Parent then
-				player:SetAttribute("GuideHold", nil)
-				holdToken[player] = nil
-			end
-		end)
-	elseif what == "release" or what == "done" then
-		holdToken[player] = nil
-		player:SetAttribute("GuideHold", nil)
-		if what == "done" and data.guideM1 ~= "done" then
-			data.guideM1 = "done"
-			changed(player, data)
-		end
+	local count = 0
+	for _ in pairs(data.hints) do
+		count += 1
+	end
+	if count < MAX_HINTS then
+		data.hints[id] = true
+		data.dirty = true -- the client already knows; the next snapshot carries it
 	end
 end
 
@@ -699,7 +708,7 @@ end
 
 -- An admin's edit of any player in this server (wiki/concepts/admin-menu.md). action: "look" (no change), "give",
 -- "take" or "coins" (set) coins, "level", "shelves" (every level gate), "spells" (every rune and ready spell), "portal"
--- (the tutorial done and a first wand in hand) or "guide" (Mission 1's first-run guide again). Coins and levels are
+-- (the tutorial done and a first wand in hand) or "guide" (Mission 1's first-run guide and the hints again). Coins and levels are
 -- clamped to Config.AdminMaxCoins and AdminMaxLevel. With sessionOnly (Studio, which shares the live saves) the
 -- target's session stops saving, as after a failed load; otherwise the edit saves like any progress. Every edit is
 -- logged to the server's output, and a target other than the admin is told. Returns the reply for the admin's menu: a
@@ -748,8 +757,9 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		text, told = "every rune and ready spell owned", "An admin gave you every rune and ready spell."
 	elseif action == "guide" then
 		data.guideM1 = nil
+		data.hints = {} -- the contextual introductions come again too (since 2026-12-12)
 		changed(target, data)
-		text, told = "Mission 1's first-run guide plays again on the next trip", "An admin reset Mission 1's guide."
+		text, told = "Mission 1's first-run guide and the feature hints play again", "An admin reset your guides."
 	elseif action == "portal" then
 		if #data.carried == 0 then
 			local id = "Wand01"
@@ -815,6 +825,7 @@ function Progression.devReset(player, saved)
 	for field, value in pairs(new) do
 		data[field] = value
 	end
+	data.guideM1 = new.guideM1 -- nil in a new player's progress, which pairs above never visits
 	if saved ~= nil then
 		data.loaded = false
 		player:SetAttribute("Unsaved", true)

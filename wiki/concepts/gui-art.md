@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, workflow]
 aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # GUI art
@@ -50,7 +50,8 @@ The [[spells-market]] uses five additional Roblox images registered in `MarketBo
 | Frames | window, title plaque, close, rune and selected rune, octagon, tile and gold tile, stat box, gold, purple and square buttons, portrait ring, level badge, bar, hotbar, slot and selected slot, badge, dash | 20 |
 | Glows | `glow_soft` (9-slice) and `glow_round`, tinted in code | 2 |
 | Spell previews | `preview_<element>_<behavior>_<modifier>`, 768 × 429 | 27 |
-| Loading screens (2026-12-08) | `wallpaper_lobby`, `wallpaper_mission1`: 1024 × 576, the most Roblox keeps of an image ([[missions]]) | 2 |
+| Loading screens (2026-12-08) | `wallpaper_lobby`, `wallpaper_mission1`, and since 2026-12-12 `wallpaper_arena` (`rbxassetid://93419436099011`): 1024 × 576, the most Roblox keeps of an image ([[missions]], [[battle-arena]]) | 3 |
+| The arena's player slot (2026-12-12) | `frame_player_slot` (`rbxassetid://121338474578013`), 256 × 256: the first slot of the hotbar's wand tray with its round socket, cut by `add_icons.py` (`player_slot`, a drawn image) from the owner's HUD sheet with the tray's wood made clear ([[battle-arena]]) | 1 |
 | Coins and the tutorial (2026-12-08) | `icon_coin` (the purse, the shop, the coin popup), `icon_arrow` (the tutorial's hovering arrow), `guide_chevron` (the tutorial trail's tile, drawn by script) | 3 |
 | Item reveal (2026-12-08) | `fx_rays`: a white sunburst of twelve rays, every other one shorter, 512 × 512, drawn by script; the game tints it and turns it ([[item-reveal]]) | 1 |
 
@@ -85,6 +86,7 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 
 - **Adding single icons**: `add_icons.py`, run from `assets/ui/`, makes each icon in its `ICONS` list as one fal.ai image (`fal-ai/nano-banana-2.1/edit`, with two crops of the HUD concept as the style reference) on flat green, keys it and fits it to 256 px into `out/`. Images in its `DRAWN` list are drawn by the script instead: the trail's chevron, which must tile and have a clean edge, and the item reveal's sunburst, which must be white and even so it can be tinted and turned. Then upload the new files, add their ids to `out/ids.json`, and run step 5. On a machine without `out/manifest.json` and `out/ids.json` (they exist only on the PC that made the first art) it first rebuilds both from `UIAssets.luau`; the module it then writes was checked to equal the old one plus the new lines.
 - **Wallpapers**: `add_icons.py` also makes each picture in its `WALLPAPERS` list. A clean screenshot of the place, taken in Studio's Edit mode and saved by hand as `refs/<name>.jpg`, is painted over by fal.ai (the same model, 16:9) into key art that keeps the place's layout and its stud-brick look, then cut to 1024 × 576. The lobby's is the hub at golden hour from above the training ground; Mission 1's is the trail into the Guardian's court at dusk, with the Guardian glowing in it. A new mission's wallpaper is named `wallpaper_mission<id>`.
+- **The arena's wallpaper** (2026-12-12): painted the same way from a screenshot of the [[battle-arena-map]] under its night look, from above the south safe zone: the stage, its spires and circle, the glowing rune wall and the starry sky, with nobody in it.
 - On the Mac the upload was done by calling the Studio MCP's `upload_image` tool directly on files served from `assets/ui/out` on localhost; `upload_all.py` does the same through `studio_mcp.py`.
 - fal.ai needs the `FAL_KEY` environment variable. It is never stored in the repo.
 - Every fal.ai call is logged without images to `assets/ui/fal_log.jsonl`. The first run logged 35 generations: 26 at 1K and 9 at 2K.
@@ -113,6 +115,7 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-11 — Missing UI pieces are generated with Nano Banana 3 in the HUD sheet's style.** The guide card, its key chip and button, and the Teleport and Shield buttons. *Why:* the owner, after the guide card was rebuilt from the HUD's scroll: "poor quality … use our fal.ai api key to generate missing UI elements", naming Nano Banana 3. *Instead of:* panels built from flat frames in code, the HUD scroll stretched to a card, and buttons drawn by `ability_buttons.py`.
 
 - **2026-12-11 — The book shops' missing pieces are generated too.** *Why:* the owner wanted Wands & Staffs in the Spells Market's style after a mock-up, and the Spellbook with the market's look; the market's sheets have neither blank pages nor the mock-up's pieces. *Instead of:* cutting them from the mock-up image, which is a single flat picture.
+- **2026-12-12 — The arena's slots reuse the hotbar's slot, cut clean.** *Why:* the owner asked for "same style slots like we have our spells"; cutting the slot from the owner's own sheet keeps the art exact, and clearing the tray's wood lets each slot stand apart. *Instead of:* a new generated frame.
 
 ## Open questions
 

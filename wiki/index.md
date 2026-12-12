@@ -27,6 +27,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[effects-and-audio]] — How visuals mirror the runes, each behavior's and modifier's look, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
 - [[audio]] — The fal.ai sound effects and music (model links for next time), the four sound sheets (the fourth: heavier spell sounds, magic mixed with physics, and the tier layers) and who plays what, the music loops and switch, `tools/audio/`, `AudioAssets`.
 - [[level-structure]] — Lobby hub with one portal, straight missions with a boss near the end; separate places and solo runs decided, and the trip built to split.
+- [[battle-arena]] — The Battle Arena: players fight each other inside its holographic ring, safe outside it; the trip from Mission Select and back, half damage and crowd control on players, statuses on players, kills and falls, respawning on spawn pads, the player slots across the top and the kill feed, its night look.
 - [[missions]] — A mission as a run: the trip through the portal, loading screens, the cinematic, enemies that spawn once, the goal, completion and the way back; how the real split is switched on.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
 - [[asset-kit]] — The Lantern Court library the world is built from, `Kit.build` and `Kit.tree`, the Blender box kit (the mission gate, the lobby pieces and the training ground), and the stud texture. It also covers mesh assets made from images in `assets/models/`.
@@ -48,6 +49,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[training-ground]] — The fenced training yard from the owner's image: checkered round lawn (and, in the lobby since 2026-12-11, a square one), two-rail fence with a gap, wooden dummy with a star; its pieces and sizes. Stands in the lobby beside the spawn circle.
 - [[star-staff]] — The purple and gold staff with a floating star, built from the owner's image with the `blender-image-to-3d` skill: 9 meshes, 6,052 triangles, 1.50 m. It is the first mesh asset and is not in the game.
 - [[wands-staffs-market-stall]] — The Wands & Staffs shop building mesh asset built in headless Blender from the owner's three-view turnaround: 11 meshes, 25,332 triangles, 5.04 m (18 studs), 10 packed PBR textures, GLB exported and roundtrip-verified; not yet imported into Studio.
+- [[battle-arena-map]] — The Battle Arena's map at x −3000, built by `studio/build_arena.luau`: checkered grass, the square stone tournament stage with four spires, the magical ring wall (rising light, circling runes, sparkles, light pillars), sparse cover, the safe zone's spawn pads, return portal, stands, scoreboard, towers, stalls, trees and cliffs; its textures and minimap.
 - [[mission-1-forest-path]] — The first Mission 1 map, deleted 2026-12-11 (history; Mission 1 is now the Studio-made Mission1B): an explorable forest with forking trails, three side pockets, ruins, a gorge, the Guardian whose defeat completes it, and a sealed end wall.
 - [[spells-market]] — The shop of runes and ready spells at the Spell Merchant: tabs, rows, the button, prices and levels, the server's rules for buying.
 - [[ready-spells]] — The ten ready spells: recipes, signature numbers, damage, cost, levels and prices.
@@ -63,6 +65,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-battle-arena]] — The owner's request for a PvP battle arena after a concept image (a safe zone round a holographic wall, a tournament stage, player slots with kills at the top, a choice at the portal, a wallpaper), and their follow-up: fewer objects, a more magical wall, checkered grass.
 - [[feedback-2026-12-12-multiplayer-fixes]] — The owner's first live game with a friend: others' spells shaking the camera, a shared Mission 1 run, a friend's damage numbers over the lobby wall; all three fixed.
 - [[feedback-2026-12-12-live-admin-menu]] — The owner's request for the admin menu in the real game, for their own account, and for giving coins and levels to the players in the server.
 - [[feedback-2026-12-12-spell-impact-and-tiers]] — The owner's request for heavier spells: deeper sounds mixed with physics, broken ground, camera impact effects and five spell tiers with a cutscene at tier 5; and the research behind what was built.

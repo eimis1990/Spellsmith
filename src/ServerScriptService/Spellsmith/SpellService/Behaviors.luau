@@ -6,7 +6,7 @@
 local RunService = game:GetService("RunService")
 
 return function(ctx)
-	local Config, Enemy, impact, send = ctx.Config, ctx.Enemy, ctx.impact, ctx.send
+	local Config, Targets, impact, send = ctx.Config, ctx.Targets, ctx.impact, ctx.send
 	local Exec = {}
 
 	Exec.Projectile = function(cast, origin, dir)
@@ -18,7 +18,7 @@ return function(ctx)
 		local behavior = cast.spell.behavior
 		local pos = ctx.targetPoint(origin, aim)
 		send("burst", cast, { pos = pos, radius = behavior.radius })
-		impact(cast, pos, Enemy.inRadius(pos, behavior.radius, Config.MaxBurstTargets), 1)
+		impact(cast, pos, Targets.inRadius(cast, pos, behavior.radius, Config.MaxBurstTargets), 1)
 	end
 
 	Exec.Vortex = function(cast, origin, _, aim)
@@ -37,9 +37,9 @@ return function(ctx)
 					break
 				end
 				ctx.guard(function()
-					local targets = Enemy.inRadius(pos, behavior.radius, Config.MaxVortexTargets)
+					local targets = Targets.inRadius(cast, pos, behavior.radius, Config.MaxVortexTargets)
 					for _, e in ipairs(targets) do
-						Enemy.pull(e, pos, behavior.tick + 0.25)
+						Targets.pull(e, pos, behavior.tick + 0.25)
 					end
 					impact(cast, pos, targets, 1)
 				end)
@@ -65,11 +65,11 @@ return function(ctx)
 		local center = cast.root.Position
 		local pos = ctx.ground(center)
 		send("nova", cast, { pos = pos, radius = behavior.radius })
-		local targets = Enemy.inRadius(center, behavior.radius, Config.MaxBurstTargets)
+		local targets = Targets.inRadius(cast, center, behavior.radius, Config.MaxBurstTargets)
 		impact(cast, pos, targets, 1)
 		for _, e in ipairs(targets) do
 			local away = ctx.flat(e.root.Position - center)
-			Enemy.knock(e, away.Magnitude > 0.1 and away.Unit or dir, behavior.knock)
+			Targets.knock(e, away.Magnitude > 0.1 and away.Unit or dir, behavior.knock)
 		end
 	end
 
@@ -89,7 +89,7 @@ return function(ctx)
 			end
 			ctx.guard(function()
 				local targets = {}
-				for _, e in ipairs(Enemy.list) do
+				for _, e in ipairs(Targets.list(cast)) do
 					local rel = e.root.Position - origin
 					local along = rel.X * dir.X + rel.Z * dir.Z
 					local r = e.def.radius
@@ -138,7 +138,7 @@ return function(ctx)
 			if clock >= behavior.pulse then
 				clock -= behavior.pulse
 				ctx.guard(function()
-					impact(cast, orb.pos, Enemy.inRadius(orb.pos, behavior.radius, Config.MaxOrbTargets), 1)
+					impact(cast, orb.pos, Targets.inRadius(cast, orb.pos, behavior.radius, Config.MaxOrbTargets), 1)
 				end)
 			end
 		end)
@@ -167,7 +167,7 @@ return function(ctx)
 					local length = wall and (wall.Position - from).Magnitude or behavior.length
 					-- enemies whose body the ray touches, nearest first (ponytail: 2D test, assumes a flat arena)
 					local found = {}
-					for _, e in ipairs(Enemy.list) do
+					for _, e in ipairs(Targets.list(cast)) do
 						local rel = e.root.Position - from
 						local t = math.clamp(rel.X * dir.X + rel.Z * dir.Z, 0, length)
 						local dx, dz = rel.X - dir.X * t, rel.Z - dir.Z * t
@@ -200,7 +200,7 @@ return function(ctx)
 		send("meteor", cast, { pos = pos, radius = behavior.radius, delay = behavior.delay })
 		task.delay(behavior.delay, function()
 			send("burst", cast, { pos = pos, radius = behavior.radius, meteor = true })
-			impact(cast, pos, Enemy.inRadius(pos, behavior.radius, Config.MaxBurstTargets), 1)
+			impact(cast, pos, Targets.inRadius(cast, pos, behavior.radius, Config.MaxBurstTargets), 1)
 		end)
 	end
 
@@ -218,7 +218,7 @@ return function(ctx)
 			local angle, r = math.random() * 2 * math.pi, behavior.radius * math.sqrt(math.random()) -- even over the area
 			local pos = center + Vector3.new(math.cos(angle) * r, 0, math.sin(angle) * r)
 			send("drop", cast, { pos = pos, radius = behavior.dropRadius })
-			impact(cast, pos, Enemy.inRadius(pos, behavior.dropRadius, Config.MaxRainTargets), 1)
+			impact(cast, pos, Targets.inRadius(cast, pos, behavior.dropRadius, Config.MaxRainTargets), 1)
 		end
 		task.spawn(function()
 			local start, interval = os.clock(), behavior.duration / behavior.drops

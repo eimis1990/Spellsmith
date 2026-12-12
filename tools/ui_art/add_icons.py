@@ -53,6 +53,13 @@ WALLPAPERS = {
                            "ancient stone court ringed with tall pillars and purple star banners, where a towering "
                            "guardian made of glowing violet crystals waits in a haze of violet light. Fireflies and "
                            "drifting motes, an adventurous, slightly ominous mood. No people or other figures."),
+    "wallpaper_arena": ("refs/arena.jpg",
+                        "a magical battle arena at night under a purple starry sky: a square white stone tournament "
+                        "stage with four tall pointed spires and a glowing magic circle, inside a great ring of "
+                        "shimmering golden-lilac holographic light with runes glowing at its foot, on a checkered "
+                        "green lawn; spectator stands and a glowing scoreboard behind, blocky purple, teal and gold "
+                        "trees, crystal lamps casting pillars of violet light. An epic, exciting mood. No people, "
+                        "characters or figures anywhere."),
 }
 
 
@@ -97,7 +104,21 @@ def rays(size=512, count=12):
     return Image.fromarray(out, "RGBA")
 
 
-DRAWN = {"guide_chevron": chevron, "fx_rays": rays}
+def player_slot(size=256):
+    """The Battle Arena's player slot (ArenaController): one slot of the hotbar's wand tray, cut from the owner's HUD
+    sheet (build_hud.py's source) with the tray's wood round it made clear; the round socket at its top left, where
+    the hotbar shows the slot's number, holds the player's kills."""
+    sheet = Image.open(ROOT / "assets/ui/hud/source/Gemini_Generated_Image_8quavo8quavo8qua (1).png").convert("RGBA")
+    slot = sheet.crop((980, 100, 1250, 370))  # the tray's first slot and its socket
+    mask = Image.new("L", slot.size, 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle((31, 29, 244, 245), radius=10, fill=255)  # the gold frame
+    draw.ellipse((17, 20, 93, 96), fill=255)  # the socket
+    slot.putalpha(mask.filter(ImageFilter.GaussianBlur(0.7)))
+    return slot.crop((15, 18, 247, 248)).resize((size, size), Image.LANCZOS)
+
+
+DRAWN = {"guide_chevron": chevron, "fx_rays": rays, "frame_player_slot": player_slot}
 
 
 def recover():

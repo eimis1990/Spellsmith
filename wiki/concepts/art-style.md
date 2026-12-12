@@ -2,7 +2,7 @@
 type: concept
 tags: [map, effects, workflow]
 aliases: [Art style, Stud style, Stud texture, Studs MaterialVariant, Glow rule, Lantern Court look, Palette, Colours, Look, Scale, Sizes]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Art style
@@ -24,6 +24,7 @@ Forest Path enemies use smooth, faceted creature meshes. Translucent jelly revea
 - Flat tints are used only on leaves (the frosted spruces). Tinted ground tiles were tried and rejected.
 - No neon and no lights in the forest. The magic comes from colour: pink blossom trees, frosted spruces, purple and gold banners, and a lilac haze.
 - In the lobby only the pink crystals and the portal glow. A crystal is a glass prism and tip (Glass, 15% transparent, in `crystal_shell` and `crystal_shell_dark`) round a Neon core in `crystal_pink`: the facets show and the core glows through. The lobby has 16 crystals (16 Neon cores, 80 Glass parts) and a pink PointLight in the tallest of each group (4). The portal is its surface, swirl and gold trim: 132 Neon parts in the gate's portal colours. The gate's lantern glass is matt, and so are the map pack's lamp globes, recoloured to the kit's lantern glass. Apart from the crystals' lights the world has no lights of its own; the portal's light is added by each client with the portal's motion and sparkles ([[mission-gate]]).
+- The [[battle-arena]] glows freely: its ring wall, crystals, lamps, pads and gates are Neon with lights, as the owner's night concept shows ([[battle-arena-map]]). Its ground is the training lawn's checks, 8 studs each, as a texture over the stud ground.
 
 **Studs**
 
@@ -93,7 +94,7 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 | Training ground (`tg_`, sampled from its image, then darkened a little so the sheet matches it) | tg_grass_light 128,168,36 · tg_grass_dark 100,145,30 · tg_wood 198,112,58 · tg_wood_dark 160,90,42 · tg_wood_deep 118,64,28 · tg_base 170,104,70 · tg_star 246,230,200 · tg_lilac 222,168,238 · tg_peach 247,200,148 · tg_stem 108,150,36 · tg_leaf 122,164,42 · tg_tuft 156,196,60 · tg_tuft_dark 120,162,44 |
 | Mission gate glow | trim_glow 255,172,52 · portal_violet 140,44,214 · swirl_outer 178,56,236 · swirl_mid 218,78,248 · swirl 240,124,252 · swirl_light 255,214,255 · crystal_pink 214,84,240 |
 
-**Lighting**. The lobby and the missions still share one place and one `Lighting`. Its own settings are the lobby's, set by `studio/build_map.luau`; a mission's look is in `Config.Missions[n].look`, and each client swaps it in during a run of that mission and back after (`MissionLook.luau`, [[missions]]).
+**Lighting**. The lobby, the missions and the Battle Arena still share one place and one `Lighting`; the arena's night is `Config.Arena.look`, swapped in like a mission's ([[battle-arena]]). Its own settings are the lobby's, set by `studio/build_map.luau`; a mission's look is in `Config.Missions[n].look`, and each client swaps it in during a run of that mission and back after (`MissionLook.luau`, [[missions]]).
 
 | | Lobby (the place's own, the owner's of 2026-12-11) | Mission 1 (`Config.Missions[1].look`, the place's own until 2026-12-11) |
 |---|---|---|
@@ -145,6 +146,7 @@ Both keep the faint sun rays (0.07), mild bloom (0.25), clouds and depth of fiel
 - **2026-12-09 — Carry the illustrated book style into play.** The portrait seal, parchment, compass rim and jewelled trays come from the supplied gameplay sheets. *Why:* the owner wants the gameplay controls to match the new market. *Instead of:* the earlier purple panel skin for those controls.
 - **2026-12-11 — The lobby's own pink-lilac light, under the Strawberry Cream sky; Mission 1 keeps the forest light.** The place's Lighting takes the owner's settings (table above) and the "Strawberry Cream Cloudlight Sky"; Mission 1's lilac haze, light and the "Scandinavian Cliff Sky" move to `Config.Missions[1].look`, swapped in by the client. *Why:* the owner gave these settings and this sky for the lobby; since the lobby and Mission 1 share one `Lighting`, setting them on the place alone would have changed Mission 1 too. *Instead of:* one look for the whole place. Fog instead of haze in the lobby because the owner's settings name fog, which an Atmosphere hides.
 - **2026-12-11 — The gate, its stairs and the bannered towers are the wall's warm concrete.** `gate_stone` takes the concrete's three shades. The two Lantern Court towers are tinted flat `wall_concrete`, the rock bases of their crystal clusters take the concrete too, and the Grass Stairs' grey steps are mapped to concrete by brightness. *Why:* the owner: the gate and the two side towers "stand out in that purple" against the concrete wall. The banners, name plate, crystals and portal keep their purple, gold and pink. *Instead of:* the gate's lilac stone from its sheet.
+- **2026-12-12 — The glow rule is the lobby's; the arena glows.** *Why:* the owner's arena concept is a magical night full of light. *Instead of:* matt pieces in the arena too.
 
 ## Related
 

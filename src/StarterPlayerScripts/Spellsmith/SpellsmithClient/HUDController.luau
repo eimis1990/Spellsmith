@@ -39,6 +39,7 @@ local forgeOpen = false
 local toastStamp = 0
 local slowTimer = 0
 local guideCard = nil -- MissionGuide's card, set by HUD.setGuideCard
+local arenaBar = nil -- the Battle Arena's player slots at the top (ArenaController), while they show
 local touchPortrait = false -- set by the layout, read by placeAbilities
 local placeAbilities -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
@@ -165,6 +166,7 @@ local MINIMAPS = {
 	lobby = { image = HUDArt.minimapLobby, x0 = -128, x1 = 128, z0 = -100, z1 = 156 },
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
+	arena = { image = HUDArt.minimapArena, x0 = -3256, x1 = -2744, z0 = -256, z1 = 256 },
 }
 local COMPASS_MARKS = {
 	{ "N", 0 },
@@ -204,7 +206,8 @@ local function buildCompass(gui)
 end
 
 local function updateCompass(root)
-	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b" else "lobby"
+	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b"
+		elseif root.Position.X < -1500 then "arena" else "lobby"
 	local m = MINIMAPS[key]
 	if activeMinimapKey ~= key then
 		activeMinimapKey = key
@@ -238,7 +241,7 @@ local function updateCompass(root)
 	end
 
 	local mission = player:GetAttribute("Mission")
-	local area = mission and ("MISSION " .. mission) or "LOBBY"
+	local area = if mission then "MISSION " .. mission elseif player:GetAttribute("Arena") then "ARENA" else "LOBBY"
 	if refs.area.Text ~= area then
 		refs.area.Text = area
 	end
@@ -651,6 +654,8 @@ local function slowUpdate(char)
 	local mode = nil
 	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then
 		mode = nil -- Mission 1's first-run guide has the top of the screen: its card says what the banner would
+	elseif player:GetAttribute("Arena") then
+		mode = nil -- the Battle Arena's player slots have the top of the screen
 	elseif state.tutorial == "train" then
 		mode = casting and "practice" or "train"
 	elseif BANNER[state.tutorial] and player:GetAttribute("Mission") == nil then
@@ -799,6 +804,11 @@ function HUD.setGuideCard(frame)
 	guideCard = frame
 end
 
+-- The Battle Arena's player slots at the top of the screen (ArenaController), or nil: the shield bar sits below them.
+function HUD.setArenaBar(frame)
+	arenaBar = frame
+end
+
 function HUD.shieldUsed(cooldown)
 	local icon = refs.shieldIcon
 	if icon then
@@ -824,7 +834,10 @@ function HUD.shieldLeft(left, duration)
 	if guideCard and guideCard.Parent and guideCard.Parent.Enabled then -- below the guide's card at the top
 		y = math.max(y, guideCard.AbsolutePosition.Y + guideCard.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
 	end
-	if refs.banner and refs.banner.Visible and refs.banner.AbsoluteSize.Y > 0 then
+	if arenaBar and arenaBar.AbsoluteSize.Y > 0 then -- below the arena's slots and their names
+		y = math.max(y, arenaBar.AbsolutePosition.Y + arenaBar.AbsoluteSize.Y + 34 + GuiService:GetGuiInset().Y)
+	end
+	if refs.banner and refs.banner.Visible and refs.banner.AbsoluteSize.Y > 0 and bannerMode then
 		y = math.max(y, refs.banner.AbsolutePosition.Y + refs.banner.AbsoluteSize.Y + 6 + GuiService:GetGuiInset().Y)
 	end
 	bar.Position = UDim2.new(0.5, 0, 0, y)

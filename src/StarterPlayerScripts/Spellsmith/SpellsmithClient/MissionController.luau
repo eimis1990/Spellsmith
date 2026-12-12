@@ -688,9 +688,9 @@ local function showMissionSelect()
 
 	UI.label({
 		Name = "Heading",
-		Position = UDim2.fromOffset(60, 88),
+		Position = UDim2.fromOffset(60, 92),
 		Size = UDim2.fromOffset(440, 40),
-		Text = "Choose Mission",
+		Text = "Choose Your Path",
 		FontFace = T.Title,
 		TextSize = 32,
 		TextColor3 = INK,
@@ -700,55 +700,78 @@ local function showMissionSelect()
 		Name = "Sub",
 		Position = UDim2.fromOffset(60, 128),
 		Size = UDim2.fromOffset(440, 24),
-		Text = "Step through the Mission Gate into an expedition",
+		Text = "Set out on a mission, or test your spells on other wizards",
 		FontFace = T.Bold,
 		TextSize = 15,
 		TextColor3 = Color3.fromRGB(112, 78, 52),
 		ZIndex = 3,
 	}, card, false)
 
-	for idx, m in ipairs(Config.Missions) do
-		local y = 166 + (idx - 1) * 110
+	-- one row a mission, and the Battle Arena last (since 2026-12-12), set apart in lilac
+	local entries = {}
+	for _, m in ipairs(Config.Missions) do
+		table.insert(entries, {
+			name = "Mission" .. m.id, badge = string.format("MISSION %d  ·  %d KEYS", m.id, m.keys or 0), title = m.name,
+			line = m.objective, button = "Enter", go = function()
+				ctx.enterMission(m.id)
+			end,
+		})
+	end
+	local fighting = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute("Arena") then
+			fighting += 1
+		end
+	end
+	table.insert(entries, {
+		name = "Arena", arena = true, title = Config.Arena.name, button = "Fight",
+		badge = string.format("PLAYER VS PLAYER  ·  %d / %d IN THE ARENA", fighting, Config.Arena.maxPlayers),
+		line = "Defeat other wizards inside the glowing ring", go = function()
+			ctx.enterArena()
+		end,
+	})
+	for idx, entry in ipairs(entries) do
+		local y = 158 + (idx - 1) * 88
 		local row = UI.button({
-			Name = "Mission" .. m.id,
+			Name = entry.name,
 			Position = UDim2.fromOffset(78, y),
-			Size = UDim2.fromOffset(404, 96),
-			BackgroundColor3 = Color3.fromRGB(244, 228, 192),
+			Size = UDim2.fromOffset(404, 80),
+			BackgroundColor3 = entry.arena and Color3.fromRGB(234, 216, 252) or Color3.fromRGB(244, 228, 192),
 			BackgroundTransparency = 0.05,
 			ZIndex = 3,
 		}, card)
 		UI.corner(row, 12)
-		UI.stroke(row, Color3.fromRGB(162, 120, 62), 2.2, 0.08)
+		UI.stroke(row, entry.arena and Color3.fromRGB(140, 92, 200) or Color3.fromRGB(162, 120, 62), 2.2, 0.08)
 
 		UI.label({
 			Name = "Badge",
-			Position = UDim2.fromOffset(18, 12),
-			Size = UDim2.fromOffset(250, 20),
-			Text = string.format("MISSION %d  ·  %d KEYS", m.id, m.keys or 0),
+			Position = UDim2.fromOffset(18, 10),
+			Size = UDim2.fromOffset(250, 18),
+			Text = entry.badge,
 			FontFace = T.Heavy,
-			TextSize = 13,
+			TextSize = 12,
 			TextColor3 = Color3.fromRGB(122, 62, 138),
 			TextXAlignment = LEFT,
 			ZIndex = 4,
 		}, row, false)
 		UI.label({
 			Name = "Name",
-			Position = UDim2.fromOffset(18, 32),
-			Size = UDim2.fromOffset(250, 28),
-			Text = m.name,
+			Position = UDim2.fromOffset(18, 27),
+			Size = UDim2.fromOffset(250, 26),
+			Text = entry.title,
 			FontFace = T.Title,
-			TextSize = 23,
+			TextSize = 22,
 			TextColor3 = INK,
 			TextXAlignment = LEFT,
 			ZIndex = 4,
 		}, row, false)
 		UI.label({
 			Name = "Goal",
-			Position = UDim2.fromOffset(18, 62),
-			Size = UDim2.fromOffset(254, 22),
-			Text = m.objective,
+			Position = UDim2.fromOffset(18, 53),
+			Size = UDim2.fromOffset(254, 20),
+			Text = entry.line,
 			FontFace = T.Bold,
-			TextSize = 14,
+			TextSize = 13,
 			TextColor3 = Color3.fromRGB(106, 74, 48),
 			TextXAlignment = LEFT,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -758,7 +781,7 @@ local function showMissionSelect()
 		local enterPill = UI.new("ImageLabel", {
 			Name = "EnterBtn",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(274, 22),
+			Position = UDim2.fromOffset(274, 14),
 			Size = UDim2.fromOffset(116, 52),
 			Image = HUDArt.missionCompleteButton,
 			ScaleType = Enum.ScaleType.Fit,
@@ -767,7 +790,7 @@ local function showMissionSelect()
 		UI.label({
 			Name = "EnterText",
 			Size = UDim2.fromScale(1, 1),
-			Text = "Enter",
+			Text = entry.button,
 			FontFace = T.Title,
 			TextSize = 18,
 			TextColor3 = T.ButtonInk,
@@ -776,15 +799,15 @@ local function showMissionSelect()
 
 		row.Activated:Connect(function()
 			closeSelector()
-			ctx.enterMission(m.id)
+			entry.go()
 		end)
 	end
 
 	local cancel = UI.button({
 		Name = "Cancel",
 		AnchorPoint = CENTER,
-		Position = UDim2.fromOffset(280, 412),
-		Size = UDim2.fromOffset(132, 34),
+		Position = UDim2.fromOffset(280, 436),
+		Size = UDim2.fromOffset(132, 32),
 		BackgroundColor3 = Color3.fromRGB(142, 106, 66),
 		BackgroundTransparency = 0.1,
 		Text = "Close",
@@ -823,7 +846,7 @@ function handlers.travel(d)
 	Loading.fill(TRAVEL_SECONDS)
 	if d.to == "mission" then
 		arrive(d.mission)
-	else
+	else -- the lobby, or the Battle Arena: no cinematic
 		Loading.hide()
 	end
 	setControls(true)
@@ -833,11 +856,11 @@ function handlers.travel(d)
 	end
 end
 
-function handlers.travelFailed()
+function handlers.travelFailed(d)
 	Loading.hide()
 	setControls(true)
 	traveling = false
-	ctx.toast("The portal fizzled. Try again in a moment.", T.Gold)
+	ctx.toast(d and d.text or "The portal fizzled. Try again in a moment.", T.Gold)
 end
 
 function handlers.missionComplete(d)

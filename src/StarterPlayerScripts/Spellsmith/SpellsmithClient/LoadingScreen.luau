@@ -22,6 +22,15 @@ local LOBBY = {
 		"Try a new spell on the training dummy before you take it into a mission.",
 	},
 }
+local ARENA = {
+	image = "wallpaper_arena", sub = "PLAYER VS PLAYER", title = Config.Arena.name,
+	tips = {
+		"Inside the glowing ring every wizard is fair game. Outside it, in the safe zone, nobody can hurt you.",
+		"Fall, and you come back on a spawn pad in the safe zone, ready for another round.",
+		"Teleport (Q) out of a meteor's circle, and raise your shield (F) when a spell is coming.",
+		"Each slot at the top of the screen counts that wizard's kills.",
+	},
+}
 local MISSION_TIPS = {
 	"Enemies you defeat stay defeated for the whole run.",
 	"If you fall, you return to the trail head and keep your progress.",
@@ -78,14 +87,14 @@ function Loading.gui()
 	return gui
 end
 
--- Covers the view with the screen of a place: "lobby", or "mission" with the mission's id. Yields until the view
--- is covered, unless instant.
+-- Covers the view with the screen of a place: "lobby", "arena", or "mission" with the mission's id. Yields until the
+-- view is covered, unless instant.
 function Loading.cover(place, missionId, instant)
 	if not gui then
 		build()
 	end
 	local mission = place == "mission" and Config.Missions[missionId]
-	local info = LOBBY
+	local info = place == "arena" and ARENA or LOBBY
 	if mission then
 		info = { image = "wallpaper_mission" .. mission.id, sub = "MISSION " .. mission.id, title = mission.name, tips = MISSION_TIPS }
 		tip.Text = "Goal:  " .. mission.objective

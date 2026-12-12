@@ -15,6 +15,7 @@ local Images = {
 	frame_hotbar = { id = "rbxassetid://71366036372710", w = 768, h = 247, slice = { 54, 54, 54, 54 } },
 	frame_level = { id = "rbxassetid://127693981227347", w = 750, h = 358, slice = { 150, 150, 150, 150 } },
 	frame_octagon = { id = "rbxassetid://105620039389991", w = 256, h = 256 },
+	frame_player_slot = { id = "rbxassetid://121338474578013", w = 256, h = 256 },
 	frame_portrait_ring = { id = "rbxassetid://97863327223642", w = 256, h = 256 },
 	frame_rune = { id = "rbxassetid://119299136228425", w = 505, h = 320, slice = { 115, 115, 115, 115 } },
 	frame_rune_selected = { id = "rbxassetid://89792869643175", w = 512, h = 409, slice = { 122, 122, 122, 122 } },
@@ -106,6 +107,7 @@ local Images = {
 	spell_thunderjudgement = { id = "rbxassetid://81472146923423", w = 768, h = 429 },
 	spell_tidalbarrage = { id = "rbxassetid://140437958411274", w = 768, h = 429 },
 	spell_voidlance = { id = "rbxassetid://80068995638829", w = 768, h = 429 },
+	wallpaper_arena = { id = "rbxassetid://93419436099011", w = 1024, h = 576 },
 	wallpaper_lobby = { id = "rbxassetid://116264278140204", w = 1024, h = 576 },
 	wallpaper_mission1 = { id = "rbxassetid://71984998453077", w = 1024, h = 576 },
 }

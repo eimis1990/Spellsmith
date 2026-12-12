@@ -99,6 +99,34 @@ local Config = {
 			} },
 		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Explore Whispering Mire", place = 0, firstBonus = 300, bonus = 120 },
 	},
+
+	-- The Battle Arena (wiki/concepts/battle-arena.md): players fight each other inside its ring; outside it is the safe
+	-- zone. It is part of this place (studio/build_arena.luau, Map.Arena), so the players of one lobby server meet there.
+	-- damage multiplies every spell hit on a player (players have 100 health; the numbers were made for enemies); cc
+	-- shortens the slows, stuns and dazes a player suffers; killCredit is how long a hit still earns the kill.
+	-- look is what the client shows there instead of the lobby's sky and lighting (MissionLook.luau).
+	Arena = {
+		name = "Battle Arena",
+		maxPlayers = 10, -- the most in the arena at once; the top of the screen has a slot for each
+		damage = 0.5,
+		cc = 0.5,
+		killCredit = 10, -- seconds
+		look = { -- a bright night under a purple starry sky, as in the owner's concept
+			sky = { -- "Purple Space Sky Galaxy Night Skybox Stars Dark HD", Creator Store asset 138820118883293
+				Bk = "rbxassetid://14543264135", Dn = "rbxassetid://14543358958", Ft = "rbxassetid://14543257810",
+				Lf = "rbxassetid://14543275895", Rt = "rbxassetid://14543280890", Up = "rbxassetid://14543371676",
+				sun = 0, moon = 8,
+			},
+			lighting = {
+				ClockTime = 0.3, GeographicLatitude = 20, Brightness = 3, ExposureCompensation = 0.7,
+				Ambient = Color3.fromRGB(150, 140, 180), OutdoorAmbient = Color3.fromRGB(176, 166, 206),
+				ColorShift_Bottom = Color3.fromRGB(0, 0, 0), ColorShift_Top = Color3.fromRGB(130, 120, 170),
+				EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.3, ShadowSoftness = 0.4,
+			},
+			atmosphere = { Density = 0.24, Offset = 0.1, Color = Color3.fromRGB(150, 120, 210), Decay = Color3.fromRGB(80, 56, 140), Glare = 0, Haze = 1.1 },
+			grade = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.18, TintColor = Color3.fromRGB(248, 244, 255) },
+		},
+	},
 }
 
 function Config.xpNeeded(level)

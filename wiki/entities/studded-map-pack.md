@@ -2,7 +2,7 @@
 type: entity
 tags: [map, workflow]
 aliases: [Studded map pack, 1000+ Studded Map Pack, StuddedPack, Map pack, Bought assets, EmperorDrJack]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Studded map pack
@@ -50,6 +50,8 @@ The "1000+ Studded Map Pack" by drjackkykill aka @EmperorDrJack, which the owner
 
 The lobby holds 1,176 of the pack's parts.
 
+**The Battle Arena** (since 2026-12-12) uses the pack too, through `studio/build_arena.luau`, with the same rules: pieces cloned from the library at build time, scaled and recoloured there (trees' leaves to purple, teal or gold; the Ice Castle Tower to grey stone; crystals to violet or cyan), never edited in the library. Unlike the lobby it keeps the pack's Neon glowing. For it 16 more pieces were copied from the pack's place on 2026-12-12, with their attributes and the credit kept: Potion Stand, Witch Brew Stand, Fortune Teller Tent, Camp Tent, Bazaar Stall, Market Stall, Crooked Witch Tower, Broken Pillar Ruins, Crystal Shrub, Gem Sprouts, Open Geode, Plateau Block 32, Lantern Post, Tiki Torches, Fallen Crystal and Grassy Hill. The library held 131 pieces before (the table above lists the lobby's first 14; the missions' were copied in Studio) and 147 after ([[battle-arena-map]]).
+
 **Getting more pieces**: open the pack's place ("1000+ Studded Map Pack.rbxl") in a second Studio window. Its pieces stand in `Workspace.StuddedMapPack.<biome>.Pieces`, 50 per biome. Copy a Model from there and paste it into our place's `ServerStorage.Spellsmith.StuddedPack`, then add `Credit` = "@EmperorDrJack" to it. On 2026-12-07 the 14 pieces were instead read through the Studio MCP and rebuilt in our place by generated scripts, which stayed on the PC and are not in the repo.
 
 ## Decisions
@@ -59,6 +61,7 @@ The lobby holds 1,176 of the pack's parts.
 - **2026-12-07 — Only the pieces in use are copied.** 14 pieces: the six on the owner's screenshots and the ones they need (river straight and corner, waterfall, the other path shapes, a plain lamp post). *Why:* a small library is easy to keep track of and more can be copied at any time. *Instead of:* whole biomes, 50 pieces each.
 - **2026-12-07 — Changes are made when the map is built, not to the library.** Cutting, widening, recolouring and `SpellsPass` happen in `studio/build_map.luau`. *Why:* the library stays as bought, and every change is in the repo and reproducible. *Instead of:* editing the pieces in Studio, which would leave the changes only in the place.
 - **2026-12-07 — The trees at scale 2.6, their leaves walk-through.** The maples and the willow are placed at twice their first scale, and their leaves stop colliding when the map is built. *Why:* the owner asked for them about twice as large ([[feedback-2026-12-07-lobby-wall-and-casting]]); at that size their leaves hang over the lawn, the wall and the pond ([[lobby]]). *Instead of:* solid leaves, which would block players and spells under the low branches.
+- **2026-12-12 — The arena's pieces were copied by a throwaway script, not kept.** A script read each piece's parts in the pack's place and rebuilt them in ours through the Studio MCP; it was not committed. *Why:* the licence forbids import scripts in the public repo. *Instead of:* a copy tool in `tools/`.
 
 ## Open questions
 

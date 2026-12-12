@@ -10,6 +10,9 @@ local Factory = require(Shared.SpellFactory)
 local CastZones = require(Shared.CastZones)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
+local Arena = require(script.Parent.ArenaService)
+-- what a spell can hit: the enemies, and in the Battle Arena the players in its ring (Targets.luau)
+local Targets = require(script.Targets)(Enemy, Arena)
 
 local SpellService = {}
 
@@ -87,8 +90,8 @@ local function impact(cast, pos, targets, power, secondary)
 	local hits = {}
 	for _, e in ipairs(targets) do
 		local at = e.root.Position
-		local dmg, resisted = Enemy.damage(e, spell.damage * power * cast.mult, spell.ElementId, cast.player)
-		local knocked = Enemy.applyStatus(e, spell.element, dmg, cast.player) -- true when its knockback pushed the enemy
+		local dmg, resisted = Targets.damage(e, spell.damage * power * cast.mult, spell.ElementId, cast.player)
+		local knocked = Targets.applyStatus(e, spell.element, dmg, cast.player) -- true when its knockback pushed the target
 		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted, knocked = knocked })
 	end
 	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits, player = cast.player, tier = spell.tier }) -- the caster, for a drain's wisp
@@ -122,7 +125,7 @@ local function targetPoint(origin, aim)
 	return Vector3.new(tx, floorY(tx, refY, tz), tz)
 end
 
--- A bolt that flies straight and strikes the first enemy in its path (Projectile, Barrage), simulated below.
+-- A bolt that flies straight and strikes the first target in its path (Projectile, Barrage), simulated below.
 local function spawnProjectile(cast, origin, dir, speed, range, hitRadius)
 	local p = { id = nextId(), cast = cast, pos = origin, dir = dir, speed = speed, left = range, radius = hitRadius }
 	table.insert(projectiles, p)
@@ -135,9 +138,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local p = projectiles[i]
 		local step = math.min(p.speed * dt, p.left)
 
-		-- first enemy whose body the segment passes through (ponytail: 2D test, assumes a flat arena)
+		-- first target whose body the segment passes through (ponytail: 2D test, assumes a flat arena)
 		local hitEnemy, hitT = nil, step
-		for _, e in ipairs(Enemy.list) do
+		for _, e in ipairs(Targets.list(p.cast)) do
 			local rel = e.root.Position - p.pos
 			local t = math.clamp(rel.X * p.dir.X + rel.Z * p.dir.Z, 0, step)
 			local dx, dz = rel.X - p.dir.X * t, rel.Z - p.dir.Z * t
@@ -154,7 +157,7 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif hitEnemy then
 			table.remove(projectiles, i)
 			send("projectileEnd", p.cast, { id = p.id, pos = p.pos + p.dir * hitT, hit = true })
-			Enemy.knock(hitEnemy, p.dir)
+			Targets.knock(hitEnemy, p.dir)
 			impact(p.cast, hitEnemy.root.Position, { hitEnemy }, 1)
 		else
 			p.pos += p.dir * step
@@ -226,7 +229,7 @@ local ctx = {
 	guard = guard,
 	Fx = Fx,
 	Config = Config,
-	Enemy = Enemy,
+	Targets = Targets,
 	Progression = Progression,
 }
 local BehaviorExec = require(script.Behaviors)(ctx)
@@ -293,7 +296,8 @@ function SpellService.cast(player, slot, aim)
 		return
 	end
 	local now = os.clock()
-	if not CastZones.canCast(root.Position) then -- the lobby, outside the training ground
+	-- the lobby outside the training ground, or the arena's safe zone; or a daze in the arena
+	if not CastZones.canCast(root.Position) or Arena.dazed(player) then
 		Progression.syncMana(player, data, now) -- undoes the mana the client spent in advance
 		return
 	end

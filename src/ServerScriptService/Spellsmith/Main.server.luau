@@ -11,6 +11,7 @@ local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
 local Portal = require(script.Parent.PortalService)
 local Mission = require(script.Parent.MissionService)
+local Arena = require(script.Parent.ArenaService)
 local Spell = require(script.Parent.SpellService)
 
 if RunService:IsStudio() then
@@ -262,17 +263,27 @@ Players.PlayerRemoving:Connect(function(player)
 	refusedAdmin[player] = nil
 end)
 
--- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving.
+-- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving; the Battle Arena's entry (the same
+-- Mission Select) and leaving (Leave at the top of the screen; its portal is wired in ArenaService). Nobody is in a run
+-- and the arena at once, and a mission's server has no arena.
 Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 	if action == "leave" then
 		Mission.leave(player)
-	elseif action == "enter" then
+	elseif action == "enter" or action == "arena" then
 		local refusal = Progression.portalRefusal(player)
 		if refusal then
 			Remotes.Fx:FireClient(player, "notice", { text = refusal })
 			return
 		end
-		Mission.enter(player, tonumber(missionId) or 1)
+		if action == "arena" then
+			if not (Mission.engaged(player) or Mission.isMissionServer()) then
+				Arena.enter(player)
+			end
+		elseif not Arena.has(player) then
+			Mission.enter(player, tonumber(missionId) or 1)
+		end
+	elseif action == "leaveArena" then
+		Arena.leave(player)
 	elseif action == "guide" then -- Mission 1's first-run guide: "hold", "release", "done" (ProgressionService)
 		Progression.guide(player, missionId)
 	end
@@ -299,6 +310,7 @@ end
 Enemy.start()
 Portal.start()
 Mission.start()
+Arena.start()
 
 -- The shop's rack and wall show each wand and staff with its effects too.
 local goods = workspace:FindFirstChild("Map")

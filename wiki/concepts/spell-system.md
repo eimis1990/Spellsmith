@@ -49,6 +49,8 @@ For a ready spell the factory copies the behavior's and the modifier's numbers a
 3. Every impact goes through one `impact()` function: damage each target (the spell's damage × the cast's power × the item's multiplier), apply the element's status ([[status-effects]]), send one batched hit event to clients. An impact that hits no enemy does nothing more.
 4. After a primary impact that hit something, the modifier's executor runs.
 
+**Targets** (since 2026-12-12): the executors ask `SpellService/Targets.luau` for what is in a circle or along a line. It answers with the enemies and, in the [[battle-arena]], the other players in its ring while the caster stands there too; a hit on a player goes to `ArenaService` (half damage, less their defense and shield), a hit on an enemy to `EnemyService`.
+
 **Persistent spells.** Vortexes, orbs, beams, rains and Lingering's pools keep acting after the cast. One tracker starts and ends them: per player and kind at most a set number act at once, and a new one ends the oldest. Each ends exactly once, with its end event, whether it ran out, was cut short or its caster left. Each tick, pulse or drop, and each frame of a wave, runs guarded: an error in one is logged with its stack (`[Spellsmith] spell step failed`) and the spell still runs to its end. A delayed impact (a meteor landing, a bolt in flight) starts no persistent spell for a caster who has left.
 
 **Safety limits** (`Config.luau`)

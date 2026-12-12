@@ -376,12 +376,22 @@ local function part(player)
 	end
 end
 
+-- Whether this player is on a run or on their way to or from one.
+function Mission.engaged(player)
+	return inRun[player] == true or busy[player] == true
+end
+
+-- Whether this server is a mission's (a mission's own place, or a reserved server a lobby sent one player to).
+function Mission.isMissionServer()
+	return HERE
+end
+
 -- Stepping into the lobby portal opens Mission Select when multiple missions exist, or enters immediately when one.
 function Mission.portalUsed(player)
 	if inRun[player] or busy[player] then
 		return
 	end
-	if not HERE and #Config.Missions > 1 then
+	if not HERE then -- the Battle Arena is a choice there too, so Mission Select opens even for one mission
 		Fx:FireClient(player, "chooseMission", {})
 	else
 		Mission.enter(player, 1)

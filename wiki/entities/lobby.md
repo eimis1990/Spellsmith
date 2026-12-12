@@ -2,7 +2,7 @@
 type: entity
 tags: [map]
 aliases: [Lobby, Hub, Spawn, Spawn Circle, Spell Forge, Spells Market, Wands & Staffs, Wands Market, Salesmen, Spell Merchant, Wand Merchant, Practice Ring, Training Ground, Mission portal, Dais, Stream, Pond, Bridge, Waterfall]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Lobby
@@ -32,6 +32,7 @@ Source: the lobby section of `studio/build_map.luau` (constants at its top, gree
 
 - **Glow**: the pink crystals and the portal glow. The crystals are the gate's two crystal planters and the clusters on the two bannered piers: 16 crystals, each a glass prism and tip (80 Glass parts in `crystal_shell` and `crystal_shell_dark`, 15% transparent) round a Neon core in `crystal_pink` that glows through. The tallest crystal of each planter and cluster carries a pink PointLight (4 in all). The portal is the gate's portal surface, swirl and gold trim: 132 Neon parts in the kit's `portal_violet`, `swirl_outer`, `swirl_mid`, `swirl`, `swirl_light` and `trim_glow`. The lantern glass and the map pack's lamp globes are matt. The map script enforces this after building: every other Neon part in the lobby becomes SmoothPlastic and every light but the crystals' is removed. Each client adds the portal's light, motion and particles ([[mission-gate]]).
 - **Casting**: spells cannot be cast in the lobby (x −64 to 64, z −41 to 96) except on the training ground's square lawn, within 22.5 studs of (−36.5, 64) in x and in z (`YARD_HALF`). Elsewhere in the lobby no crosshair or aim circle shows, the mouse cursor stays, the "Cast your spell!" banner steps out of sight, a click only shows "Spells work only in the training ground", and the server ignores a cast from there. Test Spell from the forge is not limited by it. `studio/build_map.luau` writes the area on `Map.Lobby` as attributes (`NoCastMin`, `NoCastMax`, `CastCentre`, `CastHalf`; `CastRadius` for the round yard before 2026-12-11, which `CastZones.luau` still understands), and `CastZones.luau` reads them ([[combat-and-controls]]).
+- **The portal's choices** (since 2026-12-12): the portal opens "Choose Your Path": the missions and the [[battle-arena]], which is reached from here and leads back to the lobby's spawn ([[missions]]).
 - **Studs**: every part has the "Studs" texture except Neon parts, the small Lantern Court greenery (grass tufts, petals, ivy) and the map pack's pieces, which have Roblox's own Studs surfaces ([[art-style]]).
 - **Size**: 5,392 parts in `Map.Lobby` when counted on 2026-12-08, 1,172 of them the map pack's and 626 the high wall's (its ground tiles are counted with the ground; [[mission-1-forest-path]] gives the world's total). Counted again on 2026-12-09: 5,720 in `Map.Lobby` and 12,671 in `Map`. The Anvil's removal accounts for one part less; where the other 329 came from was not traced.
 - **Distances**: spawn to the portal about 99 studs, about 6.2 s at walk speed 16 (90 from the old spawn circle, 72 before the stream).

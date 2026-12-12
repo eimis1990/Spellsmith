@@ -1,4 +1,5 @@
--- The look of a mission run (wiki/concepts/missions.md): its sky and lighting. While the lobby and the missions share
+-- The look of a mission run (wiki/concepts/missions.md) and of the Battle Arena (wiki/concepts/battle-arena.md): its sky
+-- and lighting. While the lobby and the missions share
 -- a place they share one Lighting, whose own settings are the lobby's (studio/build_map.luau). So the client swaps the
 -- look itself: while the local player's "Mission" attribute names a mission whose Config entry has a look, its sky,
 -- Lighting properties, Atmosphere and colour grade replace the place's; when the run ends the place's come back. Only
@@ -88,16 +89,20 @@ local function put(look)
 	end
 end
 
+-- The look to show: the mission's on a run, the Battle Arena's night there (its Arena attribute), else the place's own.
 local function apply()
 	restore()
 	local mission = Config.Missions[Players.LocalPlayer:GetAttribute("Mission")]
 	if mission and mission.look then
 		put(mission.look)
+	elseif Players.LocalPlayer:GetAttribute("Arena") and Config.Arena.look then
+		put(Config.Arena.look)
 	end
 end
 
 function MissionLook.init()
 	Players.LocalPlayer:GetAttributeChangedSignal("Mission"):Connect(apply)
+	Players.LocalPlayer:GetAttributeChangedSignal("Arena"):Connect(apply)
 	apply()
 end
 

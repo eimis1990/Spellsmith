@@ -1,12 +1,15 @@
 -- Where spells may be cast (wiki/concepts/combat-and-controls.md). studio/build_map.luau marks it on the Map.Lobby
 -- folder: a box (attributes NoCastMin, NoCastMax) where spells are off, and inside it the training ground's lawn
 -- where they work again: a square (CastCentre, CastHalf: half its size in x and z) since 2026-12-11, or a circle
--- (CastCentre, CastRadius) on a map built before then. Everywhere else, Mission 1 included,
--- spells work. The client uses it to hide the aim and refuse a cast; the server uses it to ignore a cast, so a
--- client cannot cast where it should not. Test Spell from the Spell Forge is not a cast and is not limited by it.
+-- (CastCentre, CastRadius) on a map built before then. studio/build_arena.luau marks the Battle Arena on Map.Arena
+-- (ArenaCentre, RingRadius, ArenaRadius): within ArenaRadius of its centre spells work only inside the ring, never in
+-- the safe zone round it (wiki/concepts/battle-arena.md). Everywhere else, Mission 1 included, spells work. The client
+-- uses it to hide the aim and refuse a cast; the server uses it to ignore a cast, so a client cannot cast where it
+-- should not. Test Spell from the Spell Forge is not a cast and is not limited by it.
 local CastZones = {}
 
 local zone = nil -- { min, max, centre, half or radius } once the map's marks have been read
+local arena = nil -- { centre, ring, radius } once the arena's marks have been read
 
 local function read()
 	if zone then
@@ -29,8 +32,52 @@ local function read()
 	return zone -- a map without the marks (or not loaded yet) is read again next time
 end
 
+local function readArena()
+	if arena then
+		return arena
+	end
+	local map = workspace:FindFirstChild("Map")
+	local folder = map and map:FindFirstChild("Arena")
+	local centre = folder and folder:GetAttribute("ArenaCentre")
+	local ring, radius = folder and folder:GetAttribute("RingRadius"), folder and folder:GetAttribute("ArenaRadius")
+	if typeof(centre) == "Vector3" and type(ring) == "number" and type(radius) == "number" then
+		arena = { centre = centre, ring = ring, radius = radius }
+	end
+	return arena
+end
+
+-- The Battle Arena's marks: { centre, ring, radius }, or nil in a place without it.
+function CastZones.arena()
+	return readArena()
+end
+
+-- How far position is from the arena's centre, across the ground, or nil without an arena.
+function CastZones.arenaDistance(position)
+	local a = readArena()
+	if not a then
+		return nil
+	end
+	return Vector3.new(position.X - a.centre.X, 0, position.Z - a.centre.Z).Magnitude
+end
+
+-- Whether position is in the Battle Arena (its ring or its safe zone).
+function CastZones.inArena(position)
+	local d = CastZones.arenaDistance(position)
+	return d ~= nil and d <= arena.radius
+end
+
+-- Whether position is inside the arena's ring, where players fight.
+function CastZones.inRing(position)
+	local d = CastZones.arenaDistance(position)
+	return d ~= nil and d <= arena.ring
+end
+
 -- Whether a character standing at position may cast.
 function CastZones.canCast(position)
+	local d = CastZones.arenaDistance(position)
+	if d and d <= arena.radius then
+		return d <= arena.ring
+	end
 	local z = read()
 	if not z then
 		return true
@@ -45,6 +92,14 @@ function CastZones.canCast(position)
 		return math.abs(dx) <= z.half.X and math.abs(dz) <= z.half.Z
 	end
 	return dx * dx + dz * dz <= z.radius * z.radius
+end
+
+-- What the client says when a cast is refused at position: the arena's safe zone, or the lobby.
+function CastZones.refusal(position)
+	if CastZones.inArena(position) then
+		return "Spells work only inside the arena's ring"
+	end
+	return "Spells work only in the training ground"
 end
 
 return CastZones

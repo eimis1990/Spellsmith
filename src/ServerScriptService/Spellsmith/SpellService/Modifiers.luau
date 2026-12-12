@@ -4,7 +4,7 @@
 -- impact spends one of the cast's budget (Config.MaxModifierImpacts). Numbers are read from cast.spell.modifier, which
 -- already holds a ready spell's overrides. Rapid and Overcharge are data only (SpellFactory).
 return function(ctx)
-	local Config, Enemy, Progression, impact, send = ctx.Config, ctx.Enemy, ctx.Progression, ctx.impact, ctx.send
+	local Config, Targets, Progression, impact, send = ctx.Config, ctx.Targets, ctx.Progression, ctx.impact, ctx.send
 	local Exec = {}
 
 	-- Chain: from the first enemy hit, jump to nearby enemies this impact did not already hit.
@@ -18,7 +18,7 @@ return function(ctx)
 		for _, e in ipairs(targets) do
 			exclude[e] = true
 		end
-		local jumps = Enemy.inRadius(firstPos, mod.range, count, exclude)
+		local jumps = Targets.inRadius(cast, firstPos, mod.range, count, exclude)
 		if #jumps == 0 then
 			return
 		end
@@ -43,7 +43,7 @@ return function(ctx)
 		local center = ctx.ground(pos)
 		task.delay(mod.delay, function()
 			send("burst", cast, { pos = center, radius = radius, echo = true })
-			impact(cast, center, Enemy.inRadius(center, radius, Config.MaxBurstTargets), power * mod.power, true)
+			impact(cast, center, Targets.inRadius(cast, center, radius, Config.MaxBurstTargets), power * mod.power, true)
 		end)
 	end
 
@@ -59,7 +59,7 @@ return function(ctx)
 		for _, e in ipairs(targets) do
 			exclude[e] = true
 		end
-		local struck = Enemy.inRadius(pos, mod.range, count, exclude)
+		local struck = Targets.inRadius(cast, pos, mod.range, count, exclude)
 		cast.budget -= #struck
 		local points = {}
 		for i, e in ipairs(struck) do
@@ -86,8 +86,8 @@ return function(ctx)
 		local mod = cast.spell.modifier
 		local center = ctx.ground(pos)
 		send("gravity", cast, { pos = center, radius = mod.radius })
-		for _, e in ipairs(Enemy.inRadius(center, mod.radius)) do
-			Enemy.pull(e, center, mod.time)
+		for _, e in ipairs(Targets.inRadius(cast, center, mod.radius)) do
+			Targets.pull(e, center, mod.time)
 		end
 	end
 
@@ -113,7 +113,7 @@ return function(ctx)
 					return -- a newer pool or the caster leaving ended it, with its poolEnd
 				end
 				ctx.guard(function()
-					impact(cast, center, Enemy.inRadius(center, mod.radius, Config.MaxBurstTargets), power * mod.power, true)
+					impact(cast, center, Targets.inRadius(cast, center, mod.radius, Config.MaxBurstTargets), power * mod.power, true)
 				end)
 			end
 			ctx.finish(pool, "poolEnd")
@@ -136,7 +136,7 @@ return function(ctx)
 			cast.budget -= 1
 			local center = ctx.ground(e.root.Position)
 			send("burst", cast, { pos = center, radius = mod.radius, volatile = true })
-			impact(cast, center, Enemy.inRadius(center, mod.radius, Config.MaxBurstTargets), power * mod.power, true)
+			impact(cast, center, Targets.inRadius(cast, center, mod.radius, Config.MaxBurstTargets), power * mod.power, true)
 		end
 	end
 

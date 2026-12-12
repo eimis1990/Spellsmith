@@ -12,6 +12,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 ## Current design
 
 - **[[lobby]]**: a safe hub where players spawn, buy wands and staffs, runes and ready spells at its two markets, and test spells on the training dummy. The portal in the [[mission-gate]] at its back leads into Mission 1 (built 2026-12-07 after the [[lobby-layout-plan]]).
+- **[[battle-arena]]** (since 2026-12-12): a round PvP arena at x −3000 in the same place, reached from the portal's Mission Select and shared by the players of a lobby server; players fight inside its ring and are safe outside it. It is not a mission and stays in the lobby's server on live servers too ([[battle-arena-map]]).
 - **Solo runs**: up to about 20 players share a lobby; each player goes into their own missions, alone. Decided on 2026-12-07; party maps may come later. Since 2026-12-12 every live run is in a reserved server of its own ([[missions]]).
 - **Missions**: straight, wide corridors, each with its own theme, encounters that get harder along the way, a boss near the end, and an end gate. Mission 1 is [[mission-1-forest-path]].
 - **End gates**: the gate at the end of a mission is meant to lead to the next one. Mission 1's end gate is sealed, because Mission 2 does not exist; the mission ends when its boss falls, and the completion view takes the player back to the lobby ([[missions]]).
@@ -43,6 +44,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 
 - **2026-12-08 — The split is staged.** One code path for the trip, with the real teleport switched on by a place id. The owner's choice ([[feedback-2026-12-08-mission-run-loading-cutscene]]); the reasons and the options not taken are on [[missions]]. This is how "Until the split, the portal moves players within the place" and "The lobby and each mission are separate places in one experience" above meet.
 - **2026-12-08 — A mission ends at its boss.** Completion, not the end gate, takes the player back to the lobby. *Why:* there is no next mission for the gate to lead to. The "End gate sealed until Mission 2 exists" decision stands.
+- **2026-12-12 — The Battle Arena is a third kind of destination beside the lobby and the missions.** It lives in the lobby's place and server. *Why:* players fight the others in their server; the missions stay solo ([[battle-arena]]). *Instead of:* an arena place of its own.
 
 ## Open questions
 

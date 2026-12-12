@@ -33,6 +33,7 @@ local Gestures = require(script:WaitForChild("CastGestures"))
 local Teleport = require(script:WaitForChild("Teleport"))
 local ShieldEffects = require(script:WaitForChild("ShieldEffects"))
 local MissionGuide = require(script:WaitForChild("MissionGuide"))
+local Arena = require(script:WaitForChild("ArenaController"))
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -128,14 +129,42 @@ local function enemyOf(instance) -- the enemy model a part belongs to, or nil
 	return instance
 end
 
+-- In the Battle Arena the other wizards there are targets too (wiki/concepts/battle-arena.md): their characters.
+local function opponents()
+	local list = {}
+	if player:GetAttribute("Arena") then
+		for _, p in ipairs(Players:GetPlayers()) do
+			local hum = p ~= player and p:GetAttribute("Arena") and p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health > 0 and p.Character.PrimaryPart then
+				table.insert(list, p.Character)
+			end
+		end
+	end
+	return list
+end
+local ground = workspace.Map.Ground
+
 -- Desktop: aim at the enemy or ground spot under the cursor. Also returns the enemy model under it, if any.
 local function mouseAim()
 	local camera = workspace.CurrentCamera
 	local mouse = UserInputService:GetMouseLocation()
 	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	local rivals = opponents()
+	if #rivals > 0 then -- the cursor can rest on another wizard
+		table.insert(rivals, enemies)
+		table.insert(rivals, ground)
+		aimParams.FilterDescendantsInstances = rivals
+	elseif #aimParams.FilterDescendantsInstances ~= 2 then
+		aimParams.FilterDescendantsInstances = { enemies, ground }
+	end
 	local hit = workspace:Raycast(ray.Origin, ray.Direction * 600, aimParams)
 	if hit then
-		return hit.Position, enemyOf(hit.Instance)
+		local model = enemyOf(hit.Instance)
+		if not model then
+			model = hit.Instance:FindFirstAncestorOfClass("Model")
+			model = model and Players:GetPlayerFromCharacter(model) and model or nil
+		end
+		return hit.Position, model
 	end
 	if ray.Direction.Y < -0.01 then
 		return ray.Origin + ray.Direction * (-ray.Origin.Y / ray.Direction.Y) -- ground plane
@@ -149,7 +178,11 @@ local function assistAim(root)
 	local forward = Vector3.new(look.X, 0, look.Z)
 	forward = forward.Magnitude > 0.01 and forward.Unit or root.CFrame.LookVector
 	local best, bestModel, bestScore = nil, nil, 0.8 -- cos of roughly 37 degrees
-	for _, model in ipairs(enemies:GetChildren()) do
+	local candidates = enemies:GetChildren()
+	for _, rival in ipairs(opponents()) do
+		table.insert(candidates, rival)
+	end
+	for _, model in ipairs(candidates) do
 		local part = model:IsA("Model") and model.PrimaryPart
 		if part then
 			local offset = Vector3.new(part.Position.X - root.Position.X, 0, part.Position.Z - root.Position.Z)
@@ -186,7 +219,15 @@ local function tryCast()
 	if not CastZones.canCast(root.Position) then
 		if now - lastWarn > 1.5 then
 			lastWarn = now
-			HUD.toast("Spells work only in the training ground", UI.Theme.Muted)
+			HUD.toast(CastZones.refusal(root.Position), UI.Theme.Muted) -- the lobby, or the arena's safe zone
+			Effects.ui("deny")
+		end
+		return
+	end
+	if player:GetAttribute("Dazed") then -- a Light spell's daze in the Battle Arena
+		if now - lastWarn > 1 then
+			lastWarn = now
+			HUD.toast("Dazed! You cannot cast for a moment", UI.Theme.Gold)
 			Effects.ui("deny")
 		end
 		return
@@ -374,6 +415,16 @@ local ctx = {
 	leaveMission = function()
 		Remotes.Mission:FireServer("leave")
 	end,
+	-- the Battle Arena (ArenaController, and its row in Mission Select)
+	enterArena = function()
+		Remotes.Mission:FireServer("arena")
+	end,
+	leaveArena = function()
+		Remotes.Mission:FireServer("leaveArena")
+	end,
+	setArenaBar = function(frame)
+		HUD.setArenaBar(frame)
+	end,
 	setHud = function(visible)
 		HUD.setVisible(visible)
 	end,
@@ -406,6 +457,7 @@ ctx.arrived = function(missionId)
 end
 ctx.missionEvent = MissionGuide.on
 Mission.init(ctx)
+Arena.init(ctx)
 MissionGuide.init({
 	state = state,
 	remote = function(what)
@@ -504,6 +556,8 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		end
 	elseif Mission.handle(kind, data) then
 		return -- the trip into a mission or back, and the completion view
+	elseif Arena.handle(kind, data) then
+		return -- the Battle Arena's kill feed, and pushes and pulls on this player's character
 	else
 		Effects.handle(kind, data)
 	end
@@ -582,6 +636,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	Effects.update(dt)
 	HUD.update(dt)
+	Arena.update(dt)
 	HUD.shieldLeft(ShieldEffects.left(), Config.ShieldDuration)
 	Aim.update(dt)
 	Music.update(dt)

@@ -1,7 +1,7 @@
 -- How heavy a spell feels, by its tier (wiki/concepts/spell-tiers.md). SpellEffectsController draws each spell's shape
 -- from its runes; this module adds the weight on top: the physical sound layers, the shake, the screen, the ground.
 --
---   Tier 1  light: its own sounds, a light shake near it, a recoil on the caster's view
+--   Tier 1  light: its own sounds, a light shake and a recoil on the caster's view
 --   Tier 2  + a sub thump, a blast mark and a shock ring on the ground
 --   Tier 3  + a sub drop, dust and thrown chips, a harder shake
 --   Tier 4  + a boom and a blast wave, and the screen: dark vignette, blur, harder colours, a field-of-view punch,
@@ -11,6 +11,8 @@
 --           impact frame, the ears ring
 --
 -- The server sends every spell event with its tier (SpellService.send). Everything here is local to this client.
+-- The camera and screen effects (shake, kick, screen pulse, music duck, muffle, cinematic) play only on the
+-- caster's own client; the sounds and the ground are for everyone who sees the spell.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -160,8 +162,11 @@ function Impact.land(d, pos, radius, scale, around)
 		end
 	end
 
-	-- the shake: strongest where it lands, and always felt by its caster
-	local near = CameraFX.shakeAt(T.shake * (0.4 + 0.6 * scale), pos, T.reach, own and T.own * scale or 0)
+	-- the shake: the caster's alone (since 2026-12-12; another player's spells shook everyone near them), strongest
+	-- where it lands and at least T.own of it wherever the caster stands
+	if own then
+		CameraFX.shakeAt(T.shake * (0.4 + 0.6 * scale), pos, T.reach, T.own * scale)
+	end
 
 	-- the ground
 	if T.crater and scale >= 0.3 then
@@ -182,16 +187,15 @@ function Impact.land(d, pos, radius, scale, around)
 		GroundImpact.emit(ctx.folder, pos, math.max(radius * 0.55, 1.5), math.floor(T.chips * scale + 0.5))
 	end
 
-	-- the screen, for the caster or anyone close; one pulse a second at most
-	if T.screen and (own or near > 0.45) and not throttled("screen", 0.9) then
-		local k = own and 1 or near
+	-- the screen, the caster's alone like the shake; one pulse a second at most
+	if T.screen and own and not throttled("screen", 0.9) then
 		CameraFX.impact({
-			strength = T.screen * scale * k, blur = (T.blur or 0) * scale * k, color = element.color,
-			frame = T.frame and own and scale >= 0.8, flash = T.flash and scale >= 0.8 and T.flash * k or 0,
+			strength = T.screen * scale, blur = (T.blur or 0) * scale, color = element.color,
+			frame = T.frame and scale >= 0.8, flash = T.flash and scale >= 0.8 and T.flash or 0,
 		})
-		CameraFX.punch((T.punch or 0) * scale * k, 0.05, 0.4)
+		CameraFX.punch((T.punch or 0) * scale, 0.05, 0.4)
 		Music.duck(T.duck or 1, 0.3, 1.6)
-		if T.muffle and own and scale >= 0.8 then
+		if T.muffle and scale >= 0.8 then
 			muffle()
 		end
 	end
@@ -299,7 +303,9 @@ function Impact.invoke(d, char, shape)
 		conn:Disconnect()
 		MagicCircles.flash(design, feet, 16, element.color, ctx.folder)
 		rig:destroy()
-		CameraFX.shakeAt(0.3, feet, 60, d.player == player and 0.6 or 0)
+		if d.player == player then -- the caster's alone, like every spell's shake
+			CameraFX.shakeAt(0.3, feet, 60, 0.6)
+		end
 	end)
 	ctx.sfx("invoke", root, ctx.fit("invoke", invoke), 0.75, nil, 40)
 

@@ -1,10 +1,11 @@
 -- Mission runs (wiki/concepts/missions.md): the trip from the lobby portal into a mission and back, the enemies
 -- that spawn once for a run and stay defeated, the goal, and completion.
 --
--- A run belongs to the server. Where the mission has a place of its own (Config.Missions[n].place), the lobby
--- teleports the player to a reserved server of that place, so the run is theirs alone, and that server teleports
--- them back. Until then, and always in Studio, where teleports cannot run, the mission's map is part of this place:
--- the player is moved inside it behind the client's loading screen, and players of one server share the run.
+-- A run belongs to the server, and on a live server every run is one player's alone (since 2026-12-12): the lobby
+-- teleports the player to a reserved server of the mission's own place (Config.Missions[n].place) or, while it has
+-- none, of this same place, and that mission server teleports them back to the lobby server they came from. Only in
+-- Studio, where teleports cannot run, is the player moved inside this place behind the client's loading screen, and
+-- players of one Studio server share the run.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -19,8 +20,13 @@ local Progression = require(script.Parent.ProgressionService)
 
 local Mission = {}
 
+-- A reserved server (no private-server owner) is one a lobby made for one player's run: TeleportAsync with
+-- ShouldReserveServer is the only thing in the game that makes one.
+local RESERVED = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 local activeMission = Config.missionHere() or Config.Missions[1]
-local HERE = Config.missionHere() ~= nil -- this server is the mission's own place: every player in it is on a run
+-- this server is a mission's: its own place, or a reserved server of this one. Every player in it is on a run.
+local HERE = Config.missionHere() ~= nil or RESERVED
+local cameFrom = {} -- [player] = the JobId of the lobby server that sent them, to go back to
 local COVER = 0.8 -- seconds the client's loading screen takes to cover the view before the character moves
 local VICTORY = 2.5 -- seconds between the goal falling and the completion view
 
@@ -32,8 +38,9 @@ local wiredGates = {} -- [ProximityPrompt] = true so each mission's BossGate pro
 local barrierBaseY = {} -- [BasePart] = original Y for smooth open/slam animations
 local barrierTweens = {} -- active Tweens on barrier parts so rapid state resets never race
 
-local function isSplit(mission)
-	return mission.place ~= 0 and not RunService:IsStudio()
+-- Whether a trip goes to another server: always on a live server, never in Studio.
+local function isSplit()
+	return not RunService:IsStudio()
 end
 
 local function missionFolder(mission)
@@ -299,15 +306,24 @@ local function move(player, cf)
 	end
 end
 
-local function teleport(player, place, reserve)
+-- data: the teleport data the player arrives with (the mission, the lobby server to go back to). instance: the JobId
+-- of the server to join; if it cannot be joined (closed or full), TeleportInitFailed sends them to any server.
+local function teleport(player, place, reserve, data, instance)
 	Progression.save(player) -- the next server loads the save the moment the player arrives
 	local options = Instance.new("TeleportOptions")
 	options.ShouldReserveServer = reserve
+	if instance then
+		options.ServerInstanceId = instance
+	end
+	if data then
+		options:SetTeleportData(data)
+	end
 	local ok, err = pcall(TeleportService.TeleportAsync, TeleportService, place, { player }, options)
 	if not ok then
 		warn("[Spellsmith] teleport failed for " .. player.Name .. ": " .. tostring(err))
 		Fx:FireClient(player, "travelFailed", {})
 	end
+	return ok
 end
 
 -- Spawns the active mission's enemies, once: one for every marker belonging to activeMission.id (default 1).
@@ -378,6 +394,17 @@ function Mission.enter(player, missionId)
 		return
 	end
 	local chosen = Config.Missions[missionId or 1] or Config.Missions[1]
+	if isSplit() then -- live: a reserved server of its own, so nobody else is in this player's run
+		busy[player] = true
+		Progression.portalUsed(player)
+		Fx:FireClient(player, "travel", { to = "mission", mission = chosen.id, teleport = true })
+		task.wait(COVER)
+		local place = chosen.place ~= 0 and chosen.place or game.PlaceId
+		if not (player.Parent and teleport(player, place, true, { mission = chosen.id, lobby = game.JobId })) then
+			busy[player] = nil -- else busy until they are gone, or TeleportInitFailed frees them
+		end
+		return
+	end
 	if run then
 		if run.complete then
 			Fx:FireClient(player, "notice", { text = "The mission is being reset. Try again in a moment." })
@@ -389,14 +416,11 @@ function Mission.enter(player, missionId)
 	else
 		activeMission = chosen
 	end
-	local split = isSplit(activeMission)
 	busy[player] = true
 	Progression.portalUsed(player)
-	Fx:FireClient(player, "travel", { to = "mission", mission = activeMission.id, teleport = split })
+	Fx:FireClient(player, "travel", { to = "mission", mission = activeMission.id, teleport = false })
 	task.wait(COVER)
-	if split then
-		teleport(player, activeMission.place, true)
-	elseif player.Parent then
+	if player.Parent then
 		join(player)
 		move(player, arrival())
 	end
@@ -409,12 +433,15 @@ function Mission.leave(player)
 		return
 	end
 	busy[player] = true
-	local away = HERE and isSplit(activeMission) -- the lobby is another place
+	local away = HERE and isSplit() -- the lobby is another server
 	Fx:FireClient(player, "travel", { to = "lobby", teleport = away })
 	task.wait(COVER)
 	if away then
-		teleport(player, Config.LobbyPlace, false)
-		busy[player] = nil
+		-- back to the lobby server they came from (friends who came together find each other again), else any
+		local lobby = Config.LobbyPlace ~= 0 and Config.LobbyPlace or game.PlaceId
+		if not teleport(player, lobby, false, { from = activeMission.id }, cameFrom[player]) then
+			busy[player] = nil -- else busy until they are gone, or TeleportInitFailed frees them
+		end
 	elseif player.Parent then
 		part(player)
 		move(player, workspace.SpawnLocation.CFrame + Vector3.new(0, 3, 0))
@@ -497,7 +524,17 @@ function Mission.start()
 				end
 			end
 		end)
-		if HERE then -- the mission's own place: arriving is entering
+		if HERE then -- a mission's server: arriving is entering
+			local data = player:GetJoinData().TeleportData
+			if type(data) == "table" then
+				if type(data.lobby) == "string" and data.lobby ~= "" then
+					cameFrom[player] = data.lobby
+				end
+				if RESERVED and not run and Config.missionHere() == nil and Config.Missions[data.mission] then
+					activeMission = Config.Missions[data.mission] -- a reserved server of this place: the mission it was made for
+				end
+			end
+			workspace:SetAttribute("MissionServer", activeMission.id)
 			join(player)
 			move(player, arrival())
 		end
@@ -506,7 +543,24 @@ function Mission.start()
 	for _, player in ipairs(Players:GetPlayers()) do
 		task.spawn(onPlayer, player)
 	end
-	Players.PlayerRemoving:Connect(part)
+	Players.PlayerRemoving:Connect(function(player)
+		cameFrom[player] = nil
+		part(player)
+	end)
+	-- A trip that could not start: back to the lobby server they came from failed (closed or full), so any lobby
+	-- server; anything else, the player is told and stays where they are.
+	TeleportService.TeleportInitFailed:Connect(function(player, result, message, placeId, options)
+		if options and options.ServerInstanceId ~= "" and player.Parent then
+			cameFrom[player] = nil
+			teleport(player, placeId, false, { from = activeMission.id })
+			return
+		end
+		warn("[Spellsmith] teleport failed for " .. player.Name .. ": " .. tostring(result) .. " " .. tostring(message))
+		busy[player] = nil
+		if player.Parent then
+			Fx:FireClient(player, "travelFailed", {})
+		end
+	end)
 
 	-- Monitor Boss Arena entry: once a player steps past the open Boss Gate into the Crystal Guardian Court,
 	-- seal the gate behind them so they must stay and fight the boss.

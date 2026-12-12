@@ -885,3 +885,10 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Every edit is printed to the server output, a refused sender is warned once, and a target other than the admin gets a toast with the equip sound (the `notice` event's new `sound`).
 - `UIKit.number` and the server's copy put every comma in a number of seven digits or more (1,000,000, not "1000,000") ([[hud-and-spellbook]]).
 - Source: [[feedback-2026-12-12-live-admin-menu]]. Checked in Studio playtests on desktop with one client; the owner's save read before and after was unchanged. The refusal was checked with a temporary change to the Studio copy of `Main` only (its `isAdmin` read a `TestUserId` workspace attribute, set to 1, with no Studio bypass), undone with `tools/push_src.py` (0 differences). Not checked: a live server, a second real player, the DataStore write of an admin edit ([[open-questions]]).
+
+## [2026-12-12] change | Multiplayer fixes: the caster's own camera effects, a private server per mission run, one's own damage numbers
+
+- Every camera and screen effect of a spell (shake, kick, screen pulse, music duck, muffle, the invoke's shake) plays only for its caster; others see and hear the spell and its broken ground with a still camera (`SpellImpact.luau`) ([[spell-tiers]]).
+- A live trip through the portal teleports the player alone to a reserved server of the same place (or the mission's own place, once it has one), which marks itself with the `MissionServer` attribute; the way back returns them to the lobby server they came from, or any if it is closed or full. Studio keeps the in-place trip (`MissionService.luau`, `Config.missionHere`) ([[missions]], [[level-structure]]).
+- Damage numbers show only for the player whose hit it was; burn ticks are now sent per player who set the burn (`EnemyService.luau`, `SpellEffectsController.luau`) ([[effects-and-audio]], [[combat-and-controls]]).
+- Source: [[feedback-2026-12-12-multiplayer-fixes]]. Checked in a Studio playtest with one client on an unsaved test save; not checked: two real players and the live teleport ([[open-questions]]).

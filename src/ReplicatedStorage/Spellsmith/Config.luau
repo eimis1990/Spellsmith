@@ -70,7 +70,8 @@ local Config = {
 	ShopRange = 24, -- buying and equipping work within this distance of the Wand Merchant (the prompt reaches 13)
 
 	-- Missions (wiki/concepts/missions.md). place is the Roblox place a run of the mission happens in, or 0 while
-	-- its map is still part of the lobby's place: then the portal moves players inside the place. Completing a
+	-- its map is still part of the lobby's place: then a live portal sends the player alone to a reserved server of
+	-- this place, and in Studio, where teleports cannot run, it moves them inside the place. Completing a
 	-- mission pays firstBonus coins the first time and bonus coins after that. look, when set, is what the client
 	-- shows during a run of the mission instead of the place's own (the lobby's) sky and lighting (MissionLook.luau):
 	-- sky (skybox faces, sun and moon sizes), lighting (Lighting properties), atmosphere (an Atmosphere's properties;
@@ -109,14 +110,23 @@ for _, item in ipairs(Config.Equipment) do
 	byId[item.id] = item
 end
 
--- The mission this place is for, or nil in the lobby's place (and while no mission has a place of its own).
+-- The mission this server is for, or nil in a lobby server. A mission server is a mission's own place, or (since
+-- 2026-12-12) a reserved server of this place that a lobby sent one player to: the server marks it with the workspace's
+-- MissionServer attribute once its player arrives, and the player's client knows from the teleport data it came with.
 function Config.missionHere()
 	for _, mission in ipairs(Config.Missions) do
 		if mission.place ~= 0 and mission.place == game.PlaceId then
 			return mission
 		end
 	end
-	return nil
+	local id = workspace:GetAttribute("MissionServer")
+	if id == nil and game:GetService("RunService"):IsClient() then
+		local ok, data = pcall(function()
+			return game:GetService("TeleportService"):GetLocalPlayerTeleportData()
+		end)
+		id = ok and type(data) == "table" and data.mission or nil
+	end
+	return type(id) == "number" and Config.Missions[id] or nil
 end
 
 -- The equipment entry with this id, or nil.

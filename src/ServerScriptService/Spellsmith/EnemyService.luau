@@ -757,7 +757,7 @@ end
 local function step()
 	local now = os.clock()
 	local players = livePlayers()
-	local dots = {} -- burn ticks this step, batched per element into one Fx event
+	local dots = {} -- burn ticks this step, batched per element and per player who set them into one Fx event
 
 	for i = #enemies, 1, -1 do
 		local e = enemies[i]
@@ -771,12 +771,13 @@ local function step()
 					dot.nextTick += 0.5
 					local pos = e.root.Position
 					local dmg = EnemyService.damage(e, dot.dps * 0.5, dot.elementId, dot.player)
-					local list = dots[dot.elementId]
-					if not list then
-						list = {}
-						dots[dot.elementId] = list
+					local key = dot.elementId .. "|" .. (dot.player and dot.player.UserId or 0)
+					local batch = dots[key]
+					if not batch then
+						batch = { element = dot.elementId, player = dot.player, hits = {} }
+						dots[key] = batch
 					end
-					table.insert(list, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
+					table.insert(batch.hits, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
 				end
 				if now >= dot.untilT then
 					e[kind] = nil
@@ -870,8 +871,10 @@ local function step()
 		end
 	end
 
-	for elementId, hits in pairs(dots) do
-		Fx:FireAllClients("hits", { element = elementId, dot = true, hits = hits })
+	for _, batch in pairs(dots) do
+		-- everyone sees the enemy flash; only the player who set the burn sees its numbers (the client checks `player`)
+		local who = batch.player and batch.player.Parent and batch.player or nil
+		Fx:FireAllClients("hits", { element = batch.element, dot = true, hits = batch.hits, player = who })
 	end
 
 	-- Frost Slime aura: slow players standing near one

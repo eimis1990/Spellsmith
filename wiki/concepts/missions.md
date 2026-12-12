@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression, combat, ui, architecture]
 aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Missions
@@ -31,25 +31,19 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 - The trail head is 27 studs from the nearest slime, outside its territory, so nothing attacks during the cinematic.
 - The Guardian's summoned slimes are not counted in the tally. They pay coins and XP like any slime.
 
-**The trip: one place today, a place per mission next** (the owner's choice of 2026-12-08, "staged real split")
+**The trip: a private server per run** (since 2026-12-12; the owner: "it should be individual mission per player", [[feedback-2026-12-12-multiplayer-fixes]])
 
-| | Today, and always in Studio | Once the mission has its own place |
+| | On a live server | In Studio, where teleports cannot run |
 |---|---|---|
-| When | `Config.Missions[1].place` is 0, or the game runs in Studio, where teleports cannot run | `place` is the mission place's id and the game runs live |
-| Into the mission | The server moves the player to the trail head inside the place | The lobby saves the player's progress and teleports them to a reserved server of the mission's place (`TeleportService:TeleportAsync` with `ShouldReserveServer`) |
-| The run | Belongs to the server: players who enter while it is going join it and share its enemies | Belongs to that server's one player: a solo run |
-| Back | The server moves the player to the lobby's spawn | The mission's server saves and teleports them to the lobby's place (`Config.LobbyPlace`) |
-| Loading screen | The game's own, for at least 2.6 s | The same screen, handed to the engine with `SetTeleportGui`, its line creeping; the place that is reached shows its own when it starts |
+| Into the mission | The lobby saves the player's progress and teleports them alone to a new reserved server (`TeleportService:TeleportAsync` with `ShouldReserveServer`): of the mission's own place when `Config.Missions[n].place` is set, else of this same place, whose copy of the mission map is then theirs. The teleport data carries the mission and the lobby server's `JobId` | The server moves the player to the trail head inside the place |
+| The mission server | A reserved server with no private-server owner (`game.PrivateServerId ~= ""`, `PrivateServerOwnerId == 0`) is a mission server: its player's join data names the mission, it sets the workspace's `MissionServer` attribute, and the run starts as the player arrives. The client knows from its own teleport data (`Config.missionHere`) | |
+| The run | One player's alone: nobody else can join a reserved server, so a friend who enters the portal gets a run of their own | Belongs to the server: players who enter while it is going join it and share its enemies |
+| Back | The mission server saves and teleports them to the lobby server they came from (`ServerInstanceId`), so friends who came together find each other again; if that server is closed or full (`TeleportInitFailed`), to any lobby server | The server moves the player to the lobby's spawn |
+| Loading screen | The same screen, handed to the engine with `SetTeleportGui`, its line creeping; the server that is reached shows its own when it starts | The game's own, for at least 2.6 s |
 
-Everything else is the same code in both: the run, the goal, the cinematic, the completion view. Only the real teleport has never run.
+Everything else is the same code in both: the run, the goal, the cinematic, the completion view. Code: `MissionService.luau` (`isSplit`, `teleport`, `RESERVED`, `cameFrom`) and `Config.missionHere`.
 
-**To switch the real split on** (the owner's part, not done)
-
-1. Add a place to the experience and publish a copy of the current place to it: it then holds the mission's map, the libraries and the scripts.
-2. Put that place's id in `Config.Missions[1].place`, get `src/` into both places, and publish both.
-3. Play the trip in the Roblox client: Studio cannot run it.
-
-Both places then hold both maps; each uses only its own half. Trimming each place to its own map is a later step that changes no code.
+**Not yet tried live** (Studio cannot teleport): the trip in either direction, two friends entering the portal one after the other, and the way back to the same lobby server. A reserved server of the lobby's place holds the whole place, lobby included; its player only ever sees the mission. Giving a mission a place of its own, trimmed to its map, still works by setting `place` and changes nothing else.
 
 **The look of a run** (sky and lighting)
 
@@ -91,7 +85,7 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 
 - **2026-12-08 — A mission is a run with a goal.** Enemies spawn once when a run begins and never respawn; defeating the boss completes it. *Why:* the owner: "enemies not just respawns forever... we should need to reach some goal there and then get mission completed view" ([[feedback-2026-12-08-mission-run-loading-cutscene]]). *Instead of:* a standing world whose enemies come back after a few seconds.
 - **2026-12-08 — The goal is the boss, and completion follows by itself.** The view opens 2.5 s after the Guardian falls. *Why:* the mission already builds up to the Guardian, and the end gate behind it leads nowhere while Mission 2 does not exist. Claude's call. *Instead of:* walking through an opened end gate, which stays the plan for when a next mission exists ([[level-structure]]).
-- **2026-12-08 — Staged real split.** Build the trip so it works inside one place, with the real teleport to a solo server in the same code, switched on by a place id. *Why:* the owner's choice among three: teleports cannot run in Studio, so the whole trip stays testable there, and the real one needs only a place and a published build from the owner. *Instead of:* staying in one place with no teleport code, or two places at once, each with only its own map, where the trip could no longer be tried in Studio at all.
+- **2026-12-08 — Staged real split.** *Superseded on 2026-12-12 by "Every live run is one player's, in a reserved server of this place" below.* Build the trip so it works inside one place, with the real teleport to a solo server in the same code, switched on by a place id. *Why:* the owner's choice among three: teleports cannot run in Studio, so the whole trip stays testable there, and the real one needs only a place and a published build from the owner. *Instead of:* staying in one place with no teleport code, or two places at once, each with only its own map, where the trip could no longer be tried in Studio at all.
 - **2026-12-08 — Fall, and come back at the mission's start with progress kept.** The boss heals. *Why:* the owner's choice among three. *Instead of:* "Mission failed" and back to the lobby, or three checkpoints along the trail.
 - **2026-12-08 — A completion bonus: 150 coins the first time, 50 after.** *Why:* a run's enemies pay the same every time; the first clear should feel like more, and a repeat should still be worth the walk. Claude's call; first guesses ([[progression]]).
 - **2026-12-08 — The loading screen stays at least 2.6 s on a trip and 1.5 s on joining.** *Why:* inside one place nothing needs loading, and a screen that flashes by reads as a glitch; the owner asked for a wallpaper and a progress line. *Instead of:* showing it only as long as loading takes.
@@ -105,11 +99,13 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 
 - **2026-12-11 — Mission 1's paths are clean and its bridge walls and gate are joined.** *Why:* the owner: "remove those rocks and other pieces from our path and fix that smaller wall on both sides of the bridge … not connected with a bridge"; "make boss gates a bit nicer and cleaner also connect with the walls on both sides of it". A one-off script, as Mission1B is made in Studio. *Instead of:* rebuilding the river bank.
 - **2026-12-11 — The locked Boss Gate's bars are gold, not neon.** *Why:* "nicer and cleaner": the neon bars glared over the whole gate. *Instead of:* the yellow Neon bars.
+- **2026-12-12 — Every live run is one player's, in a reserved server of this place.** The portal on a live server always teleports the player alone to a new reserved server, of the mission's own place if it has one, else of the same place; the way back returns them to the lobby server they came from. *Why:* the owner joined Mission 1 after a friend and landed in the friend's run: "it should be individual mission per player". A reserved server of the same place needs no new place to publish, so it works with the one place the game has today. *Instead of:* waiting for a separate mission place (the 2026-12-08 plan), or copies of the mission map per player inside one server, which would need the map, its Terrain river, the cutscene's camera points and every enemy moved per copy.
 
 ## Open questions
 
-- The real teleport is untested and waits for the owner's place ([[open-questions]]).
-- While players share a run (one place, live), someone who enters after the Guardian fell is told to try again in a moment.
+- The real teleport is untested: it runs only on a live server ([[open-questions]]).
+- While players share a run (in Studio only, since 2026-12-12), someone who enters after the Guardian fell is told to try again in a moment.
+- Playing a mission together with friends (a party entering one reserved server) is not built; every run is solo.
 - The trail head is 7 studs in front of the lobby's back wall, so the camera sits close behind a player who has just arrived.
 - A mission select map for when there is more than one mission ([[hud-and-spellbook]]).
 - Whether a repeat run should be harder or pay differently.

@@ -960,8 +960,13 @@ handlers.hits = function(d)
 	local drain = kind == "drain" and library("Status", "DrainWisp")
 	local char = d.player and d.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
+	-- damage numbers are the caster's alone (since 2026-12-12): another player's hits still flash the enemy, but their
+	-- numbers would float over walls from anywhere in the server
+	local mine = d.player == player
 	for _, hit in ipairs(d.hits) do
-		damageNumber(hit.pos, hit.dmg, element.color, d.dot, hit.resisted, d.tier)
+		if mine then
+			damageNumber(hit.pos, hit.dmg, element.color, d.dot, hit.resisted, d.tier)
+		end
 		if hit.model and hit.model.Parent then
 			flash(hit.model)
 		end

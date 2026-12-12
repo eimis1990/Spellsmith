@@ -63,6 +63,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-multiplayer-fixes]] — The owner's first live game with a friend: others' spells shaking the camera, a shared Mission 1 run, a friend's damage numbers over the lobby wall; all three fixed.
 - [[feedback-2026-12-12-live-admin-menu]] — The owner's request for the admin menu in the real game, for their own account, and for giving coins and levels to the players in the server.
 - [[feedback-2026-12-12-spell-impact-and-tiers]] — The owner's request for heavier spells: deeper sounds mixed with physics, broken ground, camera impact effects and five spell tiers with a cutscene at tier 5; and the research behind what was built.
 - [[feedback-2026-12-11-mission-1-guide]] — The owner's request to save, delete the old Mission 1, and guide a new player through their first Mission 1; with the follow-up for straight arrows and top cards.

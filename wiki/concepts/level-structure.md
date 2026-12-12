@@ -2,17 +2,17 @@
 type: concept
 tags: [map, progression]
 aliases: [Level structure, Missions, Mission flow, World layout, Gates]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Level structure
 
-The world is a lobby with one portal into the missions, and each mission is a straight path through the world with a boss near its end. The owner decided on 2026-12-07 that the lobby and each mission become separate places of one experience, joined by teleports, and that runs are solo for now. Since 2026-12-08 the trip is built for that: it runs inside the one place the game has today, and becomes a real teleport as soon as a mission has a place of its own ([[missions]]).
+The world is a lobby with one portal into the missions, and each mission is a straight path through the world with a boss near its end. The owner decided on 2026-12-07 that the lobby and each mission become separate places of one experience, joined by teleports, and that runs are solo for now. Since 2026-12-12 a live trip is a real teleport to a reserved server, one player per run: of the mission's own place once it has one, of the same place until then. In Studio the trip still runs inside the one place ([[missions]]).
 
 ## Current design
 
 - **[[lobby]]**: a safe hub where players spawn, buy wands and staffs, runes and ready spells at its two markets, and test spells on the training dummy. The portal in the [[mission-gate]] at its back leads into Mission 1 (built 2026-12-07 after the [[lobby-layout-plan]]).
-- **Solo runs**: up to about 20 players share a lobby; each player goes into their own missions, alone. Decided on 2026-12-07; party maps may come later. Today everyone shares the one place.
+- **Solo runs**: up to about 20 players share a lobby; each player goes into their own missions, alone. Decided on 2026-12-07; party maps may come later. Since 2026-12-12 every live run is in a reserved server of its own ([[missions]]).
 - **Missions**: straight, wide corridors, each with its own theme, encounters that get harder along the way, a boss near the end, and an end gate. Mission 1 is [[mission-1-forest-path]].
 - **End gates**: the gate at the end of a mission is meant to lead to the next one. Mission 1's end gate is sealed, because Mission 2 does not exist; the mission ends when its boss falls, and the completion view takes the player back to the lobby ([[missions]]).
 - **Width**: about three times wider than the owner's scene reference or more. Mission 1's play area is 128 studs wide; trails 14 to 24 studs wide fork and wind through it.

@@ -27,7 +27,7 @@ The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "·
 
 **What each tier adds** (`SpellImpact.TIERS` in `SpellImpact.luau`; tier 1 is the spell's own look and sounds)
 
-| Tier | Where it lands, heard | Shake (trauma, reach, the caster's least) | Ground | Screen |
+| Tier | Where it lands, heard | The caster's shake (trauma, reach, least) | Ground | The caster's screen |
 |---|---|---|---|---|
 | 1 | its element's sounds | 0.25, 40 studs, 0.4 | | |
 | 2 | + a sub thump | 0.35, 55, 0.5 | a blast mark, a shock ring | |
@@ -35,6 +35,7 @@ The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "·
 | 4 | + a heavy boom and a blast wave | 0.65, 90, 0.75 | + 9 chips | a dark vignette, a 6 px blur, harder colours, a field-of-view punch of 3.5°, the music ducked to 55% |
 | 5 | + a quake, a blast wave, slabs grinding up, the ground cracking, debris falling | 0.9, 130, 0.95 | the ground breaks (below) | the vignette at full strength, a 12 px blur, a 6° punch, one impact frame, a flash, the music to 30%, the caster's ears ring |
 
+- **Only the caster's camera.** Since 2026-12-12 every camera and screen effect of a spell (the shake, the kick, the screen's reaction, the music duck, the muffle, the invoke's rumble and dimming, the cinematic) plays only for the player who cast it. Everyone else in the server sees and hears the spell (its effects, sounds, broken ground, dust and chips) but their camera stays still. The shake still fades with the caster's distance from the landing, to `reach`, and never below the caster's least.
 - **Casting.** The caster's view kicks back with every cast, 0.55° at tier 1 up to 1.5° at tier 5. From tier 4 a deep launch (`cast_heavy`) plays under the element's cast. The element's cast plays at 0.42 + 0.04 × tier volume, its impact at 0.5 + 0.05 × tier and its burst at 0.62 + 0.04 × tier.
 - **Scale.** Each landing carries a share of its tier, its scale (`Impact.land(d, pos, radius, scale)`):
 
@@ -48,7 +49,7 @@ The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "·
   | One drop of a rain | 0.35 |
 
   Below 0.5 a landing plays one lighter sound layer instead of the tier's full set (tier 5: a heavy boom; tier 4: a sub drop; tiers 2-3: a sub thump), and leaves no mark, ring or dust.
-- **Throttles.** Each layer sound plays at most every 0.12 s (the first) or 0.35 s (the rest), so 24 meteors do not stack 24 quakes. The screen reacts at most once every 0.9 s, for the caster or a player within reach whose shake is above 0.45 of full.
+- **Throttles.** Each layer sound plays at most every 0.12 s (the first) or 0.35 s (the rest), so 24 meteors do not stack 24 quakes. The caster's screen reacts at most once every 0.9 s.
 - **Hit-stop.** At tier 4 and 5 a burst's or nova's particles freeze for 0.08 s as it lands, and a hit's for 0.06 s (`Impact.hitstop`; `ParticleEmitter.TimeScale` 0.06). Only the blast holds; the world goes on.
 - **Damage numbers** of tier 4 and 5 come in 1.7 times their size and settle (a 0.16 s pop), and are 1.25 times larger.
 - **Hearing a landing.** Every spell sound now uses `InverseTapered` roll-off. Its minimum distance (`reachSound`) is 24 studs at tier 1 up to 70 at tier 5, and it fades out by 8 times that. A landing 30-60 studs ahead is no longer quieter than the cast ([[audio]]).
@@ -60,7 +61,7 @@ Code: `execute` in `SpellService/init.luau`, `Config.UltimateInvoke`, `Progressi
 - **The invoke.** A tier 5 spell is invoked for `Config.UltimateInvoke` (0.75 s), then cast from where its caster stands. Mana and cooldown are spent at the click, as for any spell.
 - **The caster is safe.** For the invoke and 0.15 s more, enemies' hits do nothing to its caster: the `InvokeUntil` attribute, read by `Progression.defense`. A caster who dies or respawns during the invoke loses the spell.
 - **The cast event.** It carries `invoke` (the seconds) and `aim`.
-- **What everyone sees.** The element's magic circle opens under the caster from 3 to 14 studs across, turning faster as it grows, with a light that brightens. The `invoke` sound rises at the caster, pitched to last the invoke. At the cast the circle flashes, the ground shakes a little, and the cast gesture plays again.
+- **What everyone sees.** The element's magic circle opens under the caster from 3 to 14 studs across, turning faster as it grows, with a light that brightens. The `invoke` sound rises at the caster, pitched to last the invoke. At the cast the circle flashes and the cast gesture plays again; the caster's view shakes a little.
 - **What the caster sees:**
   - They are held still for the invoke: the PlayerModule's controls are off where `PlayerScripts` has them, and the walk speed is 0 either way, given back unless something else changed it.
   - The world dims and greys (brightness −0.13, contrast +0.18, saturation −0.4), the vignette closes in and faint speed lines show, a rumble shakes the view and the music ducks to 40%.
@@ -137,7 +138,7 @@ A tier 5 landing at full scale, of radius R (the landing's × 0.85):
   - The "alone" dead-caster check casts a Burst while looking for a beam's ball.
 - **Not verified:**
   - Nobody listened to the sounds.
-  - Phones and touch, and two players (what a second player sees of an ultimate).
+  - Phones and touch, and two real players (on 2026-12-12 another player's tier 5 burst was faked by sending its event to the one test client: no shake, no blur, no damage number, against 0.77° of shake and a 13.9 px blur for the player's own).
   - Frame rate under Meteor Storm's 24 small breaks.
   - The effects in Mission 1's Terrain areas.
 
@@ -151,6 +152,7 @@ A tier 5 landing at full scale, of radius R (the landing's × 0.85):
 - **2026-12-12 — A crater's slabs tilt with their outer edges up.** *Why:* tilted the other way (the first try, the tops facing out), the near slabs showed their tops and the far ones their edges, and from the player's camera they read as scattered leaves; facing in, the rim stands like a bowl's. *Instead of:* tops facing out.
 - **2026-12-12 — A break round the caster's own feet stays low.** *Why:* Absolute Zero's first crater walled the player's camera in for five seconds. *Instead of:* the same crater as a strike's.
 - **2026-12-12 — Camera shake is trauma-squared rotation, added after the camera script and taken off before it.** *Why:* Eiserloh's model (and the research's other sources) makes small hits subtle and big ones violent, and rotation reads far stronger than the old random `CameraOffset` jitter; taking it off before the camera script keeps the classic camera from drifting. *Instead of:* `Humanoid.CameraOffset` jitter.
+- **2026-12-12 — Camera and screen effects are the caster's alone.** Superseding the first design of the same day, where a landing shook every player within its reach and pulsed the screen of anyone whose shake passed 0.45. *Why:* the owner, playing with a friend: "my spells was shaking and it was bad experience, only I should see my shakings, but everything else like ground effects etc of course should be visible for all players" ([[feedback-2026-12-12-multiplayer-fixes]]). *Instead of:* a shared shake fading with distance.
 - **2026-12-12 — One impact frame per cast at most, and a setting turns flashes into a darkening.** *Why:* the accessibility guidelines the research found ask for no more than three flashes a second and a way to remove them; the screen reacts at most once every 0.9 s. *Instead of:* a white or inverted flash at every heavy hit.
 
 ## Open questions
@@ -158,8 +160,7 @@ A tier 5 landing at full scale, of radius R (the landing's × 0.85):
 - A settings panel for `CameraFX.settings` (shake, flashes, cinematics) and the ear ring does not exist yet ([[open-questions]]).
 - Nobody has listened; the volumes, the layers and the muffle are first guesses ([[audio]]).
 - Phones: the cost of the craters (Meteor Storm makes up to 24 small ones), the cinematic on touch, and the speed lines' size on a narrow screen are untested.
-- Should a second player see anything of another's ultimate beyond the invoke's circle and the landing (for example a short shake as it is invoked near them)?
 
 ## Related
 
-[[effects-and-audio]] · [[audio]] · [[spell-system]] · [[ready-spells]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[vfx-library]] · [[architecture]] · [[feedback-2026-12-12-spell-impact-and-tiers]]
+[[effects-and-audio]] · [[audio]] · [[spell-system]] · [[ready-spells]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[vfx-library]] · [[architecture]] · [[feedback-2026-12-12-spell-impact-and-tiers]] · [[feedback-2026-12-12-multiplayer-fixes]]

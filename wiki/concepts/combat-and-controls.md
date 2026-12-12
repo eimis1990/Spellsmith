@@ -100,7 +100,7 @@ Textures: `tools/vfx/shield_textures.py` draws the hexagon shell, the shield emb
 
 **Feel**
 
-Floating damage numbers, a white flash and a small knockback on hit enemies, camera shake on every spell's landing by its tier, on enemy slams and when hurt, a recoil of the view on the caster's own casts, a red screen flash when hurt. From tier 4 the screen reacts to a landing; a tier 5 spell (an ultimate) holds its caster still for its 0.75 s invoke, protected from enemies, while their camera plays its cinematic, which any key, click or tap skips. See [[spell-tiers]] and [[effects-and-audio]].
+Floating damage numbers (each player sees only their own), a white flash and a small knockback on hit enemies, camera shake on the caster's own spells' landings by their tier, on enemy slams and when hurt, a recoil of the view on the caster's own casts, a red screen flash when hurt. From tier 4 the screen reacts to a landing; a tier 5 spell (an ultimate) holds its caster still for its 0.75 s invoke, protected from enemies, while their camera plays its cinematic, which any key, click or tap skips. See [[spell-tiers]] and [[effects-and-audio]].
 
 ## Decisions
 

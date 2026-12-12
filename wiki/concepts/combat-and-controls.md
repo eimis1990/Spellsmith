@@ -2,7 +2,7 @@
 type: concept
 tags: [combat, ui]
 aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Combat and controls
@@ -100,7 +100,7 @@ Textures: `tools/vfx/shield_textures.py` draws the hexagon shell, the shield emb
 
 **Feel**
 
-Floating damage numbers, a white flash and a small knockback on hit enemies, camera shake on bursts and enemy slams, a red screen flash when hurt. See [[effects-and-audio]].
+Floating damage numbers, a white flash and a small knockback on hit enemies, camera shake on every spell's landing by its tier, on enemy slams and when hurt, a recoil of the view on the caster's own casts, a red screen flash when hurt. From tier 4 the screen reacts to a landing; a tier 5 spell (an ultimate) holds its caster still for its 0.75 s invoke, protected from enemies, while their camera plays its cinematic, which any key, click or tap skips. See [[spell-tiers]] and [[effects-and-audio]].
 
 ## Decisions
 
@@ -121,6 +121,7 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-11 — A teleport instead of the dash.** Rise with the arms down and out, vanish, reappear 22 studs ahead the way the wizard faces, leaving a dark silhouette for 3 s; the button keeps its picture for now. *Why:* the owner: "dash for wizard seems strange, let's make that to be teleportation ability" with this rise, pose, a longer reach and the afterimage. The way is checked against walls, including the invisible ones raycasts cannot see, so it can never be used to leave the lobby or a boss arena. *Instead of:* the dash (70 studs a second for 0.18 s in the movement direction). The silhouette is client-side only for now; other players do not see it.
 - **2026-12-11 — Everyone sees the afterimage, and the teleport is felt.** A `Teleport` remote that the server checks and passes on; the camera glides forward with a blur, a violet wash and a widening of the view; the silhouette is 40% see-through. *Why:* the owner asked for the afterimage to be seen by other players, for the teleporting player to feel the jump, and for a lighter silhouette. The camera glide does not use the Humanoid's CameraOffset: tried first, the camera cut to the new spot and then jumped back a few studs. *Instead of:* a client-only afterimage, a cut, and a Highlight fill, which does not draw over see-through parts.
 - **2026-12-11 — A shield: half damage for 5 s, every 10 s.** A second ability beside the teleport, decided by the server through a timestamp attribute that damage and every client's drawing read; the look follows the owner's reference. The 10 s cooldown counts from raising it. *Why:* the owner's request, with these numbers. *Instead of:* a cooldown that starts when the shield ends (a 15 s cycle), or a client-side shield, which a client could fake.
+- **2026-12-12 — An ultimate holds its caster still and safe for its invoke.** 0.75 s (`Config.UltimateInvoke`), in which enemies' hits do nothing to them; the camera's cinematic goes on after it until its end or any input ([[spell-tiers]]). *Why:* a cinematic takes the camera away, and a caster who cannot see or move should not be hit; the hold is short enough not to cost the fight. *Instead of:* casting at once with no wind-up, or a longer hold for the whole cinematic.
 
 ## Related
 

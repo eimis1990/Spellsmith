@@ -196,8 +196,13 @@ local function draw()
 	else
 		RuneArt.apply(view.picture, def)
 	end
-	view.tier.Text = string.upper(if spell then "Ready spell" else def.category .. " rune")
+	local ROMAN = { "I", "II", "III", "IV", "V" }
+	view.tier.Text = string.upper(if spell then "Ready spell · Tier " .. ROMAN[spell.tier] else def.category .. " rune")
 	view.detail.TierStar.Visible = spell ~= nil
+	if spell then -- the star follows the heading, however long its tier makes it
+		local width = game:GetService("TextService"):GetTextSize(view.tier.Text, view.tier.TextSize, view.tier.Font, Vector2.new(1000, 200)).X
+		view.detail.TierStar.Position = UDim2.fromOffset(math.min(10 + width + 14, 540), 15)
+	end
 	view.itemName.Text = def.name
 	local initial = string.sub(def.name,1,1)
 	View.skin(view.capital, if initial == "B" then "capitalB" else "stats")

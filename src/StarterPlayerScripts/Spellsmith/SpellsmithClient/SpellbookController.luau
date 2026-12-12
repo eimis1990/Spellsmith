@@ -458,9 +458,10 @@ function Book.refresh()
 	local spell = Factory.build(cfg)
 	local item = state.item
 
-	refs.eyebrowText.Text = if kind == "premade" then "PREMADE SPELL"
+	local ROMAN = { "I", "II", "III", "IV", "V" }
+	refs.eyebrowText.Text = (if kind == "premade" then "PREMADE SPELL"
 		elseif kind == "forged" then "MY FORGED SPELL"
-		else "FORGED SPELL"
+		else "FORGED SPELL") .. "  ·  TIER " .. ROMAN[spell.tier] .. (spell.tier >= 5 and " ULTIMATE" or "")
 	refs.eyebrowStar.Visible = kind == "premade"
 
 	refs.spellName.Text = spell.name

@@ -1,6 +1,7 @@
 -- All visual and audio feedback. Effects are composed the same way spells are:
 -- behavior handlers (projectile / burst / vortex) draw the shape, the element supplies color,
--- particles and a flair, and modifier handlers (chain / echo) add their own layer.
+-- particles and a flair, and modifier handlers (chain / echo) add their own layer. The spell's tier adds its weight
+-- on top (SpellImpact: the physical sound layers, the shake, the screen, the broken ground; wiki/concepts/spell-tiers.md).
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
@@ -15,6 +16,10 @@ local player = Players.LocalPlayer
 
 local GroundImpact = require(script.Parent:WaitForChild("GroundImpact"))
 local GroundSurface = require(script.Parent:WaitForChild("GroundSurface"))
+local GroundBreak = require(script.Parent:WaitForChild("GroundBreak"))
+local CameraFX = require(script.Parent:WaitForChild("CameraFX"))
+local Impact = require(script.Parent:WaitForChild("SpellImpact"))
+local Factory = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("SpellFactory"))
 local Effects = {}
 
 local TIP_JOIN = 14 -- studs over which a projectile that left the wand's tip eases onto the server's line
@@ -64,7 +69,6 @@ local rains = {} -- [id] = { disc = ground circle, loop = its patter }
 local pools = {} -- [id] = { disc, pe, host }
 local meshes = {} -- [mesh part] = how it rides its host (ride)
 local stamps = setmetatable({}, { __mode = "k" })
-local shake = 0
 
 ---------------------------------------------------------------- helpers
 
@@ -114,9 +118,10 @@ local function vary() -- a slight random pitch, so repeated casts do not sound i
 	return 0.94 + math.random() * 0.12
 end
 
--- The sheets in the order a name is looked for: the first (spells, the interface), the second (coins, swaps, levels,
--- the item reveal), the third (the Spells Market's elements and behaviors, the learned reveals).
-local SHEETS = { { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 }, { Audio.sheet3, Audio.regions3 } }
+-- The sheets in the order a name is looked for: the fourth first (2026-12-12: the heavier spell sounds, which take the
+-- place of the same names on the others, and the tier layers), then the first (spells, the interface), the second
+-- (coins, swaps, levels, the item reveal), the third (the Spells Market's elements and behaviors, the learned reveals).
+local SHEETS = { { Audio.sheet4, Audio.regions4 }, { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 }, { Audio.sheet3, Audio.regions3 } }
 
 local function find(name) -- a sound's stretch and its sheet, or nil
 	for _, s in SHEETS do
@@ -128,21 +133,27 @@ local function find(name) -- a sound's stretch and its sheet, or nil
 	return nil, nil
 end
 
-local function newSound(span, sheet, volume, pitch)
+-- reach: how far from the listener (the camera) a sound in the world stays at full loudness. A cast at the wand needs
+-- little; a landing 30-60 studs ahead of a camera 15 behind the player needs much more, or the payoff plays 10-15 dB
+-- under the wind-up (the default Inverse roll-off halves it every doubling). InverseTapered fades it out smoothly by
+-- 8 times that distance instead of cutting it.
+local function newSound(span, sheet, volume, pitch, reach)
 	local sound = Instance.new("Sound")
 	sound.SoundId = sheet
 	sound.PlaybackRegionsEnabled = true
 	sound.PlaybackRegion = NumberRange.new(span[1], span[2])
 	sound.Volume = volume or 0.5
 	sound.PlaybackSpeed = pitch
-	sound.RollOffMinDistance = 14
-	sound.RollOffMaxDistance = 140
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = reach or 14
+	sound.RollOffMaxDistance = math.max(160, (reach or 14) * 8)
+	sound.SoundGroup = Impact.group
 	return sound
 end
 
 -- Plays a sound from the sheets: at a position (3D), on an instance, or flat (nil). elementId picks name_<element>,
--- the element's own version, before name; an element with neither borrows Fire's.
-local function sfx(name, where, pitch, volume, elementId)
+-- the element's own version, before name; an element with neither borrows Fire's. reach: newSound's.
+local function sfx(name, where, pitch, volume, elementId, reach)
 	pitch = pitch or 1
 	local span, sheet = nil, nil
 	if elementId then
@@ -158,7 +169,7 @@ local function sfx(name, where, pitch, volume, elementId)
 	if not span then
 		return nil
 	end
-	local sound = newSound(span, sheet, volume, pitch)
+	local sound = newSound(span, sheet, volume, pitch, reach)
 	local life = (span[2] - span[1]) / pitch + 0.3
 	if typeof(where) == "Vector3" then
 		sound.Parent = at(where, math.max(life, 1))
@@ -395,7 +406,7 @@ local function playStage(stage, cf, k, elementId, name)
 	k = k or 1
 	local host = newPart({ Name = name or stage.Name, Transparency = 1, Size = (stage:GetAttribute("Volume") or Vector3.one) * k, CFrame = cf })
 	Debris:AddItem(host, dress(stage, host, k, elementId) + 0.3)
-	return true
+	return host
 end
 
 local function play(elementId, name, cf, k, spellId)
@@ -501,27 +512,23 @@ end
 
 ---------------------------------------------------------------- feedback
 
+-- A shake of the old scale (0.35 a hit taken, 1.2 the boss's death) through CameraFX's trauma; without a position it
+-- is felt here (a hit on this player), with a flinch of the view.
 function Effects.shake(amount, pos, range)
 	if pos then
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if not root then
-			return
-		end
-		local dist = (root.Position - pos).Magnitude
-		if dist >= range then
-			return
-		end
-		amount *= 1 - dist / range
+		CameraFX.shakeAt(amount * 0.6, pos, range)
+	else
+		CameraFX.trauma(amount * 0.6)
+		CameraFX.kick(-amount * 3, (math.random() - 0.5) * amount * 4, 0.03, 0.25)
 	end
-	shake = math.max(shake, amount)
 end
 
 function Effects.ui(name)
 	sfx(name, nil, 1, 0.45)
 end
 
-local function damageNumber(pos, dmg, color, small, resisted)
+-- tier 4 and 5 numbers come in bigger and settle to their size (a pop), so a heavy hit reads as one
+local function damageNumber(pos, dmg, color, small, resisted, tier)
 	local a = at(pos + Vector3.new(math.random() * 2 - 1, 3 + math.random(), math.random() * 2 - 1), 1)
 	local scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 720, 0.8, 1.8) -- readable on any resolution
 	local gui = Instance.new("BillboardGui")
@@ -532,7 +539,14 @@ local function damageNumber(pos, dmg, color, small, resisted)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBlack
-	label.TextSize = math.floor((small and 15 or math.clamp(17 + dmg * 0.3, 19, 36)) * scale)
+	local heavy = not small and (tier or 1) >= 4
+	local textSize = math.floor((small and 15 or math.clamp(17 + dmg * 0.3, 19, 36) * (heavy and 1.25 or 1)) * scale)
+	label.TextSize = textSize
+	if heavy then -- room for the bigger number, which comes in at 1.7 times its size and settles
+		gui.Size = UDim2.fromOffset(gui.Size.X.Offset * 1.6, gui.Size.Y.Offset * 1.6)
+		label.TextSize = math.floor(textSize * 1.7)
+		tween(label, 0.16, { TextSize = textSize }, Enum.EasingStyle.Back)
+	end
 	label.Text = resisted and (dmg .. " resist") or tostring(dmg)
 	label.TextColor3 = resisted and Color3.fromRGB(190, 190, 200) or color
 	label.TextStrokeColor3 = Color3.new(0, 0, 0)
@@ -566,12 +580,15 @@ local function flash(model)
 	end)
 end
 
--- Played instantly for the local caster, and from the server "cast" event for everyone else.
-function Effects.castFeedback(char, elementId, behaviorId)
+-- Played instantly for the local caster, and from the server "cast" event for everyone else. tier: the spell's (a
+-- heavier spell adds a deep launch under the element's cast, and kicks its caster's view).
+function Effects.castFeedback(char, elementId, behaviorId, tier)
 	local element = elementOf(elementId)
 	local wand = char:FindFirstChild("Wand")
 	local tip = wand and wand:FindFirstChild("Tip")
-	sfx("cast", tip and tip.Position or (char:GetPivot().Position + UP), vary(), 0.5, elementId)
+	local at = tip and tip.Position or (char:GetPivot().Position + UP)
+	sfx("cast", at, vary(), 0.42 + 0.04 * (tier or 1), elementId)
+	Impact.cast(tier or 1, at, char == player.Character)
 
 	-- the casting gesture: the behavior moves the wand arm; it never locks movement
 	Gestures.play(char, behaviorId, elementId)
@@ -667,6 +684,8 @@ end
 
 ---------------------------------------------------------------- server-driven effects
 
+Impact.init({ sfx = sfx, fit = fit, elementOf = elementOf, folder = folder })
+
 local handlers = {}
 
 handlers.teleport = function(d) -- another player's teleport, passed on by the server
@@ -675,10 +694,25 @@ handlers.teleport = function(d) -- another player's teleport, passed on by the s
 	end
 end
 
+-- The shape numbers of a cast's spell that its cinematic needs (a meteor's delay, a beam's charge), from the factory.
+local function shapeOf(d)
+	local spell = d.spell and Factory.isValid({ SpellId = d.spell }) and Factory.build({ SpellId = d.spell })
+	local b = spell and spell.behavior or {}
+	return { behavior = d.behavior, delay = b.delay, radius = b.radius, charge = b.charge }
+end
+
 handlers.cast = function(d)
 	local char = d.player and d.player.Character
 	if d.player ~= player and char then
-		Effects.castFeedback(char, d.element, d.behavior)
+		Effects.castFeedback(char, d.element, d.behavior, d.tier)
+	end
+	if d.invoke and char then -- a tier 5 spell: invoked first, cast `invoke` seconds later with its gesture again
+		Impact.invoke(d, char, shapeOf(d))
+		task.delay(d.invoke, function()
+			if char.Parent then
+				Gestures.play(char, d.behavior, d.element)
+			end
+		end)
 	end
 	-- a Barrage's volley is heard as its bolts appear, when the server sends them: for the caster too
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -750,30 +784,36 @@ handlers.projectileEnd = function(d)
 		retireProjectile(p)
 	end
 	if d.hit then
-		if d.spell == "BoulderCrash" then GroundImpact.emit(folder, d.pos, 3, 7) end
-		if not play(d.element, "Impact", CFrame.new(d.pos), 1, d.spell) then
+		local host = play(d.element, "Impact", CFrame.new(d.pos), 1, d.spell)
+		Impact.land(d, d.pos, 3, 1)
+		if (d.tier or 1) >= 4 then
+			Impact.hitstop(host, 0.06)
+		end
+		if not host then
 			local element = elementOf(d.element)
 			local pop = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = element.color2, Position = d.pos, Transparency = 0.2 })
 			tween(pop, 0.22, { Size = Vector3.one * 6.5, Transparency = 1 })
 			Debris:AddItem(pop, 0.3)
 			puff(d.element, d.pos, 14)
 		end
-		sfx("impact", d.pos, vary(), 0.55, d.element)
+		sfx("impact", d.pos, vary(), 0.5 + 0.05 * (d.tier or 1), d.element, Impact.TIERS[d.tier or 1].reachSound)
 	end
 end
 
 -- Also used for Echo impacts (d.echo), drawn slightly smaller and higher pitched.
 handlers.burst = function(d)
 	local element = elementOf(d.element)
-	if d.spell == "ArcaneCataclysm" or d.spell == "ThunderJudgement" then
-		GroundImpact.emit(folder, d.pos, d.radius * 0.65, d.echo and 6 or (d.spell == "ArcaneCataclysm" and 18 or 13))
-	end
 	local scale = d.echo and 0.85 or 1
 	-- the library's explosion and a rune flashing on the ground, both drawn for a radius of 10
 	local k = d.radius / 10 * scale
 	local gPos = GroundSurface.at(d.pos, d.radius * scale, 0.16)
 	local drawn = play(d.element, "Burst", CFrame.new(gPos + UP * 0.85), k, d.spell)
 	play(d.element, "Ground", CFrame.new(gPos), k, d.spell)
+	-- the tier's weight: an echo or a volatile blast carries a little over half of it
+	Impact.land(d, gPos, d.radius * scale, (d.echo or d.volatile) and 0.55 or 1)
+	if (d.tier or 1) >= 4 and not d.echo then
+		Impact.hitstop(drawn, 0.08)
+	end
 	local sphere = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = element.color, Position = gPos + UP * 0.85, Transparency = drawn and 1 or 0.25 })
 	tween(sphere, 0.32, { Size = Vector3.one * d.radius * 2 * scale, Transparency = 1 })
 	Debris:AddItem(sphere, 0.4)
@@ -787,9 +827,8 @@ handlers.burst = function(d)
 		tween(shock, 0.45, { Size = Vector3.new(0.3, d.radius * 2.3 * scale, d.radius * 2.3 * scale), Transparency = 1 })
 		Debris:AddItem(shock, 0.5)
 	end
-	flair(d.element, d.pos, d.radius * scale, drawn)
-	sfx("burst", d.pos, vary() * (d.echo and 1.25 or 1), d.echo and 0.45 or 0.7, d.element)
-	Effects.shake(d.echo and 0.35 or 0.65, d.pos, 60)
+	flair(d.element, d.pos, d.radius * scale, drawn ~= false)
+	sfx("burst", d.pos, vary() * (d.echo and 1.25 or 1), (d.echo and 0.45 or 0.62) + 0.04 * (d.tier or 1), d.element, Impact.TIERS[d.tier or 1].reachSound)
 end
 
 local function endVortex(id)
@@ -869,7 +908,8 @@ handlers.vortex = function(d)
 	light.Range = r * 1.5
 	light.Brightness = 1.2
 	light.Parent = hub
-	sfx("vortex", hub, 1, 0.5, d.element)
+	sfx("vortex", hub, 1, 0.5, d.element, Impact.TIERS[d.tier or 1].reachSound * 0.7)
+	Impact.land(d, gPos, r, 0.45) -- the storm opening
 
 	local v = { hub = hub, disc = disc, host = host, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
 	vortexes[d.id] = v
@@ -921,7 +961,7 @@ handlers.hits = function(d)
 	local char = d.player and d.player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	for _, hit in ipairs(d.hits) do
-		damageNumber(hit.pos, hit.dmg, element.color, d.dot, hit.resisted)
+		damageNumber(hit.pos, hit.dmg, element.color, d.dot, hit.resisted, d.tier)
 		if hit.model and hit.model.Parent then
 			flash(hit.model)
 		end
@@ -940,7 +980,7 @@ end
 
 handlers.death = function(d)
 	colorPuff(d.pos, d.color, 26 + d.size * 6, 16)
-	sfx("pop", d.pos, d.boss and 0.5 or (1 + math.random() * 0.3), 0.6)
+	sfx("pop", d.pos, d.boss and 0.5 or (1 + math.random() * 0.3), 0.6, nil, 30)
 	if d.boss then
 		local blast = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 4, Color = d.color, Position = d.pos, Transparency = 0.2 })
 		tween(blast, 0.6, { Size = Vector3.one * 50, Transparency = 1 })
@@ -1045,19 +1085,23 @@ local function release(disc)
 end
 
 handlers.nova = function(d)
-	if d.spell == "AbsoluteZero" then GroundImpact.emit(folder, d.pos, d.radius * 0.7, 12) end
 	local element = elementOf(d.element)
 	ripple(d.pos, element.color, 2, d.radius * 2, 0.3, 0.45, "Nova")
 	ripple(d.pos, element.color2, 1, d.radius * 1.7, 0.5, 0.35)
-	if not play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8, d.spell) then
+	local host = play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8, d.spell)
+	if not host then
 		for i = 1, 5 do
 			puff(d.element, d.pos + ring(i, 5, d.radius, 0.4, 0.9) + UP, 8)
 		end
 	end
-	if not sfx("nova", d.pos, vary(), 0.6) then
-		sfx("burst", d.pos, vary(), 0.6, d.element) -- the element's, borrowed should the sheets lack the nova's own
+	Impact.land(d, d.pos, d.radius, 1, true) -- round the caster's feet: the ground it breaks stays low
+	if (d.tier or 1) >= 4 then
+		Impact.hitstop(host, 0.08)
 	end
-	Effects.shake(0.5, d.pos, 60)
+	local reach = Impact.TIERS[d.tier or 1].reachSound
+	if not sfx("nova", d.pos, vary(), 0.6, nil, reach) then
+		sfx("burst", d.pos, vary(), 0.6, d.element, reach) -- the element's, borrowed should the sheets lack the nova's own
+	end
 end
 
 -- A wall slides forward over the wave's length: the library's Wave rides it (its Volume, scaled to the wave's width,
@@ -1079,9 +1123,10 @@ handlers.wave = function(d)
 		tween(wall, 0.25, { Transparency = 1 })
 		Debris:AddItem(wall, math.max(stop(wall), 0.3)) -- what is in the air fades out
 	end)
-	if not sfx("wave", d.origin, vary(), 0.5) then
+	if not sfx("wave", d.origin, vary(), 0.55, nil, Impact.TIERS[d.tier or 1].reachSound) then
 		sfx("vortex", d.origin, 1.2, 0.4, d.element) -- the element's, borrowed should the sheets lack the wave's own
 	end
+	Impact.land(d, d.origin + d.dir * 4, d.width * 0.4, 0.4) -- the wall heaving up
 end
 
 -- An orb flies like a projectile (the same update loop, keyed "o"..id), and pulses a ring of its radius.
@@ -1128,6 +1173,7 @@ handlers.orbEnd = function(d)
 		o.part.Position = d.pos
 		retireProjectile(o)
 		puff(d.element, d.pos, 10)
+		Impact.land(d, d.pos, 4, 0.45)
 	end
 end
 
@@ -1262,7 +1308,15 @@ handlers.beam = function(d)
 			return -- an early beamEnd (or a dead caster) came first
 		end
 		line.Enabled = true
-		if d.spell == "RadiantCannon" then GroundImpact.emit(folder, b.Position, 3, 7) end
+		place(beam)
+		Impact.land(d, b.Position, d.width * 1.6, 0.8)
+		if (d.tier or 1) >= 5 then -- an ultimate's beam tears the ground open down its line
+			local root = char:FindFirstChild("HumanoidRootPart")
+			GroundBreak.trench(root and root.Position + d.dir * 3 or a.Position, b.Position, d.width, element.color)
+		end
+		if d.player == player then -- the caster feels it fire for as long as it lasts
+			CameraFX.rumble(0.12 + 0.07 * (d.tier or 1), d.duration)
+		end
 		local stretch, ending = set and set:FindFirstChild("Line"), set and set:FindFirstChild("End")
 		if stretch then
 			beam.across = (stretch:GetAttribute("Volume") or Vector3.one) * k
@@ -1325,7 +1379,8 @@ handlers.meteor = function(d)
 		play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4, d.spell)
 	end)
 	-- the fall, heard where it will land, lasts the delay; the element's burst is heard as it lands (handlers.burst)
-	if not sfx("meteor_fall", d.pos, fit("meteor_fall", d.delay), 0.6) then
+	Impact.before(d, d.pos, d.delay)
+	if not sfx("meteor_fall", d.pos, fit("meteor_fall", d.delay), 0.6, nil, Impact.TIERS[d.tier or 1].reachSound) then
 		sfx("cast", d.pos, 0.7, 0.5, d.element) -- the element's, borrowed should the sheets lack the meteor's own
 	end
 end
@@ -1353,8 +1408,8 @@ end
 
 -- Each drop: the element's Strike from the sky (drawn for a radius of 4; else a falling streak) and a small Impact.
 handlers.drop = function(d)
-	if d.spell == "MeteorStorm" then GroundImpact.emit(folder, d.pos, 1.6, 3) end
 	local element = elementOf(d.element)
+	Impact.land(d, d.pos, d.radius, 0.35)
 	if not play(d.element, "Strike", CFrame.new(d.pos), d.radius / 4, d.spell) then
 		local streak = newPart({ Name = "Drop", Size = Vector3.new(0.35, 12, 0.35), Color = element.color2, Position = d.pos + Vector3.new(0, 18, 0), Transparency = 0.2 })
 		tween(streak, 0.14, { Position = d.pos + Vector3.new(0, 6, 0), Transparency = 1 }, Enum.EasingStyle.Linear)
@@ -1456,6 +1511,7 @@ end
 -- Called once per frame by the client script.
 function Effects.update(dt)
 	GroundImpact.update(dt)
+	GroundBreak.update(dt)
 	for id, p in pairs(projectiles) do
 		local step = p.speed * dt
 		p.left -= step
@@ -1493,20 +1549,6 @@ function Effects.update(dt)
 			m:Destroy()
 		else
 			animate(r, now)
-		end
-	end
-
-	if shake > 0 then
-		local char = player.Character
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if hum then
-			if shake > 0.02 then
-				hum.CameraOffset = Vector3.new(math.random() - 0.5, math.random() - 0.5, 0) * 2 * shake
-				shake *= math.max(0, 1 - dt * 9)
-			else
-				shake = 0
-				hum.CameraOffset = Vector3.zero
-			end
 		end
 	end
 end

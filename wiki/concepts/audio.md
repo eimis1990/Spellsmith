@@ -1,13 +1,13 @@
 ---
 type: concept
 tags: [effects, workflow]
-aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio]
-updated: 2026-12-09
+aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, ElevenLabs]
+updated: 2026-12-12
 reviewed: true
 ---
 # Audio
 
-Every sound effect and both music tracks are generated with fal.ai's sonilo models, cleaned up by scripts in `tools/audio/`, uploaded to Roblox and listed in the generated module `AudioAssets`. The sound effects travel as three uploaded sound sheets, each sound a stretch of one, so the game needs five audio uploads in all.
+Every sound effect and both music tracks are generated on fal.ai (sonilo for the first three sheets and the music, ElevenLabs sound effects v3 for the fourth), cleaned up by scripts in `tools/audio/`, uploaded to Roblox and listed in the generated module `AudioAssets`. The sound effects travel as four uploaded sound sheets, each sound a stretch of one, so the game needs six audio uploads in all. Since 2026-12-12 the fourth sheet's heavier spell sounds, magic mixed with physical layers made in numpy, take the place of the older sheets' and add the tier layers of [[spell-tiers]].
 
 ## Current design
 
@@ -15,10 +15,11 @@ Every sound effect and both music tracks are generated with fal.ai's sonilo mode
 
 | What | fal.ai model |
 |---|---|
-| Sound effects | [sonilo v1.1 text-to-sound-effects](https://fal.ai/models/sonilo/v1.1/text-to-sound-effects) (`sonilo/v1.1/text-to-sound-effects`): a prompt and a duration of 0.5–180 s; WAV, MP3, AAC or FLAC |
+| Sound effects (sheets 1-3) | [sonilo v1.1 text-to-sound-effects](https://fal.ai/models/sonilo/v1.1/text-to-sound-effects) (`sonilo/v1.1/text-to-sound-effects`): a prompt and a duration of 0.5–180 s; WAV, MP3, AAC or FLAC |
+| Sound effects (sheet 4, since 2026-12-12) | [ElevenLabs sound effects v3](https://fal.ai/models/elevenlabs/sound-effects/v3) (`elevenlabs/sound-effects/v3`): `text`, `duration_seconds` 0.5–30 s, `prompt_influence` (0.5 used); MP3; $0.002 a second. Also tried: [Mirelo SFX 2.0](https://fal.ai/models/mirelo-ai/sfx2.0/text-to-audio) (`mirelo-ai/sfx2.0/text-to-audio`, a negative prompt, two takes a call) |
 | Music | [sonilo v1.1 text-to-music](https://fal.ai/models/sonilo/v1.1/text-to-music) (`sonilo/v1.1/text-to-music`): a prompt, a duration up to 600 s, 1–3 takes; AAC (m4a); billed per second per take |
 
-Every prompt is in `tools/audio/make_audio.py` (`SFX`, `SFX2`, `SFX3` and `MUSIC`). The effects share a style line: bright cartoon fantasy game sound, clean and punchy, no music, no voice. The key is read from the `FAL_KEY` environment variable and never stored in the repo.
+Every prompt is in `tools/audio/make_audio.py` (`SFX`, `SFX2`, `SFX3` and `MUSIC`) and `tools/audio/make_impact_audio.py` (`SFX4`). The first three sheets' effects share a style line: bright cartoon fantasy game sound, clean and punchy, no music, no voice. The fourth's: cinematic fantasy action game sound effect, weighty, powerful and punchy, one-shot, no music, no voice; each prompt names the physical events in order ("a sharp crack, a deep heavy boom, a roaring blast of flame, then dirt and embers raining down"). The key is read from the `FAL_KEY` environment variable and never stored in the repo.
 
 **Sound effects**
 
@@ -26,9 +27,9 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 
 | Sound | Plays on | Versions |
 |---|---|---|
-| cast | Every cast, at the wand tip | All ten elements |
-| impact | A projectile or a Barrage's bolt hitting; quieter, each drop of a Rain, each pulse of an Orb and a Shards hit | All ten elements |
-| burst | A Burst, an Echo (at 1.25× pitch, quieter) or a Meteor landing; the boss's death (Fire, low) | All ten elements |
+| cast | Every cast, at the wand tip | All ten elements; the fourth sheet's since 2026-12-12 |
+| impact | A projectile or a Barrage's bolt hitting; quieter, each drop of a Rain, each pulse of an Orb and a Shards hit | All ten elements; the fourth sheet's |
+| burst | A Burst, an Echo (at 1.25× pitch, quieter) or a Meteor landing; the boss's death (Fire, low) | All ten elements; the fourth sheet's |
 | vortex | A Vortex opening; a Gravity swirl | All ten elements |
 | zap | Chain arcs; Lightning's flair on area spells | one |
 | shatter | Frost's flair on area spells | one |
@@ -45,7 +46,8 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 | reveal | A wand or staff just bought, presented by the [[item-reveal]] | one |
 | stash | The item reveal putting the item away into the hotbar | one |
 | learned_rune, learned_spell | The item reveal of a rune or of a ready spell learned in the [[spells-market]] | one each |
-| barrage, nova, wave, orb, beam_charge, beam_loop, meteor_fall, rain | The new behaviors, one sound each whatever the element; who plays what is below | one each |
+| barrage, nova, wave, orb, beam_charge, beam_loop, meteor_fall, rain | The new behaviors, one sound each whatever the element; who plays what is below. barrage, nova, wave, beam_charge and meteor_fall are the fourth sheet's since 2026-12-12 | one each |
+| cast_heavy, sub_thump, sub_drop, heavy_boom, shock_wave, quake, rock_rise, ground_crack, debris, suck, invoke, cine_whoosh, ring | The tier layers, whatever the element ([[spell-tiers]]): a deep launch under a tier 4-5 cast; under a landing a sub thump (tier 2), a sub drop (3), a boom and a blast wave (4), a quake, a blast wave, slabs grinding up, the ground cracking and debris falling (5); a breath sucked in 0.38 s before a tier 4-5 meteor lands; the ultimate's rising invoke; a swoosh as its cinematic cuts; the ring in the caster's ears after a tier 5 landing | one each, fourth sheet |
 
 **The behaviors' own sounds** (the third sheet). Each plays with the element's own sounds, which tell the element: its cast at the wand on every cast, its impacts and its bursts ([[effects-and-audio]]).
 
@@ -60,9 +62,21 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 | meteor_fall | A Meteor's fall, where it will land, pitched to last the delay (1.05× for 1.1 s, 0.72× for Arcane Cataclysm's 1.6 s); the element's burst follows as it lands | 1.15 s | 0.6 | A rising whistling whoosh that rushes in louder and lower, stopping before the impact |
 | rain | A Rain, on its circle: looped until it ends | 2.68 s loop | 0.35 | Steady magical rainfall: an even shower of pattering drops and soft sparkles |
 
-- 66 sounds in all: 23 on the first sheet, 5 on the second and 38 on the third (see "Uploaded audio"). Casts, impacts, bursts, chain zaps and the barrage, nova and wave get a slight random pitch (0.94–1.06) so repeats do not sound identical.
+- 124 regions in all: 23 on the first sheet, 5 on the second, 48 on the third (its 38 sounds and the ten signature mixes) and 48 on the fourth (see "Uploaded audio"). Casts, impacts, bursts, chain zaps and the barrage, nova and wave get a slight random pitch (0.94–1.06) so repeats do not sound identical, and so do the tier layers (0.95-1.05).
 - **The seven elements' own sounds** (the third sheet), each as Fire, Frost and Lightning have theirs, in short: Earth a heavy stony whoosh, a dull stony thud, a rocky boom with gravel, a whirl of grinding stones; Wind an airy whoosh with a whistle, a puff of air, an outward gust, a howling tornado; Water a wet bubbly whoosh, a splash, a big splash with falling droplets, a churning whirlpool; Nature a leafy whoosh with a woody snap, a woody thwack, vines whipping up, a whirl of leaves and creaking vines; Light a shimmering whoosh with a chime, a sparkling ping, a radiant blast with a bell-like shimmer, a whirl of chimes; Shadow a low eerie whoosh, a muffled dark thump, a hollow boom, a ghostly drone; Arcane a sparkling whoosh with a zing, a magical zap, a shimmering boom with twinkles, a pulsing magical whirl.
-- **Looked up in order:** for an element's spell sound, `name_<element>` on the first sheet, then the third; then `name` on the first, second and third sheets; then Fire's, re-pitched by the element's style table entry, as before 2026-12-09, now only for a sound a sheet lacks. A behavior sound a sheet lacks falls back to the element's sound the behavior played before ([[effects-and-audio]]).
+- **Looked up in order:** for an element's spell sound, `name_<element>` on the fourth sheet, then the first, the second and the third; then `name` on the fourth, first, second and third sheets; then Fire's, re-pitched by the element's style table entry, as before 2026-12-09, now only for a sound a sheet lacks. A behavior sound a sheet lacks falls back to the element's sound the behavior played before ([[effects-and-audio]]).
+- **The fourth sheet: magic mixed with physics** (`make_impact_audio.py`).
+  - Each element's cast, impact and burst is generated (two takes, and the take that peaks soonest and stands out most from its own tail is kept: `pick`), then layered in numpy from its transient:
+    - a cast gets a click and a small sub kick;
+    - an impact gets a click and a sub thump (a sine falling 125 → 48 Hz);
+    - a burst gets a click, a sub drop (95 → 33 Hz), an air blast (a Friedlander wave, the push of air and the suck after it) and a short decaying-noise tail (RT60 1 s);
+    - the booms get a longer drop and tail.
+  - Every sub is saturated (tanh) and its 120-420 Hz harmonics kept, so phones and laptops, which cannot play a sub, still hear its weight.
+  - Sounds are levelled by kind, not alike: the loudest 100 ms measured above 120 Hz (what small speakers play) at −17 dBFS for a cast, −14 an impact or a layer, −12 a burst, −11 a boom, −24 the ring. Peaks over −1 dBFS are rounded off (tanh) rather than turning a sound down.
+  - Measured on 2026-12-12 against the first sheet: Fire's burst is 5 dB louder above 120 Hz (−13.1 against −18.1) and peaks at 0.09 s instead of 0.29 s; a cast now sits 4 dB under a burst.
+- **Playback** (`newSound` in `SpellEffectsController.luau`).
+  - Every effect plays with `InverseTapered` roll-off. Its minimum distance is the spell's tier's `reachSound` (24-70 studs) for a landing and 14 for a cast at the wand, and it fades out by 8 times that. Until 2026-12-12 every sound used the default Inverse roll-off from 14 studs, which played a landing 30-60 studs ahead of a camera 15 behind the player 10-15 dB under the cast.
+  - Effects play through the `SpellsmithSFX` SoundGroup, whose equaliser muffles them after a tier 5 landing of the player's own, and the music through `SpellsmithMusic`, which `Music.duck` lowers under heavy landings ([[spell-tiers]]).
 - `make_audio.py sheet` trims each effect's silence, takes out DC offset, levels it (the loudest 100 ms to about −14 dBFS RMS, peaks under −1 dBFS), fades its ends, and joins them with 0.3 s of silence into `sfx_sheet.wav` (mono, 44.1 kHz). `sheet.json` records where each sound starts and ends; since the third sheet, to 6 decimals, which is to the sample.
 - **The loops** (`LOOPS` in `make_audio.py`: beam_loop, orb, rain) are made seamless instead of trimmed and faded: 0.15 s cut off each end (sonilo fades them), DC out, its length picked among the longest it could have (0.3 s of them) where what follows its end runs most like its start, then what follows the end crossfaded over 0.4 s into the start (equal power), and levelled like the others. In the sheet each loop has 50 ms of its own wrap written on either side of its region, so a play head a little off either end still hears the loop. `sheet3` prints how far apart the loudest and quietest 100 ms of each loop are, its wrap included: 2.0 dB (beam_loop), 2.2 (orb), 3.4 (rain), about what each texture varies anyway. The first take of rain decayed instead of holding (54 dB), so it was made again with a firmer prompt; the orb's hum first cancelled itself 10 dB in the crossfade, until the length was chosen to meet its start in step.
 - The game plays a sound by pointing a new `Sound` at its sheet with `PlaybackRegionsEnabled` and the sound's `PlaybackRegion`. `AudioAssets` lists each sheet's sounds: `regions` for `sheet`, `regions2` for `sheet2`, `regions3` for `sheet3`. All three sheets are preloaded once at start, so first plays are not late.
@@ -70,7 +84,7 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 
 **Music**
 
-Code: `MusicController.luau`, called every frame from `init.client.luau`.
+Code: `MusicController.luau`, called every frame from `init.client.luau`. Both tracks play through the `SpellsmithMusic` SoundGroup, which a heavy spell ducks (`Music.duck`: to 55% under a tier 4 landing, 30% under a tier 5 one, 40% through an ultimate's invoke) without touching the crossfade.
 
 | Track | Where | Loop | Prompt in short |
 |---|---|---|---|
@@ -89,6 +103,7 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`.
 | `sfx_sheet.wav` | `rbxassetid://120619419469021` | 37.2 s |
 | `sfx_sheet2.wav` (coin, swap, levelup, reveal, stash; second version, 2026-12-08) | `rbxassetid://82748829800357` | 6.9 s |
 | `sfx_sheet3_signatures.wav` (the seven elements' spell sounds, the behaviors' sounds, learned_rune, learned_spell and ten signature mixes; 2026-12-09) | `rbxassetid://85745761906180` | 90.0854 s |
+| `sfx_sheet4.wav` (the ten elements' heavier cast, impact and burst, five behaviors' heavier sounds, the tier layers; 2026-12-12) | `rbxassetid://114889941775157` | 70.6 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
 
@@ -110,6 +125,8 @@ From the git-ignored working folder `assets/audio/`:
 
 A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop, with its name in `LOOPS`); a new element's spell sounds are four lines (`cast_`, `impact_`, `burst_`, `vortex_` plus the element's id).
 
+**Making the fourth sheet.** In `assets/audio/`: `python ../../tools/audio/make_impact_audio.py gen` generates every missing take into `sfx/raw4/` (`--redo name,name` again), `... sheet` picks the takes, mixes the physics, levels and packs `sfx_sheet4.wav` and `sheet4.json` (which also records the take picked for each sound), then upload it with `upload_audio.py` and run `build_audio_module.py`. A new heavier version of any sound is a line in `SFX4`: the game looks in the fourth sheet first. Uploaded on 2026-12-12 from the Windows PC, as "Spellsmith SFX sheet 4 (impacts and tiers)", owned by the owner's account.
+
 **Rebuilding the third sheet.** In the local `assets/audio/` folder, run `python ../../tools/audio/build_signature_sheet.py` over the Mac raw WAVs, base sheet and region book. It writes `sfx_sheet3_signatures.wav` and `sheet3_signatures.json`. Upload that WAV with the audio uploader, then run `python ../../tools/audio/build_audio_module.py` to install its ID and all 48 regions. The module retains the first two sheets.
 
 ## Decisions
@@ -130,13 +147,16 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 - **2026-12-09 — A beam's charge and a meteor's fall are pitched to last their time.** Within 0.7–1.5×, so the charge peaks as the beam fires and the fall ends as the meteor lands, for every ready spell's charge (0.35–0.9 s) and delay (1.1–1.6 s). *Why:* the plan of checkpoint 2 has the fall play over the meteor's delay, and the delays differ by spell. Claude's call on the range. *Instead of:* a fixed length, early or late for most spells.
 - **2026-12-09 — A Barrage's sound plays when the server sends the cast, for the caster too.** *Why:* the volley is heard as its bolts appear, which is when the server's events come; the element's cast sound still plays at once on the caster's click. Claude's call. *Instead of:* playing it with the cast sound at the click, before the bolts are there.
 - **2026-12-09 — A rune and a ready spell get their own reveal sounds.** `learned_rune` (a mystical hum rising into a resonant chime) and `learned_spell` (a grand swell of rising chimes bursting into a triumphant chord); a wand or staff keeps `reveal` ([[item-reveal]]). From the plan of checkpoint 2. *Instead of:* `reveal` for everything the reveal presents.
+- **2026-12-12 — A fourth sheet of heavier spell sounds, magic mixed with physics, made with ElevenLabs v3.** Its 48 sounds take the place of the older sheets' cast, impact and burst for all ten elements and of five behavior sounds, and add the tier layers ([[spell-tiers]]). *Why:* the owner: the attacks "feel very weak even though VFX looks good", wanting sounds "more deep and epic", "the magic kinda mixed with real physics" ([[feedback-2026-12-12-spell-impact-and-tiers]]). The research found weight in a layered low end with harmonics small speakers can play, and the payoff louder than the wind-up; the cartoon style line asked for the opposite. ElevenLabs v3 was picked over sonilo v1.1 and Mirelo SFX 2.0 in a two-prompt trial: its impacts peaked in the first 0.15 s and decayed, sonilo's swelled in late. Picked from spectra and envelopes, not by ear. *Instead of:* rebuilding the older sheets (their sources would be generated again, as different sounds) or sonilo with a new style line.
+- **2026-12-12 — Sounds are levelled by kind, measured above 120 Hz.** *Why:* every sound at the same −14 dBFS made a cast as loud as an explosion; measured over the whole band, the new sub layers would have spent each sound's level on frequencies a laptop never plays. *Instead of:* one level for all.
+- **2026-12-12 — Spell sounds use InverseTapered roll-off with a reach by tier.** *Why:* with Inverse from 14 studs, the landing a player is looking at played 10-15 dB under the cast at their own wand. *Instead of:* the default roll-off.
 - **2026-12-09 — `build_audio_module.py` copies the first two sheets from the module.** *Why:* their books are on two machines, and the module is the one record both share. *Instead of:* rebuilding `sheet.json` from the module when it is missing and reading `sheet2.json`, which this supersedes.
 
 ## Open questions
 
-- Nobody has listened to the audio yet: the volumes (effects 0.18–0.9, music 0.3), how the effects fit the moments they play on, and the loop points are untested by ear. The third sheet's 38 sounds are untested by ear too: the behaviors' volumes (0.35–0.6) and how they layer with the element's own sounds are first guesses, to be set by ear in a playtest. See [[open-questions]].
+- Nobody has listened to the audio yet: the volumes (effects 0.18–0.9, music 0.3), how the effects fit the moments they play on, and the loop points are untested by ear. The third sheet's 38 sounds are untested by ear too: the behaviors' volumes (0.35–0.6) and how they layer with the element's own sounds are first guesses, to be set by ear in a playtest. So are the fourth sheet's 48 (its takes were picked from spectra), the tier layers' volumes, the muffle and the ring. See [[open-questions]].
 - No volume or mute setting exists for music or effects.
 
 ## Related
 
-[[effects-and-audio]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[open-questions]]
+[[effects-and-audio]] · [[spell-tiers]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[open-questions]]

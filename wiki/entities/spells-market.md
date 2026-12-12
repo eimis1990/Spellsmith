@@ -2,7 +2,7 @@
 type: entity
 tags: [ui, progression, spells, balance]
 aliases: [Spells Market, Spell shop, Rune shop, Browse spells, SpellMarketController, Spell Merchant's shop]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Spells Market
@@ -24,7 +24,7 @@ The owner’s reference sets the landscape composition. The tabs hang from a lea
 | Header | "Spells Market", the four tabs, the purse (a coin and the player's coins), the close button |
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
 | Rows | Each of the 30 runes has a dedicated icon in the row and detail view. Ready spells use their paintings; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
-| Detail | The large picture, the tier ("Element rune", "Ready spell"), the name, the description, a box of numbers, a note and one button |
+| Detail | The large picture, the kind ("Element rune", "Ready spell · Tier V": a ready spell's heading names its tier, and its star moves to follow it; [[spell-tiers]]), the name, the description, a box of numbers, a note and one button |
 
 Studio verification on 2026-12-09 covered all 40 entries across four tabs with no overflowing text labels in the desktop layout. A test profile with 1,650 coins bought Boulder Crash for 1,500, saw its reveal, and equipped it to slot 1. Selecting an owned rune opened the forge.
 
@@ -106,6 +106,7 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 - **2026-12-09 — Give the Spells Market its own illustrated book.** The owner supplied a layout and four source images. *Why:* reproduce the parchment, celestial frame and catalogue controls while keeping live market data. *Instead of:* sharing the wand shop’s celestial layout.
 
 - **2026-12-11 — The tabs hang from a leather band.** *Why:* the owner: the tabs looked "hanging in the air" and the unselected first tab still showed a selected tab's bottom (a piece of a gold tab baked into the rail's sprite); the owner's Wands & Staffs mock-up hangs them from a band ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* the rail.
+- **2026-12-12 — A ready spell's heading names its tier.** "READY SPELL · TIER IV" or "· TIER V" ([[spell-tiers]]). *Why:* the tiers are what sets the ultimates apart, and the buyer should see it before paying. *Instead of:* a fifth row in the box of numbers, which has four.
 
 ## Open questions
 

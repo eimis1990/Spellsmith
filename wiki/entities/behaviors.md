@@ -2,7 +2,7 @@
 type: entity
 tags: [spells, balance]
 aliases: [Behaviors, Projectile, Burst, Vortex, Barrage, Nova, Wave, Orb, Beam, Meteor, Rain]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Behaviors
@@ -13,18 +13,20 @@ The second of a spell's three runes. A behavior decides how the spell travels an
 
 Code: `SpellDefinitions/Behaviors.luau` (the numbers), `SpellService/Behaviors.luau` (one server executor each), the limits in `Config.luau`, one client handler each in `SpellEffectsController.luau` ([[effects-and-audio]]).
 
-| Behavior | Base damage | Cooldown | Mana | Shape | Price | Level |
-|---|---|---:|---:|---|---:|---:|
-| Projectile | 22 | 0.65 s | 8 | Bolt: speed 90, range 95, hit radius 1.5 | free | start |
-| Burst | 38 | 2.5 s | 25 | Radius 10 at the aimed spot | 150 | 1 |
-| Vortex | 9 per tick, 8 ticks | 5 s | 40 | Radius 12 at the aimed spot for 4 s, a tick every 0.5 s | 300 | 3 |
-| Barrage | 11 per bolt | 1.5 s | 16 | 5 bolts in a 36° fan, speed 80, range 70 | 450 | 4 |
-| Nova | 30 | 3 s | 26 | Radius 12 round the caster, enemies thrown back 10 studs | 550 | 5 |
-| Wave | 30 | 3.5 s | 30 | A wall 12 wide rolling 42 studs at 45 a second | 650 | 6 |
-| Orb | 8 per pulse | 5 s | 38 | Speed 18, range 48, hits within 4.5 every 0.3 s | 800 | 8 |
-| Beam | 12 per tick, 5 ticks | 4 s | 32 | Charge 0.35 s, then a ray 45 long and 3 wide for 1 s, a tick every 0.2 s | 1,000 | 9 |
-| Meteor | 70 | 6 s | 45 | Radius 9 at the aimed spot, landing 1.1 s after the cast | 1,200 | 11 |
-| Rain | 14 per drop | 7 s | 50 | 15 drops in 3 s over radius 10 round the aimed spot, each hitting within 3.2 | 1,400 | 13 |
+| Behavior | Base damage | Cooldown | Mana | Shape | Tier | Price | Level |
+|---|---|---:|---:|---|---:|---:|---:|
+| Projectile | 22 | 0.65 s | 8 | Bolt: speed 90, range 95, hit radius 1.5 | 1 | free | start |
+| Burst | 38 | 2.5 s | 25 | Radius 10 at the aimed spot | 2 | 150 | 1 |
+| Vortex | 9 per tick, 8 ticks | 5 s | 40 | Radius 12 at the aimed spot for 4 s, a tick every 0.5 s | 3 | 300 | 3 |
+| Barrage | 11 per bolt | 1.5 s | 16 | 5 bolts in a 36° fan, speed 80, range 70 | 1 | 450 | 4 |
+| Nova | 30 | 3 s | 26 | Radius 12 round the caster, enemies thrown back 10 studs | 2 | 550 | 5 |
+| Wave | 30 | 3.5 s | 30 | A wall 12 wide rolling 42 studs at 45 a second | 2 | 650 | 6 |
+| Orb | 8 per pulse | 5 s | 38 | Speed 18, range 48, hits within 4.5 every 0.3 s | 2 | 800 | 8 |
+| Beam | 12 per tick, 5 ticks | 4 s | 32 | Charge 0.35 s, then a ray 45 long and 3 wide for 1 s, a tick every 0.2 s | 3 | 1,000 | 9 |
+| Meteor | 70 | 6 s | 45 | Radius 9 at the aimed spot, landing 1.1 s after the cast | 3 | 1,200 | 11 |
+| Rain | 14 per drop | 7 s | 50 | 15 drops in 3 s over radius 10 round the aimed spot, each hitting within 3.2 | 3 | 1,400 | 13 |
+
+Tier: how heavy a forged spell of the behavior looks, sounds and feels, one more when overcharged ([[spell-tiers]]).
 
 **Projectile**: speed 90 studs/s (× the element's bolt speed), range 95, hit radius 1.5. Flies level in the aim direction and hits the first enemy in its path, shoving it 1 stud along the bolt's flight ([[status-effects]]). Stops on map geometry such as trees and pillars, except parts marked `SpellsPass` (the lobby training ground's fence and the reeds and stems of the lobby's stream and pond), which it flies through (`wallHit` in `SpellService/init.luau`).
 
@@ -67,7 +69,8 @@ Every behavior that lands several impacts (Barrage's bolts, a Wave's steps, an O
 - **2026-12-08 — Each impact of a multi-impact behavior triggers the modifier, within the budget.** *Why:* as Vortex ticks already did; one budget of 12 per cast keeps it bounded. Persistent behaviors are capped per player as vortexes are. *Instead of:* a modifier once per cast.
 - **2026-12-09 — A wave's hit test counts the enemy's body.** An enemy is hit when its body overlaps the wall, as the beam's ray counts it. *Why:* a 12-wide wall would otherwise pass visibly through a Crystal Guardian (radius 5) whose centre was just outside 6 studs. Claude's ruling during the build (ruling R13). *Instead of:* testing the enemy's centre against half the width.
 - **2026-12-09 — A rain always ends with an end event.** `rainEnd` is sent whether the rain ran out or was cut short by a new one or by its caster leaving. *Why:* without it a cut-short rain left its circle on the ground. Claude's ruling (ruling R14). *Instead of:* no end event.
+- **2026-12-12 — Each behavior has a tier, 1 to 3.** Projectile and Barrage 1; Burst, Nova, Wave and Orb 2; Vortex, Beam, Meteor and Rain 3 ([[spell-tiers]]). *Why:* the behavior decides how big a spell lands, and so how heavy it should feel. Claude's call. *Instead of:* a tier computed from damage.
 
 ## Related
 
-[[spell-system]] · [[elements]] · [[modifiers]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]] · [[effects-and-audio]]
+[[spell-system]] · [[spell-tiers]] · [[elements]] · [[modifiers]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]] · [[effects-and-audio]]

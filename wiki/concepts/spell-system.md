@@ -2,7 +2,7 @@
 type: concept
 tags: [spells, architecture]
 aliases: [Spell system, Modular spells, Spell = Element + Behavior + Modifier, Forging, Spell config]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Spell system
@@ -22,6 +22,7 @@ A spell is stored as a config: a forged spell `{ ElementId, BehaviorId, Modifier
 | Damage (per hit, or per tick, bolt, drop or pulse) | behavior damage × element damage multiplier × modifier damage multiplier (Rapid 0.75, Overcharge 1.4, the others 1) × a ready spell's bonus, rounded. In a cast, × the damage multiplier of the item in hand ([[equipment]]) |
 | Cooldown | behavior cooldown × modifier cooldown multiplier × a ready spell's cooldown factor (none sets one), to 0.01 s. In a cast, × (1 − the cooldown reduction of the item in hand) |
 | Mana | behavior mana × element mana multiplier × modifier mana multiplier × a ready spell's mana factor (none sets one), rounded |
+| Tier (1-5) | a ready spell's own (4 or 5); otherwise the behavior's (1-3), one more with Overcharge, 4 at most. It sets how heavy the spell looks, sounds and feels, and a tier 5 spell is invoked before it is cast ([[spell-tiers]]) |
 | Name | a ready spell's own; otherwise the signature name if listed, otherwise modifier prefix + element adjective + behavior noun (for example "Echoing Thunder Nova") |
 | Description | a ready spell's own; otherwise behavior text + element text + modifier text |
 | Damage text | what the shop and the forge show: the damage, with the count of a multi-hit behavior's hits ("9 x 8 ticks", "11 x 5 bolts", "14 x 15 drops", "8 a pulse"), then the element's status ("+ burn"). `Factory.hits` writes the first part, for the shop's Behaviors tab too |
@@ -100,6 +101,7 @@ The runes give a spell's base damage and cooldown; the item in hand multiplies t
 - **2026-12-08 — A modifier can change damage.** `SpellFactory` multiplies by the modifier's `damageMult` (default 1): Rapid 0.75 and Overcharge 1.4, both data only. *Why:* the two new modifiers trade damage for speed or cost; a factor keeps them data. *Instead of:* executors for them.
 - **2026-12-09 — One module per kind.** `SpellDefinitions` became a folder module with `Elements`, `Behaviors`, `Modifiers` and `Spells`, and `SpellService` one with `Behaviors` and `Modifiers` beside `init`, which builds the executors with a shared context. *Why:* 30 runes, ten ready spells and ten behavior executors no longer fit on a screen, the condition the 2026-12-07 decision set for a split; `require` paths did not change. *Instead of:* one file each.
 - **2026-12-09 — A persistent spell always reaches its end.** Each tick runs guarded, Rain's drops are timed from its start (a late wake-up does not delay the rest), and a delayed impact refuses a caster who has left. *Why:* a spell stopped by an error would leave its ground circle and its place under the per-player cap behind, and the pools that Lingering adds depend on all three. Claude's ruling during the build (ruling R15). *Instead of:* plain loops.
+- **2026-12-12 — The factory derives a tier.** `spell.tier`, from data (`tier` on behaviors and ready spells, `tierUp` on Overcharge), checked by `Factory.selfCheck` for all 1,010 spells; the server sends it with every spell event and casts a tier 5 spell after its invoke ([[spell-tiers]]). *Why:* the owner asked for tiers 1 to 5 ([[feedback-2026-12-12-spell-impact-and-tiers]]), and as a stat of the factory it is the same on server and client, like the rest of a spell. *Instead of:* the client working the tier out on its own.
 
 ## Open questions
 
@@ -107,4 +109,4 @@ The runes give a spell's base damage and cooldown; the item in hand multiplies t
 
 ## Related
 
-[[elements]] · [[behaviors]] · [[modifiers]] · [[ready-spells]] · [[spells-market]] · [[equipment]] · [[mana-and-cooldowns]] · [[status-effects]] · [[architecture]]
+[[elements]] · [[behaviors]] · [[modifiers]] · [[ready-spells]] · [[spell-tiers]] · [[spells-market]] · [[equipment]] · [[mana-and-cooldowns]] · [[status-effects]] · [[architecture]]

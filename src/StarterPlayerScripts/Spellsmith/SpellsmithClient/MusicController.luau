@@ -4,6 +4,7 @@
 -- place, each place plays its own track.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Audio = require(script.Parent:WaitForChild("AudioAssets"))
 
@@ -18,12 +19,42 @@ local tracks = {}
 local current
 local root
 
+-- Both tracks play through one group, so a heavy spell can duck the music under its landing (Music.duck) without
+-- touching the crossfade between them.
+local group = Instance.new("SoundGroup")
+group.Name = "SpellsmithMusic"
+group.Volume = 1
+group.Parent = SoundService
+local duckToken
+
+-- Drops the music to `level` (0-1) at once, holds it `hold` seconds and brings it back over `release` seconds. A deeper
+-- duck while one is on takes over; a shallower one is ignored.
+function Music.duck(level, hold, release)
+	if level >= 1 or (duckToken and level > group.Volume) then
+		return
+	end
+	local token = {}
+	duckToken = token
+	TweenService:Create(group, TweenInfo.new(0.05), { Volume = level }):Play()
+	task.delay(hold, function()
+		if duckToken == token then
+			TweenService:Create(group, TweenInfo.new(release, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Volume = 1 }):Play()
+			task.delay(release, function()
+				if duckToken == token then
+					duckToken = nil
+				end
+			end)
+		end
+	end)
+end
+
 local function track(name, id)
 	local s = Instance.new("Sound")
 	s.Name = "Music_" .. name
 	s.SoundId = id
 	s.Looped = true
 	s.Volume = 0
+	s.SoundGroup = group
 	s.Parent = SoundService
 	tracks[name] = s
 	return s

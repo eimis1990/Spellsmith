@@ -2,16 +2,16 @@
 type: concept
 tags: [effects, spells]
 aliases: [Effects, VFX, Audio, Sounds, Visual identity]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Effects and audio
 
-Effects are composed the same way spells are, so a player can read a spell's runes from how it looks: the behavior draws the shape, the element supplies color, particles and a flair, and the modifier adds its own layer. Since 2026-12-08 the element's particles for every stage of a spell, the effects on the wands and staffs and the status effects on enemies come from the [[vfx-library]], built from the owner's VFX packs; the plain shapes it replaced remain as the fallback for a place without it.
+Effects are composed the same way spells are, so a player can read a spell's runes from how it looks: the behavior draws the shape, the element supplies color, particles and a flair, and the modifier adds its own layer. Since 2026-12-12 the spell's tier adds its weight on top: physical sound layers, the camera's shake, the screen's reaction and, for tier 5 ultimates, broken ground and a cinematic ([[spell-tiers]]). Since 2026-12-08 the element's particles for every stage of a spell, the effects on the wands and staffs and the status effects on enemies come from the [[vfx-library]], built from the owner's VFX packs; the plain shapes it replaced remain as the fallback for a place without it.
 
 ## Current design
 
-For the ten [[ready-spells]], a confirmed cast plays one positional signature cue. Behavior stages select a spell-specific override where available. Boulder Crash, Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement and Arcane Cataclysm also throw local surface fragments. `GroundImpact.luau` samples solid map or terrain surfaces for colour and material, animates up to 80 noncolliding chips per client within 175 studs, and retires each within 0.9 seconds.
+For the ten [[ready-spells]], a confirmed cast plays one positional signature cue. Behavior stages select a spell-specific override where available. Since 2026-12-12 which spells throw local surface fragments is set by tier, not by spell: `GroundImpact.luau` (up to 80 noncolliding chips per client within 175 studs, each in the colour and material of the surface it came from, gone within 0.9 s) throws 6 at a tier 3 landing and 9 at a tier 4, and a tier 5 landing breaks the ground with `GroundBreak.luau` ([[spell-tiers]]).
 
 Code: `SpellEffectsController.luau` (client only), one handler per `Fx` event. The server sends one `Fx` event per thing that happens ([[architecture]]). The library's stages per element (Cast, Bolt, Impact, Burst, Ground, Vortex, Strike, Beam, Wave), its Modifiers and Status sets, the stage format the client plays them by, and which pack effect each is made of, are on [[vfx-library]]. All ten elements have stages since 2026-12-09, Earth and Nature last ([[feedback-2026-12-08-spells-market]]). Every handler keeps its plain look where a stage is missing.
 
@@ -60,7 +60,8 @@ Code: `SpellEffectsController.luau` (client only), one handler per `Fx` event. T
 
 - Damage numbers in the element's color, sized by damage and by screen height; burn ticks are small; resisted hits are grey and say "resist".
 - Hit enemies flash white.
-- Camera shake on bursts, enemy slams and taking damage, scaled by distance.
+- Camera shake on every spell's landing by its tier, on enemy slams, the boss's death and taking damage, fading with distance: trauma-squared rotation with smooth noise (`CameraFX.luau`), a recoil on the caster's own casts, and from tier 4 a screen pulse ([[spell-tiers]]). Until 2026-12-12 a random `Humanoid.CameraOffset` jitter on bursts, novas, slams and hits taken.
+- Damage numbers of tier 4 and 5 spells pop in larger.
 - Enemy area attacks show a red warning disc ([[enemy-behavior]]).
 - Every cast plays a gesture: the behavior moves the wand arm, and for Burst and Vortex the element the off hand; a Projectile is one-handed ([[combat-and-controls]]).
 - A projectile's ball appears at the tip of the caster's wand and eases onto its flight line over 14 studs; the cast's flash, the element's Cast stage, is at the tip too.
@@ -97,7 +98,7 @@ The [[mission-gate]]'s portal in the [[lobby]] glows, its swirl turns and sparkl
 
 **Audio**
 
-Sound effects and music are generated with fal.ai and uploaded to Roblox; see [[audio]]. Spell sounds follow the runes too: cast, impact, burst and vortex each have one sound per element, for all ten elements since 2026-12-09, so a Frost Burst sounds icy and an Earth Vortex grinds stone. The new behaviors have one sound each, whatever the element, and the element is heard with it: in its cast sound at the wand, its impacts and its bursts. Who plays what:
+Sound effects and music are generated with fal.ai and uploaded to Roblox; see [[audio]]. Since 2026-12-12 the cast, impact and burst of every element are the fourth sheet's heavier versions, generated magic with numpy-made physics under it (a sub, an air blast, a tail), and the tier adds layers where a spell lands ([[spell-tiers]]). Spell sounds follow the runes too: cast, impact, burst and vortex each have one sound per element, for all ten elements since 2026-12-09, so a Frost Burst sounds icy and an Earth Vortex grinds stone. The new behaviors have one sound each, whatever the element, and the element is heard with it: in its cast sound at the wand, its impacts and its bursts. Who plays what:
 
 | Behavior | Its own sound | The element's, with it |
 |---|---|---|
@@ -137,6 +138,7 @@ Every temporary object is removed automatically after its effect. A playtest con
 - **2026-12-09 — The new behaviors' sounds are their own, heard with the element's.** One sound per behavior, whatever the element, on the third sound sheet; it takes the place of the element's sound the behavior borrowed, while the element's cast, impacts and bursts still play. The borrowed sound stays as the fallback for a sound a sheet lacks. *Why:* a behavior's shape (a ring, a wall, a hum that follows an orb) is the same for every element, and the element is already heard in its own sounds; the plan of checkpoint 2 lists one sound per behavior. *Instead of:* a sound per behavior and element (70), or the element's burst and vortex sounds on shapes they were not made for. Their volumes and how they layer are first guesses, to be set by ear ([[audio]]).
 - **2026-12-09 — A beam's charge ball is a small hot core inside the library's muzzle.** Where the element's Beam set has a `Muzzle`, the ball grows only to 0.35 of the beam's width (at least 0.5 studs) at 0.5 transparency; without one it still grows to 1.1 times the width. *Why:* the 3.3-stud pale ball hid most of every muzzle, Light's sun flare above all, the look of Radiant Cannon (checkpoint 2's ruling R15). *Instead of:* removing the ball, which would leave a charge with no core where a muzzle is faint.
 - **2026-12-09 — The client's plain layers yield to the library.** Where the element's library stage draws a burst or a storm, an element without a flair of its own (all but Fire, Frost and Lightning) adds no puff of its particles there, on the burst or on any storm tick; and under the library's storm the plain disc and its ribbons draw fainter: the disc 0.95 transparent instead of 0.8, the flat arms 0.85 instead of 0.35, the upright wisps 0.9 instead of 0.5. Fire's, Frost's and Lightning's flairs stay, and so do a meteor's and a rain's ground circles, which show where damage lands. A place without the library draws as before. *Why:* the puff (24 particles at LightEmission 0.9) and the bright disc and arms were made for elements without stages; over the library's looks they put a white-yellow core in Earth's bursts and storms, a lime pool under Nature's storm and white wedges in Wind's (the reviews of checkpoint 2's element tasks). The first values tried, 0.9, 0.7 and 0.8, still left Nature's storm in a lime pool, side by side with 0.95, 0.85 and 0.9 in the training ground by day. Checkpoint 2's ruling R20. *Instead of:* removing the disc and arms, which still show the storm's edge and its spin, or leaving the plain layers as they were.
+- **2026-12-12 — The spell's tier adds weight over its runes' look.** Sound layers, shake, screen and ground by tier, on [[spell-tiers]]; the debris that six ready spells threw by name (Boulder Crash, Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement, Arcane Cataclysm) is now their tier's. *Why:* the owner found the attacks weak although the effects looked good ([[feedback-2026-12-12-spell-impact-and-tiers]]). *Instead of:* special cases per ready spell in the handlers, which this supersedes.
 - **2026-12-09 — A pool's disc yields to the library's floor too.** Where the element's Vortex has `Floor` children to dress, a Lingering pool's plain disc draws 0.93 transparent instead of 0.7, as a storm's disc does over the library's storm; it still marks where the pool hurts. A rain's circle stays 0.7, and a place without the library draws as before. *Why:* recorded side by side by day, Earth's, Nature's and Wind's pools were three bright discs (amber, lime, white) under which their floors (Earth's dust, Nature's haze and bubbles, Wind's swirl) showed only faintly or at the rim. Laid out live at 0.7, 0.85 and 0.93, then 0.9, 0.93 and 0.95, the floors read at 0.93 and the disc's edge still shows; a pool is smaller and sparser than a storm, so its disc stays a touch stronger than the storm's 0.95. Checkpoint 2's ruling R22. *Instead of:* leaving the disc at 0.7, or removing it, which would leave a pool's damaging area unmarked.
 
 ## Open questions
@@ -147,4 +149,4 @@ Every temporary object is removed automatically after its effect. A playtest con
 
 ## Related
 
-[[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]] · [[item-reveal]] · [[vfx-library]]
+[[spell-system]] · [[spell-tiers]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]] · [[item-reveal]] · [[vfx-library]]

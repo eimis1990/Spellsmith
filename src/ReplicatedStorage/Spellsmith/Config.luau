@@ -17,6 +17,9 @@ local Config = {
 	GuideHoldMax = 30, -- seconds at most that Mission 1's first-run guide keeps enemies off a player while it explains
 
 	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
+	-- Spell tiers (wiki/concepts/spell-tiers.md). A tier 5 spell (an ultimate) is invoked for this long before it is
+	-- cast: the caster stands still, takes no damage from enemies, and their camera plays the spell's cinematic.
+	UltimateInvoke = 0.75,
 	MaxBurstTargets = 12,
 	MaxVortexTargets = 8,
 	MaxVortexPerPlayer = 2,

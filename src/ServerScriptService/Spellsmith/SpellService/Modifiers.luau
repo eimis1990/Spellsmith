@@ -4,7 +4,7 @@
 -- impact spends one of the cast's budget (Config.MaxModifierImpacts). Numbers are read from cast.spell.modifier, which
 -- already holds a ready spell's overrides. Rapid and Overcharge are data only (SpellFactory).
 return function(ctx)
-	local Fx, Config, Enemy, Progression, impact, send = ctx.Fx, ctx.Config, ctx.Enemy, ctx.Progression, ctx.impact, ctx.send
+	local Config, Enemy, Progression, impact, send = ctx.Config, ctx.Enemy, ctx.Progression, ctx.impact, ctx.send
 	local Exec = {}
 
 	-- Chain: from the first enemy hit, jump to nearby enemies this impact did not already hit.
@@ -27,7 +27,7 @@ return function(ctx)
 		for _, e in ipairs(jumps) do
 			table.insert(points, e.root.Position)
 		end
-		Fx:FireAllClients("chain", { element = cast.spell.ElementId, points = points })
+		send("chain", cast, { points = points })
 		impact(cast, firstPos, jumps, power * mod.power, true)
 	end
 
@@ -42,7 +42,7 @@ return function(ctx)
 		local radius = behavior.dropRadius or behavior.radius or mod.radius
 		local center = ctx.ground(pos)
 		task.delay(mod.delay, function()
-			Fx:FireAllClients("burst", { pos = center, radius = radius, element = cast.spell.ElementId, echo = true })
+			send("burst", cast, { pos = center, radius = radius, echo = true })
 			impact(cast, center, Enemy.inRadius(center, radius, Config.MaxBurstTargets), power * mod.power, true)
 		end)
 	end

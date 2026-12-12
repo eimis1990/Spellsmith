@@ -2,7 +2,7 @@
 type: entity
 tags: [spells, balance]
 aliases: [Ready spells, Premade spells, Signature spells, Defs.Spells, Boulder Crash, Tidal Barrage, Gale Sphere, Thornstorm, Void Lance, Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement, Arcane Cataclysm]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Ready spells
@@ -13,20 +13,20 @@ Ten spells sold whole in the [[spells-market]] and never forged. Each is a recip
 
 Code: `SpellDefinitions/Spells.luau` (the data), `SpellFactory.build({ SpellId = … })` (the numbers), `Progression.buy` and `Progression.owns` in `ProgressionService.luau` (owning one).
 
-| Spell | Recipe | Damage × | Signature numbers | Damage | Cooldown | Mana | Level | Price | Its runes cost |
-|---|---|---:|---|---|---:|---:|---:|---:|---:|
-| Boulder Crash | Earth + Projectile + Shards | 1.6 | hit radius 2.5, speed 72 (90 × 0.8) | 40 + crack | 0.75 s | 11 | 5 | 1,500 | 850 |
-| Tidal Barrage | Water + Barrage + Echo | 1.5 | 7 bolts, 50° fan | 16 x 7 bolts + soak | 1.8 s | 21 | 6 | 1,800 | 1,300 |
-| Gale Sphere | Wind + Orb + Gravity | 1.5 | orb radius 6, speed 22 | 10 a pulse + knockback | 6 s | 47 | 7 | 2,000 | 1,900 |
-| Thornstorm | Nature + Wave + Lingering | 1.5 | wall 16 wide, 50 long | 41 + poison | 4.2 s | 41 | 8 | 2,400 | 2,050 |
-| Void Lance | Shadow + Beam + Siphon | 1.6 | 2 wide, 60 long, 1.2 s | 21 x 6 ticks + drain | 4 s | 39 | 10 | 3,000 | 2,500 |
-| Radiant Cannon | Light + Beam + Overcharge | 1.8 | charge 0.9 s, 6 wide, 1.4 s | 33 x 7 ticks + daze | 4.8 s | 56 | 12 | 3,600 | 2,800 |
-| Absolute Zero | Frost + Nova + Lingering | 1.6 | ring radius 16; pool radius 8 | 43 + slow | 3.6 s | 35 | 13 | 3,800 | 1,400 |
-| Meteor Storm | Fire + Rain + Volatile | 1.7 | 24 drops over radius 14 in 3.5 s | 24 x 24 drops + burn | 7.7 s | 63 | 15 | 4,500 | 2,400 |
-| Thunder Judgement | Lightning + Meteor + Chain | 1.9 | radius 12; the chain jumps 5 | 173 + stun | 7.5 s | 69 | 17 | 5,500 | 1,600 |
-| Arcane Cataclysm | Arcane + Meteor + Echo | 2.2 | radius 14; lands 1.6 s after the cast | 193 | 7.2 s | 70 | 20 | 7,000 | 2,650 |
+| Spell | Recipe | Tier | Damage × | Signature numbers | Damage | Cooldown | Mana | Level | Price | Its runes cost |
+|---|---|---:|---:|---|---|---:|---:|---:|---:|---:|
+| Boulder Crash | Earth + Projectile + Shards | 4 | 1.6 | hit radius 2.5, speed 72 (90 × 0.8) | 40 + crack | 0.75 s | 11 | 5 | 1,500 | 850 |
+| Tidal Barrage | Water + Barrage + Echo | 4 | 1.5 | 7 bolts, 50° fan | 16 x 7 bolts + soak | 1.8 s | 21 | 6 | 1,800 | 1,300 |
+| Gale Sphere | Wind + Orb + Gravity | 4 | 1.5 | orb radius 6, speed 22 | 10 a pulse + knockback | 6 s | 47 | 7 | 2,000 | 1,900 |
+| Thornstorm | Nature + Wave + Lingering | 4 | 1.5 | wall 16 wide, 50 long | 41 + poison | 4.2 s | 41 | 8 | 2,400 | 2,050 |
+| Void Lance | Shadow + Beam + Siphon | 4 | 1.6 | 2 wide, 60 long, 1.2 s | 21 x 6 ticks + drain | 4 s | 39 | 10 | 3,000 | 2,500 |
+| Radiant Cannon | Light + Beam + Overcharge | 5 | 1.8 | charge 0.9 s, 6 wide, 1.4 s | 33 x 7 ticks + daze | 4.8 s | 56 | 12 | 3,600 | 2,800 |
+| Absolute Zero | Frost + Nova + Lingering | 5 | 1.6 | ring radius 16; pool radius 8 | 43 + slow | 3.6 s | 35 | 13 | 3,800 | 1,400 |
+| Meteor Storm | Fire + Rain + Volatile | 5 | 1.7 | 24 drops over radius 14 in 3.5 s | 24 x 24 drops + burn | 7.7 s | 63 | 15 | 4,500 | 2,400 |
+| Thunder Judgement | Lightning + Meteor + Chain | 5 | 1.9 | radius 12; the chain jumps 5 | 173 + stun | 7.5 s | 69 | 17 | 5,500 | 1,600 |
+| Arcane Cataclysm | Arcane + Meteor + Echo | 5 | 2.2 | radius 14; lands 1.6 s after the cast | 193 | 7.2 s | 70 | 20 | 7,000 | 2,650 |
 
-Damage, cooldown and mana are the factory's, before the item in hand: in a cast the damage is multiplied by the item's multiplier and the cooldown shortened by its reduction ([[equipment]]). The damage is written as the shop's Spells tab and the forge show it: one hit's damage with the count of a multi-hit spell's hits, then its status (`SpellFactory.hits`, the same wording as the shop's Behaviors tab). The ten together cost 35,100 coins.
+Tier: the first five are tier 4 (camera impact effects), the last five tier 5, ultimates: each is invoked for 0.75 s with a cinematic on its caster's camera before it is cast, and breaks the ground where it lands ([[spell-tiers]]). Damage, cooldown and mana are the factory's, before the item in hand: in a cast the damage is multiplied by the item's multiplier and the cooldown shortened by its reduction ([[equipment]]). The damage is written as the shop's Spells tab and the forge show it: one hit's damage with the count of a multi-hit spell's hits, then its status (`SpellFactory.hits`, the same wording as the shop's Behaviors tab). The ten together cost 35,100 coins.
 
 **How each plays**, by the rules of its runes ([[elements]], [[behaviors]], [[modifiers]], [[status-effects]]):
 
@@ -52,12 +52,12 @@ Damage, cooldown and mana are the factory's, before the item in hand: in a cast 
 
 | Ready spell | Signature in flight or at impact |
 |---|---|
-| Boulder Crash | Oversized tumbling faultstone with a grit trail. A solid hit kicks up local ground chips. |
+| Boulder Crash | Oversized tumbling faultstone with a grit trail. A solid hit kicks up local ground chips (its tier's, since 2026-12-12). |
 | Tidal Barrage | Each water bolt carries two pale spray crests across the seven-bolt fan. |
 | Gale Sphere | Four orbiting stones and mint rays outline the moving gravity orb. |
 | Thornstorm | Five tall briar spires and green motes ride the advancing thorn wall. |
 | Void Lance | A narrow violet beam draws the scrolling pack texture inward from the target. |
-| Radiant Cannon | A gold muzzle halo opens into a broad outward-moving beam. Its endpoint dislodges nearby ground chips. |
+| Radiant Cannon | A gold muzzle halo opens into a broad outward-moving beam. Since 2026-12-12 it tears the ground open down its line, with a crater at its end. |
 | Absolute Zero | A crown of twelve ice teeth rises around the caster and fragments fly outward. |
 | Meteor Storm | The 24 drops each carry a falling cinder, sparks and a small spray of flying debris. |
 | Thunder Judgement | Three stacked electrical forks mark the strike over a ring of thrown stones. |
@@ -73,7 +73,8 @@ In the checkpoint 3 desktop Studio test, the forge cast all ten spells at the tr
 - **2026-12-08 — Ready spells are recipes with signature numbers (approach A).** A ready spell is data: a recipe, a damage bonus and the numbers it changes. *Why:* the owner: "go with A". It works with every rule the runes already follow and needs no code of its own. *Instead of:* B, a script for each spell.
 - **2026-12-08 — The ten spells as Claude proposed.** Two projectiles (a boulder, a water barrage), a storm orb, a wall of thorns, two beams in the style the owner named (a thin void lance and a thick radiant cannon), a freezing ring, and three area spells that mark the ground before they land (a meteor rain, a thunder strike, an arcane cataclysm). *Why:* the owner asked for projectiles of different kinds, "a couple beam like" spells and area spells with a circle on the ground and a great effect; they answered "all good" to the list, its levels and its prices. Every number is a first guess.
 
-- **2026-12-09 — Give heavy spells a physical impact.** Surface-coloured chunks rise, tumble and disappear locally. *Why:* the owner wanted force visible in the ground as well as in the light. *Instead of:* changing collision or damaging the map.
+- **2026-12-09 — Give heavy spells a physical impact.** Surface-coloured chunks rise, tumble and disappear locally. *Why:* the owner wanted force visible in the ground as well as in the light. *Instead of:* changing collision or damaging the map. Superseded on 2026-12-12 by "Ready spells are tier 4 or 5" below: the chunks are thrown by tier, and the tier 5 spells break the ground.
+- **2026-12-12 — Ready spells are tier 4 or 5.** Boulder Crash, Tidal Barrage, Gale Sphere, Thornstorm and Void Lance (levels 5-10) are tier 4; Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement and Arcane Cataclysm (levels 12-20) tier 5, the ultimates ([[spell-tiers]]). *Why:* the owner asked for tiers whose fifth has broken ground and a cutscene ([[feedback-2026-12-12-spell-impact-and-tiers]]); the top five are the biggest, dearest spells. Claude's call on the split. *Instead of:* debris by spell name (the 2026-12-09 entry above), or a tier per spell from its damage.
 
 ## Open questions
 
@@ -82,4 +83,4 @@ In the checkpoint 3 desktop Studio test, the forge cast all ten spells at the tr
 
 ## Related
 
-[[spells-market]] · [[spell-system]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[status-effects]] · [[progression]] · [[hud-and-spellbook]] · [[feedback-2026-12-08-spells-market]]
+[[spells-market]] · [[spell-system]] · [[spell-tiers]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[status-effects]] · [[progression]] · [[hud-and-spellbook]] · [[feedback-2026-12-08-spells-market]]

@@ -9,7 +9,7 @@
 -- the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section), the vfx
 -- section (it wants two more training dummies; see that section) and the sound section (a minute of casts, for when the
 -- sounds change).
-local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:" or "mission" (nil runs all but alone)
+local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:", "tier:" or "mission" (nil runs all but alone)
 
 -- A client cannot read the server's log: run this file once more from the Server datamodel after the checks. There it
 -- returns the errors and warnings in the server's log that mention Spellsmith.
@@ -1241,16 +1241,18 @@ table.insert(checks, { "vfx: beam early: a beamEnd before the charge ends leaves
 end, alone = true })
 
 -- sound section (checkpoint 2, Task 6): the third sound sheet (wiki/concepts/audio.md), with the seven new elements'
--- spell sounds and the new behaviors' own. Alone: `python3 tools/run_checks.py <studio id> "sound:"`. The client plays
--- a sound as a Sound on its sheet with the sound's PlaybackRegion: each sheet-3 Sound started is caught as it is added,
--- and named by its region.
+-- spell sounds and the new behaviors' own, and since 2026-12-12 the fourth, whose heavier versions of the spell sounds
+-- (and of barrage, nova, wave, beam_charge and meteor_fall) take the place of the older sheets' (wiki/concepts/spell-tiers.md).
+-- Alone: `python3 tools/run_checks.py <studio id> "sound:"`. The client plays a sound as a Sound on its sheet with the
+-- sound's PlaybackRegion: each sheet-3 or sheet-4 Sound started is caught as it is added, and named by its region.
 local Audio = require(player.PlayerScripts:WaitForChild("Spellsmith"):WaitForChild("SpellsmithClient"):WaitForChild("AudioAssets"))
-local heard = {} -- [sheet-3 sound] = the Sounds started playing it since the last reset
+local heard = {} -- [sheet-3 or sheet-4 sound] = the Sounds started playing it since the last reset
 local listener -- what fills heard: connected by the sound checks that read it, disconnected after the checks (below)
+local listened = { [Audio.sheet3 or "-"] = Audio.regions3, [Audio.sheet4 or "-"] = Audio.regions4 }
 
 local function regionOf(sound)
 	local r = sound.PlaybackRegion
-	for name, span in Audio.regions3 or {} do
+	for name, span in listened[sound.SoundId] or {} do
 		if math.abs(r.Min - span[1]) < 1e-3 and math.abs(r.Max - span[2]) < 1e-3 then
 			return name
 		end
@@ -1260,7 +1262,7 @@ end
 
 local function listen()
 	listener = listener or game.DescendantAdded:Connect(function(d)
-		if d:IsA("Sound") and Audio.sheet3 and d.SoundId == Audio.sheet3 then
+		if d:IsA("Sound") and listened[d.SoundId] then
 			task.defer(function() -- by then the client has started it
 				local name = d.Playing and regionOf(d)
 				if name then
@@ -1272,37 +1274,55 @@ local function listen()
 	end)
 end
 
-table.insert(checks, { "sound: sheet: the third sheet has its 38 sounds, loads, and is as long as its last sound's end", function()
+table.insert(checks, { "sound: sheets: the third sheet has its 48 sounds and the fourth its 48, each preloaded, loaded and as long as its last sound's end", function()
 	assert(Audio.sheet3 and Audio.regions3, "AudioAssets has no third sheet")
-	local want = { "beam_charge", "beam_loop", "meteor_fall", "rain", "nova", "wave", "orb", "barrage", "learned_rune", "learned_spell" }
+	assert(Audio.sheet4 and Audio.regions4, "AudioAssets has no fourth sheet")
+	-- the third: the seven elements' four spell sounds, the behaviors' own, the two learned reveals and, since
+	-- checkpoint 3 (2026-12-09), the ten ready spells' signature cues
+	local third = { "beam_charge", "beam_loop", "meteor_fall", "rain", "nova", "wave", "orb", "barrage", "learned_rune", "learned_spell" }
 	for _, element in { "Earth", "Wind", "Water", "Nature", "Light", "Shadow", "Arcane" } do
 		for _, kind in { "cast", "impact", "burst", "vortex" } do
-			table.insert(want, kind .. "_" .. element)
+			table.insert(third, kind .. "_" .. element)
 		end
 	end
-	for _, name in want do
-		assert(Audio.regions3[name], "no " .. name .. " on the third sheet")
+	for id in Defs.Spells do
+		table.insert(third, "sig_" .. id)
 	end
-	local last, n = 0, 0
-	for _, span in Audio.regions3 do
-		last, n = math.max(last, span[2]), n + 1
-	end
-	assert(n == #want, n .. " sounds on the third sheet, want " .. #want)
-	local sheet -- the copy the client preloads at start
-	for _, s in game:GetService("SoundService"):GetChildren() do
-		if s:IsA("Sound") and s.SoundId == Audio.sheet3 then
-			sheet = s
+	-- the fourth (2026-12-12, tools/audio/make_impact_audio.py): every element's heavier cast, impact and burst, five
+	-- behaviors' heavier sounds and the tier layers
+	local fourth = { "nova", "wave", "barrage", "beam_charge", "meteor_fall", "heavy_boom", "quake", "debris", "ground_crack",
+		"rock_rise", "invoke", "suck", "cine_whoosh", "shock_wave", "cast_heavy", "ring", "sub_thump", "sub_drop" }
+	for element in Defs.Elements do
+		for _, kind in { "cast", "impact", "burst" } do
+			table.insert(fourth, kind .. "_" .. element)
 		end
 	end
-	assert(sheet, "the client does not preload the third sheet")
-	assert(waitFor(function()
-		return sheet.IsLoaded
-	end, 15), "the third sheet did not load within 15 s")
-	assert(sheet.TimeLength >= last, string.format("the sheet is %.2f s long, its last sound ends at %.2f", sheet.TimeLength, last))
+	for _, sheet in { { "third", Audio.sheet3, Audio.regions3, third }, { "fourth", Audio.sheet4, Audio.regions4, fourth } } do
+		local label, id, regions, want = sheet[1], sheet[2], sheet[3], sheet[4]
+		for _, name in want do
+			assert(regions[name], "no " .. name .. " on the " .. label .. " sheet")
+		end
+		local last, n = 0, 0
+		for _, span in regions do
+			last, n = math.max(last, span[2]), n + 1
+		end
+		assert(n == #want, n .. " sounds on the " .. label .. " sheet, want " .. #want)
+		local loaded -- the copy the client preloads at start
+		for _, s in game:GetService("SoundService"):GetChildren() do
+			if s:IsA("Sound") and s.SoundId == id then
+				loaded = s
+			end
+		end
+		assert(loaded, "the client does not preload the " .. label .. " sheet")
+		assert(waitFor(function()
+			return loaded.IsLoaded
+		end, 15), "the " .. label .. " sheet did not load within 15 s")
+		assert(loaded.TimeLength >= last, string.format("the %s sheet is %.2f s long, its last sound ends at %.2f", label, loaded.TimeLength, last))
+	end
 end, alone = true })
 
--- { behavior, the new element it is cast with, the sheet-3 sounds the cast must start }: the behavior's own, and the
--- element's own where the cast plays one (a hit, an orb's pulse, a drop, the meteor's landing) instead of Fire's
+-- { behavior, the new element it is cast with, the sheet-3 or sheet-4 sounds the cast must start }: the behavior's own,
+-- and the element's own where the cast plays one (a hit, an orb's pulse, a drop, the meteor's landing) instead of Fire's
 local played = {
 	{ "Barrage", "Earth", { "barrage", "impact_Earth" } },
 	{ "Nova", "Wind", { "nova" } },
@@ -1312,7 +1332,7 @@ local played = {
 	{ "Meteor", "Shadow", { "meteor_fall", "burst_Shadow" } },
 	{ "Rain", "Arcane", { "rain", "impact_Arcane" } },
 }
-table.insert(checks, { "sound: plays: each new behavior cast with a new element starts its sounds on the third sheet", function()
+table.insert(checks, { "sound: plays: each new behavior cast with a new element starts its sounds on the third or fourth sheet", function()
 	assert(Audio.regions3, "AudioAssets has no third sheet")
 	listen()
 	local missing = {}
@@ -1575,6 +1595,88 @@ table.insert(checks, { "mission 1: a Fire|Projectile|Shards hit sprays shards at
 	assert(s, "no shards event")
 	assert(#s.points >= 1 and s.from and s.element == "Fire" and s.player == player, #s.points .. " shard points, want 1 or more (and from, element, player)")
 end, alone = true })
+
+
+-- tier section (2026-12-12, wiki/concepts/spell-tiers.md): every spell's tier, the tier on its events, a tier 5 spell's
+-- invoke (held still and safe, its spell coming Config.UltimateInvoke seconds later) and the ground it breaks.
+local Config = require(RS.Spellsmith.Config)
+local Factory = require(RS.Spellsmith.SpellFactory)
+
+table.insert(checks, { "tier: data: forged spells take their behavior's tier (1-3, one more overcharged, 4 at most), ready spells 4 or 5", function()
+	for _, b in Defs.Behaviors do
+		assert(b.tier and b.tier >= 1 and b.tier <= 3, b.name .. " has tier " .. tostring(b.tier))
+		local plain = Factory.build({ ElementId = "Fire", BehaviorId = b.id, ModifierId = "None" })
+		local over = Factory.build({ ElementId = "Fire", BehaviorId = b.id, ModifierId = "Overcharge" })
+		assert(plain.tier == b.tier and over.tier == math.min(4, b.tier + 1), b.name .. ": " .. plain.tier .. " / " .. over.tier)
+	end
+	for id, r in Defs.Spells do
+		local spell = Factory.build({ SpellId = id })
+		assert(spell.tier == r.tier and (r.tier == 4 or r.tier == 5), id .. " has tier " .. tostring(spell.tier))
+	end
+end })
+
+-- A staff in hand and every rune and ready spell owned, whatever the sections before left (the progression section
+-- ends with a new player, who has no wand to cast with). The restored save never saves (Unsaved).
+local function tierReady()
+	restored({ level = 20, tutorial = "done", owned = { Staff05 = { spells = { false, false, false, false } } }, carried = { "Staff05" } })
+	Remotes.DevUnlockAll:FireServer()
+	task.wait(1)
+	standAt(25)
+	task.wait(0.5)
+end
+
+table.insert(checks, { "tier: events: a forged spell's cast and landing carry its tier", function()
+	tierReady()
+	seen = {}
+	Remotes.TestSpell:FireServer({ ElementId = "Fire", BehaviorId = "Burst", ModifierId = "None" })
+	assert(waitFor(function()
+		return seen.burst and seen.cast
+	end, 3), "no cast and burst events")
+	assert(seen.cast[1].tier == 2 and seen.burst[1].tier == 2, "tiers " .. tostring(seen.cast[1].tier) .. " / " .. tostring(seen.burst[1].tier) .. ", want 2")
+	assert(seen.cast[1].invoke == nil, "a tier 2 spell is invoked")
+	task.wait(0.7)
+end })
+
+table.insert(checks, { "tier: invoke: a tier 5 spell is invoked first, its caster held and safe, its spell coming Config.UltimateInvoke later", function()
+	seen = {}
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local speed = hum.WalkSpeed
+	Remotes.TestSpell:FireServer({ SpellId = "ThunderJudgement" })
+	assert(waitFor(function()
+		return seen.cast
+	end, 3), "no cast event")
+	local c = seen.cast[1]
+	assert(c.tier == 5 and c.invoke == Config.UltimateInvoke, "cast tier " .. tostring(c.tier) .. " invoke " .. tostring(c.invoke))
+	task.wait(0.1)
+	local safe = player:GetAttribute("InvokeUntil")
+	assert(type(safe) == "number" and safe > workspace:GetServerTimeNow(), "no InvokeUntil while invoking")
+	assert(hum.WalkSpeed == 0, "the caster can walk while invoking (" .. hum.WalkSpeed .. ")")
+	assert(waitFor(function()
+		return seen.meteor
+	end, 3), "the meteor never came")
+	local late = seen.meteor[1]._t - c._t
+	assert(late >= Config.UltimateInvoke - 0.15 and late <= Config.UltimateInvoke + 0.5, string.format("the meteor came %.2f s after the cast", late))
+	task.wait(0.3)
+	assert(hum.WalkSpeed == speed, "the walk speed is " .. hum.WalkSpeed .. " after the invoke, want " .. speed)
+	task.wait(1.6) -- its landing (the meteor's 1.1 s) and the cinematic's end, before the next check casts
+end })
+
+table.insert(checks, { "tier: ground: a tier 5 landing breaks the ground, and 9 s later none of it is left", function()
+	local folder = workspace:FindFirstChild("GroundBreak")
+	assert(folder, "no GroundBreak folder")
+	seen = {}
+	Remotes.TestSpell:FireServer({ SpellId = "ThunderJudgement" })
+	assert(waitFor(function()
+		return seen.burst
+	end, 4), "the strike never landed")
+	task.wait(0.4)
+	local pieces = #folder:GetChildren()
+	assert(pieces >= 8, pieces .. " pieces of broken ground, want 8 or more")
+	assert(waitFor(function()
+		return #folder:GetChildren() == 0
+	end, 10), #folder:GetChildren() .. " pieces of broken ground are left")
+	assert(workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable, "the camera was not handed back")
+end })
 
 local report, failed = {}, 0
 Remotes.DevUnlockAll:FireServer()

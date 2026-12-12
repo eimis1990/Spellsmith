@@ -2,7 +2,7 @@
 type: entity
 tags: [spells, balance]
 aliases: [Modifiers, None, Chain, Echo, Rapid, Shards, Siphon, Gravity, Lingering, Overcharge, Volatile]
-updated: 2026-12-09
+updated: 2026-12-12
 reviewed: true
 ---
 # Modifiers
@@ -23,7 +23,7 @@ Code: `SpellDefinitions/Modifiers.luau` (the numbers); `SpellService/Modifiers.l
 | Siphon | 1.0 | 1.1 | 1.0 | Each enemy a primary impact hits gives the caster 2 mana, 10 at most a cast | 500 | 6 |
 | Gravity | 1.0 | 1.3 | 1.2 | Enemies within 10 studs of the impact walk to it for 0.6 s and cannot attack meanwhile | 600 | 7 |
 | Lingering | 1.0 | 1.35 | 1.2 | A pool of the element (radius 5) stays 3 s where the impact landed, hitting everything in it for 15% every 0.5 s | 700 | 8 |
-| Overcharge | 1.4 | 1.6 | 1.2 | More power: numbers only | 900 | 10 |
+| Overcharge | 1.4 | 1.6 | 1.2 | More power: numbers only, and one tier heavier (4 at most; [[spell-tiers]]) | 900 | 10 |
 | Volatile | 1.0 | 1.25 | 1.1 | Every enemy the spell's impacts kill explodes where it fell: 50% in radius 7 | 1,000 | 12 |
 
 **Rules**
@@ -60,7 +60,8 @@ Name prefixes for generated names: "Chain ", "Echoing ", "Rapid ", "Shard ", "Si
 - **2026-12-09 — Echo repeats over the behavior's own area.** The drop radius on a Rain, the behavior's radius on an area, otherwise 6. *Why:* repeating a Rain's whole 10-stud circle for every drop that hit made each echo strike the entire rain. Claude's ruling during the build (ruling R14). *Instead of:* the behavior's radius alone.
 - **2026-12-09 — Modifiers act only after an impact that hit an enemy.** No pool, pull or shards on empty ground. *Why:* every modifier keeps the meaning "after a hit", and Vortex and Rain ticks on nothing do not spend the budget. Claude's ruling (ruling R17), to revisit with the owner: a Lingering ready spell that misses shows no pool ([[open-questions]]). *Instead of:* acting after every impact.
 - **2026-12-09 — Volatile explodes only the spell's direct kills.** Enemies killed by its burn or poison ticks do not explode. *Why:* damage-over-time ticks do not carry the cast. Meteor Storm explodes a little less than it could. Claude's ruling (ruling R18). *Instead of:* tracking the cast through the statuses.
+- **2026-12-12 — Overcharge makes a spell one tier heavier.** `tierUp = 1`, to tier 4 at most: an overcharged Meteor, Rain, Vortex or Beam is the only forged tier 4 ([[spell-tiers]]). *Why:* Overcharge is the modifier that pours in power, and it gives a forged spell a way to the camera impact effects. Claude's call. *Instead of:* tiers that modifiers never change.
 
 ## Related
 
-[[spell-system]] · [[elements]] · [[behaviors]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]]
+[[spell-system]] · [[spell-tiers]] · [[elements]] · [[behaviors]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]]

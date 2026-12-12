@@ -2,7 +2,7 @@
 type: concept
 tags: [ui]
 aliases: [HUD, Spellbook, Spell Forge window, Forge window, Hotbar, Unlock notification, Rune notification, GUI, Toast, Tutorial banner, Purse, Wallet, Swap button, Shop window, Objective panel, Ready spells row, Runes popover]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # HUD and spellbook
@@ -46,7 +46,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 | Rune rows | Element, Behavior and Modifier, each a row of ten 34-pixel buttons with the runes' icons, in shop order. The chosen one has a gold frame and a glow, and one line under the row names it, or the button under the mouse. A rune not owned is dimmed by a shade and has a lock: hovering it says "<rune> · Spells Market · Level N" under the row, and clicking it gives the toast "Learn <rune> at the Spells Market · Level N"; it cannot be chosen |
 | Ready spells | A fourth row with the [[ready-spells]] the player owns, packed from the left in shop order, each with its square spell icon; "Buy ready spells at the Spells Market" while there are none. Choosing one shows its recipe in the formula and its picture, badge, name, description and numbers in the preview, and the main button becomes "Equip" |
 | Formula | The three chosen rune icons in octagonal frames joined by gold "+" signs |
-| Preview | The spell's picture: a ready spell's own painting, the original painting of the exact combination for the 27 that have one, a painting of its element and behavior, or else `RuneArt`'s card in its element's colours ([[gui-art]]); the modifier's rune sits on it in a badge. Then the spell name between sparkles, its description, and a gold damage line: the runes' damage with a multi-hit spell's count, as the Spells Market writes it ("Damage 24 x 24 drops + burn", `SpellFactory.hits`), and "(×1.42 with Walnut Crook)" when the item in hand has a multiplier |
+| Preview | The spell's picture: a ready spell's own painting, the original painting of the exact combination for the 27 that have one, a painting of its element and behavior, or else `RuneArt`'s card in its element's colours ([[gui-art]]); the modifier's rune sits on it in a badge. Over the name, a line saying what the spell is and its tier: "FORGED SPELL · TIER III", "PREMADE SPELL · TIER V ULTIMATE" ([[spell-tiers]]). Then the spell name between sparkles, its description, and a gold damage line: the runes' damage with a multi-hit spell's count, as the Spells Market writes it ("Damage 24 x 24 drops + burn", `SpellFactory.hits`), and "(×1.42 with Walnut Crook)" when the item in hand has a multiplier |
 | Stats | Mana Cost and Cooldown boxes; the cooldown is the one the item in hand gives |
 | Buttons | Create & Equip (gold; "Equip" for a ready spell) with the target slot on its badge; Test Spell (purple, with a play icon) |
 
@@ -120,6 +120,7 @@ Code: `HUDController.luau`, `SpellbookController.luau`, `MarketController.luau` 
 - **2026-12-11 — The Teleport and Shield buttons are generated art.** *Why:* the owner: "do proper generation now for teleportation and shield buttons" with Nano Banana 3. *Instead of:* the buttons drawn in code that morning.
 
 - **2026-12-11 — The Spellbook is the Spells Market's book.** Same pages (left blank), size and tabs. *Why:* the owner: it "almost has the Spells market look (which I want us to have) but it feels smaller and also problems with tabs" ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* its own smaller pages and the rail.
+- **2026-12-12 — The forge shows a spell's tier.** In the line over its name, in Roman numerals, with "ULTIMATE" at tier 5 ([[spell-tiers]]). *Why:* the owner asked for tiers 1 to 5; a player choosing runes should see how heavy the spell they make will be, and that Overcharge raises it. *Instead of:* a separate badge.
 
 ## Open questions
 

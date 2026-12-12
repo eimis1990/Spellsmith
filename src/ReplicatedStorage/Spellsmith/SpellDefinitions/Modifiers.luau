@@ -50,6 +50,7 @@ return {
 	Overcharge = {
 		name = "Overcharge", order = 9, icon = "🔋", prefix = "Overcharged ", price = 900, level = 10,
 		damageMult = 1.4, manaMult = 1.6, cooldownMult = 1.2,
+		tierUp = 1, -- an overcharged spell is one tier heavier (SpellFactory)
 		blurb = "Pours in extra power for much more damage, at a cost.",
 	},
 	Volatile = {

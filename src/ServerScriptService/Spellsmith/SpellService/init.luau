@@ -66,11 +66,13 @@ end
 
 local ModifierExec -- built below from Modifiers.luau, with the ctx that holds impact
 
--- Every new spell event carries the element, the ready spell's id (nil for a forged spell) and the caster.
+-- Every spell event carries the element, the ready spell's id (nil for a forged spell), the caster and the spell's
+-- tier, which sets how heavy the client draws and plays it (wiki/concepts/spell-tiers.md).
 local function send(kind, cast, data)
 	data.element = cast.spell.ElementId
 	data.spell = cast.spell.SpellId
 	data.player = cast.player
+	data.tier = cast.spell.tier
 	Fx:FireAllClients(kind, data)
 end
 
@@ -89,7 +91,7 @@ local function impact(cast, pos, targets, power, secondary)
 		local knocked = Enemy.applyStatus(e, spell.element, dmg, cast.player) -- true when its knockback pushed the enemy
 		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted, knocked = knocked })
 	end
-	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits, player = cast.player }) -- the caster, for a drain's wisp
+	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits, player = cast.player, tier = spell.tier }) -- the caster, for a drain's wisp
 	if cast.trains then -- a real cast, not a Test Spell: its first hit on the training dummy counts for the tutorial
 		for _, e in ipairs(targets) do
 			if e.def.dummy then
@@ -248,17 +250,34 @@ end
 
 -- mult is the damage multiplier of the wand or staff in hand; trains marks a real cast, whose hit on the training
 -- dummy counts for the tutorial.
+-- A tier 5 spell (an ultimate) is invoked first: for Config.UltimateInvoke seconds the caster gathers it, takes no
+-- damage from enemies (the InvokeUntil attribute, read by Progression.defense) and their client stands still and plays
+-- the spell's cinematic; then it is cast from where they stand. A caster who dies or respawns meanwhile loses it.
 local function execute(player, spell, char, root, aim, mult, trains)
 	local dir = flat(aim - root.Position)
 	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
-	local origin = root.Position + dir * 2 - Vector3.new(0, 1, 0)
+	local invoke = spell.tier >= 5 and Config.UltimateInvoke or nil
 
-	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId, spell = spell.SpellId })
+	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId, spell = spell.SpellId, tier = spell.tier, invoke = invoke, aim = aim })
 	-- budget caps the modifier impacts (chain jumps, echoes, shards, pools, explosions) this single cast may generate,
 	-- across all of its impacts; siphoned is the mana a Siphon has given back so far; root is the caster's, for the
 	-- behaviors centred on them or following them (Nova, Beam)
 	local cast = { player = player, root = root, spell = spell, budget = Config.MaxModifierImpacts, siphoned = 0, mult = mult, trains = trains }
-	BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
+	local function release()
+		local origin = root.Position + dir * 2 - Vector3.new(0, 1, 0)
+		BehaviorExec[spell.BehaviorId](cast, origin, dir, aim)
+	end
+	if not invoke then
+		release()
+		return
+	end
+	player:SetAttribute("InvokeUntil", workspace:GetServerTimeNow() + invoke + 0.15)
+	task.delay(invoke, function()
+		local _, now = caster(player)
+		if now == root then -- the same body, still alive
+			release()
+		end
+	end)
 end
 
 -- The client only says "slot N, aimed here". Ownership, mana, cooldown and damage are all decided here.

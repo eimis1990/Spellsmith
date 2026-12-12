@@ -867,3 +867,13 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Wands & Staffs moved from `MarketView` to `MarketBookView`: item cards, a star chart and pedestal in the astrolabe with the turning model, and an "In hand / Selected" table ([[equipment]]).
 - New pieces generated with Nano Banana 3; `tools/ui_art/gen_guide_ui.py` became `tools/ui_art/gen_ui.py` with the sets `guide` and `book` ([[gui-art]]).
 - Source: [[feedback-2026-12-11-book-tabs-wands-shop]]. Checked in a Studio playtest on desktop: all three books and their tabs, no errors.
+
+## [2026-12-12] build | Spell tiers, heavier sounds, camera impact effects and broken ground
+
+- Every spell has a tier 1-5: forged spells their behavior's (1-3), one more with Overcharge, 4 at most; ready spells 4 or 5, the five from level 12 up tier 5 ultimates. The factory derives it and the server sends it with every spell event ([[spell-tiers]], [[spell-system]], [[behaviors]], [[modifiers]], [[ready-spells]]).
+- A tier 5 spell is invoked for 0.75 s (`Config.UltimateInvoke`), its caster held still and safe from enemies, while their camera plays its cinematic (1.75-2.9 s, inside the spell's own time, skipped by any input) ([[spell-tiers]], [[combat-and-controls]]).
+- New client modules `SpellImpact`, `CameraFX`, `GroundBreak`, `ImpactAssets`: sound layers, trauma shake, recoil, field-of-view punches, screen pulses and one impact frame, local broken ground with glowing cracks and heaved slabs; the old `CameraOffset` shake is gone ([[spell-tiers]], [[effects-and-audio]], [[architecture]]).
+- Fourth sound sheet (`rbxassetid://114889941775157`): heavier cast, impact and burst for all ten elements and five behavior sounds, made with ElevenLabs sound effects v3 and layered with numpy-made physics (sub, air blast, tail), levelled by kind; spell sounds now use InverseTapered roll-off with a reach by tier; the music ducks and the effects muffle through SoundGroups. New `tools/audio/make_impact_audio.py` ([[audio]]).
+- New `tools/vfx/impact_textures.py`, `tools/vfx/impact_rocks.py` (headless Blender), `tools/vfx/upload_impact.py`, `studio/build_impact.luau`; the rocks live in the place's `ReplicatedStorage.SpellsmithImpact` ([[spell-tiers]], [[architecture]]).
+- The forge and the Spells Market show a spell's tier ([[hud-and-spellbook]], [[spells-market]]). `studio/check_casts.luau` has a "tier:" section and its sound checks listen to the fourth sheet.
+- Source: [[feedback-2026-12-12-spell-impact-and-tiers]]. Checked in Studio playtests on desktop (an unsaved test session): all five ultimates recorded, a tier 4 and tiers 1-3 cast, the hold and the skip measured, "tier:" all pass, no client errors. Not checked: listening, phones, two players ([[open-questions]]).

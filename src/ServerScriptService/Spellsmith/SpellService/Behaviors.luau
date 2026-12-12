@@ -6,7 +6,7 @@
 local RunService = game:GetService("RunService")
 
 return function(ctx)
-	local Fx, Config, Enemy, impact, send = ctx.Fx, ctx.Config, ctx.Enemy, ctx.impact, ctx.send
+	local Config, Enemy, impact, send = ctx.Config, ctx.Enemy, ctx.impact, ctx.send
 	local Exec = {}
 
 	Exec.Projectile = function(cast, origin, dir)
@@ -17,7 +17,7 @@ return function(ctx)
 	Exec.Burst = function(cast, origin, _, aim)
 		local behavior = cast.spell.behavior
 		local pos = ctx.targetPoint(origin, aim)
-		Fx:FireAllClients("burst", { pos = pos, radius = behavior.radius, element = cast.spell.ElementId })
+		send("burst", cast, { pos = pos, radius = behavior.radius })
 		impact(cast, pos, Enemy.inRadius(pos, behavior.radius, Config.MaxBurstTargets), 1)
 	end
 
@@ -29,7 +29,7 @@ return function(ctx)
 		if not vortex then
 			return
 		end
-		Fx:FireAllClients("vortex", { id = vortex.id, pos = pos, radius = behavior.radius, duration = behavior.duration, tick = behavior.tick, element = cast.spell.ElementId })
+		send("vortex", cast, { id = vortex.id, pos = pos, radius = behavior.radius, duration = behavior.duration, tick = behavior.tick })
 
 		task.spawn(function()
 			for _ = 1, math.floor(behavior.duration / behavior.tick) do

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ui_art"))
 from studio_mcp import call  # noqa: E402
 
 NAMES = {"sfx_sheet.wav": "Spellsmith sound effects", "sfx_sheet3.wav": "Spellsmith SFX sheet 3",
+         "sfx_sheet4.wav": "Spellsmith SFX sheet 4 (impacts and tiers)",
          "lobby.ogg": "Spellsmith lobby music", "mission1.ogg": "Spellsmith Mission 1 music"}
 
 

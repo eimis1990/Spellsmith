@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-11
+updated: 2026-12-12
 reviewed: true
 ---
 # Spellsmith wiki
@@ -12,6 +12,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 ## Concepts: systems and rules
 
 - [[spell-system]] — Spell = Element + Behavior + Modifier, ten runes of each and 1,000 spells, plus ten ready spells; how stats are derived and a cast is executed; the safety limits; how the wand or staff in hand stores the spells and scales them.
+- [[spell-tiers]] — Every spell's tier 1-5 (forged 1-4 by behavior, Overcharge one more; ready spells 4-5) and the weight it adds: sound layers, trauma camera shake, screen pulses from tier 4, and tier 5 ultimates with a 0.75 s invoke, a cinematic on the caster's camera and broken ground (glowing cracks, heaved slabs from Blender rocks).
 - [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
 - [[onboarding]] — A new player's first minutes: no wand, 250 coins, the line of arrows from the player to Wands & Staffs, then to the Spells Market for a first rune, the forge to combine it, the training ground for five hits and level 2, then the portal.
 - [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, or a rune or ready spell "LEARNED"; its two sounds, how it ends, and how a mission pickup can use it.
@@ -23,7 +24,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[hud-and-spellbook]] — The HUD, the Spell Forge window (rows of ten runes, the Ready spells row) and the Wands & Staffs shop: layout, scaling, the purse, the hotbar's three or four slots, the Runes popover, toasts, notifications; the mission map (decided, not built).
 - [[gui-art]] — The generated GUI images (icons, frames, buttons, 27 spell previews, the coin, the tutorial's arrows, the loading wallpapers), `RuneArt`'s fallbacks for runes and spells without art, the fal.ai pipeline in `tools/ui_art/`, and `UIAssets`.
 - [[effects-and-audio]] — How visuals mirror the runes, each behavior's and modifier's look, the casting gestures and aim markers in brief, element sounds, coin popups and the tutorial's arrows.
-- [[audio]] — The fal.ai sound effects and music (model links for next time), the three sound sheets and who plays what, the music loops and switch, `tools/audio/`, `AudioAssets`.
+- [[audio]] — The fal.ai sound effects and music (model links for next time), the four sound sheets (the fourth: heavier spell sounds, magic mixed with physics, and the tier layers) and who plays what, the music loops and switch, `tools/audio/`, `AudioAssets`.
 - [[level-structure]] — Lobby hub with one portal, straight missions with a boss near the end; separate places and solo runs decided, and the trip built to split.
 - [[missions]] — A mission as a run: the trip through the portal, loading screens, the cinematic, enemies that spawn once, the goal, completion and the way back; how the real split is switched on.
 - [[art-style]] — The Lantern Court look with a stud texture on every piece, the lobby's glow rule, sizes against the player, the palette, the tile grid, lighting.
@@ -61,6 +62,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-spell-impact-and-tiers]] — The owner's request for heavier spells: deeper sounds mixed with physics, broken ground, camera impact effects and five spell tiers with a cutscene at tier 5; and the research behind what was built.
 - [[feedback-2026-12-11-mission-1-guide]] — The owner's request to save, delete the old Mission 1, and guide a new player through their first Mission 1; with the follow-up for straight arrows and top cards.
 - [[feedback-2026-12-11-notifications-gate-forge-guide]] — The owner's requests for a compact notification, a clean Mission 1 path and Boss Gate, a first-forge walkthrough, and generated guide-card and ability-button art.
 - [[feedback-2026-12-11-book-tabs-wands-shop]] — The owner's request to fix the book shops' tabs, give the Spellbook the Spells Market's look and size, and move Wands & Staffs to the book style after a mock-up.

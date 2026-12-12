@@ -15,7 +15,11 @@ local Factory = require(Shared:WaitForChild("SpellFactory"))
 local CastZones = require(Shared:WaitForChild("CastZones"))
 local UI = require(script:WaitForChild("UIKit"))
 local Effects = require(script:WaitForChild("SpellEffectsController"))
+local CameraFX = require(script:WaitForChild("CameraFX"))
 local HUD = require(script:WaitForChild("HUDController"))
+CameraFX.onCinematic = function(on) -- an ultimate's cinematic plays without the HUD over it
+	HUD.setVisible(not on)
+end
 local Book = require(script:WaitForChild("SpellbookController"))
 local Market = require(script:WaitForChild("MarketController"))
 local SpellMarket = require(script:WaitForChild("SpellMarketController"))
@@ -211,7 +215,7 @@ local function tryCast()
 	if dir.Magnitude > 0.5 then
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
 	end
-	Effects.castFeedback(char, spell.ElementId, spell.BehaviorId)
+	Effects.castFeedback(char, spell.ElementId, spell.BehaviorId, spell.tier)
 	Aim.cast(spell, root, aim)
 	HUD.clearHint()
 end
@@ -357,7 +361,7 @@ local ctx = {
 		local char = parts()
 		if char then
 			local spell = Factory.build(config) -- a ready spell names no runes itself
-			Effects.castFeedback(char, spell.ElementId, spell.BehaviorId)
+			Effects.castFeedback(char, spell.ElementId, spell.BehaviorId, spell.tier)
 		end
 	end,
 	devUnlockAll = function()

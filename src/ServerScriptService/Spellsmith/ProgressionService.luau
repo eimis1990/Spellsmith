@@ -171,7 +171,12 @@ end
 
 -- The share of an enemy's hit that reaches this player: the item in hand takes its defense off, and a raised shield
 -- (the ShieldUntil attribute, in server time, set by Main.server.luau) takes Config.ShieldReduction off what is left.
+-- While they invoke an ultimate (the InvokeUntil attribute, set by SpellService) nothing reaches them.
 function Progression.defense(player)
+	local invokeUntil = player:GetAttribute("InvokeUntil")
+	if type(invokeUntil) == "number" and workspace:GetServerTimeNow() < invokeUntil then
+		return 0
+	end
 	local data = store[player]
 	local item = data and Progression.item(data)
 	local share = 1 - (item and item.defense or 0) / 100

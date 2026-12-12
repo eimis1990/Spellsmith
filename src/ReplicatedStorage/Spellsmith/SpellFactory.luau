@@ -5,6 +5,8 @@ local Defs = require(script.Parent.SpellDefinitions)
 local Factory = {}
 local cache = {}
 
+Factory.MAX_FORGED_TIER = 4 -- tier 5 is kept for ready spells
+
 -- A config is a forged { ElementId, BehaviorId, ModifierId } or a ready spell { SpellId }.
 function Factory.isValid(config)
 	if type(config) ~= "table" then
@@ -73,6 +75,9 @@ function Factory.build(config)
 	local manaBonus = ready and ready.manaMult or 1
 	local cooldownBonus = ready and ready.cooldownMult or 1
 	local damage = math.floor(behavior.damage * element.damageMult * (modifier.damageMult or 1) * bonus + 0.5)
+	-- how heavy the spell looks, sounds and feels (wiki/concepts/spell-tiers.md): a ready spell names its own (4 or 5);
+	-- a forged one takes its behavior's (1-3), one more when overcharged, so a forged spell reaches 4 at most
+	local tier = ready and ready.tier or math.min(Factory.MAX_FORGED_TIER, behavior.tier + (modifier.tierUp or 0))
 
 	spell = {
 		key = key,
@@ -85,6 +90,7 @@ function Factory.build(config)
 		modifier = modifier,
 		name = ready and ready.name or Defs.Names[key] or (modifier.prefix .. element.adj .. " " .. behavior.noun),
 		damage = damage, -- per hit, or per tick for persistent behaviors
+		tier = tier, -- 1-5; a tier 5 spell is an ultimate (SpellService invokes it before casting it)
 		cooldown = math.floor(behavior.cooldown * modifier.cooldownMult * cooldownBonus * 100 + 0.5) / 100,
 		mana = math.floor(behavior.mana * element.manaMult * modifier.manaMult * manaBonus + 0.5),
 		damageText = Factory.hits(behavior, damage) .. "  " .. element.statusText,
@@ -106,6 +112,7 @@ function Factory.selfCheck()
 				assert(Factory.isValid(config), "invalid config")
 				local spell = Factory.build(config)
 				assert(spell.damage > 0 and spell.cooldown > 0 and spell.mana > 0 and #spell.name > 0, "bad spell " .. spell.key)
+				assert(spell.tier >= 1 and spell.tier <= Factory.MAX_FORGED_TIER, "bad tier " .. spell.key)
 				count += 1
 			end
 		end
@@ -113,10 +120,13 @@ function Factory.selfCheck()
 	for spellId in pairs(Defs.Spells) do
 		local spell = Factory.build({ SpellId = spellId })
 		assert(Factory.isValid({ SpellId = spellId }) and spell.damage > 0 and spell.cooldown > 0 and spell.mana > 0, "bad ready spell " .. spellId)
+		assert(spell.tier == 4 or spell.tier == 5, "ready spell " .. spellId .. " needs tier 4 or 5")
 		count += 1
 	end
 	assert(Factory.build({ ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" }).name == "Fireball")
 	assert(Factory.build({ ElementId = "Lightning", BehaviorId = "Vortex", ModifierId = "Chain" }).name == "Thunderstorm")
+	assert(Factory.build({ ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "Overcharge" }).tier == 2)
+	assert(Factory.build({ ElementId = "Fire", BehaviorId = "Meteor", ModifierId = "Overcharge" }).tier == 4)
 	assert(not Factory.isValid({ ElementId = "Fire", BehaviorId = "Nope", ModifierId = "None" }))
 	return count
 end

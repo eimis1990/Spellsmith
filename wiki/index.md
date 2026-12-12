@@ -19,6 +19,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[mana-and-cooldowns]] — 100 mana (more with a staff), 12 per second; how cost and cooldown are checked; what the item in hand changes.
 - [[status-effects]] — Burn, slow, stun, crack, knockback, soak, poison, daze, drain, and pulls; how tough enemies shorten them, which enemies resist them, their known limits.
 - [[progression]] — Coins, XP and levels; runes and ready spells bought once, for good, from their level; what is saved and how, and how old saves are kept.
+- [[coin-store]] — The Coin Shop: five packs of coins for Robux (1,000 for 49 to 25,600 for 799, a bonus that grows), their cards and art, where the shop opens, how a purchase is paid exactly once (saved before it counts), the developer products still to make.
 - [[admin-menu]] — The Admin button and panel: who gets it (`Config.Admins` on live servers, everyone in Studio), picking any player in the server, giving, taking or setting coins and levels, the unlocks, the limits, the server's check and log, and what saves.
 - [[combat-and-controls]] — Desktop and mobile controls, aiming, hold-to-cast, swapping the item in hand, the teleport, the shield, the casting gestures, the aim circle and crosshair.
 - [[enemy-behavior]] — Territory and aggro, provoking, the safe lobby, telegraphed attacks; no respawning.
@@ -65,7 +66,9 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-12-target-lock]] — The owner's second round on phones: a slim shield bar, the books' titles on their side, and a target lock for touch and desktop with F to cast at the target and G for the shield; what was built for each.
 - [[feedback-2026-12-12-mobile-hud]] — The owner's four fixes for the HUD on a phone: the minimap level with Roblox's buttons, the menu buttons in a row, a compact goals panel clear of the ability buttons, and the guide arrow never over the player; what was built for each.
+- [[feedback-2026-12-12-coin-shop-and-sounds]] — The owner's request for a click on every button, a louder wand-to-staff swap, and a coin shop of at least four Robux packs with generated art and tempting prices; what was built for each.
 - [[feedback-2026-12-12-onboarding-and-goals]] — The owner's request for new loading wallpapers with Nano Banana 3, and a checklist: loading screens of 5 s with instance streaming on, a tutorial of timed pointers instead of text, celebrated rewards, and goals always in sight; what was built for each.
 - [[feedback-2026-12-12-training-wing]] — The owner's request for a larger training side with four training grounds, each longer on its entrance side, so more players can train at once, and the layout they chose (two rows of two in a wing grown south-west).
 - [[feedback-2026-12-12-wand-staff-colours]] — The owner's request for the wands' and staffs' ornaments on both sides, a colour per tier instead of purple everywhere (named for each wand; the staffs after a sheet of five themed staffs), and the items' particle effects in the shop.

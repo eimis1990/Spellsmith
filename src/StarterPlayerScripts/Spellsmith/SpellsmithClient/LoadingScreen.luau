@@ -31,7 +31,7 @@ local ARENA = {
 	tips = {
 		"Inside the glowing ring every wizard is fair game. Outside it, in the safe zone, nobody can hurt you.",
 		"Fall, and you come back on a spawn pad in the safe zone, ready for another round.",
-		"Teleport (Q) out of a meteor's circle, and raise your shield (F) when a spell is coming.",
+		"Teleport (Q) out of a meteor's circle, and raise your shield (G) when a spell is coming.",
 		"Each slot at the top of the screen counts that wizard's kills.",
 	},
 }
@@ -39,6 +39,7 @@ local MISSION_TIPS = {
 	"Enemies you defeat stay defeated for the whole run.",
 	"If you fall, you return to the trail head and keep your progress.",
 	"Hold the cast button to keep casting. Teleport (Q) out of a slam's circle.",
+	"Click or tap an enemy to lock on: your spells follow it until it falls" .. (if UserInputService.TouchEnabled then "." else ", and F casts at it."),
 }
 
 local gui, group, wallpaper, drift, sub, title, tip, fill, percent

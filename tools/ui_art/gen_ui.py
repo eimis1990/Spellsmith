@@ -15,6 +15,10 @@ Sets:
   goals  the goals panel's parchment (Goals.luau), wider and crisper than the HUD sheet's parchment it replaces;
          referenced on that sprite and the owner's screenshot of the first panel
          (raw/2026-12-12-screenshot-goals-panel.webp). Owner's request of 2026-12-12; made at 2K.
+  coins  the Coin Shop (CoinStore.luau): the five packs' pictures (also the developer products' icons), the pack card
+         and its glowing twin, the tag ribbon, the green price button, the "Coin Shop" lettering and the window;
+         referenced on the HUD's purse and coin, the book shop's title and chosen card, and the gold button. Owner's
+         request of 2026-12-12; the window at 2K.
 
 `--finish` trims each chosen take to its art (a 4 px margin) and scales it to the piece's longest side; round pieces
 are kept square. Upload the finals through Studio's upload_image (serve the folder on localhost) and put the ids in
@@ -79,7 +83,91 @@ def goals_refs(out):
     return [out / "refs.png", out / "screenshot.png"]
 
 
+def coins_refs(out):
+    sheet = Image.open("hud/out/hud1.png").convert("RGBA")
+    board = Image.new("RGBA", (1240, 620), (70, 70, 70, 255))
+    board.alpha_composite(sheet.crop((2, 422, 302, 515)).resize((450, 140), Image.LANCZOS), (20, 20))  # the purse
+    board.alpha_composite(sheet.crop((14, 432, 84, 505)).resize((140, 146), Image.LANCZOS), (500, 16))  # its coin
+    title = Image.open("gen/book/final/title.png").convert("RGBA")
+    title.thumbnail((520, 200))
+    board.alpha_composite(title, (680, 10))
+    card = Image.open("gen/book/final/cardChosen.png").convert("RGBA")
+    card.thumbnail((560, 140))
+    board.alpha_composite(card, (20, 200))
+    button = Image.open("out/frame_button_gold.png").convert("RGBA")
+    button.thumbnail((420, 120))
+    board.alpha_composite(button, (640, 230))
+    round_button = Image.open("gen/guide/final/teleport.png").convert("RGBA").resize((230, 230), Image.LANCZOS)
+    board.alpha_composite(round_button, (20, 370))
+    window = Image.open("out/frame_window.png").convert("RGBA")
+    window.thumbnail((560, 240))
+    board.alpha_composite(window, (300, 370))
+    board.save(out / "refs.png")
+    return [out / "refs.png"]
+
+
+COIN = ("shiny gold coins exactly like the reference coin (round, polished gold, a raised four-point star stamped "
+        "in the middle)")
+
 SETS = {
+    "coins": {
+        "refs": coins_refs,
+        "final": {"pouch": 512, "sack": 512, "chest": 512, "hoard": 512, "vault": 512, "card": 768, "cardHot": 768,
+                  "ribbon": 768, "button": 768, "title": 768, "panel": 1024},
+        "round": {"pouch", "sack", "chest", "hoard", "vault"},
+        "resolution": "1K",
+        "resolutions": {"panel": "2K"},
+        "pieces": {
+            "pouch": ("1:1", "A shop icon of a small pack of coins: a little drawstring pouch of deep purple velvet tied "
+                      "with a gold cord, plump with coins, with a few " + COIN + " spilling out in front of it. Seen "
+                      "from slightly above, chunky and cute, readable at a small size."),
+            "sack": ("1:1", "A shop icon of a medium pack of coins: a big plump sack of warm brown leather and canvas "
+                     "with a gold drawstring, its mouth open and overflowing with a heap of " + COIN + ", more coins "
+                     "tumbling around its base and one small purple gem among them. Chunky and cute, readable small."),
+            "chest": ("1:1", "A shop icon of a large pack of coins: an open wooden treasure chest bound with polished "
+                      "gold bands and small purple gem studs, its lid thrown back, piled high above the rim with " + COIN
+                      + ", a soft warm golden glow rising out of it and a few coins on the ground in front. Chunky and "
+                      "cute, readable small."),
+            "hoard": ("1:1", "A shop icon of a huge pack of coins, a dragon's hoard: a great mountain of " + COIN + " "
+                      "with violet and sapphire gems, a gold goblet and a small gold crown resting on top, a curled "
+                      "emerald dragon tail wrapped around the foot of the pile, twinkling sparkles. Chunky and cute, "
+                      "readable small."),
+            "vault": ("1:1", "A shop icon of the biggest pack of coins, an archmage's vault: a magnificent ornate chest "
+                      "of dark violet lacquered wood with heavy gold filigree and a glowing violet arcane rune seal, "
+                      "lid wide open and overflowing with " + COIN + " and violet gems, tall stacks of the same coins "
+                      "on both sides, a glowing crystal orb on top and bright golden light rays and magic sparkles "
+                      "bursting out behind it. Grand and radiant, readable small."),
+            "card": ("3:4", "A tall vertical shop card for one item for sale: a deep plum-violet velvet panel with a "
+                     "faint diamond quilting, framed by a slim polished gold border with ornate filigree corners and "
+                     "a small purple gem at the middle of the top and bottom edges. Perfectly rectangular with "
+                     "straight even edges. The inside is plain, dark and evenly lit so a picture and light text can be "
+                     "laid over it."),
+            "cardHot": ("3:4", "The same tall vertical shop card as a highlighted best offer: a rich royal-violet "
+                        "velvet panel with a warm golden radiance glowing up from its lower middle, a brighter, "
+                        "slightly thicker polished gold border with ornate filigree corners and amber gems at the "
+                        "middle of the top and bottom edges, a few tiny golden sparkles along the border. Perfectly "
+                        "rectangular with straight even edges; the inside plain so a picture and light text can go on "
+                        "it."),
+            "ribbon": ("4:1", "A horizontal banner ribbon with folded swallow-tail ends at both sides: glossy crimson "
+                       "satin with a thin gold edge along the top and bottom. Straight and flat, plain and empty in the "
+                       "middle so light text can be printed on it."),
+            "button": ("4:1", "A wide rounded buy button: a glossy emerald-green gem face with a soft highlight along "
+                       "the top, a polished gold bevelled rim and tiny filigree ends at the left and right, like the "
+                       "gold button in the reference but green. Plain and empty in the middle so white text can be "
+                       "printed on it."),
+            "title": ("21:9", "TEXT: Title lettering, on its own: the words 'Coin Shop' in ornate gold blackletter "
+                      "(gothic) calligraphy with a dark outline, exactly as spelled, between two small gold star coins "
+                      "like the reference coin, with a thin gold filigree flourish and a small star centred above the "
+                      "words and another flourish below them, in exactly the style of the 'Wands & Staffs' title in "
+                      "the reference."),
+            "panel": ("16:9", "A large window panel for a shop screen, in the style of the reference window: the inside "
+                      "is deep dark plum-indigo velvet with a very faint pattern of tiny gold stars, framed by an "
+                      "ornate polished gold and brass border with filigree corner pieces at all four corners and a "
+                      "small purple gem in each corner. Perfectly rectangular with straight even edges and four "
+                      "matching corners; the border slim so nearly all of the panel is plain dark velvet, evenly lit "
+                      "so cards can be laid over every part of it."),
+        },
+    },
     "goals": {
         "refs": goals_refs,
         "final": {"panel": 1024},
@@ -193,7 +281,8 @@ def main(name, args):
                                                        "No other text than the words asked for; no watermark.")
         result = run("google/nano-banana-3/edit", {
             "prompt": prompt, "system_prompt": style, "image_urls": refs, "aspect_ratio": aspect,
-            "background": "transparent", "output_format": "png", "resolution": spec.get("resolution", "1K"), "num_images": 2,
+            "background": "transparent", "output_format": "png", "num_images": 2,
+            "resolution": spec.get("resolutions", {}).get(piece, spec.get("resolution", "1K")),
         })
         for i, image in enumerate(result["images"]):
             path = download(image["url"], out / f"{piece}_{i}.png")

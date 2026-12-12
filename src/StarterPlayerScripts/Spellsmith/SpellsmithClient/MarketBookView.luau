@@ -67,6 +67,26 @@ function Book.tabStrip(header, names, width, pitch, middle)
 end
 
 -- The selected tab is gold and hangs over the page's top edge; the others are purple and end at it.
+-- Where the title lettering goes (the Spells Market's, Wands & Staffs', the Spellbook's). On a phone in landscape (since
+-- 2026-12-12) Roblox's buttons cover the book's top left corner, so the lettering stands on its side in the margin left of
+-- the book, reading upwards, centred on the pages' height, shrunk to the margin when that is narrower than the lettering
+-- is tall. `w` x `h` is its size and (x, y) its place elsewhere, in the header's 2720 x 1530 units; `width` the screen's
+-- width and `scale` the book's.
+local BOOK_LEFT, PAGES_TOP, PAGES_HEIGHT = 138, 262, 1212 -- the left page's edge and the pages' height
+function Book.placeTitle(lettering, w, h, x, y, width, scale, side)
+	if not side then
+		lettering.Rotation, lettering.AnchorPoint = 0, Vector2.zero
+		place(lettering, x, y, w, h)
+		return
+	end
+	local margin = BOOK_LEFT + math.max(0, (width / scale - 2720) / 2) -- the book's margin and the screen beyond the shell
+	local room = margin - 24 -- clear of the page's edge and the screen's
+	local k = math.min(1, room / h)
+	lettering.Rotation, lettering.AnchorPoint = -90, Vector2.new(0.5, 0.5)
+	lettering.Size = UDim2.fromOffset(w * k, h * k)
+	lettering.Position = UDim2.fromOffset(BOOK_LEFT - 12 - room / 2, PAGES_TOP + PAGES_HEIGHT / 2)
+end
+
 function Book.paintTabs(tabs, active, width)
 	for i, tab in tabs do
 		local on = i == active
@@ -116,11 +136,11 @@ function Book.new(count, tabs, opts)
 	Book.paintTabs(self.tabs, 1, tabW)
 	local purse = sprite(header,"Purse","wallet",2016,118,298,93)
 	self.wallet = words(purse,"Balance","",72,22,126,50,42,right)
+	-- the purse's "+" opens the Coin Shop (since 2026-12-12; until then a hint about earning coins): the controllers
+	-- connect self.coinInfo
 	local plus = make("TextButton",purse,"CoinInfo",209,10,78,73)
 	plus.Text = ""
-	local hint = words(header,"CoinHint","Earn coins from enemies and mission clears.",1858,216,520,50,24,center,gold)
-	hint.BackgroundColor3, hint.BackgroundTransparency, hint.Visible = UI.Theme.Panel,.08,false
-	plus.Activated:Connect(function() hint.Visible = not hint.Visible end)
+	self.coinInfo = plus
 	self.close = sprite(header,"Close","close",2347,109,107,109,true)
 	self.close.Modal = true
 
@@ -163,6 +183,7 @@ function Book.new(count, tabs, opts)
 		sprite(self.stage,"Pedestal","pedestal",C-220,C+168,440,225)
 		self.preview = make("Frame",self.stage,"Preview",C-300,C-330,600,580)
 		self.drag = make("TextButton",self.stage,"DragToInspect",C-300,C-330,600,620)
+		self.drag:SetAttribute("Silent", true) -- a drag that turns the model, not a press (ButtonSounds)
 		self.drag.Text, self.drag.Modal, self.drag.Selectable = "", true, false
 		self.turnLeft = sprite(self.stage,"TurnLeft","arrowLeft",C-300,C+430,84,84,true)
 		self.turnRight = sprite(self.stage,"TurnRight","arrowRight",C+216,C+430,84,84,true)
@@ -243,10 +264,14 @@ function Book.new(count, tabs, opts)
 		shell.Size,scale.Scale = UDim2.fromOffset(w,h),math.min(size.X/w,size.Y/h)
 		headerScale.Scale = if portrait then .51 else 1
 		header.Position = if portrait then UDim2.fromOffset(8,78) else UDim2.fromOffset(0,0)
-		lettering.Position = if portrait then UDim2.fromOffset(25,-40) else UDim2.fromOffset(282,64)
+		local lw = if opts.lettering == "titleWands" then 578 else 551
+		if portrait then
+			Book.placeTitle(lettering, lw, 201, 25, -40, size.X, scale.Scale, false)
+		else
+			Book.placeTitle(lettering, lw, 201, 282, 64, size.X, scale.Scale, UI.phone())
+		end
 		purse.Position = if portrait then UDim2.fromOffset(894,15) else UDim2.fromOffset(2016,118)
 		self.close.Position = if portrait then UDim2.fromOffset(1240,7) else UDim2.fromOffset(2347,109)
-		hint.Position = if portrait then UDim2.fromOffset(770,107) else UDim2.fromOffset(1858,216)
 		rail.Visible = not portrait
 		for i,tab in self.tabs do
 			tab.Position = if portrait then UDim2.fromOffset(14+(i-1)*350,170) else UDim2.fromOffset(tabX+(i-1)*tabPitch,150)

@@ -739,6 +739,9 @@ function Book.init(context)
 
 	local purse = sprite(header, "Purse", "wallet", 2016, 118, 298, 93)
 	refs.wallet = words(purse, "Balance", "0", 72, 22, 126, 50, 42, RIGHT, INK)
+	local plus = make("TextButton", purse, "CoinInfo", 209, 10, 78, 73) -- the purse's "+": the Coin Shop (since 2026-12-12)
+	plus.Text = ""
+	plus.Activated:Connect(ctx.openCoinStore)
 	local close = sprite(header, "Close", "close", 2347, 109, 107, 109, true)
 	close.Modal = true
 	close.Activated:Connect(Book.close)
@@ -1159,7 +1162,7 @@ function Book.init(context)
 			shellScale.Scale = math.min((size.X - 16) / w, (size.Y - 16) / h)
 			headerScale.Scale = 0.56
 			place(header, 0, 8, 1750, 260)
-			place(titleSpr, 30, 10, 480, 216)
+			BookView.placeTitle(titleSpr, 480, 216, 30, 10, size.X, shellScale.Scale, false)
 			refs.tabs[1].Position = UDim2.fromOffset(560, 46)
 			refs.tabs[2].Position = UDim2.fromOffset(876, 46)
 			place(purse, 1210, 62, 298, 93)
@@ -1179,7 +1182,7 @@ function Book.init(context)
 			shellScale.Scale = math.min(size.X / w, size.Y / h)
 			headerScale.Scale = 1
 			place(header, 0, 0, 2720, 270)
-			place(titleSpr, 300, 50, 480, 216)
+			BookView.placeTitle(titleSpr, 480, 216, 300, 50, size.X, shellScale.Scale, UI.phone()) -- on its side on phones
 			refs.tabs[1].Position = UDim2.fromOffset(tabX, 150)
 			refs.tabs[2].Position = UDim2.fromOffset(tabX + 318, 150)
 			place(purse, 2016, 118, 298, 93)

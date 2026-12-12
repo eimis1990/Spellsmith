@@ -1,7 +1,7 @@
 ---
 type: concept
 tags: [combat, ui]
-aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair]
+aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair, Target lock, Lock on, Auto target]
 updated: 2026-12-12
 reviewed: true
 ---
@@ -16,11 +16,12 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 | Action | Desktop | Mobile |
 |---|---|---|
 | Move / jump | WASD / Space | Joystick / jump button |
-| Cast | Left mouse | Gold cast button |
+| Cast | Left mouse (at the cursor), or F (at the locked target) | Gold cast button (at the locked target) |
+| Lock a target (since 2026-12-12) | Click an enemy; a click on anything else lets go | Tap an enemy |
 | Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spell Forge, the keys pick the slot Create & Equip saves to) | Tap a slot |
 | Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
 | Teleport (the dash until 2026-12-11) | Q, or the violet round button | The violet round button, above the jump button |
-| Shield | F, or the blue round button left of Teleport | The blue round button, above and left of Teleport |
+| Shield | G (F until 2026-12-12), or the blue round button left of Teleport | The blue round button, above and left of Teleport |
 | Spellbook | B, the Spellbook button, or an empty slot, anywhere | Spellbook button, or an empty slot |
 | Shops | E at the Wand Merchant (Wands & Staffs) or the Spell Merchant (Spells Market) | Their prompt's button |
 
@@ -31,8 +32,23 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 - Casting needs a wand or staff in hand. A new player has none until they buy one ([[onboarding]]): a click on the training ground then only says "Buy your first wand at Wands & Staffs".
 - While a loading screen or a mission's cinematic has the screen, the game takes no casts, slot keys, teleport or swap, and the character does not move ([[missions]]).
 - Holding the cast input re-casts as soon as the cooldown ends.
-- Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
-- Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
+- With a target locked (below), F, a click on the target and the Cast button aim at it wherever it moves.
+- Otherwise desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
+- Otherwise mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
+
+**Target lock** (since 2026-12-12, `TargetLock.luau`; [[feedback-2026-12-12-target-lock]])
+
+| | Desktop | Touch |
+|---|---|---|
+| Lock on | A click on an enemy (in the Battle Arena also another wizard): it is locked, nothing is cast | A tap on one: a touch shorter than 0.4 s that moved under 12 px and was not on a button |
+| What counts as on it | Under the cursor (a ray that passes through walls), or its outline on screen within 10 px | Within 36 px |
+| Cast at it | F (held, it re-casts as the cooldown allows), or a click on the locked one | The Cast button |
+| Switch | A click on another | A tap on another |
+| Let go | A click on anything else, which casts at the cursor as before | Nothing but the rules below: a tap elsewhere changes nothing, so the thumbstick and the camera never drop it |
+
+- It lets go by itself when the target falls (its `HP` attribute reaches 0, or a wizard's health), is removed, or is more than `Config.TargetLockRange` (150 studs) from the player, and when a loading screen covers the game. Only living ones within that range can be picked.
+- The locked one has a gold outline over a faint red fill (a `Highlight`) and a red reticle, the aim crosshair's ring, 1.35 times its size (4 to 48 studs), turning round its middle at 70° a second; both show through walls. Only the player who locked sees them. The aim indicator follows the lock: its circle lies at the target, and on touch the crosshair sits on it.
+- The server is unchanged: the client sends the target's position as the aim point, as a click on it always did.
 - The character turns to face the aim direction on each cast.
 - Feedback is instant and local: the casting gesture, the cast sound, the hotbar cooldown, and a flare at the wand's tip (for a Projectile 0.06 s into the gesture, when the wand points at the target). The spell itself appears when the server confirms.
 - A projectile is seen to leave the tip of the caster's wand, where its crystal is, and eases onto the server's flight line over its first 14 studs. The server's line itself still starts 2 studs in front of the caster's body and 1 below its centre; only what is drawn changed ([[effects-and-audio]]).
@@ -89,9 +105,9 @@ The way is checked before anything moves. A sphere cast (radius 1.3) along it st
 | Effect | Every enemy hit on the player is halved (`ShieldReduction` 0.5), on top of the item's defense: `ProgressionService.defense`, which both of `EnemyService`'s hits on players use |
 | Duration | 5 s (`ShieldDuration`) |
 | Cooldown | 10 s from raising it (`ShieldCooldown`), so it can be up half the time; the button fades and fills back over it |
-| How it is raised | F or the button sends the `Shield` remote; the server raises it only if 9.75 s have passed since the last one and the character is alive, and sets the player's `ShieldUntil` attribute (server time). Damage and every client's drawing read that attribute |
+| How it is raised | G (F until 2026-12-12) or the button sends the `Shield` remote; the server raises it only if 9.75 s have passed since the last one and the character is alive, and sets the player's `ShieldUntil` attribute (server time). Damage and every client's drawing read that attribute |
 | Look (`ShieldEffects.luau`, every client, for every shielded player) | A bubble 9.5 across round the wizard: the `hex_shell` hexagon texture on the six faces of an invisible ball (about 6 hexagons across, light blue, 30% see-through) over a neon blue glow (84% see-through), turning slowly; a disc of hexagons with a bright rim on the ground under it; two blue shield plates floating at its left and right as each camera sees it, bobbing; sparkles on its skin. It grows in with a little overshoot in 0.22 s with a chime, and pops (swells 15% and fades, throwing sparkles) with a pop when it ends |
-| HUD (the shielded player) | A rounded blue bar with a white outline at the top of the screen, as on the reference: a shield, "SHIELD" and the seconds left, its fill draining; below the Battle Arena's slots when they show (until 2026-12-12 also below the tutorial banner, now gone) ([[hud-and-spellbook]]) |
+| HUD (the shielded player) | A rounded blue bar with a white outline at the top of the screen, as on the reference: a shield, "SHIELD" and the seconds left, its fill draining. On phones (since 2026-12-12) a slim line, 240 × 20 px with only the emblem and the fill, level with the top of Roblox's buttons and narrowed to stay clear of them; elsewhere 380 × 42 under the top bar. Below the Battle Arena's slots when they show (until 2026-12-12 also below the tutorial banner, now gone) ([[hud-and-spellbook]]) |
 
 Textures: `tools/vfx/shield_textures.py` draws the hexagon shell, the shield emblem and the hexagon floor into `assets/vfx/out/shield/`; the button was drawn with the Teleport one by `tools/vfx/ability_buttons.py` and replaced the same evening by a generated pair ([[hud-and-spellbook]], [[gui-art]]); uploaded 2026-12-11.
 
@@ -125,7 +141,10 @@ Floating damage numbers (each player sees only their own), a white flash and a s
 - **2026-12-11 — A shield: half damage for 5 s, every 10 s.** A second ability beside the teleport, decided by the server through a timestamp attribute that damage and every client's drawing read; the look follows the owner's reference. The 10 s cooldown counts from raising it. *Why:* the owner's request, with these numbers. *Instead of:* a cooldown that starts when the shield ends (a 15 s cycle), or a client-side shield, which a client could fake.
 - **2026-12-12 — An ultimate holds its caster still and safe for its invoke.** 0.75 s (`Config.UltimateInvoke`), in which enemies' hits do nothing to them; the camera's cinematic goes on after it until its end or any input ([[spell-tiers]]). *Why:* a cinematic takes the camera away, and a caster who cannot see or move should not be hit; the hold is short enough not to cost the fight. *Instead of:* casting at once with no wind-up, or a longer hold for the whole cinematic.
 - **2026-12-12 — No casting in the arena's safe zone; aim finds other wizards there.** *Why:* the safe zone must be safe, and nobody should hit from it ([[battle-arena]]). *Instead of:* casting anywhere in the arena.
+- **2026-12-12 — A click or tap locks onto a target.** Casts then follow it until it falls, goes 150 studs away or another is picked; on desktop a click elsewhere lets go and casts at the cursor; on touch only another tap changes it. *Why:* the owner: "Targeting is not clear on mobile, can we make so we tap on our target and we're auto tracking it … once enemy is dead auto track is dismissed … This might be good to have for PC too" ([[feedback-2026-12-12-target-lock]]). A tap elsewhere does not let go on touch, because the thumbstick and camera are touched all the time. The first click on an enemy only locks, so picking a target never wastes mana. Claude's calls. *Instead of:* the touch aim assist alone (kept for casts with no lock).
+- **2026-12-12 — F casts at the target, G raises the shield.** *Why:* the owner: "change shield to be letter G and do fire on F, so basically once I have my target I can press F and it will fire currently selected spell". Held, F re-casts like a held click; with no lock it casts at the cursor. *Instead of:* F for the shield (2026-12-11).
+- **2026-12-12 — On phones the shield bar is a slim line.** 240 × 20 px, the emblem and the fill only, level with the top of Roblox's buttons. *Why:* the owner: "too large, make it much more compact and top aligned with a roblox dark buttons … twice smaller in height, don't need to show timer, just show progress line". *Instead of:* the 380 × 42 bar with "SHIELD" and the seconds, kept on desktop.
 
 ## Related
 
-[[hud-and-spellbook]] · [[effects-and-audio]] · [[mana-and-cooldowns]]
+[[hud-and-spellbook]] · [[effects-and-audio]] · [[mana-and-cooldowns]] · [[feedback-2026-12-12-target-lock]]

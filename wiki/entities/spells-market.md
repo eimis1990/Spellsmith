@@ -21,7 +21,7 @@ The owner’s reference sets the landscape composition. The tabs hang from a lea
 
 | Part | What it shows |
 |---|---|
-| Header | "Spells Market", the four tabs, the purse (a coin and the player's coins), the close button |
+| Header | "Spells Market" (on phones in landscape, since 2026-12-12, on its side in the margin left of the book, clear of Roblox's buttons: [[hud-and-spellbook]]), the four tabs, the purse (a coin and the player's coins; its "+" opens the [[coin-store]] since 2026-12-12), the close button |
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
 | Rows | Each of the 30 runes has a dedicated icon in the row and detail view. Ready spells use their paintings; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
 | Detail | The large picture, the kind ("Element rune", "Ready spell · Tier V": a ready spell's heading names its tier, and its star moves to follow it; [[spell-tiers]]), the name, the description, a box of numbers, a note and one button |
@@ -44,7 +44,7 @@ The note reads "Combine runes into spells in your Spellbook." for a rune, and fo
 | Says | When | Pressing it |
 |---|---|---|
 | "Buy · N coins" | Not owned, at the player's level, a wand or staff carried, enough coins | Asks the server to buy it |
-| "Need N more coins" | Short of coins | Nothing |
+| "Need N more coins" | Short of coins (the button looks shut, with its lock) | Opens the [[coin-store]] (since 2026-12-12; nothing before) |
 | "Reaches level N" | Below its level | Nothing |
 | "Buy your first wand at Wands & Staffs" | No wand or staff (also for an owned ready spell) | Nothing |
 | "Owned · open the forge" | An owned rune | Closes the shop and opens the forge with that rune chosen |
@@ -107,6 +107,7 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 
 - **2026-12-11 — The tabs hang from a leather band.** *Why:* the owner: the tabs looked "hanging in the air" and the unselected first tab still showed a selected tab's bottom (a piece of a gold tab baked into the rail's sprite); the owner's Wands & Staffs mock-up hangs them from a band ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* the rail.
 - **2026-12-12 — A ready spell's heading names its tier.** "READY SPELL · TIER IV" or "· TIER V" ([[spell-tiers]]). *Why:* the tiers are what sets the ultimates apart, and the buyer should see it before paying. *Instead of:* a fifth row in the box of numbers, which has four.
+- **2026-12-12 — Short of coins, the button opens the Coin Shop.** It still reads "Need N more coins" and looks shut. *Why:* that is when a player wants coins ([[coin-store]]). *Instead of:* a button that does nothing.
 
 ## Open questions
 

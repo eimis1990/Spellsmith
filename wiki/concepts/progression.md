@@ -21,7 +21,7 @@ Code: `ProgressionService.luau`; `StartCoins`, `CarrySlots` and `xpNeeded` in `C
 |---|---|---|
 | Runes | Fire, Projectile, None | Bought in the Spells Market, each from its level (1 to 13) |
 | Ready spells | None | Bought there too, from level 5 to 20 |
-| Coins | 250 (`Config.StartCoins`): the first wand costs 100, and Frost, Burst and Chain 150 each at level 1, so the first two upgrades are affordable from the first second | From the tutorial's five training hits (10 each, `Config.TrainingHitCoins`, since 2026-12-12), defeats and completed missions |
+| Coins | 250 (`Config.StartCoins`): the first wand costs 100, and Frost, Burst and Chain 150 each at level 1, so the first two upgrades are affordable from the first second | From the tutorial's five training hits (10 each, `Config.TrainingHitCoins`, since 2026-12-12), defeats and completed missions, and since 2026-12-12 bought with Robux in the [[coin-store]] (five packs, 1,000 to 25,600) |
 | Wands and staffs | None | Bought at Wands & Staffs |
 
 The prices and levels of all 40 are on [[spells-market]].
@@ -69,6 +69,7 @@ The prices and levels of all 40 are on [[spells-market]].
 
 **Checked in Studio playtests on 2026-12-08 and 2026-12-09** (one player, saving switched off in the place's copy of `ProgressionService`, test saves restored with `devRestore`): the progression section of `studio/check_casts.luau`, 13 checks then and 14 since the final review's fixes. An old save keeps its runes, slots, numbers and step; ready spells and their slots are kept only when owned; a save without a wand goes back to `wand` with 250; DEV unlock all and DEV reset; refused purchases cost nothing (too few coins, too low a level, unknown ids, a wrong kind, no wand); a purchase within 24 studs of the Spell Merchant takes the price once and never works from 30; a ready spell goes into the first empty slot, equips and casts; a slot whose runes are not owned is dropped and casts nothing; a restored test save never saves; a first wand that leaves no rune money goes on to the training; the tutorial's order. Added with the final review's fixes on 2026-12-09, and passed: a save at the `rune` step with 149 coins comes back at `train` (with 150 it stays at `rune`); the refusal from 30 studs comes with "Walk back to the Spell Merchant"; `devRestore` without a table changes nothing. The owner's real save was read before and after the change: under the new code it loads with every field equal, plus an empty list of ready spells, and it was never written.
 - **Saved since 2026-12-11**: `guideM1`, `"done"` once the player has finished Mission 1's first-run guide, so it plays only until then ([[onboarding]]). Since 2026-12-12 the server sets it when the player first clears Mission 1 (the guide's arrows to the chests and the gate show on every run until then).
+- **Saved since 2026-12-12**: `receipts`, the newest 50 Robux purchase ids paid (`Config.ReceiptsKept`), so a pack Roblox sends again is never paid twice; a pack is paid only once the save holds its coins and its id (`Progression.grantPack`). DEV reset and `devRestore` keep it; an old save without it has bought nothing ([[coin-store]]).
 - **Saved since 2026-12-12**: `hints`, the list of the tutorial's contextual introductions the player has had (`teleport`, `shield`, `swap`, `staff`, `runes`, `afford:<item id>`, `area:<mission id>`), so each comes once ([[onboarding]]). The client names one through the `Mission` remote's `hint`; the server keeps only ids of a word, optionally a colon and a second word, 40 characters at most, 64 at most per player. An old save without it reads as one that has had none. DEV reset clears it, and the admin action `guide` too ([[admin-menu]]).
 
 ## Decisions
@@ -99,6 +100,7 @@ The prices and levels of all 40 are on [[spells-market]].
 
 - **2026-12-12 — The tutorial's training pays coins.** 10 a hit, 50 in all. *Why:* the owner asked for an early rewarding experience with visible number pop-ups; the first minute paid only XP. The first meaningful upgrades (the wand and a rune) were already affordable from the first second, so the starting purse stays ([[feedback-2026-12-12-onboarding-and-goals]]). *Instead of:* a smaller starting purse.
 - **2026-12-12 — What the player has been introduced to is saved.** *Why:* contextual introductions come once ever, not once a session. *Instead of:* a per-session memory, which would teach a returning player the teleport again.
+- **2026-12-12 — Coins can be bought with Robux.** Five packs in the Coin Shop, 1,000 coins for 49 Robux to 25,600 for 799, a bigger bonus on a bigger pack. *Why:* the owner asked for coin packs for Robux ([[feedback-2026-12-12-coin-shop-and-sounds]]). Everything stays earnable in play; the packs sell time, not things a player could not earn. Details and the price ladder on [[coin-store]]. *Instead of:* selling items or spells for Robux directly.
 
 ## Open questions
 
@@ -108,4 +110,4 @@ The prices and levels of all 40 are on [[spells-market]].
 
 ## Related
 
-[[equipment]] · [[spells-market]] · [[ready-spells]] · [[onboarding]] · [[spell-system]] · [[hud-and-spellbook]] · [[admin-menu]] · [[open-questions]]
+[[equipment]] · [[spells-market]] · [[ready-spells]] · [[onboarding]] · [[spell-system]] · [[hud-and-spellbook]] · [[admin-menu]] · [[coin-store]] · [[open-questions]]

@@ -25,11 +25,13 @@ local touch = UserInputService.TouchEnabled
 -- way there is shown by arrows and pointers (Tutorial.luau). The banner's two lines of instructions went with it.
 local forgeOpen = false
 local shownCoins = nil -- the purse's number as drawn: it counts up to the real one when coins come in
+local heldCoins = 0 -- bought coins still on their way (HUD.holdCoins): the purse counts them once they land
 local toastStamp = 0
 local slowTimer = 0
 local arenaBar = nil -- the Battle Arena's player slots at the top (ArenaController), while they show
 local touchPortrait = false -- set by the layout, read by placeAbilities
 local menuRow = false -- set by the layout: Spellbook, Runes and Quests side by side (phones) or one above the other
+local phoneLayout = false -- set by the layout: UI.phone(), for the shield bar
 local placeAbilities, placeGoals -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
 local notifyQueue, notifying, notifyEntry = {}, false, nil
@@ -196,8 +198,8 @@ local function buildCompass(gui)
 	refs.wallet = wallet
 	refs.walletBump = UI.new("UIScale", { Name = "Bump" }, wallet) -- it pops as coins land (HUD.bumpWallet)
 	refs.coins = caption(wallet, "Coins", "", 40, 10, 78, 24, 17, CREAM)
-	wallet.Activated:Connect(function()
-		HUD.toast("Earn coins by defeating enemies and completing missions.", CREAM)
+	wallet.Activated:Connect(function() -- its "+" (and the whole purse) opens the Coin Shop (CoinStore.luau)
+		ctx.openCoinStore()
 	end)
 end
 
@@ -347,6 +349,7 @@ local function buildHotbar(gui)
 		local key = UI.image("frame_badge", { Name = "Key", Position = UDim2.fromOffset(-9, -9), Size = UDim2.fromOffset(30, 30), ZIndex = 8 }, swap)
 		UI.label({ Size = UDim2.fromScale(1, 1), Text = "R", FontFace = T.Heavy, TextSize = 17, ZIndex = 9 }, key)
 	end
+	swap:SetAttribute("Silent", true) -- the swap has its own sound, not the menus' click (ButtonSounds)
 	swap.Activated:Connect(function()
 		ctx.swap()
 	end)
@@ -374,6 +377,7 @@ local BUTTON_GAP = 14 -- pixels between the two, at scale 1
 local function abilityButton(gui, name, image, size, label, onActivate)
 	local box = container({ Name = name, AnchorPoint = touch and CENTER or Vector2.new(1, 1), Size = UDim2.fromOffset(size, size) }, gui)
 	local button = UI.new("ImageButton", { Name = "Button", Size = FULL, BackgroundTransparency = 1, Image = image }, box)
+	button:SetAttribute("Silent", true) -- an ability, not a menu: no click (ButtonSounds)
 	if label then
 		UI.label({ Position = UDim2.fromOffset(0, size * 0.63), Size = UDim2.new(1, 0, 0, 24), Text = label, FontFace = T.Heavy, TextSize = 21 }, button, 2)
 	end
@@ -385,13 +389,13 @@ local function buildShieldBar(gui)
 	local bar = UI.new("Frame", { Name = "ShieldBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8),
 		Size = UDim2.fromOffset(380, 42), BackgroundColor3 = Color3.fromRGB(28, 96, 214), Visible = false, ZIndex = 20 }, gui)
 	UI.corner(bar, UDim.new(0.5, 0))
-	UI.stroke(bar, Color3.new(1, 1, 1), 3)
+	refs.shieldStroke = UI.stroke(bar, Color3.new(1, 1, 1), 3)
 	local fill = UI.new("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(70, 160, 255), ZIndex = 21 }, bar)
 	UI.corner(fill, UDim.new(0.5, 0))
 	UI.gradient(fill, Color3.fromRGB(120, 196, 255), Color3.fromRGB(40, 120, 236))
-	UI.new("ImageLabel", { Name = "Emblem", BackgroundTransparency = 1, Image = SHIELD_EMBLEM, AnchorPoint = Vector2.new(0, 0.5),
+	refs.shieldEmblem = UI.new("ImageLabel", { Name = "Emblem", BackgroundTransparency = 1, Image = SHIELD_EMBLEM, AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(28, 32), ZIndex = 22 }, bar)
-	UI.label({ Name = "Title", Text = "SHIELD", FontFace = T.Heavy, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left,
+	refs.shieldTitle = UI.label({ Name = "Title", Text = "SHIELD", FontFace = T.Heavy, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.fromOffset(46, 0), Size = UDim2.new(0.6, 0, 1, 0), ZIndex = 22 }, bar, true)
 	refs.shieldTime = UI.label({ Name = "Time", Text = "", FontFace = T.Heavy, TextSize = 24, TextXAlignment = Enum.TextXAlignment.Right,
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 0), Size = UDim2.new(0.3, 0, 1, 0), ZIndex = 22 }, bar, true)
@@ -403,6 +407,7 @@ local function buildDash(gui)
 	if touch then
 		-- Cast and Dash sit up-left of Roblox's jump button
 		local castBox, cast = roundButton(gui, "Cast", 96, UDim2.new(1, -172, 1, -100), CENTER)
+		cast:SetAttribute("Silent", true) -- casting has its own sounds (ButtonSounds)
 		local castIcon = UI.spellIcon(cast, 60)
 		castIcon.frame.AnchorPoint = CENTER
 		castIcon.frame.Position = UDim2.fromScale(0.5, 0.5)
@@ -505,8 +510,8 @@ function HUD.init(context)
 			uiScale.Scale = scale
 		end
 		local inset = GuiService:GetGuiInset().Y -- Roblox's top bar
-		-- a phone: a touch screen, or a window as small as one (Studio's device emulator can start a test without touch)
-		local mobile = touch or math.min(size.X, size.Y) < 500
+		local mobile = UI.phone()
+		phoneLayout = mobile
 		refs.player.Position = UDim2.fromOffset(10, inset + 6)
 		refs.compact.Position = UDim2.fromOffset(10, inset + 6)
 		-- on phones the minimap's top lines up with Roblox's buttons in the top bar, which are 44 px tall and end 2 px above
@@ -590,9 +595,10 @@ function HUD.refresh()
 		refs.bob.Position = UDim2.new()
 	end
 
-	if shownCoins == nil or state.coins < shownCoins then
-		shownCoins = state.coins -- spending shows at once; earning counts up (HUD.update)
-		refs.coins.Text = UI.number(state.coins)
+	local purse = state.coins - heldCoins
+	if shownCoins == nil or purse < shownCoins then
+		shownCoins = purse -- spending shows at once; earning counts up (HUD.update)
+		refs.coins.Text = UI.number(purse)
 	end
 
 	-- the hotbar is the item in hand: three slots on a wand, four on a staff, none before the first wand
@@ -667,8 +673,9 @@ function HUD.update(dt)
 	end
 
 	-- the purse counts up to what it holds, quick when far behind
-	if shownCoins and shownCoins < state.coins then
-		shownCoins = math.min(state.coins, shownCoins + math.max(1, (state.coins - shownCoins) * math.min(1, dt * 6)))
+	local purse = state.coins - heldCoins
+	if shownCoins and shownCoins < purse then
+		shownCoins = math.min(purse, shownCoins + math.max(1, (purse - shownCoins) * math.min(1, dt * 6)))
 		refs.coins.Text = UI.number(math.floor(shownCoins))
 	end
 
@@ -820,6 +827,11 @@ end
 function HUD.wallet()
 	return refs.wallet
 end
+-- Coins bought in the Coin Shop are shown in the reveal first: the purse leaves `amount` uncounted until they fly in
+-- (a negative amount lets them in).
+function HUD.holdCoins(amount)
+	heldCoins = math.max(0, heldCoins + amount)
+end
 function HUD.bumpWallet()
 	refs.walletBump.Scale = 1.16
 	TweenService:Create(refs.walletBump, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -839,7 +851,10 @@ function HUD.shieldUsed(cooldown)
 end
 
 -- Every frame: the shield bar shows the seconds left on the player's shield (from ShieldEffects.left), below the
--- Battle Arena's slots when they are up.
+-- Battle Arena's slots when they are up. On phones (since 2026-12-12) it is a slim line, 240 x 20 with the emblem and no
+-- words or seconds, level with the top of Roblox's buttons (as the minimap is) and narrowed to stay clear of them;
+-- elsewhere 380 x 42 under the top bar, "SHIELD" and the seconds on it.
+local SHIELD_SLIM = Vector2.new(240, 20)
 function HUD.shieldLeft(left, duration)
 	local bar = refs.shieldBar
 	if not bar then
@@ -850,10 +865,23 @@ function HUD.shieldLeft(left, duration)
 		return
 	end
 	refs.shieldFill.Size = UDim2.fromScale(math.clamp(left / duration, 0.08, 1), 1)
-	refs.shieldTime.Text = string.format("%.1f", left)
-	local y = 8 + GuiService:GetGuiInset().Y
+	local inset = GuiService:GetGuiInset().Y
+	local y, width = 8 + inset, 380
+	if phoneLayout then
+		y = math.max(4, inset - 46) -- Roblox's buttons start here (HUD.init's rescale)
+		local free = GuiService.TopbarInset.Min.X + 8 -- the right end of Roblox's buttons, and a gap
+		width = math.max(120, math.min(SHIELD_SLIM.X, 2 * (refs.gui.AbsoluteSize.X / 2 - free)))
+	end
+	bar.Size = if phoneLayout then UDim2.fromOffset(width, SHIELD_SLIM.Y) else UDim2.fromOffset(380, 42)
+	refs.shieldTitle.Visible, refs.shieldTime.Visible = not phoneLayout, not phoneLayout
+	refs.shieldStroke.Thickness = if phoneLayout then 2 else 3
+	refs.shieldEmblem.Size = if phoneLayout then UDim2.fromOffset(13, 15) else UDim2.fromOffset(28, 32)
+	refs.shieldEmblem.Position = if phoneLayout then UDim2.new(0, 7, 0.5, 0) else UDim2.new(0, 12, 0.5, 0)
+	if not phoneLayout then
+		refs.shieldTime.Text = string.format("%.1f", left)
+	end
 	if arenaBar and arenaBar.AbsoluteSize.Y > 0 then -- below the arena's slots and their names
-		y = math.max(y, arenaBar.AbsolutePosition.Y + arenaBar.AbsoluteSize.Y + 34 + GuiService:GetGuiInset().Y)
+		y = math.max(y, arenaBar.AbsolutePosition.Y + arenaBar.AbsoluteSize.Y + 34 + inset)
 	end
 	bar.Position = UDim2.new(0.5, 0, 0, y)
 end

@@ -48,7 +48,7 @@ Since 2026-12-12 the tutorial shows rather than tells, one thing at a time, and 
 | Introduction | When it comes | What shows | It is had when |
 |---|---|---|---|
 | `teleport` | The first hit an enemy (in the arena, a player) lands, outside the lobby, after the tutorial, if the player has not teleported this session | The pointer on Teleport, key cap "Q" | They teleport, or after 9 s |
-| `shield` | Health first falls under 60%, likewise | The pointer on Shield, "F" | They raise it, or after 9 s |
+| `shield` | Health first falls under 60%, likewise | The pointer on Shield, "G" ("F" until 2026-12-12) | They raise it, or after 9 s |
 | `swap` | The player first carries two wands or staffs | The pointer on Swap, "R", after 1.5 s | They swap, or after 9 s |
 | `staff` | The player first holds a staff with its fourth slot empty, in the lobby | The pointer on slot 4, "NEW SLOT" | The slot is filled, or after 9 s |
 | `afford:<item>` | In the lobby after the tutorial, the purse first pays for a wand or staff better than the best owned | The hovering arrow over Wands & Staffs, "New: <name>" (no line), and the notification "UPGRADE READY" | The shop opens |

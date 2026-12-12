@@ -13,6 +13,8 @@ local Portal = require(script.Parent.PortalService)
 local Mission = require(script.Parent.MissionService)
 local Arena = require(script.Parent.ArenaService)
 local Spell = require(script.Parent.SpellService)
+local Store = require(script.Parent.StoreService)
+Store.start() -- the Coin Shop's Robux purchases: first, so a purchase waiting since a last visit is paid on joining
 
 if RunService:IsStudio() then
 	print(string.format("[Spellsmith] spell self-check passed: %d spells", Factory.selfCheck()))
@@ -188,11 +190,17 @@ Remotes.DevUnlockAll.OnServerEvent:Connect(function(player)
 		Progression.unlockAll(player)
 	end
 end)
--- Buying and equipping at the merchant, swapping the item in hand; in Studio also the shop's DEV buttons.
-Remotes.Gear.OnServerEvent:Connect(function(player, action, id)
+-- Buying and equipping at the merchant, swapping the item in hand; in Studio also the shop's DEV buttons, and
+-- "devPack", the Coin Shop's test purchase of a pack whose developer product is not made yet (StoreService), with an
+-- optional purchase id (the checks send one twice: it must pay once).
+Remotes.Gear.OnServerEvent:Connect(function(player, action, id, purchaseId)
 	if action == "devReset" or action == "devCoins" then
 		if RunService:IsStudio() then
 			Progression[action](player)
+		end
+	elseif action == "devPack" then
+		if RunService:IsStudio() then
+			Store.studioTest(player, id, purchaseId)
 		end
 	else
 		Progression.gear(player, action, id)

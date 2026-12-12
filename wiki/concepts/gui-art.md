@@ -13,7 +13,7 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two ability buttons, Teleport and Shield, are separate images since 2026-12-11; that evening they were generated (below), replacing the ones `tools/vfx/ability_buttons.py` draws from the atlas's dash button frame; their ids are in `HUDController.luau`.
 
-**Generated pieces** (since 2026-12-11): `tools/ui_art/gen_ui.py <set>` (sets `guide`, `book` and, since 2026-12-12, `goals`) asks fal.ai's Nano Banana 3 (`google/nano-banana-3/edit`, `FAL_KEY` in the environment) for each piece on a transparent background, two takes each, with a board of the HUD's own sprites (cast, dash, menu, selected, scroll, nameplate from `hud1.png`) as the style reference and a system prompt for the style (gold filigree frames, small purple gems, parchment and brown leather, no text). `--finish name=take …` trims the chosen takes and sizes them; they were uploaded through Studio's `upload_image`. Working files are in the git-ignored `assets/ui/gen/guide/`.
+**Generated pieces** (since 2026-12-11): `tools/ui_art/gen_ui.py <set>` (sets `guide`, `book` and, since 2026-12-12, `goals` and `coins`) asks fal.ai's Nano Banana 3 (`google/nano-banana-3/edit`, `FAL_KEY` in the environment) for each piece on a transparent background, two takes each, with a board of the HUD's own sprites (cast, dash, menu, selected, scroll, nameplate from `hud1.png`) as the style reference and a system prompt for the style (gold filigree frames, small purple gems, parchment and brown leather, no text). `--finish name=take …` trims the chosen takes and sizes them; they were uploaded through Studio's `upload_image`. Working files are in the git-ignored `assets/ui/gen/guide/`.
 
 | Piece | Size | Asset | Used in |
 |---|---|---|---|
@@ -23,6 +23,22 @@ The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `
 | Teleport button | 512 × 512 | `rbxassetid://109880245344231` | `HUDController.luau` |
 | Shield button | 512 × 512 | `rbxassetid://78993566939325` | `HUDController.luau` |
 | Goals panel: cream parchment, slim brass frame, a filigree bracket with rivets in each corner (set `goals`, at 2K, take 1; referenced on the HUD sheet's parchment, nameplate and scroll and the owner's screenshot `raw/2026-12-12-screenshot-goals-panel.webp`) | 1024 × 654 | `rbxassetid://92902771586561` | `Goals.luau`, nine-sliced (centre 160, 160 to 864, 494; scale 0.28) |
+
+The `coins` set (2026-12-12, the [[coin-store]]) is referenced on a board of the HUD's purse and its coin, the "Wands & Staffs" lettering, the chosen item card, the gold button, the Teleport button and `frame_window`; the pack pictures ask for "shiny gold coins exactly like the reference coin (round, polished gold, a raised four-point star)". Working files in the git-ignored `assets/ui/gen/coins/`; uploaded through Studio's `upload_image`; ids in `CoinStore.luau` (`ART`).
+
+| Piece | Size | Asset | Used for |
+|---|---|---|---|
+| Coin Pouch: a purple velvet pouch with a gold cord, coins spilling out (take 0) | 512 square | `rbxassetid://87447000723913` | its card, its reveal; the developer product's icon |
+| Coin Sack: a brown leather sack overflowing, a purple gem (take 0) | 512 square | `rbxassetid://117336516249372` | the same |
+| Treasure Chest: an open chest with gold bands and purple studs, piled high (take 0) | 512 square | `rbxassetid://123524521658726` | the same |
+| Dragon's Hoard: a mountain of coins, violet and sapphire gems, a goblet, a crown, a green dragon's tail (take 0) | 512 square | `rbxassetid://70915809581893` | the same |
+| Archmage's Vault: a violet chest with a rune seal and an orb, stacks of coins, light rays (take 0) | 512 square | `rbxassetid://117643357639793` | the same |
+| Card: violet quilted velvet in a slim gold frame, purple gems top and bottom (take 1) | 531 × 768 | `rbxassetid://104417976455355` | a pack's card, stretched to 256 × 490 |
+| Glowing card: royal violet, gold light rising from below, amber gems, sparkles (take 1) | 574 × 768 | `rbxassetid://78805418333189` | the MOST POPULAR and BEST VALUE cards |
+| Ribbon: crimson satin, swallow-tail ends, gold edge with filigree (take 1) | 768 × 142 | `rbxassetid://119957789865353` | the tag over a card |
+| Price button: an emerald gem face in a gold rim with filigree ends (take 0) | 768 × 176 | `rbxassetid://139297161886097` | each card's price |
+| "Coin Shop" lettering, gold blackletter between two coins (take 1) | 768 × 337 | `rbxassetid://129072835887944` | the window's title |
+| Window: dark starry velvet in a gold frame, filigree and a purple gem at each corner (take 0, at 2K) | 1024 × 554 | `rbxassetid://91619256124002` | the window, nine-sliced (centre 128, 128 to 896, 426; scale 0.75) |
 
 The `book` set takes the owner's Wands & Staffs mock-up (`raw/2026-12-11-art-wands-staffs-book-reference.webp`) and the market book's sprites as references; its ids are in `MarketBookArt.luau`. Two of its pieces are edits of the market's own pages (`blankLeft`, `blankRight`: the list frame and astrolabe painted out, scaled back to the page's 1024 × 979). The title is the one piece asked for with words.
 
@@ -128,6 +144,7 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-12 — The arena's slots reuse the hotbar's slot, cut clean.** *Why:* the owner asked for "same style slots like we have our spells"; cutting the slot from the owner's own sheet keeps the art exact, and clearing the tray's wood lets each slot stand apart. *Instead of:* a new generated frame.
 
 - **2026-12-12 — The wallpapers are painted again, with Nano Banana 3, two takes each.** *Why:* the owner: the maps and the lobby had changed and the screens showed old images; "generate them with new nano banana 3 in fal.ai". Two takes give a choice, which costs one call. *Instead of:* nano-banana-2.1 and one take, as on 2026-12-08.
+- **2026-12-12 — The Coin Shop's art is its own set.** Five pack pictures, two cards, a ribbon, a green button, a title and a window, generated with Nano Banana 3 on the HUD's and the books' sprites. *Why:* the owner asked for generated assets for "nice coins store" that match the theme ([[feedback-2026-12-12-coin-shop-and-sounds]]); the pack pictures double as the developer products' icons. A green price button, unlike the game's gold ones, because Robux purchases are green across Roblox. *Instead of:* the forge's frames and buttons.
 
 ## Open questions
 

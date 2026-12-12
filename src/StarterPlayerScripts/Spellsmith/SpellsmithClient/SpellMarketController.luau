@@ -75,7 +75,8 @@ local function equipSlot()
 	return state.slot
 end
 
--- What the button says for an entry, and what pressing it does (nil: nothing, the words only inform).
+-- What the button says for an entry, and what pressing it does (nil: nothing, the words only inform), and whether the
+-- player is short of coins for it (the button then looks shut, and opens the Coin Shop).
 local function action(def)
 	if owned(def) and def.category ~= "Spell" then
 		return "Owned  ·  open the forge", function()
@@ -99,7 +100,7 @@ local function action(def)
 	elseif not state.item then
 		return NO_WAND
 	elseif state.coins < def.price then
-		return "Need " .. UI.number(def.price - state.coins) .. " more coins"
+		return "Need " .. UI.number(def.price - state.coins) .. " more coins", ctx.openCoinStore, true
 	end
 	return "Buy  ·  " .. UI.number(def.price) .. " coins", function()
 		ctx.market("buy", def.category, def.id)
@@ -225,11 +226,11 @@ local function draw()
 	view.note.Text = if not spell then "Combine runes into spells in your Spellbook."
 		elseif item and item.damage ~= 1 then string.format("Damage ×%.2f with %s", item.damage, item.name)
 		else ""
-	local text, press = action(def)
+	local text, press, short = action(def)
 	view.buy.Interactable = press ~= nil
-	View.skin(view.buy, if press then "buy" else "disabled")
-	view.latch.Visible = press == nil and not owned(def)
-	view.actionText.TextColor3 = if press then T.ButtonInk else T.GoldLight
+	View.skin(view.buy, if press and not short then "buy" else "disabled")
+	view.latch.Visible = (press == nil or short) and not owned(def)
+	view.actionText.TextColor3 = if press and not short then T.ButtonInk else T.GoldLight
 	view.actionText.FontFace = UI.Theme.Title
 	view.actionText.TextSize = if #text > 25 then 29 else 39
 	view.actionText.Text = string.upper(text)
@@ -306,6 +307,7 @@ function SpellMarket.open(tabName, selectId)
 		end
 	end)
 	view.close.Activated:Connect(close)
+	view.coinInfo.Activated:Connect(ctx.openCoinStore)
 	if view.dev then
 		view.devReset.Activated:Connect(function() ctx.market("devReset") end)
 		view.devCoins.Activated:Connect(function() ctx.market("devCoins") end)

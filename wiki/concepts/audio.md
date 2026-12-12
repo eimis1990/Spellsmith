@@ -35,19 +35,21 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 | shatter | Frost's flair on area spells | one |
 | pop | An enemy dying | one |
 | slam | A golem or boss slam landing | one |
-| unlock | The boss's death. It also marked a rune discovered, until runes came to be bought on 2026-12-08 | one |
-| click, equip, deny | Interface: buttons, equipping a spell, not enough mana | one each |
+| unlock | The boss's death; the Coin Shop opening (since 2026-12-12, [[coin-store]]). It also marked a rune discovered, until runes came to be bought on 2026-12-08 | one |
+| click, equip, deny | Interface: every button pressed (since 2026-12-12, below), equipping a spell, not enough mana | one each |
 | dash | Teleporting (the dash's sound, kept) | one |
 | hurt | The player taking damage | one |
 | portal | The lobby portal moving a player: for that player at full volume, and for everyone else at the portal (`portalFlash`, volume 0.5) | one |
-| coin | Coins earned from a defeat, for the player who earned them (slight random pitch) | one |
-| swap | Another wand or staff taken in hand: a swap, or equipping at the merchant | one |
+| coin | Coins earned from a defeat, for the player who earned them (slight random pitch); each coin landing in a purse, a little higher each time (also a Coin Shop pack's) | one |
+| swap | Another wand or staff taken in hand: a swap, or equipping at the merchant. At volume 1.0 since 2026-12-12 (0.45 before, like every interface sound) | one |
 | levelup | A level gained | one |
-| reveal | A wand or staff just bought, presented by the [[item-reveal]] | one |
+| reveal | A wand or staff just bought, or a Coin Shop pack, presented by the [[item-reveal]] | one |
 | stash | The item reveal putting the item away into the hotbar | one |
 | learned_rune, learned_spell | The item reveal of a rune or of a ready spell learned in the [[spells-market]] | one each |
 | barrage, nova, wave, orb, beam_charge, beam_loop, meteor_fall, rain | The new behaviors, one sound each whatever the element; who plays what is below. barrage, nova, wave, beam_charge and meteor_fall are the fourth sheet's since 2026-12-12 | one each |
 | cast_heavy, sub_thump, sub_drop, heavy_boom, shock_wave, quake, rock_rise, ground_crack, debris, suck, invoke, cine_whoosh, ring | The tier layers, whatever the element ([[spell-tiers]]): a deep launch under a tier 4-5 cast; under a landing a sub thump (tier 2), a sub drop (3), a boom and a blast wave (4), a quake, a blast wave, slabs grinding up, the ground cracking and debris falling (5); a breath sucked in 0.38 s before a tier 4-5 meteor lands; the ultimate's rising invoke; a swoosh as its cinematic cuts; the ring in the caster's ears after a tier 5 landing | one each, fourth sheet |
+
+**Interface sounds** (`Effects.ui` in `SpellEffectsController.luau`): 0.45, except the swap at 1.0 (`UI_VOLUME`). Since 2026-12-12 every button on the player's screens clicks when pressed: `ButtonSounds.luau` watches the PlayerGui and plays the click on any button's `Activated`, so a button made later clicks too. A button that is part of the game rather than a menu, or has its own sound, carries the attribute `Silent`: the touch Cast button, Teleport, Shield, Swap, the item reveal's skip, the shop turntable's drag, and the Coin Shop's window behind its cards. The same interface sound asked for twice within 0.06 s is one press (the watcher and a button's own code, as on the Spellbook's tabs, the hotbar's slots and the Runes and Quests buttons): it plays once. Checked in a Studio playtest on 2026-12-12 by recording each sheet sound the client played: Runes and Quests twice each, the purse, the Coin Shop's Close, a shop tab, a row and Buy each played one click; the reveal's skip none; the swap played at 1.00.
 
 **The behaviors' own sounds** (the third sheet). Each plays with the element's own sounds, which tell the element: its cast at the wand on every cast, its impacts and its bursts ([[effects-and-audio]]).
 
@@ -151,6 +153,8 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 - **2026-12-12 — Sounds are levelled by kind, measured above 120 Hz.** *Why:* every sound at the same −14 dBFS made a cast as loud as an explosion; measured over the whole band, the new sub layers would have spent each sound's level on frequencies a laptop never plays. *Instead of:* one level for all.
 - **2026-12-12 — Spell sounds use InverseTapered roll-off with a reach by tier.** *Why:* with Inverse from 14 studs, the landing a player is looking at played 10-15 dB under the cast at their own wand. *Instead of:* the default roll-off.
 - **2026-12-09 — `build_audio_module.py` copies the first two sheets from the module.** *Why:* their books are on two machines, and the module is the one record both share. *Instead of:* rebuilding `sheet.json` from the module when it is missing and reading `sheet2.json`, which this supersedes.
+- **2026-12-12 — Every button clicks, from one watcher.** `ButtonSounds` clicks any button pressed; game buttons opt out with `Silent`; a sound asked for twice in one instant plays once. *Why:* the owner heard the click only on the Spellbook's tabs ("make sure all our buttons has that nice button click sound", [[feedback-2026-12-12-coin-shop-and-sounds]]); one watcher covers the 20 or so files that make buttons, and the ones still to come. Claude's call. *Instead of:* a click call beside every `Activated`, which a new button would forget.
+- **2026-12-12 — The swap plays at 1.0.** About 7 dB over the 0.45 of the other interface sounds; its region is no quieter than equip's (−20 dB RMS on the sheet), so the level it played at was the reason. *Why:* the owner: "Wand to staff switch sound also feels very silent, could be a bit louder". *Instead of:* a new sound.
 
 ## Open questions
 
@@ -159,4 +163,4 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 
 ## Related
 
-[[effects-and-audio]] · [[spell-tiers]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[open-questions]]
+[[effects-and-audio]] · [[spell-tiers]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[coin-store]] · [[open-questions]]

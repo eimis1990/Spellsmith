@@ -35,6 +35,9 @@ local ShieldEffects = require(script:WaitForChild("ShieldEffects"))
 local Tutorial = require(script:WaitForChild("Tutorial"))
 local Rewards = require(script:WaitForChild("Rewards"))
 local Arena = require(script:WaitForChild("ArenaController"))
+local CoinStore = require(script:WaitForChild("CoinStore"))
+local Lock = require(script:WaitForChild("TargetLock"))
+local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
 local enemies = workspace:WaitForChild("Enemies")
@@ -68,13 +71,15 @@ local state = {
 }
 local timers = {} -- [item id] = { ends = {}, lens = {} }
 
-local holding, assist = false, false
+-- the cast input held, and where it aims: "cursor" (a click), "lock" (F, or a click on the locked target) or "assist"
+-- (touch's Cast button); all but "cursor" aim at the locked target first (TargetLock.luau)
+local holding, aimMode = false, "cursor"
 local synced = false -- the server's first snapshot of this player's progress has arrived
 local lastWarn, dashReady, swapReady = 0, 0, 0
 local NO_WAND = "Buy your first wand at Wands & Staffs"
 
-local function shopOpen() -- Wands & Staffs or the Spells Market
-	return Market.isOpen() or SpellMarket.isOpen()
+local function shopOpen() -- Wands & Staffs, the Spells Market or the Coin Shop
+	return Market.isOpen() or SpellMarket.isOpen() or CoinStore.isOpen()
 end
 
 local function maxMana()
@@ -201,6 +206,19 @@ local function assistAim(root)
 	return best or (root.Position + forward * 40), bestModel
 end
 
+-- Where a cast goes: the locked target, unless the cast came from a click elsewhere; else touch's aim assist, or the
+-- cursor.
+local function aimPoint(root)
+	local locked = aimMode ~= "cursor" and Lock.point()
+	if locked then
+		return locked
+	end
+	if aimMode == "assist" then
+		return (assistAim(root))
+	end
+	return (mouseAim())
+end
+
 ---------------------------------------------------------------- actions
 
 local function tryCast()
@@ -245,7 +263,7 @@ local function tryCast()
 		return
 	end
 
-	local aim = if assist then assistAim(root) else mouseAim()
+	local aim = aimPoint(root)
 	state.manaBase = current - spell.mana
 	state.manaT = now
 	local cooldown = Config.cooldown(spell, state.item)
@@ -308,7 +326,7 @@ local function dash()
 	end
 end
 
--- The shield (F or the blue round button): asks the server, which raises it if its cooldown has run out; the bubble
+-- The shield (G, F until 2026-12-12, or the blue round button): asks the server, which raises it if its cooldown has run out; the bubble
 -- shows when the server's ShieldUntil attribute arrives (ShieldEffects.luau).
 local shieldReady = 0
 local function shield()
@@ -376,7 +394,7 @@ local ctx = {
 	end,
 	setHolding = function(on, useAssist)
 		holding = on
-		assist = useAssist == true
+		aimMode = if useAssist then "assist" else "cursor"
 		if on then
 			tryCast()
 		end
@@ -417,6 +435,9 @@ local ctx = {
 	devUnlockAll = function()
 		Remotes.DevUnlockAll:FireServer()
 	end,
+	openCoinStore = function() -- the "+" on a purse, or a shop's "Need N more coins" (CoinStore.luau)
+		CoinStore.open()
+	end,
 	-- the mission trip (MissionController)
 	enterMission = function(missionId)
 		Remotes.Mission:FireServer("enter", missionId)
@@ -438,7 +459,8 @@ local ctx = {
 		HUD.setVisible(visible)
 	end,
 	interrupt = function() -- a loading screen is about to cover the game
-		holding, assist = false, false
+		holding = false
+		Lock.set(nil)
 		if Book.isOpen() then
 			Book.close()
 		end
@@ -452,10 +474,14 @@ local ctx = {
 }
 
 HUD.init(ctx)
+-- every button clicks (ButtonSounds.luau); a button marked Silent does not
+require(script:WaitForChild("ButtonSounds")).start(function()
+	Effects.ui("click")
+end)
 require(script:WaitForChild("AdminMenu"))(player, Remotes, Config) -- in Studio, and for Config.Admins on live servers
 Book.init(ctx)
 Market.init(ctx, function()
-	holding, assist = false, false
+	holding = false
 	if Book.isOpen() then Book.close() end
 end)
 SpellMarket.init(ctx)
@@ -492,6 +518,17 @@ Tutorial.init({
 	menuRow = HUD.menuRow,
 })
 Book.setGuideHook(Tutorial.on)
+CoinStore.init({
+	state = state,
+	toast = HUD.toast,
+	sound = Effects.ui,
+	holdCoins = HUD.holdCoins,
+	reveal = Reveal.show,
+	fly = Rewards.fly,
+	studioPack = function(id) -- Studio only, for a pack with no product yet (Main refuses it elsewhere)
+		Remotes.Gear:FireServer("devPack", id)
+	end,
+})
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
@@ -499,13 +536,25 @@ Music.init(function()
 	local _, _, root = parts()
 	return root
 end)
+Lock.init({
+	enemies = enemies,
+	rivals = opponents, -- the other wizards in the Battle Arena
+	root = function()
+		local _, _, root = parts()
+		return root
+	end,
+})
 Aim.init({
 	state = state,
 	root = function()
 		local _, _, root = parts()
 		return root
 	end,
-	aim = function(root) -- what the indicator shows: the assist on touch screens, the cursor elsewhere
+	aim = function(root) -- what the indicator shows: the locked target; else the assist on touch screens, the cursor elsewhere
+		local locked = Lock.get()
+		if locked then
+			return locked.PrimaryPart.Position, locked
+		end
 		if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
 			return assistAim(root)
 		end
@@ -536,6 +585,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	Book.refresh()
 	Market.refresh()
 	SpellMarket.refresh()
+	CoinStore.refresh()
 	Guide.set(state.tutorial)
 end)
 
@@ -556,6 +606,8 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }
 		Rewards.earned(data)
 		Effects.ui("coin")
+	elseif kind == "purchased" then -- a Coin Shop pack bought with Robux and saved: { pack, coins }
+		CoinStore.purchased(data)
 	elseif kind == "bought" then
 		local item = Config.item(data.id)
 		if item then
@@ -623,14 +675,28 @@ end
 ---------------------------------------------------------------- input
 
 local slotKeys = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
+local touches = {} -- [touch InputObject] = { at, t }: touches in the world, to tell a tap from a drag
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or shopOpen() or Mission.busy() or Reveal.active() then
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		holding, assist = true, false
+		-- a click on an enemy locks onto it (TargetLock.luau); on the locked one it casts at it; anywhere else it lets the
+		-- lock go and casts at the cursor
+		local picked = Lock.pick(UserInputService:GetMouseLocation(), 10)
+		if picked and picked ~= Lock.get() then
+			Lock.set(picked)
+			Effects.ui("click")
+			return
+		end
+		if not picked then
+			Lock.set(nil)
+		end
+		holding, aimMode = true, if picked then "lock" else "cursor"
 		tryCast()
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		touches[input] = { at = input.Position, t = os.clock() } -- a tap in the world, if it ends soon and barely moves
 	elseif slotKeys[input.KeyCode] then
 		if Book.isOpen() then
 			Book.setTarget(slotKeys[input.KeyCode]) -- in the forge the number keys pick where Create & Equip saves
@@ -639,7 +705,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		dash()
-	elseif input.KeyCode == Enum.KeyCode.F then
+	elseif input.KeyCode == Enum.KeyCode.F then -- cast the spell in hand at the locked target (at the cursor without one)
+		holding, aimMode = true, "lock"
+		tryCast()
+	elseif input.KeyCode == Enum.KeyCode.G then
 		shield()
 	elseif input.KeyCode == Enum.KeyCode.R then
 		swap()
@@ -649,8 +718,21 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then
 		holding = false
+	elseif input.UserInputType == Enum.UserInputType.Touch and touches[input] then
+		-- touch: a tap (under 0.4 s, moved under 12 px) on an enemy locks onto it; a tap elsewhere changes nothing, so the
+		-- thumbstick and the camera never let a lock go by accident
+		local touch = touches[input]
+		touches[input] = nil
+		if os.clock() - touch.t < 0.4 and (input.Position - touch.at).Magnitude < 12 then
+			local inset = GuiService:GetGuiInset() -- a touch's Position leaves out the top bar; the pick wants the screen's
+			local picked = Lock.pick(Vector2.new(input.Position.X, input.Position.Y) + inset, 36)
+			if picked and picked ~= Lock.get() then
+				Lock.set(picked)
+				Effects.ui("click")
+			end
+		end
 	end
 end)
 
@@ -665,6 +747,7 @@ RunService.RenderStepped:Connect(function(dt)
 	HUD.update(dt)
 	Arena.update(dt)
 	HUD.shieldLeft(ShieldEffects.left(), Config.ShieldDuration)
+	Lock.update(dt)
 	Aim.update(dt)
 	Music.update(dt)
 	Guide.update()

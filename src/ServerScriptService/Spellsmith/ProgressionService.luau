@@ -4,6 +4,7 @@
 -- ever receive snapshots.
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Remotes = Shared:WaitForChild("Remotes")
@@ -94,6 +95,7 @@ local function fresh()
 		missions = {}, -- [mission id as text] = how many times it was completed
 		guideM1 = nil, -- "done" once the player has cleared Mission 1, which ends its first-run guide (Tutorial.luau)
 		hints = {}, -- [hint id] = true: the contextual introductions this player has had (Progression.hintSeen)
+		receipts = {}, -- the Robux purchase ids already paid, newest last, at most Config.ReceiptsKept (Progression.grantPack)
 	}
 end
 
@@ -227,7 +229,7 @@ local function pack(data)
 		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
 		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
-		hints = list(data.hints),
+		hints = list(data.hints), receipts = data.receipts,
 	}
 end
 
@@ -323,20 +325,35 @@ local function restore(data, saved)
 			data.hints[id] = true
 		end
 	end
+	for _, id in ipairs(type(saved.receipts) == "table" and saved.receipts or {}) do
+		if type(id) == "string" and #id <= 64 then
+			table.insert(data.receipts, id)
+		end
+	end
+	while #data.receipts > Config.ReceiptsKept do
+		table.remove(data.receipts, 1)
+	end
 end
 
-local function save(player)
+-- Writes the player's progress if it changed, or `snapshot` (a packed table: a Robux purchase's, Progression.grantPack)
+-- now. Returns whether it was written. A test that switches saving off (its first line a return) makes it answer nil.
+local function save(player, snapshot)
 	local data = store[player]
 	-- never write data that was not read first: a failed load must not overwrite real progress with a new player's
-	if not (data and data.loaded and data.dirty and saves) then
-		return
+	if not (data and data.loaded and (data.dirty or snapshot) and saves) then
+		return false
 	end
-	data.dirty = false
-	local ok, err = pcall(saves.SetAsync, saves, key(player), pack(data))
+	if not snapshot then
+		data.dirty = false
+	end
+	local ok, err = pcall(saves.SetAsync, saves, key(player), snapshot or pack(data))
 	if not ok then
-		data.dirty = true
+		if not snapshot then
+			data.dirty = true
+		end
 		warn("[Spellsmith] save failed for " .. player.Name .. ": " .. tostring(err))
 	end
+	return ok
 end
 
 Progression.save = save -- MissionService saves before it teleports a player to another place
@@ -695,6 +712,64 @@ function Progression.portalUsed(player)
 	end
 end
 
+---------------------------------------------------------------- the Coin Shop (StoreService asks)
+
+-- Pays a coin pack bought with Robux (wiki/concepts/coin-store.md). Called from MarketplaceService.ProcessReceipt
+-- (StoreService), which Roblox repeats until it hears true, on this server or a later one. So the coins are only
+-- the player's once they are saved: the save with them and the purchase id is written first, and only then are they
+-- added (a spend while that write was under way is kept). A purchase id already in the save was paid before: true at
+-- once. False, and nothing paid, while the progress is still loading, when the write fails, or on a live server where
+-- the progress did not load (nothing can be saved there; Roblox asks again on the next join). In Studio, whose
+-- purchases are Roblox's free test purchases, an unsaved session (a failed load, a restored test save, an admin edit,
+-- saving switched off for a test) is paid for the session only. Then the client hears "purchased".
+function Progression.grantPack(player, purchaseId, coinPack)
+	local data = store[player]
+	for _ = 1, 40 do -- a purchase can arrive while the progress is still loading: wait up to 10 s
+		if data or not player.Parent then
+			break
+		end
+		task.wait(0.25)
+		data = store[player]
+	end
+	if not data or type(purchaseId) ~= "string" then
+		return false
+	end
+	while data.granting do -- one purchase at a time per player, so two saves never cross and drop one's id
+		task.wait(0.1)
+	end
+	if table.find(data.receipts, purchaseId) then
+		return true
+	end
+	local studio = RunService:IsStudio()
+	if data.loaded and saves then
+		local snapshot = pack(data)
+		snapshot.coins += coinPack.coins
+		snapshot.receipts = table.clone(data.receipts)
+		table.insert(snapshot.receipts, purchaseId)
+		while #snapshot.receipts > Config.ReceiptsKept do
+			table.remove(snapshot.receipts, 1)
+		end
+		data.granting = true
+		local ok, written = pcall(save, player, snapshot)
+		data.granting = nil
+		if not ok or written == false or (written == nil and not studio) then
+			return false
+		end
+	elseif not studio then
+		return false
+	end
+	data.coins += coinPack.coins
+	table.insert(data.receipts, purchaseId)
+	while #data.receipts > Config.ReceiptsKept do
+		table.remove(data.receipts, 1)
+	end
+	changed(player, data)
+	print(string.format("[Spellsmith] coin pack %s (%d coins) paid to %s (%d), purchase %s%s", coinPack.id, coinPack.coins,
+		player.Name, player.UserId, purchaseId, if data.loaded then "" else ", for this session only"))
+	Remotes.Fx:FireClient(player, "purchased", { pack = coinPack.id, coins = coinPack.coins })
+	return true
+end
+
 ---------------------------------------------------------------- the admin menu (Main checks who may ask)
 
 -- 1234567 -> "1,234,567"
@@ -822,6 +897,7 @@ function Progression.devReset(player, saved)
 	end
 	local new = fresh()
 	restore(new, saved)
+	new.receipts = data.receipts -- the purchases already paid stay paid, whatever the progress becomes
 	for field, value in pairs(new) do
 		data[field] = value
 	end

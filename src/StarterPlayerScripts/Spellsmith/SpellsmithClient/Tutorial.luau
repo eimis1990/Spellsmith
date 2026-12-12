@@ -189,7 +189,7 @@ local function choosePointer()
 			done = function() return (last.teleport or 0) > triggered.teleport end }
 	end
 	if not covered and triggered.shield and not seenBefore("shield") then
-		return { id = "shield", target = function() return ctx.target("shield") end, key = if touch then nil else "F", delay = 0, once = true,
+		return { id = "shield", target = function() return ctx.target("shield") end, key = if touch then nil else "G", delay = 0, once = true,
 			done = function() return (last.shield or 0) > triggered.shield end }
 	end
 	if not covered and #state.carried >= 2 and not seenBefore("swap") then

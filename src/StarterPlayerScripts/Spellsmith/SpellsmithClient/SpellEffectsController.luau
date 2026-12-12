@@ -523,8 +523,19 @@ function Effects.shake(amount, pos, range)
 	end
 end
 
+-- An interface sound, at 0.45 unless UI_VOLUME names it: the swap of one carried item for the other plays at 1.0
+-- since 2026-12-12 (the owner found it hard to hear). The same sound asked for twice within UI_GAP is one press heard
+-- twice (ButtonSounds clicks every button, and some buttons' code clicks too), so it plays once.
+local UI_VOLUME = { swap = 1.0 }
+local UI_GAP = 0.06
+local lastUi = {}
 function Effects.ui(name)
-	sfx(name, nil, 1, 0.45)
+	local now = os.clock()
+	if now - (lastUi[name] or -1) < UI_GAP then
+		return
+	end
+	lastUi[name] = now
+	sfx(name, nil, 1, UI_VOLUME[name] or 0.45)
 end
 
 -- tier 4 and 5 numbers come in bigger and settle to their size (a pop), so a heavy hit reads as one

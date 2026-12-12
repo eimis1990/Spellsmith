@@ -35,6 +35,14 @@ UIKit.Images = Assets.Images
 UIKit.Previews = Assets.Previews
 
 -- 1234567 -> "1,234,567"
+-- A phone (since 2026-12-12): a touch screen, or a screen whose short side is under 500 px, as small as a phone's
+-- (Studio's device emulator can start a test without touch). The HUD and the books lay themselves out for it.
+function UIKit.phone()
+	local camera = workspace.CurrentCamera
+	local size = camera and camera.ViewportSize or Vector2.new(1280, 720)
+	return game:GetService("UserInputService").TouchEnabled or math.min(size.X, size.Y) < 500
+end
+
 function UIKit.number(amount)
 	local text, count = tostring(amount), 0
 	repeat -- one comma at a time from the right: a single gsub misses every third group (1000000 -> "1000,000")

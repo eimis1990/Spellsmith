@@ -10,7 +10,8 @@ local Config = {
 	TeleportRise = 0.22, -- seconds of rising
 	TeleportHover = 0.14, -- seconds held in the air at the landing spot before dropping
 	AfterimageTime = 3, -- seconds the dark silhouette stays where the wizard left
-	-- The shield (F, or the blue round button), since 2026-12-11 (ShieldService on the server, ShieldEffects on clients)
+	-- The shield (G since 2026-12-12, F before; or the blue round button), since 2026-12-11 (ShieldService on the server,
+	-- ShieldEffects on clients)
 	ShieldDuration = 5, -- seconds it lasts
 	ShieldCooldown = 10, -- seconds from raising it until it can be raised again
 	ShieldReduction = 0.5, -- share of every enemy hit it takes off while up
@@ -20,6 +21,8 @@ local Config = {
 	LoadingMinSeconds = 5,
 
 	MaxCastRange = 60, -- how far from the caster a placed spell (Burst, Vortex, Meteor, Rain) can land
+	-- The target lock (since 2026-12-12, TargetLock.luau): a click or tap on an enemy keeps casts aimed at it until it falls
+	TargetLockRange = 150, -- studs: farther than this from the player, the lock lets go
 	-- Spell tiers (wiki/concepts/spell-tiers.md). A tier 5 spell (an ultimate) is invoked for this long before it is
 	-- cast: the caster stands still, takes no damage from enemies, and their camera plays the spell's cinematic.
 	UltimateInvoke = 0.75,
@@ -72,6 +75,23 @@ local Config = {
 		{ id = "Staff04", kind = "Staff", tier = "IV", name = "Jeweled Crescent", price = 6500, damage = 1.85, defense = 23, cooldown = 15, mana = 40, slots = 4 },
 		{ id = "Staff05", kind = "Staff", tier = "V", name = "Astral Compass", price = 9000, damage = 2.00, defense = 26, cooldown = 18, mana = 50, slots = 4 },
 	},
+	-- The Coin Shop's packs, bought with Robux (wiki/concepts/coin-store.md), cheapest first. Each is a developer
+	-- product of this experience: productId is its id on Roblox (made on 2026-12-12 through Open Cloud, on sale at a
+	-- fixed price, the pack's picture as its icon), 0 for a pack not made yet (the shop then shows the pack, and in
+	-- Studio buying it grants it as Roblox's test purchase would; on a live server it says "Coming soon"). coins is
+	-- what the pack pays, bonus the percent it pays over the Pouch's rate (20 coins a Robux, rounded), shown on its
+	-- card; tag a ribbon over the card; image its picture (CoinStore.luau, the products' icons). The prices are Roblox's
+	-- usual steps and the coins are pegged to the shop: the Sack buys the first staff, the Hoard the dearest, the Vault
+	-- all five.
+	CoinPacks = {
+		{ id = "Pouch", name = "Coin Pouch", coins = 1000, bonus = 0, robux = 49, productId = 3744257099 },
+		{ id = "Sack", name = "Coin Sack", coins = 2200, bonus = 10, robux = 99, productId = 3744257377 },
+		{ id = "Chest", name = "Treasure Chest", coins = 5000, bonus = 25, robux = 199, productId = 3744257548, tag = "MOST POPULAR" },
+		{ id = "Hoard", name = "Dragon's Hoard", coins = 11200, bonus = 40, robux = 399, productId = 3744257722 },
+		{ id = "Vault", name = "Archmage's Vault", coins = 25600, bonus = 60, robux = 799, productId = 3744257895, tag = "BEST VALUE" },
+	},
+	ReceiptsKept = 50, -- the newest Robux purchase ids kept in a save, so a purchase Roblox sends twice pays once
+
 	-- How many wands or staffs a player carries at once, by level. The highest entry reached counts.
 	CarrySlots = { { level = 1, slots = 1 }, { level = 8, slots = 2 } },
 	SwapCooldown = 1, -- seconds between swaps of the item in hand
@@ -168,6 +188,16 @@ end
 -- The equipment entry with this id, or nil.
 function Config.item(id)
 	return byId[id]
+end
+
+-- The coin pack with this id ("Chest") or developer product id, or nil. Product id 0 (not made yet) finds nothing.
+function Config.coinPack(key)
+	for _, pack in ipairs(Config.CoinPacks) do
+		if pack.id == key or (type(key) == "number" and key ~= 0 and pack.productId == key) then
+			return pack
+		end
+	end
+	return nil
 end
 
 -- Whether this Roblox user id is in Config.Admins.

@@ -23,9 +23,9 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 
 | Part | Content |
 |---|---|
-| Heading | What happened, in small lilac capitals: "WAND ACQUIRED", "STAFF ACQUIRED", "RUNE LEARNED" or "SPELL LEARNED" |
+| Heading | What happened, in small lilac capitals: "WAND ACQUIRED", "STAFF ACQUIRED", "RUNE LEARNED" or "SPELL LEARNED"; for a Coin Shop pack its name ("TREASURE CHEST") |
 | Name | The item's name in the gold title type, 58 px |
-| Item | The wand's or staff's own model, whole, with nothing under it, with its particle effects drawn over it since 2026-12-12 (`PreviewParticles.luau`, [[vfx-library]]); or a picture, which floats instead of turning: a rune's icon or a ready spell's painting, or `RuneArt`'s fallback for them ([[gui-art]]) |
+| Item | The wand's or staff's own model, whole, with nothing under it, with its particle effects drawn over it since 2026-12-12 (`PreviewParticles.luau`, [[vfx-library]]); or a picture, which floats instead of turning: a rune's icon or a ready spell's painting, or `RuneArt`'s fallback for them ([[gui-art]]), or since 2026-12-12 a Coin Shop pack's picture, 330 px ([[coin-store]]) |
 | Detail | What it gives: "Holds 3 spells · Spell damage ×1.16"; for a rune or ready spell, its description |
 | Behind | `fx_rays` twice (gold, 700 px; violet, 900 px), `glow_round`, `orn_sparkle` ([[gui-art]]) |
 
@@ -33,9 +33,9 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - Its layer is 60: above the shop (35), below the cinematic (90) and the loading screen (100).
 - While it is up the game takes no input of its own (casts, slot keys, dash), and the screen itself takes every click, so nothing under it can be pressed.
 - Only the game's own screens are hidden (those named `Spellsmith…` and `WandMarket…`); Roblox's touch controls and chat are left alone.
-- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), and its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]). Equipping something already owned does not. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
+- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]), and since 2026-12-12 its `purchased` event, sent when a Coin Shop pack is paid: the name reads "+5,000 Coins" and the detail "Thank you for supporting Spellsmith!", and as it is put away the coins fly into the purse ([[coin-store]]). Equipping something already owned does not. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
 - While a reveal is up, the Spell Merchant's prompt does not open the shop.
-- **For later**: `Reveal.show({ heading, name, detail, model, image })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model. `Reveal.showImage({ title, name, line, rune or spell })` shows a rune or a built spell through `RuneArt`. Reveals asked for while one is up wait their turn.
+- **For later**: `Reveal.show({ heading, name, detail, model, image, picture, after })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model; `picture` an image's asset id (since 2026-12-12, the Coin Shop's packs); `after` runs once the item is put away. `Reveal.showImage({ title, name, line, rune or spell })` shows a rune or a built spell through `RuneArt`. Reveals asked for while one is up wait their turn.
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): the reveal for a wand (Suspended Focus) in the lobby and for a staff (Sunwheel) over the open shop, recorded with the MCP's video capture and looked at frame by frame: the flash, the sunbursts opening, the item springing up, the words, the hold, and the item dropping away as the shop returned. The HUD and the shop were hidden during it and back after; the blur and the screen were gone after; Space skipped it; the new sound sheet loaded; no script errors. Both were started by sending the `bought` event from the server, so the owner's save stayed as it was. Not verified: the two sounds by ear, a purchase from the Buy button after this change (the server's side did not change), two reveals in a row, phones.
 
@@ -53,6 +53,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - **2026-12-08 — Runes and ready spells bought get the reveal too.** "RUNE LEARNED" or "SPELL LEARNED" over the picture. *Why:* the design asks for a short reveal in the style of the item reveal after every purchase in the Spells Market ([[spells-market]]). *Instead of:* a toast.
 - **2026-12-09 — A rune and a ready spell have their own sound as they appear.** `learned_rune` and `learned_spell`, on the third sound sheet; a wand or staff keeps `reveal`, and everything is put away with `stash`. Checked in a playtest by sending the `learned` and `bought` events from the server. From the plan of checkpoint 2 ([[audio]]). *Instead of:* `reveal` for everything.
 - **2026-12-12 — The revealed item shows its particles.** *Why:* the owner asked for the effects before buying as well as after; the reveal uses the shop's preview, so it draws them too. *Instead of:* a bare model.
+- **2026-12-12 — A Coin Shop pack gets the reveal, and its coins fly in after.** *Why:* buying with Robux is the biggest purchase a player makes, and the reveal is the game's moment for getting something; the coins flying into the purse show where they went. *Instead of:* a toast ([[coin-store]]).
 
 ## Open questions
 

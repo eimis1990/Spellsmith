@@ -109,7 +109,7 @@ local function draw()
 	local owned = state.owned[item.id] ~= nil
 	local inHand = hand ~= nil and hand.id == item.id
 	local canAct = not inHand and (owned or state.coins >= item.price)
-	view.buy.Interactable = canAct
+	view.buy.Interactable = canAct or (not owned and not inHand) -- short of coins, it opens the Coin Shop
 	View.skin(view.buy, if canAct then "buy" else "disabled")
 	view.latch.Visible = not canAct and not owned
 	view.actionText.TextColor3 = if canAct then UI.Theme.ButtonInk else UI.Theme.GoldLight
@@ -150,6 +150,8 @@ local function act()
 		ctx.gear("equip", item.id)
 	elseif state.coins >= item.price then
 		ctx.gear("buy", item.id)
+	else
+		ctx.openCoinStore() -- "Need N more coins"
 	end
 end
 
@@ -201,6 +203,7 @@ local function open()
 	view.tabs[2].Activated:Connect(function() selectTab("Staffs") end)
 	view.buy.Activated:Connect(act)
 	view.close.Activated:Connect(close)
+	view.coinInfo.Activated:Connect(ctx.openCoinStore)
 	if view.dev then
 		view.devUnlock.Visible = false -- runes: the Spells Market's
 		view.devReset.Activated:Connect(function() ctx.gear("devReset") end)

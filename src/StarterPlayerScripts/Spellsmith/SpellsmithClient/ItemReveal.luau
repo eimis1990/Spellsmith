@@ -4,8 +4,9 @@
 -- a ready spell have their own), one when it is put away. It stays for HOLD seconds, or until a click, tap or key.
 -- The game's other screens (the HUD, the shop) step aside while the item is up and come back as it is put away.
 --
--- Reveal.show({ heading, name, detail, model, image }): model is a wand or staff on the market's rack, image the
--- name of a UIAssets picture; one of the two. Reveal.showImage({ title, name, line, rune or spell }) shows a rune
+-- Reveal.show({ heading, name, detail, model, image, picture, after }): model is a wand or staff on the market's rack,
+-- image the name of a UIAssets picture, picture an image's asset id (a Coin Shop pack's); one of the three. after, if
+-- given, runs once the item is put away (the Coin Shop's coins fly into the purse then). Reveal.showImage({ title, name, line, rune or spell }) shows a rune
 -- (a Defs entry) or a built spell through RuneArt instead of a model: its art, or the fallback when it has none. Reveals asked for while one is up wait their turn.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -80,6 +81,7 @@ local function present(info)
 	blur = UI.new("BlurEffect", { Name = "RevealBlur", Size = 0 }, camera)
 	-- a button over the whole screen: it takes the clicks meant for the shop underneath, and a click on it skips
 	local dim = UI.button({ Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(12, 6, 24), BackgroundTransparency = 1 }, gui)
+	dim:SetAttribute("Silent", true) -- putting it away has its own sound (ButtonSounds)
 	local stage = UI.new("Frame", { Name = "Stage", AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(720, 720), BackgroundTransparency = 1 }, gui)
 	local view = camera.ViewportSize
 	UI.new("UIScale", { Scale = math.clamp(math.min(view.Y / 720, view.X / 640), 0.45, 1.8) }, stage)
@@ -113,6 +115,8 @@ local function present(info)
 		end
 	elseif info.image then
 		picture = UI.image(info.image, { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(260, 260) }, holder)
+	elseif info.picture then
+		picture = UI.new("ImageLabel", { BackgroundTransparency = 1, Image = info.picture, AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(330, 330) }, holder)
 	end
 
 	local words = UI.new("Frame", { Name = "Words", AnchorPoint = CENTER, Position = UDim2.fromOffset(360, 92), Size = UDim2.fromOffset(700, 110), BackgroundTransparency = 1, ZIndex = 3 }, stage)
@@ -196,10 +200,14 @@ function Reveal.show(info)
 	showing = true
 	task.spawn(function()
 		while queue[1] do
-			local ok, problem = pcall(present, table.remove(queue, 1))
+			local info = table.remove(queue, 1)
+			local ok, problem = pcall(present, info)
 			clear()
 			if not ok then
 				warn("[Spellsmith] item reveal: " .. tostring(problem))
+			end
+			if info.after then
+				task.spawn(info.after)
 			end
 		end
 		showing = false

@@ -93,20 +93,24 @@ local function popWorld(pos, coins, xp)
 end
 
 -- Coins fly from a point on the screen into the purse: out in a little burst, then along a curve, one after another;
--- each lands with a clink a little higher than the last, and the purse bumps.
-local function fly(from, amount)
-	local wallet = ctx.wallet()
+-- each lands with a clink a little higher than the last, and the purse bumps. `to`, optional: another purse (the Coin
+-- Shop's): { wallet, layer (a ScreenGui that ignores the top bar's inset, drawn above it), bump, count }.
+local function fly(from, amount, to)
+	to = to or {}
+	local wallet = to.wallet or ctx.wallet()
+	local over = to.layer or layer
+	local landed = to.bump or ctx.bump
 	if not wallet or not wallet.Visible or wallet.AbsoluteSize.X <= 0 then
 		return
 	end
-	local inset = layer.AbsolutePosition -- the layer ignores the top bar's inset; AbsolutePosition does not
+	local inset = over.AbsolutePosition -- the layer ignores the top bar's inset; AbsolutePosition does not
 	local goal = wallet.AbsolutePosition + Vector2.new(wallet.AbsoluteSize.X * 0.22, wallet.AbsoluteSize.Y * 0.5) - inset
 	local s = viewScale()
-	local count = math.clamp(math.ceil(amount / 5), 3, 9)
+	local count = to.count or math.clamp(math.ceil(amount / 5), 3, 9)
 	for i = 1, count do
 		task.delay((i - 1) * 0.06, function()
 			local coin = UI.image("icon_coin", { Name = "FlyingCoin", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30 * s, 30 * s),
-				Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 5 }, layer)
+				Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 50 }, over)
 			local angle = math.random() * math.pi * 2
 			local out = from + Vector2.new(math.cos(angle), math.sin(angle)) * (34 + math.random() * 30) * s
 			tween(coin, 0.22, { Position = UDim2.fromOffset(out.X, out.Y) }, Enum.EasingStyle.Quad)
@@ -128,8 +132,8 @@ local function fly(from, amount)
 				task.wait()
 			end
 			coin:Destroy()
-			ctx.sound("coin", 1 + i * 0.05, 0.22)
-			ctx.bump()
+			ctx.sound("coin", 1 + math.min(i, 12) * 0.05, 0.22)
+			landed()
 		end)
 	end
 end
@@ -157,6 +161,11 @@ function Rewards.earned(d)
 	if coins > 0 then
 		fly(screenPoint(d.pos), coins)
 	end
+end
+
+-- Bought coins (the Coin Shop's packs): `amount` coins fly from the middle of the screen into the purse, or `to`'s.
+function Rewards.fly(amount, to)
+	fly(screenPoint(nil), amount, to)
 end
 
 -- A level gained: rays of gold and violet turning behind "LEVEL UP!" and the new level, sparkles bursting out, for

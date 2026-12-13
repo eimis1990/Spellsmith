@@ -2,12 +2,12 @@
 type: concept
 tags: [enemies, combat]
 aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
-updated: 2026-12-11
+updated: 2026-12-13
 reviewed: true
 ---
 # Enemy behavior
 
-The rules every enemy shares. Each type's numbers and special moves are on its own page: [[green-slime]], [[frost-slime]], [[armored-golem]], [[crystal-guardian]], [[training-dummy]].
+The rules every enemy shares. Each type's numbers and special moves are on its own page: [[green-slime]], [[frost-slime]], [[armored-golem]], [[crystal-guardian]], [[training-dummy]], and Mission 2's [[venom-spitter]], [[spore-shaman]], [[mire-brute]] and [[mycelium-overlord]] ([[mission-2-enemies]]).
 
 ## Current design
 
@@ -27,6 +27,22 @@ The server moves invisible collision bodies and timestamps melee, slam, rain and
 
 - Melee enemies hit when in range, on a per-type cooldown.
 - Area attacks are telegraphed: a red disc on the ground with an inner disc that fills during the windup. Players still inside when it fills take the damage. If the attacker dies first, no damage is dealt.
+- Since 2026-12-13 a telegraph is drawn and checked on the floor under its spot (a ray from just above it: Mission 2 has terraces from 0 to 16 studs), and it hurts only players within a band of height round that floor, from 4 studs below to 10 above. Until then every telegraph sat at y 0 and hit anyone above or below it. Its inner disc may be tinted by kind: a shot's landing (orange; its impact is the shot's own), a bloom (violet), falling spores (cyan, a pod drops onto it), a nova (pink, a ring sweeps out), roots and a charge on lines.
+
+**Brains** (Mission 2, since 2026-12-13; `EnemyBrains.luau`)
+
+An enemy type with a `brain` hands its whole turn to it while it has a target and is free to act; the server step still does territory, statuses, pushes and pulls, and walking home. The brains share helpers from `EnemyService.luau`:
+
+| Helper | What |
+|---|---|
+| Line telegraph | A band `width` wide that fills from its start to its end (`telegraphLine`), then hurts who is on it |
+| Lobbed shot | The landing circle shows at once; after the windup the shot leaves the enemy's `muzzle` and arcs there (`enemyShot`: a venom glob, a spore orb, a boulder); it lands even if its enemy fell meanwhile |
+| Hazard | A patch that hurts who stands in it every 0.5 s for its time (the venom puddle) |
+| Charge | A rush down a line, cut short before a drop or a wall; players hit are shoved aside on their own client (`shove`, as in the Battle Arena) |
+| Blink, heal, summon | A move to a clear spot on the same floor with no wall between; a share of an ally's health after a stream of motes; minions in a ring, counted as the summoner's |
+| Facing and safe moves | An enemy turns to its target as it attacks; a brain's enemy never walks off a ledge (the floor 2.5 studs past its body must be no more than 3.5 lower), so it cannot be drawn off its terrace |
+
+**Spawning on the floor**: since 2026-12-13 an enemy stands on the floor found under its marker (or a summoner's ring), and its home keeps that height. Until then it was placed as if the ground were at y 0, which Mission 1's is.
 
 **Resistances**
 
@@ -40,6 +56,10 @@ Every enemy partly resists one element ([[elements]]), by what it is made of. A 
 | [[frost-slime]] | Frost | 25% | slowed | It is ice |
 | [[armored-golem]] | Fire | 50% | set burning | Stone and plate do not burn |
 | [[crystal-guardian]] | Frost | 50% | slowed | Crystal is as cold and hard as ice already; its spines are ice blue |
+| [[venom-spitter]] | Water | 50% | soaked | A toad: water runs off it |
+| [[spore-shaman]] | Arcane | 50% | – | A mage: raw magic washes over it |
+| [[mire-brute]] | Earth | 50% | cracked | It is made of stone |
+| [[mycelium-overlord]] | Nature | 50% | poisoned | It is the mire's own growth |
 
 - The player is told three ways: the enemy's plate says "Resists Frost" under its health bar, in the element's colour; a resisted hit's number is grey and says "resist" ([[effects-and-audio]]); and the HUD's boss bar says it under the bar ([[hud-and-spellbook]]).
 - Each element has a place in Mission 1. Fire, the only element at the start, is right for both slimes and the Guardian. Frost, unlocked after one defeat, is wrong for the Frost Slimes and the Guardian and right for the golems. Lightning, unlocked after twelve, is right for the golems and the Guardian and wrong for the slimes the Guardian summons.
@@ -84,6 +104,10 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 - **2026-12-08 — The plate says what the enemy resists.** *Why:* without it the only way to find out is to waste casts; with it the choice is made before the fight. In the element's colour, so it reads at a glance.
 - **2026-12-08 — Health for a first mission: the slimes stay, the golem 260 → 200, the Guardian 1500 → 1000.** The owner asked whether the health suits a first mission, which "shouldn't be too hard to pass" ([[feedback-2026-12-08-enemy-health-and-resistances]]). *Why:* the slimes fall to two and four Fireballs, which is right for the first enemies. The golem now resists the element a new player has used all mission; at 200 it falls to Frost in about as long as it fell to Fireballs at 260 (5.8 s against 6.5 s). The Guardian at 1500 took 39 s of unbroken Fireballs, about a minute with dodging and its slimes, and a death resets it; 1000 is 26 s. Claude's call from the numbers above; not timed with a human player.
 
+- **2026-12-13 — Brains for Mission 2's enemies.** Each new type picks among two or more attacks by distance and state, on shared helpers. *Why:* the owner asked that every enemy have "interesting attacks with at least 2 patterns". *Instead of:* the one melee hit or slam of Mission 1's types, kept for them.
+- **2026-12-13 — Telegraphs and spawns follow the floor.** *Why:* Mission 2's terraces: at y 0 a circle was drawn under the terrace and an enemy placed inside it. *Instead of:* the flat-ground assumption.
+- **2026-12-13 — Mission 2's enemies never walk off a ledge.** *Why:* a toad backing away or a brute chasing would fall off its terrace and leave its wing. *Instead of:* Mission 1's free walking, on flat ground.
+
 ## Related
 
-[[status-effects]] · [[mission-1-forest-path]] · [[lobby]] · [[combat-and-controls]]
+[[status-effects]] · [[mission-1-forest-path]] · [[mission-2-enemies]] · [[lobby]] · [[combat-and-controls]]

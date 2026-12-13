@@ -54,3 +54,7 @@ assets/models/*/exports/
 raw/2026-12-11-art-magic-circle-references.webp
 raw/2026-12-11-art-shield-reference.webp
 raw/2026-12-12-art-epic-staffs-reference.webp
+
+# Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
+# assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau
+assets/models/mission2_enemies/build/

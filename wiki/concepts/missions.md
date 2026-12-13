@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression, combat, ui, architecture]
 aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Missions
@@ -63,7 +63,9 @@ Checked in Studio playtests on 2026-12-11 by setting and clearing the `Mission` 
 
 **The Boss Gate's barrier** (`MissionService.setBossGate`): while locked its bars are solid gold (SmoothPlastic, 236, 178, 62) with a softly glowing field behind them (Neon, transparency 0.78); sealed behind the player, the bars glow crimson (Neon). Until 2026-12-11 the locked bars were glaring yellow Neon.
 
-**Built in Studio, not yet written up here** (synced into `src/` on 2026-12-11; see [[open-questions]]): `Config.Missions` now holds Mission 2 "Whispering Mire" (folder `Mission2`, 3 Golden Keys, 300 / 120 coins) beside Mission 1 (folder `Mission1B`, 2 Golden Keys); the portal opens a Mission Select when there is more than one mission (`Mission.portalUsed`, the `Mission` remote's `enter` action); key boxes and a Boss Gate that needs the mission's keys, opens with a cutscene and seals behind the player in the boss arena; enemies stand down once the boss falls and its summoned slimes vanish.
+**Golden Keys and the Boss Gate** (built in Studio, synced into `src/` on 2026-12-11): each mission's map has key chests (`KeyBoxes`, each with a `KeyIndex`) and a `BossGate` whose `ArenaMin`/`ArenaMax` attributes mark the boss arena. A chest whose guards (markers with that `GuardKey`) are still standing is warded, and its prompt names them ("Guarded Chest (2 Spore Shamans left)"; "guards" for a mix, since 2026-12-13); opened, it gives a key. With all the mission's keys, E at the gate plays the opening cinematic and the barrier lifts; stepping into the arena seals it behind the player with the sealing cinematic. Enemies stand down once the boss falls and its summoned minions vanish. Code: `MissionService.luau` (`setBossGate`, `refreshBoxVisual`, `guardWord`).
+
+**Mission 2, the Whispering Mire** (`Config.Missions[2]`: folder `Mission2`, 3 Golden Keys, objective "Defeat the Mycelium Overlord" since 2026-12-13 ("Explore Whispering Mire" before), 300 coins the first time and 120 after). Its map, zones and 20 enemies are on [[mission-2-map]]; its enemies on [[mission-2-enemies]]; its boss, the [[mycelium-overlord]], completes it. No `look`: the lobby's sky and light.
 
 **Mission Select and the Battle Arena** (since 2026-12-12): on a lobby server the portal always opens Mission Select, now titled "Choose Your Path" (until then only when there was more than one mission): a row for each mission, then a lilac row for the [[battle-arena]] with how many of its 10 places are taken and a Fight button. The arena is not a run: it stays in the lobby's server, shared by its players, and its trip is a move inside the place on live servers too. Rows are 80 tall, 88 apart, from y 158 of the card (they were 96 tall, 110 apart). Code: `MissionController.showMissionSelect`, `MissionService.portalUsed`.
 
@@ -80,6 +82,16 @@ A full-screen painted wallpaper of the place being loaded, dark towards the bott
 | 3 | 3.8 | A push in along the trail towards the Guardian, seen in its court between the court's piers | "YOUR GOAL" · "Defeat the Crystal Guardian" |
 
 Shots are cuts; the first comes up as the loading screen lifts, and the last dips to black and back to the player. The shots are camera points in `Cutscene.luau`, taken from `studio/build_map.luau`; a mission without shots has no cinematic.
+
+**The cinematics of Mission 2** (`Cutscene.luau`, from M2 = (6000, 0, −3000))
+
+| When | Shots | Captions |
+|---|---|---|
+| Arrival | down the trail to the hub; over the wings; towards the sanctum | "MISSION 2" · "Whispering Mire"; "Explore three elevated mire wings for 3 Golden Keys"; "THE SANCTUM" · the objective |
+| The gate opens (E with three keys) | in on the gate as the barrier lifts (the unlock sound and a gold burst 0.42 s in); through the open arch to the dais (since 2026-12-13 it starts in front of the arch, not inside it) | "IRON-VINE BOSS GATE" · "The Threefold Seal Breaks!"; "MYCELIUM OVERLORD SANCTUM" · "Step onto the high sanctum" |
+| The gate seals (a player steps into the sanctum) | back at the gate as it slams (a shake); since 2026-12-13 a push in on the Overlord as it roars, 3.2 s | "NO ESCAPE" · "The Sanctum Gate Seals Shut!"; "MYCELIUM OVERLORD" · "Lord of the Whispering Mire" |
+
+The roar is played on the client that watches: the cinematic sets the boss's `Action` to Roar locally (`EnemyAnimation` poses it), with a violet burst, a deep boom and a shake; the server's next action takes over. Its camera points were checked as stills in Edit mode with the Overlord on its dais, and the whole seal cinematic recorded in a playtest (the event fired from the server). Mission 1's cinematics are unchanged.
 
 **Checked in Studio playtests on 2026-12-12** (one player, desktop): the Mission 1 trip's screen up 5.57 s and 5.55 s with the new wallpaper and "Forest Path", the player at the trail head with Mission 1 streamed in (53,032 parts on the client, 12 before: its two chests); the arena trip's 5.55 s with its wallpaper; the way back to the lobby. Not checked: joining on a live server, a mission's own server, a slow connection.
 
@@ -106,6 +118,8 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 - **2026-12-12 — Every live run is one player's, in a reserved server of this place.** The portal on a live server always teleports the player alone to a new reserved server, of the mission's own place if it has one, else of the same place; the way back returns them to the lobby server they came from. *Why:* the owner joined Mission 1 after a friend and landed in the friend's run: "it should be individual mission per player". A reserved server of the same place needs no new place to publish, so it works with the one place the game has today. *Instead of:* waiting for a separate mission place (the 2026-12-08 plan), or copies of the mission map per player inside one server, which would need the map, its Terrain river, the cutscene's camera points and every enemy moved per copy.
 - **2026-12-12 — Mission Select always opens on a lobby server, with the Battle Arena last.** *Why:* the owner asked for an extra choice at the portal to go to the arena ([[feedback-2026-12-12-battle-arena]]). *Instead of:* a portal of its own for the arena.
 
+- **2026-12-13 — Mission 2's seal cinematic ends on its boss.** A second shot shows the Mycelium Overlord roaring, with its name and title. *Why:* the owner: "make sure we show cut scene for boss like we do for mission 1 boss"; the gate's cinematics never showed the boss. Cues in `Cutscene.playSequence` (`cues`) play the roar on the shot it comes into view. *Instead of:* the gate shots alone ([[mycelium-overlord]]).
+- **2026-12-13 — Mission 2's goal is its boss.** The objective "Explore Whispering Mire" became "Defeat the Mycelium Overlord". *Why:* the mission now has its boss, and the run completes when it falls, as Mission 1's does. *Instead of:* an exploration goal with nothing to complete it.
 - **2026-12-12 — Every loading screen stays at least 5 s, and until the world has streamed in.** Superseding "The loading screen stays at least 2.6 s on a trip and 1.5 s on joining" (2026-12-08). *Why:* the owner: "Make sure loading screen loads at least 5s"; with instance streaming on, the time also lets the place round the player arrive before the screen lifts ([[feedback-2026-12-12-onboarding-and-goals]]). *Instead of:* the shorter times, which with streaming could lift the screen over a world still arriving.
 
 ## Open questions
@@ -119,4 +133,4 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 
 ## Related
 
-[[level-structure]] · [[mission-1-forest-path]] · [[crystal-guardian]] · [[enemy-behavior]] · [[progression]] · [[lobby]] · [[hud-and-spellbook]] · [[gui-art]] · [[architecture]]
+[[level-structure]] · [[mission-1-forest-path]] · [[mission-2-map]] · [[mycelium-overlord]] · [[crystal-guardian]] · [[enemy-behavior]] · [[progression]] · [[lobby]] · [[hud-and-spellbook]] · [[gui-art]] · [[architecture]]

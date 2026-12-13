@@ -445,7 +445,7 @@ local function buildTop(gui)
 	local top = container({ Name = "Top", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(420, 64) }, gui)
 	refs.top = top
 	local boss = UI.new("Frame", { Name = "Boss", BackgroundTransparency = 1, Size = UDim2.fromOffset(420, 60), Visible = false }, top)
-	UI.title({ Size = UDim2.new(1, 0, 0, 24), Text = "Crystal Guardian", TextSize = 20 }, boss)
+	refs.bossTitle = UI.title({ Size = UDim2.new(1, 0, 0, 24), Text = "Crystal Guardian", TextSize = 20 }, boss)
 	local _, bossFill = UI.bar({ Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 30) }, Color3.fromRGB(214, 120, 255), Color3.fromRGB(128, 48, 200), boss)
 	refs.bossResists = UI.label({ Name = "Resists", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 18), FontFace = T.Heavy, TextSize = 14, TextColor3 = T.Lilac }, boss, 1.5)
 	refs.boss = boss
@@ -624,13 +624,21 @@ end
 local function slowUpdate(char)
 	refs.chilled.Visible = player:GetAttribute("Chilled") == true
 
-	-- boss bar only while the player is near the Crystal Guardian
-	local boss = ctx.enemies:FindFirstChild("Crystal Guardian")
+	-- boss bar only while the player is near a boss (EnemyService marks one with Boss): the Crystal Guardian, the
+	-- Mycelium Overlord
+	local boss = nil
+	for _, model in ctx.enemies:GetChildren() do
+		if model:GetAttribute("Boss") or model.Name == "Crystal Guardian" then
+			boss = model
+			break
+		end
+	end
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local bossPart = boss and boss.PrimaryPart
 	local show = false
-	if bossPart and root and (bossPart.Position - root.Position).Magnitude < 80 then
+	if bossPart and root and (bossPart.Position - root.Position).Magnitude < 90 then
 		show = true
+		refs.bossTitle.Text = boss.Name
 		local maxHp = boss:GetAttribute("MaxHP") or 1
 		refs.bossFill.Size = UDim2.fromScale(math.clamp((boss:GetAttribute("HP") or 0) / maxHp, 0, 1), 1)
 		refs.bossResists.Text = boss:GetAttribute("Resists") or ""

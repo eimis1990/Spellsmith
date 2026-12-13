@@ -131,6 +131,17 @@ local function setBossGate(state, animate)
 	end
 end
 
+-- What guards a key's chest, for its prompt and notice: "Frost Slimes", "guards" when they are of mixed kinds.
+local function guardWord(keyIdx, count)
+	local kinds = run and run.guardKinds and run.guardKinds[keyIdx]
+	if kinds and #kinds == 1 then
+		local def = Enemy.types[kinds[1]]
+		local name = def and def.name or kinds[1]
+		return count == 1 and name or name .. "s"
+	end
+	return count == 1 and "guard" or "guards"
+end
+
 local function refreshBoxVisual(box)
 	local isOpen = box:GetAttribute("Opened") == true
 	local keyIdx = box:GetAttribute("KeyIndex")
@@ -142,8 +153,7 @@ local function refreshBoxVisual(box)
 	if prompt then
 		prompt.Enabled = not isOpen
 		if guarded then
-			local who = keyIdx == 2 and "Golems" or "Frost Slimes"
-			prompt.ObjectText = string.format("Guarded Chest (%d %s left)", guardsLeft, who)
+			prompt.ObjectText = string.format("Guarded Chest (%d %s left)", guardsLeft, guardWord(keyIdx, guardsLeft))
 			prompt.ActionText = "Defeat Guardians First"
 		else
 			prompt.ObjectText = "Golden Key Chest"
@@ -192,9 +202,8 @@ local function wireMissionInteractables()
 					local keyIdx = box:GetAttribute("KeyIndex")
 					local guardsLeft = (keyIdx and run.guards[keyIdx]) or 0
 					if guardsLeft > 0 then
-						local who = keyIdx == 2 and "Armored Golems" or "Frost Slimes"
 						Fx:FireClient(player, "notice", {
-							text = string.format("Defeat the %s guarding this chest first! (%d left)", who, guardsLeft),
+							text = string.format("Defeat the %s guarding this chest first! (%d left)", guardWord(keyIdx, 2), guardsLeft),
 						})
 						return
 					end
@@ -342,7 +351,7 @@ local function startRun()
 		return
 	end
 	Enemy.setPeaceful(false)
-	local total, guards = 0, {}
+	local total, guards, guardKinds = 0, {}, {}
 	for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 		local kind = marker:GetAttribute("EnemyType")
 		local mId = marker:GetAttribute("MissionId") or 1
@@ -351,12 +360,16 @@ local function startRun()
 			Enemy.spawn(kind, marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro"), guardKey = gk })
 			if gk then
 				guards[gk] = (guards[gk] or 0) + 1
+				guardKinds[gk] = guardKinds[gk] or {}
+				if not table.find(guardKinds[gk], kind) then
+					table.insert(guardKinds[gk], kind)
+				end
 			end
 			total += 1
 		end
 	end
 	local keysTotal = activeMission.keys or 0
-	run = { mission = activeMission.id, total = total, defeated = 0, keys = 0, keysTotal = keysTotal, guards = guards, gateState = "locked", complete = false, stats = {} }
+	run = { mission = activeMission.id, total = total, defeated = 0, keys = 0, keysTotal = keysTotal, guards = guards, guardKinds = guardKinds, gateState = "locked", complete = false, stats = {} }
 	workspace:SetAttribute("MissionDefeated", 0)
 	workspace:SetAttribute("MissionTotal", total)
 	workspace:SetAttribute("MissionKeys", 0)

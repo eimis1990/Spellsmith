@@ -926,9 +926,26 @@ function handlers.bossGate(d)
 		Cutscene.playGateSeal(mId, setMissionHud, function()
 			ctx.sound("slam")
 			burst3D(gatePos, Color3.fromRGB(214, 52, 128), 3, 22, 0.7)
+		end, function()
+			-- the boss roars for the camera: its pose is the client's own (EnemyAnimation reads these attributes), so
+			-- only this player's view of it changes; the server's next action takes over again
+			local enemies = workspace:FindFirstChild("Enemies")
+			for _, model in enemies and enemies:GetChildren() or {} do
+				if model:GetAttribute("Boss") then
+					model:SetAttribute("Action", "Roar")
+					model:SetAttribute("Windup", 1.6)
+					model:SetAttribute("ActionStart", workspace:GetServerTimeNow())
+					local root = model.PrimaryPart
+					if root then
+						burst3D(root.Position + Vector3.new(0, 6, 0), Color3.fromRGB(220, 120, 255), 5, 30, 0.9)
+					end
+				end
+			end
+			ctx.sound("sub_drop")
+			ctx.sound("shock_wave")
 		end)
 		setControls(true)
-		ctx.toast(mId == 2 and "The Sanctum Gate seals behind you!" or "The Boss Gate seals behind you! Defeat the Crystal Guardian!", T.Lilac)
+		ctx.toast(mId == 2 and "The Sanctum Gate seals behind you! Defeat the Mycelium Overlord!" or "The Boss Gate seals behind you! Defeat the Crystal Guardian!", T.Lilac)
 	end
 end
 

@@ -2,7 +2,7 @@
 type: concept
 tags: [architecture, workflow]
 aliases: [Architecture, Modules, Client and server, Remotes, Workflow, Checks, check_casts, check_spells, run_checks]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Architecture
@@ -25,7 +25,8 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `Salesmen` (Script) | Loops the R15 idle on each tagged salesman and attaches Browse shop ("Wands & Staffs") to the Wand Merchant and Browse spells ("Spells Market") to the Spell Merchant ([[lobby]]) |
 | | | `SpellService` | Validates and runs casts: a folder module. `init` holds casting, `impact`, the projectile simulation and the tracker of persistent spells, and builds `Behaviors` (one executor per behavior) and `Modifiers` (one per modifier that acts after an impact) with a shared context |
 | | | `SpellService/Targets` | What a spell can hit: the enemies, and in the arena the other players in its ring; every behavior and modifier asks it, and it passes hits, statuses, pushes and pulls to `EnemyService` or `ArenaService` (since 2026-12-12) |
-| | | `EnemyService` | Enemy types, AI, damage, statuses; clearing the enemies at the end of a run and healing a boss |
+| | | `EnemyService` | Enemy types, AI, damage, statuses; clearing the enemies at the end of a run and healing a boss; the helpers Mission 2's brains share (telegraph lines, lobbed shots, hazards, charges, blinks, heals, summons) |
+| | | `EnemyBrains` | Since 2026-12-13: the minds of Mission 2's four enemies, each picking among its attacks ([[mission-2-enemies]], [[enemy-behavior]]) |
 | | | `MissionService` | A mission run: the trip in and back (inside the place, or a teleport once a mission has its own place), spawning the mission's enemies once, the goal, completion, respawning at the mission's start ([[missions]]) |
 | | | `ArenaService` | The Battle Arena (since 2026-12-12): the trip in and out, a record for each player there (the target spells hit), damage and statuses on players, kills and falls, respawning on the spawn pads, the scoreboard ([[battle-arena]]) |
 | | | `ProgressionService` | Each player's progress: the runes and ready spells owned, XP and levels, coins, the owned wands and staffs with the spells stored in each, what is carried and in hand, the tutorial step; mana and cooldowns; buying runes, ready spells and items, equipping and swapping; loading and saving in a DataStore ([[progression]], [[equipment]], [[spells-market]]) |
@@ -33,8 +34,9 @@ How the code is organised, what the server and client each own, and how code, ma
 | | | `PortalService` | The lobby portal's trigger: lets a player with a wand or staff through, plays the portal's sound for them and its flare for everyone (`portalFlash`), and hands them to `MissionService` |
 | ServerStorage.Spellsmith | `src/ServerStorage/Spellsmith` | `Kit` | Builds the original kit from `KitData` and clones Lantern Court templates for map scripts ([[asset-kit]]); at run time `EnemyService` builds the training dummy's look with it |
 | | | `ForestEnemyLibrary`, `EnemyImportData` | Assemble the four Forest Path rigs from the owner’s Roblox model IDs and the Blender joint manifest ([[animated-forest-path-enemies-2026-12-08]]) |
+| | | `Mission2EnemyData` | Since 2026-12-13, written by `assets/models/mission2_enemies/write_data.py`: the four Mission 2 enemies' model and glow-mask ids and the lights and particles `studio/build_mission2_enemies.luau` hangs on their bones; the rigs it builds are kept in the place, in `ServerStorage.Spellsmith.Mission2EnemyModels` ([[mission-2-enemies]]) |
 | | | `WandDisplay` | Populates the counter wand rack and the staff mounts on the back wall from `ServerStorage.Spellsmith.Wands` ([[wand-upgrades]]) and `ServerStorage.Spellsmith.Staffs` ([[wizard-staffs]]). The Edit-mode staff installer reads the GLB material and pivot manifest in `StaffImportData` |
-| StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `EnemyAnimation` (LocalScript) | Blends the streamed enemy rigs’ joints and slime deformation from motion and server attack timestamps |
+| StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `EnemyAnimation` (LocalScript) | Blends the streamed enemy rigs’ joints and slime deformation from motion and server attack timestamps; since 2026-12-13 also bends Mission 2's skinned rigs by their bones' `Transform` ([[mission-2-enemies]]) |
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith` | `WandIdle` (LocalScript) | Drives tagged joints from server time. Wands use a six-second cycle for turns, orbits and hover. Staff diamonds use the joint’s eight-second `LoopSeconds` value |
 | StarterPlayerScripts.Spellsmith | `src/StarterPlayerScripts/Spellsmith/SpellsmithClient` | `init.client` | Input, prediction, wiring |
 | | | `SpellEffectsController` | All visuals and sound effects |
@@ -168,6 +170,8 @@ A read-only audit of every client script found the rest safe: enemies and wands 
 - **2026-12-12 — Far things the client needs are Persistent; the server streams a destination in before a move.** *Why:* the portal's effect and the tutorial's arrows need their models from anywhere, and a player moved 3,000 studs must not land on nothing. Set by the server at start rather than by hand in the place, so it follows the scripts. *Instead of:* attributes with copied positions, or waiting on the client for models that may never come.
 - **2026-12-12 — Robux purchases go through one ProcessReceipt in `StoreService`, which pays through `ProgressionService`.** Set first thing in `Main`, so a purchase left from a last visit is paid on joining. *Why:* an experience has one `ProcessReceipt`, and the payment must be saved with the rest of the player's progress ([[coin-store]]). *Instead of:* the receipt handled in `Main` or in `ProgressionService` itself.
 - **2026-12-12 — Every button's click comes from one watcher on the PlayerGui.** *Why:* buttons are made in some 20 files ([[audio]]). *Instead of:* a sound call beside each.
+
+- **2026-12-13 — Mission 2's rigs are built in Studio and kept in the place.** `studio/build_mission2_enemies.luau` assembles them in Edit mode into `Mission2EnemyModels`. *Why:* a `SurfaceAppearance`'s maps (the glow mask) can only be set in Studio, not by a server at run time. *Instead of:* building them at server start from their ids, as `ForestEnemyLibrary` does for Mission 1's.
 
 ## Open questions
 

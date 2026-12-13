@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, spells]
 aliases: [Effects, VFX, Audio, Sounds, Visual identity]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Effects and audio
@@ -113,6 +113,8 @@ Sound effects and music are generated with fal.ai and uploaded to Roblox; see [[
 Gravity keeps the element's vortex sound and Shards its impact sound, quieter. A loop ends with its spell, fading out over 0.15 s: at its end event, which also comes when the next one cuts it short; for a beam also when the client sees its caster die; for an orb also when its flight ends on the client. A sound a sheet lacks falls back to what played before 2026-12-09: for an element, Fire's sound re-pitched by its style table's pitch over Fire's 0.9 (Earth 0.75, Wind 1.5, Water 1.1, Nature 1.0, Light 1.5, Shadow 0.7, Arcane 1.2); for a behavior, the element's sound it used to borrow (Nova the burst; Wave and Orb the vortex; Beam the cast as it charges and the burst as it fires; Meteor and Rain the cast when their circle appears).
 
 Every temporary object is removed automatically after its effect. A playtest confirmed none are left behind.
+
+**Enemy attacks of Mission 2** (since 2026-12-13; `SpellEffectsController.luau`): telegraphs tinted by kind (a shot's landing orange, a bloom violet, falling spores cyan with a pod dropping onto the circle, a nova pink with a ring sweeping out); line telegraphs that fill from their start, a root eruption bursting up along them (wooden spikes, the rock-rise sound, a shake); lobbed shots arcing to their circle (a glowing venom glob, a spore orb with a sparkle trail, a spinning boulder with a heavy boom); a venom puddle that bubbles for its time; a stream of green motes for a shaman's mend; spore puffs for a blink and for summoned minions; the Overlord's roar (a deep drop, a shockwave ring, a heavy shake). Glowing parts of the enemies themselves: [[mission-2-enemies]].
 
 ## Decisions
 

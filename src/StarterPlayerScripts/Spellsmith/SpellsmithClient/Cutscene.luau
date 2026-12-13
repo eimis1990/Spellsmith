@@ -40,7 +40,7 @@ local GATE_OPEN_SHOTS = {
 	},
 	[2] = {
 		{ 1.95, M2 + Vector3.new(-10, 23, -190), M2 + Vector3.new(0, 24, -210), M2 + Vector3.new(0, 25.5, -197), M2 + Vector3.new(0, 24.5, -214), "IRON-VINE BOSS GATE", "The Threefold Seal Breaks!", 42 },
-		{ 1.55, M2 + Vector3.new(0, 26, -208), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(8, 29, -236), M2 + Vector3.new(0, 24, -288), "MYCELIUM OVERLORD SANCTUM", "Step onto the high sanctum", 30 },
+		{ 1.55, M2 + Vector3.new(0, 24, -199), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(8, 29, -236), M2 + Vector3.new(0, 24, -288), "MYCELIUM OVERLORD SANCTUM", "Step onto the high sanctum", 30 },
 	},
 }
 
@@ -50,8 +50,13 @@ local GATE_SEAL_SHOTS = {
 	},
 	[2] = {
 		{ 2.1, M2 + Vector3.new(10, 24.5, -234), M2 + Vector3.new(0, 23.5, -210), M2 + Vector3.new(-8, 26, -230), M2 + Vector3.new(0, 23.0, -210), "NO ESCAPE", "The Sanctum Gate Seals Shut!", 42 },
+		-- the boss reveal (since 2026-12-13): a push in on the Mycelium Overlord on its dais as it roars (BOSS_CUE)
+		{ 3.2, M2 + Vector3.new(14, 23, -252), M2 + Vector3.new(0, 29, -296), M2 + Vector3.new(4, 28, -268), M2 + Vector3.new(0, 31, -296), "MYCELIUM OVERLORD", "Lord of the Whispering Mire", 44 },
 	},
 }
+
+-- A mission whose seal cinematic ends on its boss: the shot the boss roars in, and how long into it.
+local BOSS_CUE = { [2] = { shot = 2, delay = 0.45 } }
 
 local playing = false
 
@@ -60,7 +65,8 @@ function Cutscene.active()
 end
 
 -- Core letterboxed camera sequence runner shared by mission arrival and gate cutscenes.
--- opts: { mission, dipTime, startFromBlack, cueShot, cueDelay, onCue, shakeOnCue }
+-- opts: { mission, dipTime, startFromBlack, cueShot, cueDelay, onCue, shakeOnCue, cues }; cues: more of the same, a
+-- list of { shot, delay, fn, shake }.
 local function playSequence(shots, setHud, opts)
 	if not shots or playing then
 		return
@@ -149,6 +155,15 @@ local function playSequence(shots, setHud, opts)
 					shakeAmt = opts.shakeOnCue
 				end
 			end
+			for _, cue in opts.cues or {} do
+				if not cue.fired and idx == cue.shot and elapsed >= cue.delay then
+					cue.fired = true
+					task.spawn(cue.fn)
+					if cue.shake then
+						shakeAmt = cue.shake
+					end
+				end
+			end
 			local t = elapsed / seconds
 			if t >= 1 then
 				break
@@ -201,8 +216,10 @@ function Cutscene.playGateOpen(missionId, setHud, onReveal)
 	})
 end
 
--- Plays the Boss Gate slamming shut behind the player's back when they enter the Boss Arena.
-function Cutscene.playGateSeal(missionId, setHud, onSlam)
+-- Plays the Boss Gate slamming shut behind the player's back when they enter the Boss Arena; in Mission 2 the camera
+-- then shows the boss, and onBoss() (its roar) plays as it comes into view.
+function Cutscene.playGateSeal(missionId, setHud, onSlam, onBoss)
+	local boss = BOSS_CUE[missionId or 1]
 	playSequence(GATE_SEAL_SHOTS[missionId or 1] or GATE_SEAL_SHOTS[1], setHud, {
 		dipTime = 0.16,
 		startFromBlack = false,
@@ -210,6 +227,7 @@ function Cutscene.playGateSeal(missionId, setHud, onSlam)
 		cueDelay = 0.24,
 		onCue = onSlam,
 		shakeOnCue = 0.9,
+		cues = boss and onBoss and { { shot = boss.shot, delay = boss.delay, fn = onBoss, shake = 1.4 } } or nil,
 	})
 end
 

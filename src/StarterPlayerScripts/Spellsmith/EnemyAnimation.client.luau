@@ -14,10 +14,240 @@ local function pulse(t, up, hold, down)
 	return smooth(t / up) * (1 - smooth((t - hold) / down))
 end
 
+---------------------------------------------------------------- Mission 2: skinned rigs (wiki/entities/mission-2-enemies.md)
+-- One mesh bent by bones. Each bone's rest orientation is taken in the mesh's own frame (the creature faces -Z, +X is
+-- its right, +Y up), so a pose below is written in those axes whatever way the importer turned the bone:
+-- set(r, bone, rotation[, offset]). Positive X turns raise a limb hanging down forwards and tip an upright bone back;
+-- positive Y turns to the creature's left; positive Z tips an upright bone to its left. Its left side is -X.
+
+local function registerSkinned(model, art, kind, root)
+	local mesh = art.PrimaryPart
+	if not mesh then return end
+	local bones, lights = {}, {}
+	for _, b in mesh:GetDescendants() do
+		if b:IsA("Bone") then
+			if b.Name:sub(1, 4) == "Glow" then
+				local light = b:FindFirstChildWhichIsA("PointLight")
+				if light then
+					table.insert(lights, {light = light, base = light.Brightness, name = b.Name})
+				end
+			else
+				bones[b.Name] = {bone = b, rest = mesh.CFrame:ToObjectSpace(b.WorldCFrame).Rotation}
+			end
+		end
+	end
+	local seed = (root.Position.X * .83 + root.Position.Z * .17) % (2 * math.pi)
+	rigs[model] = {kind = kind, skinned = true, root = root, bones = bones, lights = lights, phase = seed, seed = seed,
+		pos = root.Position, moving = 0, vy = 0, land = 0, vel = Vector3.zero,
+		sway = {x = 0, z = 0, vx = 0, vz = 0}}
+	pending[model] = nil
+end
+
+local function set(r, name, rot, offset)
+	local b = r.bones[name]
+	if not b then return end
+	local inverse = b.rest:Inverse()
+	local t = inverse * rot * b.rest
+	if offset then
+		t = CFrame.new(inverse * offset) * t
+	end
+	b.bone.Transform = t
+end
+
+local function glow(r, scale)
+	for _, l in r.lights do
+		l.light.Brightness = l.base * (scale[l.name] or scale.all or 1)
+	end
+end
+
+-- Hats, caps and shoulder mushrooms trail the body: a spring pulled by the root's velocity in its own frame.
+local function swayStep(r, dt, velocity)
+	local v = r.root.CFrame:VectorToObjectSpace(velocity)
+	local sway = r.sway
+	local tx = math.clamp(-v.Z * .022, -.3, .3) -- moving forwards tips it back
+	local tz = math.clamp(v.X * .022, -.3, .3) -- moving right tips it left
+	for _ = 1, 2 do
+		local h = dt / 2
+		sway.vx += ((tx - sway.x) * 70 - sway.vx * 6) * h
+		sway.vz += ((tz - sway.z) * 70 - sway.vz * 6) * h
+		sway.x += sway.vx * h
+		sway.z += sway.vz * h
+	end
+end
+
+-- Hops like the slimes (the server makes it jump); the legs kick back as it rises and reach as it falls, it squats on
+-- landing, its throat swells as it breathes. Spit: head back and throat swollen, then a lunge. Spray: a lunge that
+-- sweeps its head from right to left.
+local function venomSpitter(r, dt, now, breath, vy, action, t, windup)
+	if r.vy < -4 and vy > r.vy + 3 then
+		r.land = math.max(r.land, math.clamp(-r.vy / 22, 0, 1))
+	end
+	r.vy = vy
+	r.land *= math.exp(-dt * 9)
+	local up, down = math.clamp(vy / 16, 0, 1), math.clamp(-vy / 16, 0, 1)
+	local air = math.max(up, down)
+	local charge, lunge, sweep = 0, 0, 0
+	if action == "Spit" then
+		charge = pulse(t, windup * .8, windup, .2)
+		lunge = pulse(t - windup, .06, .14, .3)
+	elseif action == "Spray" then
+		charge = pulse(t, windup * .7, windup, .2)
+		lunge = pulse(t - windup, .05, .32, .25)
+		sweep = math.clamp((t - windup) / .32, 0, 1)
+	end
+	set(r, "Body", CFrame.Angles(.3 * up - .16 * down + .14 * charge - .12 * lunge, 0, 0),
+		Vector3.new(0, -.32 * r.land - .14 * charge + .03 * breath, -.2 * lunge))
+	local look = if action == "Spray" then (.5 - sweep) * .9 * math.max(lunge, .3) else .16 * math.sin(now * .6 + r.seed)
+	set(r, "Head", CFrame.Angles(.45 * charge - .4 * lunge + .04 * breath, look, 0))
+	set(r, "Throat", CFrame.identity, Vector3.new(0, -.04 * (1 + breath), -.08 * (1 + breath) - .45 * charge))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		set(r, "Thigh" .. side, CFrame.Angles(-.85 * up + .3 * down - .25 * r.land, 0, 0))
+		set(r, "Shin" .. side, CFrame.Angles(-.6 * up + .2 * down + .15 * r.land, 0, 0))
+		set(r, "Foot" .. side, CFrame.Angles(.75 * up - .2 * down, 0, 0))
+		set(r, "Arm" .. side, CFrame.Angles(.5 * air + .25 * r.land - .2 * charge, 0, sign * .05 * breath))
+		set(r, "Hand" .. side, CFrame.Angles(-.4 * air, 0, 0))
+	end
+	glow(r, {all = 1 + .3 * breath + 1.6 * charge})
+end
+
+-- Waddles on short legs with its hat trailing, floats a little as it breathes. Burst: raises the staff and thrusts it.
+-- Bloom: lifts the staff overhead and drives it down. Mend: holds the staff and its other hand high. Blink: a spin.
+local function sporeShaman(r, now, breath, action, t, windup)
+	local m, s = r.moving, math.sin(r.phase)
+	local raise, thrust, high, slam, mend, spin = 0, 0, 0, 0, 0, 0
+	if action == "Burst" then
+		raise = pulse(t, windup * .85, windup, .25)
+		thrust = pulse(t - windup, .06, .22, .3)
+	elseif action == "Bloom" then
+		high = pulse(t, windup * .8, windup, .15)
+		slam = pulse(t - windup, .06, .3, .35)
+	elseif action == "Mend" then
+		mend = pulse(t, .3, windup + .25, .3)
+	elseif action == "Blink" then
+		spin = math.clamp(t / .35, 0, 1)
+	end
+	local gait = m * (1 - math.max(raise, high, mend))
+	local sway = r.sway
+	set(r, "Body", CFrame.Angles(.1 * raise - .16 * thrust + .08 * high - .14 * slam, spin * 2 * math.pi, .11 * s * gait),
+		Vector3.new(0, .07 * breath + .1 * math.abs(s) * gait - .35 * slam - .5 * math.sin(spin * math.pi), 0))
+	set(r, "Head", CFrame.Angles(.28 * mend + .05 * breath - .1 * slam, .15 * math.sin(now * .5 + r.seed) * (1 - mend), 0))
+	set(r, "Hat", CFrame.Angles(sway.x + .05 * slam, 0, sway.z - .07 * s * gait))
+	set(r, "HatTip", CFrame.Angles(.6 * sway.x + .12 * math.sin(now * 2.1 + r.seed) + .3 * slam, 0,
+		.6 * sway.z + .15 * math.sin(now * 1.7 + r.seed)))
+	set(r, "StaffArm", CFrame.Angles(.12 * s * gait + 1.25 * raise + .45 * thrust + 2.1 * high + .35 * slam + 1.8 * mend, 0, 0),
+		Vector3.new(0, 0, -.25 * thrust))
+	set(r, "OffArm", CFrame.Angles(-.2 * s * gait - .3 * raise + 1.4 * mend, 0, -.5 * mend))
+	set(r, "LegL", CFrame.Angles(.45 * s * gait, 0, 0))
+	set(r, "LegR", CFrame.Angles(-.45 * s * gait, 0, 0))
+	glow(r, {GlowOrb = 1 + .2 * breath + 1.6 * raise + 1.2 * thrust + 1.2 * high + 1.4 * mend, GlowEyes = 1 + .5 * mend})
+end
+
+-- Heavy strides with its arms swinging against its legs. Slam: both fists raised overhead and brought down, a squat.
+-- Toss: its right arm swings back and over, the chest twisting. Charge: a crouch, head down, then the rush.
+local function mireBrute(r, now, breath, action, t, windup)
+	local m, s, c = r.moving, math.sin(r.phase), math.cos(r.phase)
+	local lift, strike, back, throw, crouch = 0, 0, 0, 0, 0
+	if action == "Slam" then
+		lift = pulse(t, windup * .7, windup * .85, windup * .15)
+		strike = pulse(t - windup * .85, windup * .15, windup * .15 + .12, .4)
+	elseif action == "Toss" then
+		back = pulse(t, windup * .75, windup * .85, windup * .15)
+		throw = pulse(t - windup * .85, .12, .25, .35)
+	elseif action == "Charge" then
+		crouch = pulse(t, windup * .7, windup + .9, .25)
+	end
+	local gait = m * (1 - math.max(lift, strike, back))
+	local stride = s * gait
+	local sway = r.sway
+	set(r, "Hips", CFrame.Angles(0, .08 * stride, .04 * stride),
+		Vector3.new(0, -.2 * math.abs(s) * gait - .6 * strike - .55 * crouch + .04 * breath, 0))
+	set(r, "Chest", CFrame.Angles(.2 * lift - .4 * strike + .12 * back - .25 * throw - .5 * crouch + .03 * breath,
+		-.1 * stride - .55 * back + .5 * throw, .03 * stride))
+	set(r, "Head", CFrame.Angles(-.1 * lift + .15 * strike + .4 * crouch, .12 * math.sin(now * .5 + r.seed) * (1 - crouch), 0))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		local right = side == "R"
+		local toss = if right then -2.2 * back + 2.5 * throw else .3 * back - .2 * throw
+		set(r, "UpperArm" .. side, CFrame.Angles(-sign * stride * .4 + 2.5 * lift + .5 * strike + toss - .7 * crouch, 0,
+			-sign * .12 * lift))
+		set(r, "Forearm" .. side, CFrame.Angles(.15 + .5 * lift - .2 * strike + .15 * gait + (if right then .6 * back else 0), 0, 0))
+		set(r, "Fist" .. side, CFrame.Angles(.15 * lift, 0, 0))
+		set(r, "Thigh" .. side, CFrame.Angles(sign * stride * .5 + .45 * crouch + .2 * strike, 0, 0))
+		set(r, "Shin" .. side, CFrame.Angles(-.55 * math.max(0, -sign * c) * gait - .7 * crouch - .25 * strike, 0, 0))
+		set(r, "Shroom" .. side, CFrame.Angles(1.5 * sway.x + .05 * breath + .2 * strike, 0,
+			1.5 * sway.z + sign * .05 * math.sin(now * 2.3 + r.seed)))
+	end
+	glow(r, {GlowEyes = 1 + .15 * breath + 1.5 * math.max(lift, back, crouch), all = 1 + .2 * breath})
+end
+
+-- The boss. Slow, heavy strides, its cap trailing; its heart crystal beats. Sweep: the right claw winds back and swings
+-- across. Rain: arms raised, head back, the cap shakes out spores. Roots: claws raised, then driven into the ground in a
+-- squat. Summon: arms spread. Nova: a deep crouch with arms crossed, then flung wide. Roar: head and cap thrown back.
+local function overlord(r, now, breath, action, t, windup)
+	local m, s, c = r.moving, math.sin(r.phase), math.cos(r.phase)
+	local wind, sweep, rain, shake, raise, plunge, summon, gather, burst, roar = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	if action == "Sweep" then
+		wind = pulse(t, windup * .75, windup * .88, windup * .12)
+		sweep = pulse(t - windup * .88, .12, .25, .45)
+	elseif action == "Rain" then
+		rain = pulse(t, windup * .8, windup + .15, .4)
+		shake = pulse(t - windup, .08, .3, .4)
+	elseif action == "Roots" then
+		raise = pulse(t, windup * .7, windup * .85, windup * .15)
+		plunge = pulse(t - windup * .85, windup * .15, windup * .15 + .4, .5)
+	elseif action == "Summon" then
+		summon = pulse(t, .35, windup + .2, .4)
+	elseif action == "Nova" then
+		gather = pulse(t, windup * .85, windup, .1)
+		burst = pulse(t - windup, .08, .35, .6)
+	elseif action == "Roar" then
+		roar = pulse(t, .3, windup, .4)
+	end
+	local busy = math.max(wind, sweep, rain, raise, plunge, summon, gather, burst, roar)
+	local gait = m * (1 - busy)
+	local stride = s * gait
+	local sway = r.sway
+	local beat = math.max(0, math.sin(now * 2.6 + r.seed)) ^ 6 -- a heartbeat: two quick pulses a second or so
+	set(r, "Hips", CFrame.Angles(0, .06 * stride, .03 * stride),
+		Vector3.new(0, -.35 * math.abs(s) * gait - 1.3 * plunge - 1.7 * gather + .05 * breath, 0))
+	set(r, "Spine", CFrame.Angles(.04 * breath + .25 * rain + .35 * roar - .45 * raise - .3 * plunge - .45 * gather + .35 * burst,
+		-.5 * wind + .65 * sweep - .07 * stride, .03 * stride), Vector3.new(0, .08 * breath, 0))
+	set(r, "Head", CFrame.Angles(.35 * roar + .2 * rain - .15 * plunge + .05 * breath, .1 * math.sin(now * .4 + r.seed) * (1 - busy), 0))
+	set(r, "Cap", CFrame.Angles(sway.x + .15 * roar + .07 * math.sin(now * 28) * shake, 0, sway.z + .05 * math.sin(now * 23) * shake))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		local right = side == "R"
+		local out = -sign * (1.1 * summon + .7 * roar + 1.3 * burst + .4 * shake) + sign * .5 * gather
+		local pitch = -sign * stride * .3 + 2.3 * rain + 1.1 * roar + 1.5 * raise + .2 * plunge + .6 * summon + .9 * gather
+		if right then
+			pitch += -.8 * wind + 1.1 * sweep
+			out += .9 * wind - .7 * sweep
+		end
+		set(r, "UpperArm" .. side, CFrame.Angles(pitch, 0, out))
+		set(r, "Forearm" .. side, CFrame.Angles(.2 + .6 * rain + .4 * raise + .3 * gait * math.abs(s) + .5 * gather, 0, 0))
+		set(r, "Claw" .. side, CFrame.Angles(-.3 * plunge + (if right then .25 * sweep else 0), 0, -sign * .3 * summon))
+		set(r, "Thigh" .. side, CFrame.Angles(sign * stride * .4 + .55 * gather + .45 * plunge, 0, 0))
+		set(r, "Shin" .. side, CFrame.Angles(-.5 * math.max(0, -sign * c) * gait - .75 * gather - .55 * plunge, 0, 0))
+		set(r, "Shroom" .. side, CFrame.Angles(1.3 * sway.x + .05 * breath + .25 * shake * math.sin(now * 25), 0,
+			1.3 * sway.z + sign * .05 * math.sin(now * 2 + r.seed)))
+	end
+	glow(r, {GlowCore = 1 + .7 * beat + 2.2 * gather + 1.3 * roar + .8 * summon,
+		GlowEyes = 1 + 1.5 * roar + .8 * rain, all = 1 + .5 * math.max(raise, plunge, sweep)})
+end
+
+local SKINNED = {VenomSpitter = true, SporeShaman = true, MireBrute = true, MyceliumOverlord = true}
+local STRIDE = {SporeShaman = 1.6, MireBrute = .75, MyceliumOverlord = .5} -- gait radians per stud walked
+local BREATH = {VenomSpitter = 3.1, SporeShaman = 1.9, MireBrute = 1.5, MyceliumOverlord = 1.2} -- radians a second
+
 local function register(model)
 	local art, root = model:FindFirstChild("Art"), model.PrimaryPart
 	local kind = model:GetAttribute("EnemyKind")
 	if not art or not root or not kind then return end
+	if art:GetAttribute("Skinned") then
+		registerSkinned(model, art, kind, root)
+		return
+	end
 	local joints, soft, motorCount = {}, {}, 0
 	for _, item in art:GetDescendants() do
 		if item:IsA("JointInstance") and not (item.Part0 and item.Part1) then return end
@@ -145,14 +375,31 @@ RunService.PreSimulation:Connect(function(dt)
 		local delta = pos - r.pos
 		r.pos = pos
 		if (pos - camera.CFrame.Position).Magnitude > 190 then continue end
-		local distance = math.min(Vector2.new(delta.X, delta.Z).Magnitude, dt * 16)
+		local distance = math.min(Vector2.new(delta.X, delta.Z).Magnitude, dt * (if r.skinned then 45 else 16))
 		local speed = distance / dt
 		r.moving += (math.clamp(speed / 5, 0, 1) - r.moving) * (1 - math.exp(-dt * 9))
-		r.phase = (r.phase + distance * (if r.kind == "Golem" then .97 else 1.36)) % (4 * math.pi)
-		local breath = math.sin(now * (if r.kind == "Guardian" then 1.65 else 2.45) + r.seed)
 		local action = model:GetAttribute("Action")
 		local t = now - (model:GetAttribute("ActionStart") or 0)
 		local windup = model:GetAttribute("Windup") or 1
+		if r.skinned then
+			r.phase = (r.phase + distance * (STRIDE[r.kind] or 1)) % (4 * math.pi)
+			local breath = math.sin(now * (BREATH[r.kind] or 2) + r.seed)
+			local step = math.min(dt, 1 / 20)
+			local velocity = Vector3.new(delta.X, 0, delta.Z) / dt
+			swayStep(r, step, if velocity.Magnitude > 60 then Vector3.zero else velocity)
+			if r.kind == "VenomSpitter" then
+				venomSpitter(r, step, now, breath, math.clamp(delta.Y / dt, -30, 30), action, t, windup)
+			elseif r.kind == "SporeShaman" then
+				sporeShaman(r, now, breath, action, t, windup)
+			elseif r.kind == "MireBrute" then
+				mireBrute(r, now, breath, action, t, windup)
+			elseif SKINNED[r.kind] then
+				overlord(r, now, breath, action, t, windup)
+			end
+			continue
+		end
+		r.phase = (r.phase + distance * (if r.kind == "Golem" then .97 else 1.36)) % (4 * math.pi)
+		local breath = math.sin(now * (if r.kind == "Guardian" then 1.65 else 2.45) + r.seed)
 		if r.kind == "Golem" then
 			golem(r, breath, action, t, windup)
 		elseif r.kind == "Guardian" then

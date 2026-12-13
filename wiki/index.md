@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Spellsmith wiki
@@ -61,11 +61,18 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[frost-slime]] — Resists Frost, slows nearby players.
 - [[armored-golem]] — Slow, one heavy telegraphed slam.
 - [[crystal-guardian]] — Mini boss with a three-step cycle, guarding the end gate.
+- [[mission-2-enemies]] — Mission 2's four enemies from the owner's Tripo models: the Blender pipeline (weld, decimate, glow mask, armature, weights), the uploads, the rigs kept in the place, the client bending their bones.
+- [[venom-spitter]] — A ranged toad: Venom Glob with a lingering puddle, Toxic Spray, retreating hops; resists Water.
+- [[spore-shaman]] — A mushroom mage: Spore Burst, Fungal Bloom, Mend for allies, Blink away; resists Arcane.
+- [[mire-brute]] — A mossy stone giant: Ground Slam, Mire Charge, Boulder Toss; resists Earth.
+- [[mycelium-overlord]] — Mission 2's boss: Claw Sweep, Spore Rain, Root Eruption, Summon; a roar at half health, then Mycelium Nova; the boss reveal.
+- [[mission-2-map]] — The Whispering Mire: zones, floors, the 20 enemies by zone, the tidy of 2026-12-13 (path debris, props, trees, the lip's trench).
 - [[training-dummy]] — Immortal target with damage statistics, in the lobby's training ground.
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
 
+- [[feedback-2026-12-13-mission-2-enemies-and-map]] — The owner's request for Mission 2's enemies from their models (rigged, glowing, two or more attacks each), a reviewed and fixed map, and a boss cinematic; what was built and checked.
 - [[feedback-2026-12-13-target-lock-first-shot]] — The owner's follow-up on the target lock: fire the first spell when a target is picked, and fix the reticle that blew up round a far Frost Slime; what was built.
 - [[feedback-2026-12-12-target-lock]] — The owner's second round on phones: a slim shield bar, the books' titles on their side, and a target lock for touch and desktop with F to cast at the target and G for the shield; what was built for each.
 - [[feedback-2026-12-12-mobile-hud]] — The owner's four fixes for the HUD on a phone: the minimap level with Roblox's buttons, the menu buttons in a row, a compact goals panel clear of the ability buttons, and the guide arrow never over the player; what was built for each.

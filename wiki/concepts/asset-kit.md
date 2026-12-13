@@ -2,7 +2,7 @@
 type: concept
 tags: [map, workflow, architecture]
 aliases: [Asset kit, Kit, Blender kit, Box kit, Modular assets, KitData, Lantern Court, Kit.tree, Tree composer, Kit.build]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Asset kit
@@ -151,6 +151,9 @@ Each asset's numbered build scripts are its source, as `kit.py` is for the box k
 |---|---|---:|---:|---|
 | `WP_StarStaff` | [[star-staff]] | 9 | 6,052 | No: not imported into Studio |
 | `AR_WandsStaffsStall` | [[wands-staffs-market-stall]] | 11 | 25,332 | No: built in headless Blender, ready for Studio import |
+| `mission2_enemies` | [[mission-2-enemies]] | 4 (one skinned mesh each) | 6,790 to 17,459 | Yes: Mission 2's Venom Spitter, Spore Shaman, Mire Brute and Mycelium Overlord |
+
+`mission2_enemies` is not made with the skill: it turns models the owner made elsewhere (Tripo, about 5 million triangles each) into rigged enemies, with `build.py` (decimate, glow mask, armature, weights, GLB), `upload.py`, `write_data.py` and its numbers in `specs.py`; its `build/` folder is ignored ([[mission-2-enemies]]).
 
 ## Decisions
 
@@ -193,6 +196,8 @@ Each asset's numbered build scripts are its source, as `kit.py` is for the box k
 
 - **2026-12-08 — Give the staffs their own build target.** Keep the staff assemblies, grip pivots and texture maps together under the staffs target. *Why:* the new sheet depicts a distinct set of full-length props. *Instead of:* replacing the wand library.
 - **2026-12-10 — Build `AR_WandsStaffsStall` under `assets/models/` and ignore generated `textures/`.** The owner supplied a three-view orthographic turnaround of the Wands & Staffs market stall ([[art-reference-wands-staffs-market-stall-2026-12-10]]). Built in headless Blender as 11 MeshParts (25,332 tris, 5.04 m / 18 studs) with 10 deterministically synthesized PBR textures packed into the GLB ([[wands-staffs-market-stall]]). `.gitignore` now also ignores `assets/models/*/textures/` alongside `ref/`, `review/` and `exports/`. *Why:* follows the mesh-asset rule that Python scripts are the source of truth and keeps binary textures out of git. *Instead of:* rewriting `wand_market_stall` as flat box primitives in `kit.py`.
+
+- **2026-12-13 — The owner's own models become rigged enemies by script.** `assets/models/mission2_enemies/` keeps the steps from a source GLB to a skinned, glowing enemy as Python, the source GLBs outside the repo. *Why:* the scripts are the source, as for every asset; the source models are 150 MB each. *Instead of:* rigging by hand in a `.blend`, which could not be reviewed or rebuilt.
 
 ## Related
 

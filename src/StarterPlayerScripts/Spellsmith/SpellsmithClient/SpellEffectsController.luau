@@ -1007,22 +1007,251 @@ handlers.death = function(d)
 	end
 end
 
--- Enemy area attack warning: the inner disc fills the outer ring, then it lands.
+-- Mission 2's attacks (EnemyBrains.luau) colour their warnings; the ring stays red, the colour of danger.
+local KIND_COLOR = {
+	shot = Color3.fromRGB(255, 120, 70),
+	bloom = Color3.fromRGB(190, 110, 255),
+	sporefall = Color3.fromRGB(120, 220, 255),
+	nova = Color3.fromRGB(230, 110, 255),
+	roots = Color3.fromRGB(150, 210, 90),
+	charge = Color3.fromRGB(255, 150, 70),
+}
+
+-- A spore pod or anything else falling from high above onto `to` over `seconds`.
+local function fallOnto(to, seconds, color, size)
+	local pod = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * size, Color = color, Transparency = 0.1, Position = to + Vector3.new(0, 60, 0) })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(color)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.5), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(0.3, 0.5)
+	pe.Rate = 40
+	pe.Speed = NumberRange.new(0.5, 1.5)
+	pe.Parent = pod
+	tween(pod, seconds, { Position = to + Vector3.new(0, size * 0.5, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(pod, seconds + 0.05)
+end
+
+-- Enemy area attack warning: the inner disc fills the outer ring, then it lands. d.kind (Mission 2) tints the inner
+-- disc and picks the landing: a shot's own impact plays in enemyShot, spores fall onto "sporefall" circles, a bloom
+-- bursts with spores, a nova sends out a ring.
 handlers.telegraph = function(d)
 	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.22)) * FLAT
 	local diameter = d.radius * 2
+	local tint = KIND_COLOR[d.kind] or Color3.fromRGB(255, 90, 60)
 	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = Color3.fromRGB(255, 60, 60), Transparency = 0.78 })
-	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = Color3.fromRGB(255, 90, 60), Transparency = 0.45 })
+	local inner = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.16, 0.5, 0.5), CFrame = base, Color = tint, Transparency = 0.45 })
 	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
+	if d.kind == "sporefall" then
+		task.delay(math.max(0, d.delay - 0.55), fallOnto, base.Position, math.min(0.55, d.delay), KIND_COLOR.sporefall, 2.2)
+	end
 	task.delay(d.delay, function()
 		outer:Destroy()
 		inner.Color = Color3.fromRGB(255, 230, 200)
 		tween(inner, 0.25, { Transparency = 1 })
 		Debris:AddItem(inner, 0.3)
-		colorPuff(d.pos + UP, Color3.fromRGB(255, 140, 80), 30, 22)
-		sfx("slam", d.pos, 0.7, 0.8)
-		Effects.shake(0.9, d.pos, d.radius * 3)
+		if d.kind == "shot" then
+			return -- enemyShot plays the impact
+		end
+		local at = base.Position
+		if d.kind == "nova" or d.kind == "bloom" then
+			local ring = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), CFrame = base, Color = tint, Transparency = 0.2 })
+			tween(ring, 0.45, { Size = Vector3.new(0.3, diameter * 1.1, diameter * 1.1), Transparency = 1 })
+			Debris:AddItem(ring, 0.5)
+			colorPuff(at + UP * 2, tint, 60, 26)
+			sfx(if d.kind == "nova" then "shock_wave" else "burst_Nature", at, 0.8, 0.9)
+			Effects.shake(d.kind == "nova" and 1.6 or 0.9, at, d.radius * 3)
+			return
+		end
+		colorPuff(at + UP, d.kind == "sporefall" and tint or Color3.fromRGB(255, 140, 80), 30, 22)
+		sfx(if d.kind == "sporefall" then "impact_Nature" else "slam", at, 0.7, 0.8)
+		Effects.shake(0.9, at, d.radius * 3)
 	end)
+end
+
+-- A line warning (a Mire Brute's charge, the Overlord's roots): a band that fills from its start to its end.
+handlers.telegraphLine = function(d)
+	local a = GroundSurface.at(d.from, 1, 0.2)
+	local b = GroundSurface.at(d.to, 1, 0.2)
+	local flatDir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length = flatDir.Magnitude
+	if length < 0.5 then
+		return
+	end
+	local frame = CFrame.lookAt(a, a + flatDir) -- looking down the line, flat
+	local tint = KIND_COLOR[d.kind] or Color3.fromRGB(255, 90, 60)
+	local band = newPart({ Size = Vector3.new(d.width, 0.1, length), CFrame = frame * CFrame.new(0, 0, -length / 2), Color = Color3.fromRGB(255, 60, 60), Transparency = 0.78 })
+	local fill = newPart({ Size = Vector3.new(d.width, 0.16, 0.2), CFrame = frame * CFrame.new(0, 0, -0.1), Color = tint, Transparency = 0.45 })
+	tween(fill, d.delay, { Size = Vector3.new(d.width, 0.16, length), CFrame = frame * CFrame.new(0, 0, -length / 2) }, Enum.EasingStyle.Linear)
+	task.delay(d.delay, function()
+		band:Destroy()
+		tween(fill, 0.3, { Transparency = 1 })
+		Debris:AddItem(fill, 0.35)
+		if d.kind ~= "roots" then
+			return
+		end
+		-- roots burst up along the line, one after another from the near end
+		sfx("rock_rise", a:Lerp(b, 0.5), 0.9, 0.9)
+		Effects.shake(1, a:Lerp(b, 0.3), 60)
+		for i = 0, math.floor(length / 3.5) do
+			local spot = a + flatDir.Unit * (i * 3.5 + 1.5) + Vector3.new((math.random() - 0.5) * d.width * 0.6, 0, 0)
+			task.delay(i * 0.025, function()
+				local h = 3.5 + math.random() * 3
+				local root = newPart({
+					Shape = Enum.PartType.Block, Material = Enum.Material.Wood, Color = Color3.fromRGB(96, 70, 52),
+					Size = Vector3.new(0.9, h, 0.9),
+					CFrame = CFrame.new(spot - Vector3.new(0, h / 2, 0)) * CFrame.Angles(math.random() * 0.5 - 0.25, math.random() * 6, math.random() * 0.5 - 0.25),
+				})
+				tween(root, 0.12, { CFrame = root.CFrame + Vector3.new(0, h * 0.85, 0) }, Enum.EasingStyle.Back)
+				task.delay(0.9, function()
+					tween(root, 0.4, { CFrame = root.CFrame - Vector3.new(0, h, 0), Transparency = 1 })
+				end)
+				Debris:AddItem(root, 1.4)
+				if i % 3 == 0 then
+					colorPuff(spot + UP, KIND_COLOR.roots, 10, 14)
+				end
+			end)
+		end
+	end)
+end
+
+-- Mission 2's lobbed shots: a venom glob, a spore orb or a boulder flying from the enemy to the circle it warned of.
+local SHOTS = {
+	venom = { size = 1.3, color = Color3.fromRGB(150, 255, 70), material = Enum.Material.Neon, arc = 7, sound = "impact_Water", puff = 26 },
+	venomSmall = { size = 0.8, color = Color3.fromRGB(150, 255, 70), material = Enum.Material.Neon, arc = 3, sound = "pop", puff = 14 },
+	spore = { size = 1.1, color = Color3.fromRGB(130, 225, 255), material = Enum.Material.Neon, arc = 6, sound = "impact_Nature", puff = 22 },
+	boulder = { size = 2.8, color = Color3.fromRGB(108, 112, 96), material = Enum.Material.Slate, arc = 10, sound = "heavy_boom", puff = 30, shake = 1.2 },
+}
+
+handlers.enemyShot = function(d)
+	local look = SHOTS[d.kind] or SHOTS.venom
+	local to = GroundSurface.at(d.to, 1, look.size * 0.4)
+	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * look.size,
+		Color = look.color, Material = look.material, Position = d.from })
+	if look.material ~= Enum.Material.Neon then
+		ball.Shape = Enum.PartType.Block
+		ball.Size = Vector3.new(look.size, look.size * 0.8, look.size * 0.9)
+	else
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = SPARKLES
+		pe.Color = ColorSequence.new(look.color)
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, look.size * 0.6), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new(0.1, 1)
+		pe.Lifetime = NumberRange.new(0.25, 0.45)
+		pe.Rate = 50
+		pe.Speed = NumberRange.new(0.3, 1)
+		pe.Parent = ball
+	end
+	sfx(d.kind == "boulder" and "debris" or "pop", d.from, d.kind == "boulder" and 0.8 or 1.2, 0.6)
+	local start = os.clock()
+	local spin = CFrame.Angles(math.random() * 6, math.random() * 6, 0)
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = math.clamp((os.clock() - start) / d.flight, 0, 1)
+		local pos = d.from:Lerp(to, t) + Vector3.new(0, look.arc * 4 * t * (1 - t), 0)
+		ball.CFrame = CFrame.new(pos) * (if d.kind == "boulder" then spin * CFrame.Angles(t * 9, t * 5, 0) else CFrame.identity)
+		if t >= 1 then
+			conn:Disconnect()
+			ball:Destroy()
+			colorPuff(to + UP, look.color, look.puff, 20)
+			sfx(look.sound, to, 0.9 + math.random() * 0.2, 0.8)
+			if look.shake then
+				Effects.shake(look.shake, to, 50)
+			end
+		end
+	end)
+end
+
+-- A Venom Spitter's puddle: a pool of glowing venom with bubbles that lasts d.seconds.
+handlers.hazard = function(d)
+	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.12)) * FLAT
+	local diameter = d.radius * 2
+	local pool = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 1, 1), CFrame = base, Color = Color3.fromRGB(120, 235, 60), Transparency = 0.35 })
+	tween(pool, 0.25, { Size = Vector3.new(0.12, diameter, diameter) })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(Color3.fromRGB(190, 255, 120))
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(0.5, 1)
+	pe.Rate = 8 * d.radius
+	pe.Speed = NumberRange.new(1, 2.5)
+	pe.SpreadAngle = Vector2.new(20, 20)
+	pe.Shape = Enum.ParticleEmitterShape.Cylinder
+	pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	pe.EmissionDirection = Enum.NormalId.Right -- the cylinder lies flat: its axis (X) points up
+	pe.Parent = pool
+	task.delay(d.seconds, function()
+		pe.Enabled = false
+		tween(pool, 0.5, { Transparency = 1, Size = Vector3.new(0.12, diameter * 0.8, diameter * 0.8) })
+		Debris:AddItem(pool, 1.2)
+	end)
+end
+
+-- A Spore Shaman mends an ally: a stream of green motes from it to the ally, then a burst of light on the ally.
+handlers.enemyHeal = function(d)
+	local model = d.model
+	local target = model and model.PrimaryPart
+	if not target then
+		return
+	end
+	local color = Color3.fromRGB(140, 255, 150)
+	local a0 = at(d.from + UP * 2, d.delay + 0.5)
+	local a1 = Instance.new("Attachment")
+	a1.Parent = target
+	Debris:AddItem(a1, d.delay + 0.5)
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.Color = ColorSequence.new(color)
+	beam.LightEmission = 1
+	beam.Width0, beam.Width1 = 0.5, 0.9
+	beam.Texture = SPARKLES
+	beam.TextureSpeed = 2
+	beam.TextureLength = 3
+	beam.FaceCamera = true
+	beam.Transparency = NumberSequence.new(0.3)
+	beam.Parent = a0
+	sfx("cast_Nature", d.from, 1.2, 0.6)
+	task.delay(d.delay, function()
+		if target.Parent then
+			colorPuff(target.Position, color, 40, 12)
+			sfx("learned_rune", target.Position, 1.4, 0.4)
+		end
+	end)
+end
+
+-- A Spore Shaman blinks: a puff of spores where it was, another where it appears.
+handlers.enemyBlink = function(d)
+	colorPuff(d.from, d.color, 40, 14)
+	sfx("dash", d.from, 1.3, 0.6)
+	task.delay(0.35, function()
+		colorPuff(d.to, d.color, 40, 14)
+	end)
+end
+
+-- Minions called by the Mycelium Overlord rise from a ring of spores.
+handlers.enemySummon = function(d)
+	local base = CFrame.new(GroundSurface.at(d.pos, 4, 0.2)) * FLAT
+	local ring = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2, 2), CFrame = base, Color = d.color, Transparency = 0.2 })
+	tween(ring, 0.6, { Size = Vector3.new(0.2, 12, 12), Transparency = 1 })
+	Debris:AddItem(ring, 0.7)
+	colorPuff(d.pos, d.color, 40, 16)
+	sfx("invoke", d.pos, 1.1, 0.6)
+end
+
+-- The Overlord's roar at half health.
+handlers.enemyRoar = function(d)
+	sfx("sub_drop", d.pos, 0.8, 1, nil, 200)
+	sfx("shock_wave", d.pos, 0.7, 0.8, nil, 200)
+	Effects.shake(2.2, d.pos, 160)
+	local base = CFrame.new(GroundSurface.at(d.pos, 6, 0.3)) * FLAT
+	local ring = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4, 4), CFrame = base, Color = Color3.fromRGB(220, 120, 255), Transparency = 0.2 })
+	tween(ring, 0.9, { Size = Vector3.new(0.4, 90, 90), Transparency = 1 })
+	Debris:AddItem(ring, 1)
 end
 
 -- Sent only to the player the lobby portal has just moved (PortalService).

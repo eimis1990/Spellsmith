@@ -125,7 +125,7 @@ local Config = {
 				},
 				grade = { Brightness = 0, Contrast = 0.05, Saturation = 0 },
 			} },
-		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Explore Whispering Mire", place = 0, firstBonus = 300, bonus = 120 },
+		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Mycelium Overlord", place = 0, firstBonus = 300, bonus = 120 },
 	},
 
 	-- The Battle Arena (wiki/concepts/battle-arena.md): players fight each other inside its ring; outside it is the safe

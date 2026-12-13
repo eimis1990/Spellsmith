@@ -2,12 +2,14 @@
 -- they only ever act on enemy records (ponytail: split out a CombatService when players can be spell targets).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
 local HUDArt = require(ReplicatedStorage.Spellsmith:WaitForChild("HUDArt"))
 local Defs = require(ReplicatedStorage.Spellsmith:WaitForChild("SpellDefinitions"))
 local storage = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 local Kit = require(storage:WaitForChild("Kit"))
+local Brains = require(script.Parent:WaitForChild("EnemyBrains"))
 
 local EnemyService = {}
 local enemies = {} -- alive enemy records
@@ -75,10 +77,21 @@ local function collider(model, root, cf, size)
 	return add(model, root, cf, {Name = "Collider", Size = size, Transparency = 1, CanCollide = true})
 end
 
+-- Mission 1's rigs are in EnemyModels (studio/build_enemies.luau); Mission 2's skinned rigs in Mission2EnemyModels
+-- (studio/build_mission2_enemies.luau, kept in the place).
+local function template(kind)
+	for _, name in { "EnemyModels", "Mission2EnemyModels" } do
+		local library = storage:FindFirstChild(name)
+		local rig = library and library:FindFirstChild(kind)
+		if rig then
+			return rig
+		end
+	end
+	error("No rig for " .. kind .. ": run studio/build_enemies.luau or studio/build_mission2_enemies.luau")
+end
+
 local function buildEnemy(model, root, def, kind)
-	local library = storage:FindFirstChild("EnemyModels")
-	assert(library and library:FindFirstChild(kind), "Install Forest Path rigs with studio/build_enemies.luau")
-	local rig = library[kind]:Clone()
+	local rig = template(kind):Clone()
 	rig.Name = "Art"
 	local floor = -def.size.Y / 2 - HIP - rig:GetAttribute("MeshBottom")
 	rig:PivotTo(CFrame.new(0, floor, 0))
@@ -89,7 +102,11 @@ local function buildEnemy(model, root, def, kind)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("EnemyKind", kind)
 	model:SetAttribute("ArtTop", floor + rig:GetAttribute("MeshBottom") + rig:GetAttribute("MeshHeight"))
-	if def.hop then
+	if def.colliders then -- { offset from the root's centre, size }
+		for _, c in def.colliders do
+			collider(model, root, CFrame.new(c[1]), c[2])
+		end
+	elseif def.hop then
 		collider(model, root, CFrame.identity, def.size)
 	elseif def.boss then
 		local turn = CFrame.Angles(0, math.rad(45), 0)
@@ -186,11 +203,88 @@ local Types = {
 		resist = { Frost = 0.5 }, -- crystal is as cold and hard as ice already
 		size = Vector3.new(9, 14, 9), color = Color3.fromRGB(170, 90, 255), build = buildEnemy,
 	},
+	-- Mission 2, the Whispering Mire (wiki/entities/mission-2-enemies.md): skinned rigs from the owner's models, each with
+	-- a brain in EnemyBrains.luau. muzzle: where its shots leave, from the root's centre (the creature faces -Z).
+	VenomSpitter = {
+		name = "Venom Spitter", hp = 110, speed = 10, attackRange = 30, attackCd = 2.4, keepAway = 10,
+		aggro = 34, xp = 22, coins = 9, radius = 2.3, hop = true, jump = 30,
+		resist = { Water = 0.5 }, -- a toad: soaking water runs off it
+		glob = 12, spray = 9, puddle = 3, -- Venom Glob on landing, each Toxic Spray glob, the puddle every 0.5 s for 4 s
+		size = Vector3.new(4.2, 3.6, 4.4), color = Color3.fromRGB(140, 225, 70), build = buildEnemy, brain = "VenomSpitter",
+		colliders = { { Vector3.zero, Vector3.new(4.2, 3.4, 4.6) } }, muzzle = Vector3.new(0, 1, -2.5),
+	},
+	SporeShaman = {
+		name = "Spore Shaman", hp = 140, speed = 8, attackRange = 32, attackCd = 2.8, keepAway = 12,
+		aggro = 36, xp = 30, coins = 12, radius = 1.9,
+		resist = { Arcane = 0.5 }, -- a mage: raw magic washes over it
+		burst = 14, bloom = 22, mend = 0.33, -- each Spore Burst orb, Fungal Bloom, Mend's share of an ally's health
+		size = Vector3.new(3, 6.4, 3), color = Color3.fromRGB(160, 110, 240), build = buildEnemy, brain = "SporeShaman",
+		colliders = { { Vector3.zero, Vector3.new(3, 6.2, 3) } }, muzzle = Vector3.new(1.9, 2.3, -1.6),
+	},
+	MireBrute = {
+		name = "Mire Brute", hp = 320, speed = 7, attackRange = 9, attackCd = 2.6,
+		aggro = 38, xp = 60, coins = 26, radius = 3.4, pullable = false, ccMult = 0.5,
+		resist = { Earth = 0.5 }, -- it is made of stone
+		smash = 30, rush = 26, boulder = 24, -- Ground Slam, Mire Charge, Boulder Toss
+		size = Vector3.new(6, 10.6, 4.4), color = Color3.fromRGB(125, 135, 105), build = buildEnemy, brain = "MireBrute",
+		colliders = {
+			{ Vector3.new(0, 1.6, 0), Vector3.new(7.4, 5.6, 4.4) },
+			{ Vector3.new(-1.3, -3.1, 0), Vector3.new(2.4, 4.2, 2.6) },
+			{ Vector3.new(1.3, -3.1, 0), Vector3.new(2.4, 4.2, 2.6) },
+		},
+		muzzle = Vector3.new(3, 4.6, -1),
+	},
+	MyceliumOverlord = {
+		name = "Mycelium Overlord", boss = true, hp = 1500, speed = 6, attackRange = 11, attackCd = 3,
+		aggro = 64, xp = 350, coins = 160, radius = 5, pullable = false, ccMult = 0.25,
+		resist = { Nature = 0.5 }, -- the mire's own growth
+		sweep = 34, rain = 22, roots = 26, nova = 30, -- Claw Sweep, Spore Rain, Root Eruption, Mycelium Nova
+		size = Vector3.new(10, 21.6, 8), color = Color3.fromRGB(190, 110, 255), build = buildEnemy, brain = "MyceliumOverlord",
+		colliders = {
+			{ Vector3.new(0, 1.5, 0), Vector3.new(8.5, 10, 7) },
+			{ Vector3.new(-2.1, -7, 0), Vector3.new(3.6, 7.6, 4) },
+			{ Vector3.new(2.1, -7, 0), Vector3.new(3.6, 7.6, 4) },
+		},
+		muzzle = Vector3.new(0, 9, -1),
+	},
 	Dummy = {
 		name = "Training Dummy", dummy = true, hp = math.huge, radius = 1.8, pullable = false,
 		size = Vector3.new(3, 6, 2), color = Color3.fromRGB(210, 180, 120), build = buildDummy,
 	},
 }
+
+EnemyService.types = Types -- read-only to others: MissionService names a chest's guards from it
+
+---------------------------------------------------------------- the ground
+
+-- Rays for the floor under an enemy, a telegraph or a shot: anything solid but the enemies, the players and the
+-- spawn markers.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+local function rays()
+	local list = { folder }
+	local markers = workspace:FindFirstChild("EnemySpawns")
+	if markers then
+		table.insert(list, markers)
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(list, player.Character)
+		end
+	end
+	groundParams.FilterDescendantsInstances = list
+	return groundParams
+end
+
+-- The top of the floor under pos, cast from `above` studs over it (default 4) and `depth` down (default 60); nil over
+-- a hole. Mission 2 stands on terraces from 0 to 16 studs high, so nothing may assume the ground is at y = 0.
+local function groundAt(pos, above, depth)
+	local hit = workspace:Raycast(pos + Vector3.new(0, above or 4, 0), Vector3.new(0, -(depth or 60), 0), rays())
+	return hit and hit.Position.Y
+end
+EnemyService.groundAt = groundAt
 
 ---------------------------------------------------------------- spawning
 
@@ -344,7 +438,7 @@ function EnemyService.spawn(typeId, position, opts)
 		hum.HipHeight = HIP
 		hum.WalkSpeed = def.speed
 		hum.UseJumpPower = true
-		hum.JumpPower = def.hop and 24 or 0
+		hum.JumpPower = def.hop and (def.jump or 24) or 0
 		hum.AutoJumpEnabled = false
 		hum.RequiresNeck = false
 		hum.BreakJointsOnDeath = false
@@ -360,7 +454,7 @@ function EnemyService.spawn(typeId, position, opts)
 		root = root,
 		hum = hum,
 		hp = def.hp,
-		home = Vector3.new(position.X, 0, position.Z),
+		home = Vector3.new(position.X, position.Y, position.Z), -- its Y is set to the floor below
 		yaw = opts.yaw or 0,
 		aggro = opts.aggro or def.aggro, -- territory radius around home; a spawn can override it
 		minion = opts.minion,
@@ -404,7 +498,13 @@ function EnemyService.spawn(typeId, position, opts)
 		model:SetAttribute("MaxHP", def.hp)
 	end
 
-	model:PivotTo(CFrame.new(position.X, def.size.Y / 2 + HIP, position.Z) * CFrame.Angles(0, e.yaw, 0))
+	-- stood on the floor under the marker (until 2026-12-13 on y = 0, where Mission 1's ground is)
+	local floor = groundAt(position, 3, 60) or position.Y
+	e.home = Vector3.new(position.X, floor, position.Z)
+	model:PivotTo(CFrame.new(position.X, floor + def.size.Y / 2 + HIP, position.Z) * CFrame.Angles(0, e.yaw, 0))
+	if def.boss then
+		model:SetAttribute("Boss", true) -- the HUD's boss bar looks for it
+	end
 	model.Parent = folder
 	if hum then
 		root:SetNetworkOwner(nil) -- server-owned so clients cannot move enemies
@@ -487,6 +587,8 @@ function EnemyService.healBosses()
 	for _, e in ipairs(enemies) do
 		if e.def.boss then
 			e.hp = e.def.hp
+			e.enraged = false -- the Overlord's second phase starts again
+			e.phase = 0
 			showHealth(e)
 		end
 	end
@@ -667,23 +769,48 @@ function EnemyService.inRadius(pos, radius, cap, exclude)
 	return out
 end
 
--- Shows a ground indicator on every client, then damages players still inside after `delay`.
-function EnemyService.telegraph(pos, radius, delay, damage, source)
-	pos = Vector3.new(pos.X, 0, pos.Z)
-	Fx:FireAllClients("telegraph", { pos = pos, radius = radius, delay = delay })
+-- Players standing in a circle on the floor at `at` (2D, within a band of height: Mission 2 has terraces), each with
+-- their character's root. Players more than 4 studs below the floor or 10 above it are out of it.
+local function playersIn(at, radius)
+	local out = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 then
+			local dy = root.Position.Y - at.Y
+			if flat(root.Position - at).Magnitude <= radius and dy > -4 and dy < 10 then
+				table.insert(out, { player = player, hum = hum, root = root })
+			end
+		end
+	end
+	return out
+end
+
+local function hurt(list, damage)
+	for _, p in ipairs(list) do
+		p.hum:TakeDamage(damage * EnemyService.defense(p.player))
+	end
+end
+
+-- The floor under pos, as a point: the place a telegraph is drawn and checked. Cast from just above pos (a player's or
+-- an enemy's root, or a floor point), so an arch or a canopy over a player is never taken for the floor.
+local function floorPoint(pos)
+	return Vector3.new(pos.X, groundAt(pos, 1, 40) or pos.Y, pos.Z)
+end
+
+-- Shows a ground indicator on every client, then damages players still inside after `delay`. kind picks how it lands
+-- on the clients (nil: the plain slam; "slam", "bloom", "sporefall", "nova", "shot"). Returns the floor point.
+function EnemyService.telegraph(pos, radius, delay, damage, source, kind)
+	local at = floorPoint(pos)
+	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = delay, kind = kind })
 	task.delay(delay, function()
 		if peaceful or (source and source.dead) then
 			return
 		end
-		for _, player in ipairs(Players:GetPlayers()) do
-			local char = player.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if hum and root and hum.Health > 0 and flat(root.Position - pos).Magnitude <= radius then
-				hum:TakeDamage(damage * EnemyService.defense(player))
-			end
-		end
+		hurt(playersIn(at, radius), damage)
 	end)
+	return at
 end
 
 ---------------------------------------------------------------- AI
@@ -722,6 +849,257 @@ local function action(e, name, windup)
 	e.model:SetAttribute("Windup", windup)
 	e.model:SetAttribute("ActionStart", workspace:GetServerTimeNow())
 end
+
+---------------------------------------------------------------- the brains' helpers (EnemyBrains.luau)
+
+local function stop(e)
+	e.hum:Move(Vector3.zero)
+end
+
+-- Turns an enemy to look at pos (a Humanoid only turns while it walks).
+local function face(e, pos)
+	local here = e.root.Position
+	local dir = flat(pos - here)
+	if dir.Magnitude > 0.1 then
+		e.root.CFrame = CFrame.lookAt(here, here + dir)
+	end
+end
+
+local function feetOf(e)
+	return e.root.Position.Y - e.def.size.Y / 2 - HIP
+end
+
+-- moveToward, but never off a ledge: the floor just ahead must be there and no more than 3.5 studs lower. Mission 2's
+-- enemies stand on terraces and would otherwise walk off them after a player.
+local function safeMove(e, pos, speed, now)
+	local here = e.root.Position
+	local dir = flat(pos - here)
+	if dir.Magnitude > 1.5 then
+		local feet = feetOf(e)
+		local ahead = here + dir.Unit * (e.def.radius + 2.5)
+		local floor = groundAt(Vector3.new(ahead.X, feet, ahead.Z), 3, 9)
+		if not floor or floor < feet - 3.5 then
+			e.hum:Move(Vector3.zero)
+			return false
+		end
+	end
+	moveToward(e, pos, speed, now)
+	return true
+end
+
+-- Players within half a width of the segment a-b on the floor (2D, with playersIn's band of height).
+local function playersNear(a, b, half)
+	local out = {}
+	local ab = flat(b - a)
+	local len2 = math.max(ab:Dot(ab), 1e-3)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if hum and root and hum.Health > 0 then
+			local t = math.clamp(flat(root.Position - a):Dot(ab) / len2, 0, 1)
+			local closest = a:Lerp(b, t)
+			local dy = root.Position.Y - closest.Y
+			if flat(root.Position - closest).Magnitude <= half and dy > -4 and dy < 10 then
+				table.insert(out, { player = player, hum = hum, root = root })
+			end
+		end
+	end
+	return out
+end
+
+local ctx = {
+	moveToward = safeMove,
+	stop = stop,
+	face = face,
+	action = action,
+	groundAt = groundAt,
+	circle = function(pos, radius, delay, damage, source, kind)
+		return EnemyService.telegraph(pos, radius, delay, damage, source, kind)
+	end,
+	fx = function(name, data)
+		Fx:FireAllClients(name, data)
+	end,
+}
+
+-- A line telegraph: a band `width` wide from `from` to `to` that fills over `delay`, then hurts who is on it.
+function ctx.line(from, to, width, delay, damage, source, kind)
+	local a, b = floorPoint(from), floorPoint(to)
+	Fx:FireAllClients("telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind })
+	task.delay(delay, function()
+		if peaceful or (source and source.dead) then
+			return
+		end
+		hurt(playersNear(a, b, width / 2 + 1), damage)
+	end)
+end
+
+-- A lobbed shot: the landing circle shows at once; after `windup` the shot leaves the enemy's muzzle and lands after
+-- `flight`, hurting who is in the circle, then onLand(floor point). A shot in the air when its enemy falls still lands.
+function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
+	local at = floorPoint(to)
+	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = windup + flight, kind = "shot" })
+	task.delay(windup, function()
+		if e.dead or peaceful then
+			return
+		end
+		local from = e.root.CFrame:PointToWorldSpace(e.def.muzzle or Vector3.new(0, e.def.size.Y * 0.3, -e.def.size.Z / 2))
+		Fx:FireAllClients("enemyShot", { from = from, to = at, flight = flight, kind = kind, radius = radius })
+		task.delay(flight, function()
+			if peaceful then
+				return
+			end
+			hurt(playersIn(at, radius), damage)
+			if onLand then
+				onLand(at)
+			end
+		end)
+	end)
+end
+
+-- A lingering patch (a venom puddle) that hurts who stands in it every 0.5 s for `seconds`.
+function ctx.hazard(pos, radius, seconds, tick, _source, kind)
+	Fx:FireAllClients("hazard", { pos = pos, radius = radius, seconds = seconds, kind = kind })
+	task.spawn(function()
+		for _ = 1, math.floor(seconds / 0.5) do
+			task.wait(0.5)
+			if peaceful then
+				return
+			end
+			hurt(playersIn(pos, radius), tick)
+		end
+	end)
+end
+
+-- A rush down a line towards `to`, cut short before a drop or a wall (it never leaves its terrace). Players it runs
+-- into are hurt once and shoved aside on their own client. Returns false when there is no room to run.
+function ctx.charge(e, to, width, damage, push)
+	local here = e.root.Position
+	local feet = feetOf(e)
+	local dir = flat(to - here)
+	local length = dir.Magnitude
+	if length < 6 then
+		return false
+	end
+	dir = dir.Unit
+	local reach = 0
+	for d = 2, length, 2 do
+		local p = here + dir * d
+		local floor = groundAt(Vector3.new(p.X, feet, p.Z), 3, 8)
+		if not floor or math.abs(floor - feet) > 2.5 then
+			break
+		end
+		local waist = Vector3.new(here.X, feet + 2.5, here.Z) + dir * (d - 2)
+		if workspace:Raycast(waist, dir * (2 + e.def.radius), rays()) then
+			break
+		end
+		reach = d
+	end
+	if reach < 6 then
+		return false
+	end
+	local windup, speed = 0.8, 40
+	local seconds = reach / speed
+	local a = Vector3.new(here.X, feet, here.Z)
+	action(e, "Charge", windup)
+	Fx:FireAllClients("telegraphLine", { from = a, to = a + dir * (reach + e.def.radius), width = width, delay = windup, kind = "charge" })
+	e.busyUntil = os.clock() + windup + seconds + 0.5
+	task.delay(windup, function()
+		if e.dead or peaceful then
+			return
+		end
+		local hum, root = e.hum, e.root
+		e.knockUntil = os.clock() + seconds + 0.1 -- the AI step leaves a rush alone, like a push
+		hum.AutoRotate = false
+		hum.WalkSpeed = speed
+		hum:Move(dir)
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, v.Y, dir.Z * speed)
+		local hit = {}
+		local start = os.clock()
+		while os.clock() - start < seconds and not e.dead and not peaceful do
+			RunService.Heartbeat:Wait()
+			local foot = root.Position - Vector3.new(0, e.def.size.Y / 2 + HIP, 0)
+			for _, p in ipairs(playersIn(foot, width / 2 + 1.5)) do
+				if not hit[p.player] then
+					hit[p.player] = true
+					p.hum:TakeDamage(damage * EnemyService.defense(p.player))
+					local side = flat(p.root.Position - root.Position)
+					local away = dir + (side.Magnitude > 0.1 and side.Unit or Vector3.zero) * 0.8
+					Fx:FireClient(p.player, "shove", { dir = away.Unit, distance = push })
+				end
+			end
+		end
+		if not e.dead then
+			halt(e)
+		end
+	end)
+	return true
+end
+
+-- Whether an enemy could blink to `to`: a floor there within 3 studs of its own, and no wall on the way.
+function ctx.clear(e, to)
+	local here = e.root.Position
+	local feet = feetOf(e)
+	local floor = groundAt(Vector3.new(to.X, feet, to.Z), 4, 10)
+	if not floor or math.abs(floor - feet) > 3 then
+		return false
+	end
+	return workspace:Raycast(Vector3.new(here.X, feet + 2.5, here.Z), flat(to - here), rays()) == nil
+end
+
+-- Vanishes in a puff and reappears at `to` 0.35 s later.
+function ctx.blink(e, to)
+	local floor = groundAt(Vector3.new(to.X, feetOf(e), to.Z), 4, 10) or feetOf(e)
+	local target = Vector3.new(to.X, floor + e.def.size.Y / 2 + HIP, to.Z)
+	Fx:FireAllClients("enemyBlink", { from = e.root.Position, to = target, color = e.def.color })
+	task.delay(0.35, function()
+		if not e.dead then
+			e.model:PivotTo(CFrame.new(target) * e.root.CFrame.Rotation)
+		end
+	end)
+end
+
+-- The nearest hurt ally (below 70 % health; never a boss or the dummy) within range, or nil.
+function ctx.wounded(e, range)
+	local best, bestDistance = nil, range
+	for _, other in ipairs(enemies) do
+		if other ~= e and not other.dead and not other.def.dummy and not other.def.boss and other.hp < other.def.hp * 0.7 then
+			local d = (other.root.Position - e.root.Position).Magnitude
+			if d < bestDistance then
+				best, bestDistance = other, d
+			end
+		end
+	end
+	return best
+end
+
+-- A beam of spores from e to the ally, and `share` of the ally's health back after `delay`.
+function ctx.heal(e, ally, share, delay)
+	Fx:FireAllClients("enemyHeal", { from = e.root.Position, model = ally.model, delay = delay })
+	task.delay(delay, function()
+		if e.dead or ally.dead or peaceful then
+			return
+		end
+		ally.hp = math.min(ally.def.hp, ally.hp + ally.def.hp * share)
+		showHealth(ally)
+	end)
+end
+
+-- Calls `count` enemies of `kind` in a ring round e; they count as its minions (not in the mission's tally).
+function ctx.summon(e, kind, count, ring)
+	for _ = 1, count do
+		local angle = math.random() * math.pi * 2
+		local pos = e.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * ring
+		local minion = EnemyService.spawn(kind, pos, { minion = true, summoner = e, aggro = 60 })
+		if minion then
+			e.minions += 1
+			Fx:FireAllClients("enemySummon", { pos = minion.root.Position, color = minion.def.color })
+		end
+	end
+end
+
+local brains = Brains(ctx)
 
 -- Predictable three-step cycle: slam around itself, crystal rain on players, summon slimes.
 local function bossAttack(e, targets, now)
@@ -855,7 +1233,9 @@ local function step()
 
 		local speed = def.speed * (now < e.slowUntil and e.slowFactor or 1)
 		if not target then
-			moveToward(e, e.home, def.speed, now)
+			(def.brain and safeMove or moveToward)(e, e.home, def.speed, now)
+		elseif def.brain then
+			brains[def.brain](e, target, best, inTerritory, now, speed)
 		elseif def.boss then
 			if now >= e.nextAttack and now >= e.dazeUntil then
 				hum:Move(Vector3.zero)

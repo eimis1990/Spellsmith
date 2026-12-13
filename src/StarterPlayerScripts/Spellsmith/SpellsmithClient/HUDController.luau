@@ -151,6 +151,11 @@ local function buildPlayer(gui)
 	UI.image("rune_frost", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, chilled)
 	autoText({ Text = "Chilled", TextSize = 13, TextColor3 = Defs.Elements.Frost.color, LayoutOrder = 2 }, chilled)
 	refs.chilled = chilled
+	-- slowed by a spore cloud or roots (Mission 3, since 2026-12-13): in the same place, when not also chilled
+	local spored = row({ Name = "Spored", Position = UDim2.fromOffset(132, 130), Size = UDim2.fromOffset(100, 19), Visible = false }, panel, 3)
+	UI.image("rune_nature", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, spored)
+	autoText({ Text = "Spored", TextSize = 13, TextColor3 = Defs.Elements.Nature.color, LayoutOrder = 2 }, spored)
+	refs.spored = spored
 end
 
 -- Rotating crisp minimap (wiki/concepts/hud-and-spellbook.md). Each separated map has its own native-resolution
@@ -162,6 +167,7 @@ local MINIMAPS = {
 	lobby = { image = HUDArt.minimapLobby, x0 = -208, x1 = 128, z0 = -100, z1 = 192 }, -- with the training wing since 2026-12-12
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
+	mission3 = { image = HUDArt.minimapMission3, x0 = 8640, x1 = 9360, z0 = -3336, z1 = -2584 },
 	arena = { image = HUDArt.minimapArena, x0 = -3256, x1 = -2744, z0 = -256, z1 = 256 },
 }
 local COMPASS_MARKS = {
@@ -204,7 +210,7 @@ local function buildCompass(gui)
 end
 
 local function updateCompass(root)
-	local key = if root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b"
+	local key = if root.Position.X > 7500 then "mission3" elseif root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b"
 		elseif root.Position.X < -1500 then "arena" else "lobby"
 	local m = MINIMAPS[key]
 	if activeMinimapKey ~= key then
@@ -623,6 +629,7 @@ end
 
 local function slowUpdate(char)
 	refs.chilled.Visible = player:GetAttribute("Chilled") == true
+	refs.spored.Visible = player:GetAttribute("Spored") == true and not refs.chilled.Visible
 
 	-- boss bar only while the player is near a boss (EnemyService marks one with Boss): the Crystal Guardian, the
 	-- Mycelium Overlord

@@ -175,6 +175,26 @@ local Config = {
 				grade = { Brightness = 0, Contrast = 0.05, Saturation = 0 },
 			} },
 		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Mycelium Overlord", place = 0, firstBonus = 300, bonus = 120 },
+		-- since 2026-12-13 (wiki/entities/mission-3-map.md): its map is built by studio/build_mission3.luau. vaultCoins: what
+		-- the Reward Vault's chest pays each player once a run, after the boss; chests: what the key chests' wards are
+		-- called when they break
+		{ id = 3, name = "Crystal Spore Grotto", folder = "Mission3", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Crystalline Spore Behemoth", place = 0, firstBonus = 450, bonus = 180,
+			vaultCoins = 100, chests = { "Spore Marsh", "Crawler Quarry", "Crystal Caverns" },
+			look = { -- a bright magical night over a glowing grotto: the Battle Arena's starry sky and light, a lilac haze
+				sky = { -- "Purple Space Sky Galaxy Night Skybox Stars Dark HD", Creator Store asset 138820118883293
+					Bk = "rbxassetid://14543264135", Dn = "rbxassetid://14543358958", Ft = "rbxassetid://14543257810",
+					Lf = "rbxassetid://14543275895", Rt = "rbxassetid://14543280890", Up = "rbxassetid://14543371676",
+					sun = 0, moon = 8,
+				},
+				lighting = {
+					ClockTime = 0.3, GeographicLatitude = 20, Brightness = 3, ExposureCompensation = 0.75,
+					Ambient = Color3.fromRGB(152, 144, 184), OutdoorAmbient = Color3.fromRGB(180, 170, 210),
+					ColorShift_Bottom = Color3.fromRGB(0, 0, 0), ColorShift_Top = Color3.fromRGB(130, 120, 170),
+					EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.3, ShadowSoftness = 0.4,
+				},
+				atmosphere = { Density = 0.22, Offset = 0.1, Color = Color3.fromRGB(150, 128, 210), Decay = Color3.fromRGB(84, 64, 146), Glare = 0, Haze = 1.1 },
+				grade = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.2, TintColor = Color3.fromRGB(248, 244, 255) },
+			} },
 	},
 
 	-- The Battle Arena (wiki/concepts/battle-arena.md): players fight each other inside its ring; outside it is the safe

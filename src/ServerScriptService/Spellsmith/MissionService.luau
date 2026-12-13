@@ -17,6 +17,7 @@ local Fx = Shared:WaitForChild("Remotes"):WaitForChild("Fx")
 local Config = require(Shared.Config)
 local Enemy = require(script.Parent.EnemyService)
 local Progression = require(script.Parent.ProgressionService)
+local Puzzle = require(script.Parent.PrismPuzzle)
 
 local Mission = {}
 
@@ -29,8 +30,12 @@ local HERE = Config.missionHere() ~= nil or RESERVED
 local cameFrom = {} -- [player] = the JobId of the lobby server that sent them, to go back to
 local COVER = 0.8 -- seconds the client's loading screen takes to cover the view before the character moves
 local VICTORY = 2.5 -- seconds between the goal falling and the completion view
+local VAULT_WAIT = 120 -- with a Reward Vault: seconds after the boss falls before the completion view comes by itself
+local AWAKEN_AT = 2.1 -- seconds into the seal cinematic that its camera reaches the boss, which then awakens
 
-local run = nil -- { mission, total, defeated, keys, keysTotal, guards = { [keyIndex] = aliveCount }, gateState, complete, stats = ... }
+local run = nil -- { mission, total, defeated, keys, keysTotal, guards = { [keyIndex] = aliveCount }, gateState, complete, stats = ...,
+-- respawn = { [player] = CFrame of their last checkpoint }, finished = { [player] = true once their completion view was
+-- sent }, looted = { [player] = true once they opened the vault's chest }, lit = { [checkpoint] = true }, greeted }
 local inRun = {} -- [player] = true while they are on the run
 local busy = {} -- [player] = true while a trip is under way
 local wiredBoxes = {} -- [ProximityPrompt] = true so prompts are connected once
@@ -184,10 +189,35 @@ local function setBoxOpen(box, isOpen)
 	refreshBoxVisual(box)
 end
 
+local wiredVault = {} -- [ProximityPrompt] = true so the vault's chest is connected once
+
 local function wireMissionInteractables()
 	local folder = activeMissionFolder()
 	if not folder then
 		return
+	end
+	Puzzle.wire(folder:FindFirstChild("PrismPuzzle"), function(player)
+		return run ~= nil and inRun[player] == true
+	end, function(pos)
+		Fx:FireAllClients("prismSolved", { pos = pos, mission = activeMission.id })
+	end, function(player, text)
+		Fx:FireClient(player, "notice", { text = text, sound = "equip" })
+	end)
+	local vault = folder:FindFirstChild("Vault")
+	local chest = vault and vault:FindFirstChild("Chest")
+	local chestPrompt = chest and chest:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if chestPrompt and not wiredVault[chestPrompt] then
+		wiredVault[chestPrompt] = true
+		chestPrompt.Triggered:Connect(function(player)
+			if not run or not inRun[player] or not run.complete or run.looted[player] then
+				return
+			end
+			run.looted[player] = true
+			local coins = activeMission.vaultCoins or 0
+			local at = chest:GetPivot().Position
+			Progression.treasure(player, coins, at + Vector3.new(0, 3, 0))
+			Fx:FireClient(player, "vaultLooted", { coins = coins, pos = at })
+		end)
 	end
 	local boxes = folder:FindFirstChild("KeyBoxes")
 	if boxes then
@@ -252,6 +282,64 @@ local function wireMissionInteractables()
 	end
 end
 
+-- The Reward Vault behind Mission 3's arena (Map.<folder>.Vault): its barrier, the treasure chest and the exit portal.
+-- Closed until the boss falls; then the barrier fades, the chest pays activeMission.vaultCoins once to each player, and
+-- stepping into the portal brings up the completion view.
+local function setVault(open)
+	local folder = activeMissionFolder()
+	local vault = folder and folder:FindFirstChild("Vault")
+	if not vault then
+		return
+	end
+	vault:SetAttribute("Open", open)
+	local barrier = vault:FindFirstChild("Barrier")
+	for _, d in ipairs(barrier and barrier:GetDescendants() or {}) do
+		if d:IsA("BasePart") then
+			if d.Name == "Wall" then
+				d.CanCollide, d.CanQuery = not open, not open
+			else
+				if d:GetAttribute("BaseAlpha") == nil then
+					d:SetAttribute("BaseAlpha", d.Transparency)
+				end
+				if open then
+					TweenService:Create(d, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Transparency = 1 }):Play()
+				else
+					d.Transparency = d:GetAttribute("BaseAlpha")
+				end
+			end
+		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
+			d.Enabled = not open
+		end
+	end
+	local chest = vault:FindFirstChild("Chest")
+	local prompt = chest and chest:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt then
+		prompt.Enabled = open
+	end
+	local portal = vault:FindFirstChild("ExitPortal")
+	for _, d in ipairs(portal and portal:GetDescendants() or {}) do
+		if d:IsA("ParticleEmitter") or d:IsA("PointLight") then
+			d.Enabled = open
+		end
+	end
+end
+
+-- Checkpoint pads (Map.<folder>.Checkpoints): dim until a player on the run reaches one.
+local function showCheckpoints()
+	local folder = activeMissionFolder()
+	local pads = folder and folder:FindFirstChild("Checkpoints")
+	for _, pad in ipairs(pads and pads:GetChildren() or {}) do
+		local on = run ~= nil and run.lit[pad] == true
+		for _, d in ipairs(pad:GetDescendants()) do
+			if d.Name == "Glow" and d:IsA("BasePart") then
+				d.Transparency = on and 0.05 or 0.6
+			elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
+				d.Enabled = on
+			end
+		end
+	end
+end
+
 local function resetInteractables()
 	wireMissionInteractables()
 	local folder = activeMissionFolder()
@@ -262,6 +350,9 @@ local function resetInteractables()
 		end
 	end
 	setBossGate("locked")
+	Puzzle.reset(folder and folder:FindFirstChild("PrismPuzzle"))
+	setVault(false)
+	showCheckpoints()
 end
 
 local function isInBossArena(pos)
@@ -298,8 +389,13 @@ local function anyBossAlive()
 	return false
 end
 
--- Where a run starts: the active mission folder's Arrival attribute, falling back to the lobby portal's Arrival.
-local function arrival()
+-- Where a run starts (and where a player who fell comes back): their last checkpoint, else the active mission folder's
+-- Arrival attribute, falling back to the lobby portal's Arrival.
+local function arrival(player)
+	local saved = player and run and run.respawn and run.respawn[player]
+	if saved then
+		return saved
+	end
 	local folder = activeMissionFolder()
 	local cf = folder and folder:GetAttribute("Arrival")
 	if typeof(cf) == "CFrame" then
@@ -369,7 +465,8 @@ local function startRun()
 		end
 	end
 	local keysTotal = activeMission.keys or 0
-	run = { mission = activeMission.id, total = total, defeated = 0, keys = 0, keysTotal = keysTotal, guards = guards, guardKinds = guardKinds, gateState = "locked", complete = false, stats = {} }
+	run = { mission = activeMission.id, total = total, defeated = 0, keys = 0, keysTotal = keysTotal, guards = guards, guardKinds = guardKinds, gateState = "locked", complete = false, stats = {},
+		respawn = {}, finished = {}, looted = {}, lit = {}, greeted = {} }
 	workspace:SetAttribute("MissionDefeated", 0)
 	workspace:SetAttribute("MissionTotal", total)
 	workspace:SetAttribute("MissionKeys", 0)
@@ -455,7 +552,7 @@ function Mission.enter(player, missionId)
 	task.wait(COVER)
 	if player.Parent then
 		join(player)
-		move(player, arrival())
+		move(player, arrival(player))
 	end
 	busy[player] = nil
 end
@@ -525,18 +622,106 @@ function Mission.onDeath(enemy)
 		setBossGate("open")
 	end
 	local finished = run
+	if activeMissionFolder() and activeMissionFolder():FindFirstChild("Vault") then
+		-- Mission 3: the Reward Vault opens; each player's completion view comes when they step into its exit portal, or
+		-- by itself after VAULT_WAIT
+		setVault(true)
+		Fx:FireAllClients("vaultOpen", { mission = activeMission.id })
+		task.delay(VAULT_WAIT, function()
+			for player in pairs(inRun) do
+				Mission.finish(player, finished)
+			end
+		end)
+		return
+	end
 	task.delay(VICTORY, function()
 		for player in pairs(inRun) do
-			local stats = finished.stats[player]
-			if stats and player.Parent then
-				local bonus, first = Progression.completeMission(player, activeMission.id)
-				Fx:FireClient(player, "missionComplete", {
-					mission = activeMission.id, seconds = os.clock() - stats.started, defeats = stats.defeats,
-					coins = stats.coins, xp = stats.xp, bonus = bonus, first = first,
-				})
-			end
+			Mission.finish(player, finished)
 		end
 	end)
+end
+
+-- Sends one player the completion view of a finished run and pays its bonus, once.
+function Mission.finish(player, finished)
+	if not finished or finished ~= run or finished.finished[player] or not player.Parent then
+		return
+	end
+	local stats = finished.stats[player]
+	if not stats then
+		return
+	end
+	finished.finished[player] = true
+	local bonus, first = Progression.completeMission(player, activeMission.id)
+	Fx:FireClient(player, "missionComplete", {
+		mission = activeMission.id, seconds = os.clock() - stats.started, defeats = stats.defeats,
+		coins = stats.coins, xp = stats.xp, bonus = bonus, first = first,
+	})
+end
+
+-- Each tick of a run, for every player on it: a checkpoint pad within reach becomes where they come back; a chasm's
+-- catch box sends whoever falls into it back to its rim, a little hurt; the vault's portal, once open, completes the
+-- mission for whoever steps in; and the first visit to the Prism Seal's courtyard tells them what to do.
+local function inBox(part, pos)
+	local p = part.CFrame:PointToObjectSpace(pos)
+	local h = part.Size / 2
+	return math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z
+end
+
+function Mission.watchPlaces()
+	local folder = activeMissionFolder()
+	if not folder then
+		return
+	end
+	local pads = folder:FindFirstChild("Checkpoints")
+	local catches = folder:FindFirstChild("VoidCatches")
+	local vault = folder:FindFirstChild("Vault")
+	local portal = vault and vault:GetAttribute("Open") and vault:FindFirstChild("ExitPortal")
+	local trigger = portal and portal:FindFirstChild("Trigger")
+	local puzzle = folder:FindFirstChild("PrismPuzzle")
+	for player in pairs(inRun) do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not (root and hum and hum.Health > 0) or busy[player] then
+			continue
+		end
+		local pos = root.Position
+		for _, pad in ipairs(pads and pads:GetChildren() or {}) do
+			local at = pad:GetPivot()
+			local flat = Vector3.new(pos.X - at.X, 0, pos.Z - at.Z)
+			if flat.Magnitude <= 7 and math.abs(pos.Y - at.Y) < 8 and run.respawn[player] ~= at + Vector3.new(0, 4, 0) then
+				run.respawn[player] = at + Vector3.new(0, 4, 0)
+				if not run.lit[pad] then
+					run.lit[pad] = true
+					showCheckpoints()
+				end
+				Fx:FireClient(player, "checkpoint", { pos = at.Position, name = pad:GetAttribute("Label") })
+			end
+		end
+		for _, catch in ipairs(catches and catches:GetChildren() or {}) do
+			if inBox(catch, pos) then
+				local back = catch:GetAttribute("Return")
+				if typeof(back) == "Vector3" then
+					streamTo(player, back)
+					char:PivotTo(CFrame.new(back + Vector3.new(0, 3, 0)) * root.CFrame.Rotation)
+					root.AssemblyLinearVelocity = Vector3.zero
+					hum:TakeDamage(12)
+					Fx:FireClient(player, "notice", { text = "You tumbled into the crystal chasm!" })
+				end
+			end
+		end
+		if trigger and run.complete and inBox(trigger, pos) then
+			Mission.finish(player, run)
+		end
+		local area = puzzle and puzzle:GetAttribute("Area")
+		if typeof(area) == "Vector3" and not (run.greeted[player] and run.greeted[player].puzzle)
+			and Vector3.new(pos.X - area.X, 0, pos.Z - area.Z).Magnitude < (puzzle:GetAttribute("AreaRadius") or 40)
+			and not Puzzle.solved() then
+			run.greeted[player] = run.greeted[player] or {}
+			run.greeted[player].puzzle = true
+			Fx:FireClient(player, "prismIntro", {})
+		end
+	end
 end
 
 function Mission.start()
@@ -550,7 +735,7 @@ function Mission.start()
 			local hum = char:WaitForChild("Humanoid", 5)
 			if hum then
 				hum.Died:Connect(function()
-					local at = inRun[player] and arrival()
+					local at = inRun[player] and arrival(player)
 					if typeof(at) == "CFrame" then
 						streamTo(player, at.Position)
 					end
@@ -558,7 +743,7 @@ function Mission.start()
 			end
 			char:WaitForChild("HumanoidRootPart", 5)
 			task.wait(0.1) -- after the engine has placed the new character on the spawn
-			local at = inRun[player] and arrival()
+			local at = inRun[player] and arrival(player)
 			if typeof(at) == "CFrame" then
 				streamTo(player, at.Position) -- at once when it streamed in while they were down
 			end
@@ -583,7 +768,7 @@ function Mission.start()
 			end
 			workspace:SetAttribute("MissionServer", activeMission.id)
 			join(player)
-			move(player, arrival())
+			move(player, arrival(player))
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
@@ -618,6 +803,9 @@ function Mission.start()
 			return
 		end
 		acc = 0
+		if run then
+			pcall(Mission.watchPlaces)
+		end
 		if not run or run.complete or run.gateState ~= "open" then
 			return
 		end
@@ -638,6 +826,11 @@ function Mission.start()
 			task.delay(0.45, function()
 				if run == thisRun and run.gateState == "sealing" then
 					setBossGate("sealed", "seal")
+				end
+			end)
+			task.delay(AWAKEN_AT, function() -- a sleeping boss (the Behemoth) wakes as the cinematic shows it
+				if run == thisRun and not run.complete then
+					Enemy.awaken()
 				end
 			end)
 		end

@@ -25,6 +25,13 @@ local RETURN_SECONDS = 20 -- the completion view goes back to the lobby by itsel
 local BOSS_GATE_POS = {
 	[1] = Vector3.new(3000, 7, -3212), -- Mission 1 Option B Crystal Zone Gate center
 	[2] = Vector3.new(6000, 23, -3210), -- Mission 2 Tier 3 Iron-Vine Boss Gate center
+	[3] = Vector3.new(9000, 16, -3072), -- Mission 3's Ancient Runic Gate (studio/build_mission3.luau)
+}
+-- What each mission's gate and boss are called in its toasts.
+local GATE_TOASTS = {
+	[1] = { open = "The Boss Gate is open! Step inside to face the Crystal Guardian!", sealed = "The Boss Gate seals behind you! Defeat the Crystal Guardian!" },
+	[2] = { open = "The Iron-Vine Boss Gate is open! Step onto the Sanctum!", sealed = "The Sanctum Gate seals behind you! Defeat the Mycelium Overlord!" },
+	[3] = { open = "The Ancient Runic Gate is open! Climb to the Behemoth's arena!", sealed = "The Runic Gate seals behind you! Shatter the Behemoth's crystal heart!" },
 }
 
 local ctx
@@ -746,12 +753,17 @@ local function showMissionSelect()
 			ctx.enterArena()
 		end,
 	})
+	-- rows 80 tall, 88 apart; with more than three (since Mission 3, 2026-12-13) 62 tall and 66 apart, so all of them
+	-- fit above Close
+	local compact = #entries > 3
+	local rowH, step = if compact then 62 else 80, if compact then 66 else 88
+	local lift = if compact then 5 else 0 -- the row's lines move up this much
 	for idx, entry in ipairs(entries) do
-		local y = 158 + (idx - 1) * 88
+		local y = 158 + (idx - 1) * step
 		local row = UI.button({
 			Name = entry.name,
 			Position = UDim2.fromOffset(78, y),
-			Size = UDim2.fromOffset(404, 80),
+			Size = UDim2.fromOffset(404, rowH),
 			BackgroundColor3 = entry.arena and Color3.fromRGB(234, 216, 252) or Color3.fromRGB(244, 228, 192),
 			BackgroundTransparency = 0.05,
 			ZIndex = 3,
@@ -761,7 +773,7 @@ local function showMissionSelect()
 
 		UI.label({
 			Name = "Badge",
-			Position = UDim2.fromOffset(18, 10),
+			Position = UDim2.fromOffset(18, 10 - lift),
 			Size = UDim2.fromOffset(250, 18),
 			Text = entry.badge,
 			FontFace = T.Heavy,
@@ -772,18 +784,18 @@ local function showMissionSelect()
 		}, row, false)
 		UI.label({
 			Name = "Name",
-			Position = UDim2.fromOffset(18, 27),
+			Position = UDim2.fromOffset(18, 27 - lift - (compact and 2 or 0)),
 			Size = UDim2.fromOffset(250, 26),
 			Text = entry.title,
 			FontFace = T.Title,
-			TextSize = 22,
+			TextSize = if compact then 20 else 22,
 			TextColor3 = INK,
 			TextXAlignment = LEFT,
 			ZIndex = 4,
 		}, row, false)
 		UI.label({
 			Name = "Goal",
-			Position = UDim2.fromOffset(18, 53),
+			Position = UDim2.fromOffset(18, 53 - lift - (compact and 9 or 0)),
 			Size = UDim2.fromOffset(254, 20),
 			Text = entry.line,
 			FontFace = T.Bold,
@@ -797,7 +809,7 @@ local function showMissionSelect()
 		local enterPill = UI.new("ImageLabel", {
 			Name = "EnterBtn",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(274, 14),
+			Position = UDim2.fromOffset(274, (rowH - 52) / 2),
 			Size = UDim2.fromOffset(116, 52),
 			Image = HUDArt.missionCompleteButton,
 			ScaleType = Enum.ScaleType.Fit,
@@ -889,8 +901,49 @@ function handlers.chestUnlocked(d)
 	if typeof(d.pos) == "Vector3" then
 		burst3D(d.pos + Vector3.new(0, 3, 0), color, 5, 18, 0.65)
 	end
-	local where = d.keyIndex == 2 and "Reliquary chest's" or "Ice Cavern chest's"
+	local mission = Config.Missions[player:GetAttribute("Mission")]
+	local named = mission and mission.chests and mission.chests[d.keyIndex]
+	local where = if named then named .. " chest's" elseif d.keyIndex == 2 then "Reliquary chest's" else "Ice Cavern chest's"
 	ctx.toast("The " .. where .. " protective ward shattered! Open it with E!", T.Gold)
+end
+
+-- Mission 3's places (MissionService.watchPlaces, PrismPuzzle.luau, the Reward Vault).
+function handlers.checkpoint(d)
+	ctx.sound("equip")
+	if typeof(d.pos) == "Vector3" then
+		burst3D(d.pos + Vector3.new(0, 2, 0), Color3.fromRGB(110, 210, 255), 3, 16, 0.6)
+	end
+	ctx.toast("Checkpoint reached" .. (d.name and (": " .. d.name) or "") .. "! You will return here if you fall.", T.Gold)
+end
+
+function handlers.prismIntro()
+	ctx.toast("The Prism Seal! Turn the three prisms (E) to carry the light to the sealed cavern door.", T.Lilac)
+end
+
+function handlers.prismSolved(d)
+	ctx.interrupt()
+	setControls(false)
+	Cutscene.playPrism(d.mission or player:GetAttribute("Mission"), setMissionHud, function()
+		ctx.sound("unlock")
+		ctx.sound("shatter")
+		if typeof(d.pos) == "Vector3" then
+			burst3D(d.pos, Color3.fromRGB(190, 130, 255), 5, 28, 0.9)
+		end
+	end)
+	setControls(true)
+	ctx.toast("The Prism Seal is broken! The Crystal Caverns lie open to the east.", T.Gold)
+end
+
+function handlers.vaultOpen()
+	ctx.toast("The Behemoth falls! The Reward Vault opens: claim the hoard, then step through the portal.", T.Gold)
+end
+
+function handlers.vaultLooted(d)
+	ctx.sound("unlock")
+	if typeof(d.pos) == "Vector3" then
+		burst3D(d.pos + Vector3.new(0, 3, 0), Color3.fromRGB(255, 214, 72), 4, 26, 0.8)
+	end
+	ctx.toast(string.format("The Behemoth's hoard: +%d coins! Step through the portal to finish.", d.coins or 0), T.Gold)
 end
 
 function handlers.keyCollected(d)
@@ -919,14 +972,14 @@ function handlers.bossGate(d)
 			burst3D(gatePos, Color3.fromRGB(255, 214, 72), 4, 24, 0.9)
 		end)
 		setControls(true)
-		ctx.toast(mId == 2 and "The Iron-Vine Boss Gate is open! Step onto the Sanctum!" or "The Boss Gate is open! Step inside to face the Crystal Guardian!", T.Gold)
+		ctx.toast((GATE_TOASTS[mId] or GATE_TOASTS[1]).open, T.Gold)
 	elseif d.state == "sealed" then
 		ctx.interrupt()
 		setControls(false)
 		Cutscene.playGateSeal(mId, setMissionHud, function()
 			ctx.sound("slam")
 			burst3D(gatePos, Color3.fromRGB(214, 52, 128), 3, 22, 0.7)
-		end, function()
+		end, mId == 2 and function()
 			-- the boss roars for the camera: its pose is the client's own (EnemyAnimation reads these attributes), so
 			-- only this player's view of it changes; the server's next action takes over again
 			local enemies = workspace:FindFirstChild("Enemies")
@@ -945,7 +998,7 @@ function handlers.bossGate(d)
 			ctx.sound("shock_wave")
 		end)
 		setControls(true)
-		ctx.toast(mId == 2 and "The Sanctum Gate seals behind you! Defeat the Mycelium Overlord!" or "The Boss Gate seals behind you! Defeat the Crystal Guardian!", T.Lilac)
+		ctx.toast((GATE_TOASTS[mId] or GATE_TOASTS[1]).sealed, T.Lilac)
 	end
 end
 

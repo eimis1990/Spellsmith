@@ -678,6 +678,17 @@ function Progression.buy(player, kind, id)
 	changed(player, data)
 end
 
+-- A treasure chest opened (Mission 3's Reward Vault): pays its coins; they pop at pos and fly to the purse.
+function Progression.treasure(player, coins, pos)
+	local data = store[player]
+	if not data or coins <= 0 then
+		return
+	end
+	data.coins += coins
+	Remotes.Fx:FireClient(player, "coins", { amount = coins, xp = 0, pos = pos })
+	changed(player, data)
+end
+
 -- A mission's goal was reached. Pays the completion bonus and returns it, and whether this was the first time.
 function Progression.completeMission(player, id)
 	local data = store[player]

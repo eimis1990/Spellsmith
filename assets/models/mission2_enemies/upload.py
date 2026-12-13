@@ -23,6 +23,7 @@ from studio_mcp import call  # noqa: E402
 HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 PORT = 34882
+LABEL = "Mission 2"  # Mission 3's upload.py loads this module and sets BUILD and LABEL to its own
 
 
 def text_of(reply):
@@ -40,7 +41,7 @@ def body_json(text):
 def upload_model(studio, creator, kind):
     path = BUILD / kind / f"{kind}.glb"
     request = {"assetType": "Model", "displayName": f"Spellsmith {kind}",
-               "description": f"Spellsmith Mission 2 enemy {kind}: skinned mesh and bones (assets/models/mission2_enemies)",
+               "description": f"Spellsmith {LABEL} enemy {kind}: skinned mesh and bones (assets/models/{BUILD.parent.name})",
                "creationContext": {"creator": {"userId": str(creator)}}}
     op = body_json(text_of(call("open_cloud_invoke", {
         "studio_id": studio, "method": "POST", "endpoint": "/assets/v1/assets",
@@ -79,8 +80,7 @@ def upload_images(studio, files):
         server.shutdown()
 
 
-if __name__ == "__main__":
-    studio, creator, kinds = sys.argv[1], sys.argv[2], sys.argv[3:]
+def main(studio, creator, kinds):
     book = BUILD / "ids.json"
     ids = json.loads(book.read_text(encoding="utf-8")) if book.exists() else {}
     for kind in kinds:
@@ -93,3 +93,7 @@ if __name__ == "__main__":
             entry.update(upload_images(studio, todo))
             book.write_text(json.dumps(ids, indent=1), encoding="utf-8")
         print(kind, entry)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3:])

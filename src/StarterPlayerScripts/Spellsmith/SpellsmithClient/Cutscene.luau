@@ -20,6 +20,10 @@ local DIP = 0.3 -- default seconds to black and back at each end
 -- Boss Gate at (0, -212), Crystal Guardian Court at (0, -276).
 local M1 = Vector3.new(3000, 0, -3000)
 local M2 = Vector3.new(6000, 0, -3000)
+-- Mission 3, the Crystal Spore Grotto (studio/build_mission3.luau), from M3 = (9000, 0, -3000): the outpost at z 296..408,
+-- the marsh to z 80, the courtyard (floor 8) to z -72 with the Runic Gate, the arena (floor 16) round (0, -188), the
+-- quarry west of x -192, the caverns east of x 96.
+local M3 = Vector3.new(9000, 0, -3000)
 local SHOTS = {
 	[1] = {
 		{ 3.6, M1 + Vector3.new(4, 18, 42), M1 + Vector3.new(0, 10, -32), M1 + Vector3.new(-6, 22, 6), M1 + Vector3.new(0, 8, -48), "MISSION 1", "name" },
@@ -30,6 +34,11 @@ local SHOTS = {
 		{ 3.6, M2 + Vector3.new(6, 20, 232), M2 + Vector3.new(0, 12, 94), M2 + Vector3.new(-8, 26, 152), M2 + Vector3.new(0, 14, -16), "MISSION 2", "name" },
 		{ 3.6, M2 + Vector3.new(-92, 38, 18), M2 + Vector3.new(40, 14, -48), M2 + Vector3.new(86, 40, -32), M2 + Vector3.new(0, 22, -210), "Explore three elevated mire wings for 3 Golden Keys", nil },
 		{ 3.6, M2 + Vector3.new(16, 30, -158), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(-14, 34, -224), M2 + Vector3.new(0, 22, -288), "THE SANCTUM", "objective" },
+	},
+	[3] = {
+		{ 3.6, M3 + Vector3.new(8, 16, 404), M3 + Vector3.new(0, 6, 300), M3 + Vector3.new(-6, 30, 320), M3 + Vector3.new(0, 8, 170), "MISSION 3", "name" },
+		{ 3.8, M3 + Vector3.new(-110, 80, 250), M3 + Vector3.new(-250, 8, 110), M3 + Vector3.new(150, 84, 110), M3 + Vector3.new(250, 6, -90), "Find three Golden Keys: in the marsh, the quarry and the crystal caverns", nil },
+		{ 3.8, M3 + Vector3.new(0, 44, 40), M3 + Vector3.new(0, 22, -180), M3 + Vector3.new(0, 52, -80), M3 + Vector3.new(0, 24, -196), "THE GROTTO'S HEART", "objective" },
 	},
 }
 
@@ -42,6 +51,10 @@ local GATE_OPEN_SHOTS = {
 		{ 1.95, M2 + Vector3.new(-10, 23, -190), M2 + Vector3.new(0, 24, -210), M2 + Vector3.new(0, 25.5, -197), M2 + Vector3.new(0, 24.5, -214), "IRON-VINE BOSS GATE", "The Threefold Seal Breaks!", 42 },
 		{ 1.55, M2 + Vector3.new(0, 24, -199), M2 + Vector3.new(0, 24, -288), M2 + Vector3.new(8, 29, -236), M2 + Vector3.new(0, 24, -288), "MYCELIUM OVERLORD SANCTUM", "Step onto the high sanctum", 30 },
 	},
+	[3] = {
+		{ 1.95, M3 + Vector3.new(-14, 16, -46), M3 + Vector3.new(0, 18, -72), M3 + Vector3.new(0, 17, -54), M3 + Vector3.new(0, 17, -76), "ANCIENT RUNIC GATE", "The Threefold Seal Breaks!", 42 },
+		{ 1.75, M3 + Vector3.new(0, 15, -62), M3 + Vector3.new(0, 24, -190), M3 + Vector3.new(6, 24, -100), M3 + Vector3.new(0, 26, -196), "THE BEHEMOTH'S ARENA", "Climb the stairs, if you dare", 30 },
+	},
 }
 
 local GATE_SEAL_SHOTS = {
@@ -53,10 +66,28 @@ local GATE_SEAL_SHOTS = {
 		-- the boss reveal (since 2026-12-13): a push in on the Mycelium Overlord on its dais as it roars (BOSS_CUE)
 		{ 3.2, M2 + Vector3.new(14, 23, -252), M2 + Vector3.new(0, 29, -296), M2 + Vector3.new(4, 28, -268), M2 + Vector3.new(0, 31, -296), "MYCELIUM OVERLORD", "Lord of the Whispering Mire", 44 },
 	},
+	-- the Behemoth's awakening (since 2026-12-13): the server wakes it 2.1 s into this cinematic (MissionService's
+	-- AWAKEN_AT) and its pose and the arena's effects play for everyone (EnemyService.wake): the eyes and heart ignite
+	-- 0.8 s in, it rises, roars at 3.0 (crystal spikes burst round it at 3.3), raises its fists and slams the arena at 5.8
+	[3] = {
+		{ 2.1, M3 + Vector3.new(10, 18, -98), M3 + Vector3.new(0, 15, -72), M3 + Vector3.new(-8, 20, -94), M3 + Vector3.new(0, 14, -72), "NO ESCAPE", "The Runic Gate Seals Shut!", 42 },
+		{ 2.6, M3 + Vector3.new(0, 21, -116), M3 + Vector3.new(0, 25, -198), M3 + Vector3.new(4, 20, -134), M3 + Vector3.new(0, 27, -198), "Something stirs at the heart of the grotto...", nil },
+		{ 2.4, M3 + Vector3.new(16, 22, -160), M3 + Vector3.new(0, 36, -198), M3 + Vector3.new(10, 21, -166), M3 + Vector3.new(0, 39, -198), "CRYSTALLINE SPORE BEHEMOTH", "Colossus of the Crystal Spore Grotto", 40 },
+		{ 2.7, M3 + Vector3.new(-50, 36, -148), M3 + Vector3.new(0, 18, -198), M3 + Vector3.new(-34, 30, -132), M3 + Vector3.new(0, 16, -198), "Shatter its crystal heart!", nil },
+	},
 }
 
--- A mission whose seal cinematic ends on its boss: the shot the boss roars in, and how long into it.
+-- A mission whose seal cinematic ends on its boss: the shot the boss roars in, and how long into it. Mission 3's
+-- awakening is the server's: its cues only shake the camera with the roar and the slam.
 local BOSS_CUE = { [2] = { shot = 2, delay = 0.45 } }
+local SEAL_SHAKES = { [3] = { { shot = 3, delay = 0.45, shake = 1.6 }, { shot = 4, delay = 0.75, shake = 2.6 } } }
+
+-- Mission 3's Prism Seal breaking (prismSolved): the camera on the caverns' door as the light strikes it.
+local PRISM_SHOTS = {
+	[3] = {
+		{ 2.6, M3 + Vector3.new(36, 20, -6), M3 + Vector3.new(94, 13, -28), M3 + Vector3.new(62, 16, -16), M3 + Vector3.new(94, 13, -28), "THE PRISM SEAL BREAKS", "The Crystal Caverns lie open", 40 },
+	},
+}
 
 local playing = false
 
@@ -220,6 +251,11 @@ end
 -- then shows the boss, and onBoss() (its roar) plays as it comes into view.
 function Cutscene.playGateSeal(missionId, setHud, onSlam, onBoss)
 	local boss = BOSS_CUE[missionId or 1]
+	local cues = boss and onBoss and { { shot = boss.shot, delay = boss.delay, fn = onBoss, shake = 1.4 } } or nil
+	for _, s in SEAL_SHAKES[missionId or 1] or {} do
+		cues = cues or {}
+		table.insert(cues, { shot = s.shot, delay = s.delay, fn = function() end, shake = s.shake })
+	end
 	playSequence(GATE_SEAL_SHOTS[missionId or 1] or GATE_SEAL_SHOTS[1], setHud, {
 		dipTime = 0.16,
 		startFromBlack = false,
@@ -227,8 +263,17 @@ function Cutscene.playGateSeal(missionId, setHud, onSlam, onBoss)
 		cueDelay = 0.24,
 		onCue = onSlam,
 		shakeOnCue = 0.9,
-		cues = boss and onBoss and { { shot = boss.shot, delay = boss.delay, fn = onBoss, shake = 1.4 } } or nil,
+		cues = cues,
 	})
+end
+
+-- Plays the Prism Seal breaking (Mission 3); onBreak() plays as the shot starts. Missions without the puzzle: nothing.
+function Cutscene.playPrism(missionId, setHud, onBreak)
+	local shots = PRISM_SHOTS[missionId]
+	if not shots then
+		return
+	end
+	playSequence(shots, setHud, { dipTime = 0.2, startFromBlack = false, cueShot = 1, cueDelay = 0.3, onCue = onBreak, shakeOnCue = 0.7 })
 end
 
 return Cutscene

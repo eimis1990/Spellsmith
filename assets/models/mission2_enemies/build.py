@@ -344,11 +344,12 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
-def main():
+def main(specs=SPECS, here=HERE):
+    """Builds the kind named after "--" from its source GLB. Mission 3's build.py calls this with its own specs and folder."""
     argv = sys.argv[sys.argv.index("--") + 1:]
     kind, source = argv[0], Path(argv[1])
-    spec = SPECS[kind]
-    out = HERE / "build" / kind
+    spec = specs[kind]
+    out = here / "build" / kind
     out.mkdir(parents=True, exist_ok=True)
 
     obj = load(source, spec["turn"], spec["height"], kind)
@@ -409,4 +410,5 @@ def main():
     log("done", kind, rig["triangles"], "triangles", rig["size"])
 
 
-main()
+if __name__ == "__main__":
+    main()

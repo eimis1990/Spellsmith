@@ -37,9 +37,10 @@ local function registerSkinned(model, art, kind, root)
 		end
 	end
 	local seed = (root.Position.X * .83 + root.Position.Z * .17) % (2 * math.pi)
+	local look = mesh:FindFirstChildWhichIsA("SurfaceAppearance")
 	rigs[model] = {kind = kind, skinned = true, root = root, bones = bones, lights = lights, phase = seed, seed = seed,
 		pos = root.Position, moving = 0, vy = 0, land = 0, vel = Vector3.zero,
-		sway = {x = 0, z = 0, vx = 0, vz = 0}}
+		sway = {x = 0, z = 0, vx = 0, vz = 0}, look = look, glowBase = look and look.EmissiveStrength or 1}
 	pending[model] = nil
 end
 
@@ -236,9 +237,240 @@ local function overlord(r, now, breath, action, t, windup)
 		GlowEyes = 1 + 1.5 * roar + .8 * rain, all = 1 + .5 * math.max(raise, plunge, sweep)})
 end
 
-local SKINNED = {VenomSpitter = true, SporeShaman = true, MireBrute = true, MyceliumOverlord = true}
-local STRIDE = {SporeShaman = 1.6, MireBrute = .75, MyceliumOverlord = .5} -- gait radians per stud walked
-local BREATH = {VenomSpitter = 3.1, SporeShaman = 1.9, MireBrute = 1.5, MyceliumOverlord = 1.2} -- radians a second
+---------------------------------------------------------------- Mission 3 (wiki/entities/mission-3-enemies.md)
+
+-- The painted glow (the SurfaceAppearance's emissive mask) brightened or dimmed on this client, as a share of its own.
+local function paint(r, scale)
+	if r.look then
+		r.look.EmissiveStrength = r.glowBase * scale
+	end
+end
+
+-- A trotting tortoise of granite: legs in diagonal pairs, shell rocking, tail swaying. Charge: a low crouch, then a
+-- gallop. Volley: the back arches and the spines blaze, then a jolt as the shards fly. Bite: head drawn back with the jaw
+-- open, then a lunge and a snap. Guard: it curls into its shell, legs and head drawn in, spines blazing brighter, then
+-- bursts open.
+local function crystalCrawler(r, now, breath, action, t, windup)
+	local m, s, c = r.moving, math.sin(r.phase), math.cos(r.phase)
+	local crouch, rush, arch, fire, draw, snap, curl, burst = 0, 0, 0, 0, 0, 0, 0, 0
+	if action == "Charge" then
+		crouch = pulse(t, windup * .7, windup + .9, .25)
+		rush = pulse(t - windup, .05, .8, .2)
+	elseif action == "Volley" then
+		arch = pulse(t, windup * .8, windup, .2)
+		fire = pulse(t - windup, .04, .12, .3)
+	elseif action == "Bite" then
+		draw = pulse(t, windup * .8, windup, .08)
+		snap = pulse(t - windup, .05, .14, .3)
+	elseif action == "Guard" then
+		curl = pulse(t, .35, windup - .1, .12)
+		burst = pulse(t - windup + .05, .06, .2, .35)
+	end
+	local gait = math.max(m, rush) * (1 - math.max(arch, draw, curl))
+	if rush > .1 then -- a gallop: the legs churn faster than the walk's phase
+		s, c = math.sin(now * 17), math.cos(now * 17)
+	end
+	local stride = s * gait
+	set(r, "Body", CFrame.Angles(-.14 * crouch + .16 * arch - .1 * fire + .03 * breath, .05 * stride, .05 * stride),
+		Vector3.new(0, -.12 * math.abs(s) * gait - .45 * crouch - 1.1 * curl + .4 * burst + .03 * breath, 0))
+	set(r, "Head", CFrame.Angles(-.3 * crouch + .25 * arch + .2 * draw - .3 * snap - .35 * curl,
+		.15 * math.sin(now * .5 + r.seed) * (1 - math.max(crouch, curl)), 0),
+		Vector3.new(0, 0, .25 * draw - .45 * snap + .7 * curl))
+	set(r, "Jaw", CFrame.Angles(.05 + .03 * breath + .45 * draw + .2 * arch - .05 * snap + .35 * burst, 0, 0))
+	set(r, "Tail", CFrame.Angles(.25 * curl, .3 * math.sin(r.phase * .5 + now * 1.3) * (.4 + .6 * gait), 0))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		local front = sign * stride * .5 -- the diagonal pairs: front left with back right
+		local lift = math.max(0, sign * c) * gait
+		set(r, "FrontLeg" .. side, CFrame.Angles(front - .35 * crouch - .4 * curl, 0, sign * (.25 * curl + .12 * crouch)))
+		set(r, "FrontFoot" .. side, CFrame.Angles(-.45 * lift + .3 * crouch + .5 * curl, 0, 0))
+		set(r, "BackLeg" .. side, CFrame.Angles(-front + .35 * crouch + .4 * curl, 0, sign * (.2 * curl + .1 * crouch)))
+		set(r, "BackFoot" .. side, CFrame.Angles(.45 * math.max(0, -sign * c) * gait - .3 * crouch - .5 * curl, 0, 0))
+	end
+	local blaze = 1 + .15 * breath + 1.2 * arch + 2 * fire + 1.4 * curl + 2.5 * burst + .8 * crouch
+	glow(r, {all = blaze})
+	paint(r, .85 + .15 * breath + .6 * arch + 1 * fire + .9 * curl + 1.4 * burst)
+end
+
+-- A hunched treant that lurches, claws dangling, its cap and back garden swaying. Spit: chest and head thrown back,
+-- then a heave forward. Claw: the right claw swings across, then the left. Exhale: its chest swells and its arms spread,
+-- then it heaves out a cloud, pods blazing. Snare: both claws raised high, then driven into the ground in a squat.
+local function sporeStalker(r, now, breath, action, t, windup)
+	local m, s, c = r.moving, math.sin(r.phase), math.cos(r.phase)
+	local rear, heave, wind1, swipe1, wind2, swipe2, swell, blow, raise, plunge = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	if action == "Spit" then
+		rear = pulse(t, windup * .8, windup, .1)
+		heave = pulse(t - windup, .06, .2, .35)
+	elseif action == "Claw" then
+		wind1 = pulse(t, windup * .8, windup, .08)
+		swipe1 = pulse(t - windup, .08, .15, .3)
+		wind2 = pulse(t - windup - .05, .3, .45, .08)
+		swipe2 = pulse(t - windup - .5, .08, .15, .35)
+	elseif action == "Exhale" then
+		swell = pulse(t, windup * .85, windup, .15)
+		blow = pulse(t - windup, .1, .5, .5)
+	elseif action == "Snare" then
+		raise = pulse(t, windup * .7, windup * .85, windup * .15)
+		plunge = pulse(t - windup * .85, windup * .15, windup * .15 + .35, .4)
+	end
+	local busy = math.max(rear, heave, wind1, swipe1, wind2, swipe2, swell, blow, raise, plunge)
+	local gait = m * (1 - busy)
+	local stride = s * gait
+	local sway = r.sway
+	set(r, "Hips", CFrame.Angles(0, .1 * stride, .05 * stride),
+		Vector3.new(0, -.18 * math.abs(s) * gait + .03 * breath + .2 * swell - .8 * plunge, 0))
+	set(r, "Chest", CFrame.Angles(.04 * breath + .3 * rear - .35 * heave + .25 * swell - .3 * blow + .15 * raise - .4 * plunge,
+		-.12 * stride + .5 * wind1 - .55 * swipe1 - .45 * wind2 + .5 * swipe2, .04 * stride))
+	set(r, "Head", CFrame.Angles(.35 * rear - .3 * heave + .2 * swell - .25 * blow + .05 * breath,
+		.2 * math.sin(now * .55 + r.seed) * (1 - busy), 0))
+	set(r, "Cap", CFrame.Angles(sway.x + .2 * heave + .15 * blow + .06 * math.sin(now * 1.7 + r.seed), 0,
+		sway.z + .05 * math.sin(now * 1.3 + r.seed)))
+	set(r, "Shrooms", CFrame.Angles(.8 * sway.x + .04 * breath + .15 * blow * math.sin(now * 30), 0,
+		.8 * sway.z + .08 * swell * math.sin(now * 24)))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		local right = side == "R"
+		local wind = if right then wind1 else wind2
+		local swipe = if right then swipe1 else swipe2
+		set(r, "UpperArm" .. side, CFrame.Angles(-sign * stride * .45 + 1.6 * wind - .2 * swipe + .4 * rear + 2.4 * raise
+			+ .3 * plunge + .3 * swell, sign * (.6 * swipe), -sign * (.5 * swell + .6 * blow) + sign * .4 * wind))
+		set(r, "Forearm" .. side, CFrame.Angles(.25 + .1 * gait * math.abs(s) + .5 * wind - .3 * swipe + .4 * raise, 0, 0))
+		set(r, "Claw" .. side, CFrame.Angles(.15 * math.sin(now * 1.1 + r.seed + index) + .3 * wind - .4 * plunge, 0, 0))
+		set(r, "Thigh" .. side, CFrame.Angles(sign * stride * .5 + .4 * plunge, 0, 0))
+		set(r, "Shin" .. side, CFrame.Angles(-.5 * math.max(0, -sign * c) * gait - .6 * plunge, 0, 0))
+		set(r, "Foot" .. side, CFrame.Angles(.2 * math.max(0, -sign * c) * gait, 0, 0))
+	end
+	glow(r, {GlowEyes = 1 + .3 * breath + 1.5 * math.max(rear, wind1, raise), GlowPods = 1 + .4 * breath + 2.5 * math.max(swell, blow),
+		GlowCap = 1 + .25 * breath + .8 * heave})
+	paint(r, .9 + .1 * breath + .7 * math.max(swell, blow, heave))
+end
+
+-- Flies: the wings beat (the inner bones lead, the tips follow), the body rises as they come down, and the whole bat
+-- drifts on the air; it leans into its flight. Screech: wings spread and held, head thrust out. Dive: it climbs with its
+-- wings high, then swoops down through the player with its wings swept back, and climbs again. Drop: a hard pump of
+-- the wings.
+local function crystalWingBat(r, now, breath, action, t, windup)
+	local m = r.moving
+	local spread, shout, climb, swoop, pump = 0, 0, 0, 0, 0
+	if action == "Screech" then
+		spread = pulse(t, windup * .6, windup + .3, .25)
+		shout = pulse(t - windup, .05, .3, .2)
+	elseif action == "Dive" then
+		climb = pulse(t, windup * .9, windup, .15)
+		swoop = pulse(t - windup + .1, .15, .55, .5)
+	elseif action == "Drop" then
+		pump = pulse(t, .15, .3, .3)
+	end
+	local beat = now * (9.5 + 3 * m + 6 * pump) + r.seed
+	local flap = math.sin(beat) * (1 - .85 * spread) * (1 - .7 * swoop)
+	local lag = math.sin(beat - .7) * (1 - .85 * spread) * (1 - .7 * swoop)
+	local tip = math.sin(beat - 1.3) * (1 - .85 * spread) * (1 - .7 * swoop)
+	set(r, "Body", CFrame.Angles(-.3 * m - .15 * shout + .2 * climb - .9 * swoop + .05 * breath, .1 * math.sin(now * .7 + r.seed),
+		.06 * math.sin(now * 1.1 + r.seed)),
+		Vector3.new(0, .3 * flap + .45 * math.sin(now * 1.4 + r.seed) + 2.2 * climb - 4.6 * swoop + .5 * pump, 0))
+	set(r, "Head", CFrame.Angles(.25 * spread - .35 * shout + .3 * swoop + .05 * breath, .3 * math.sin(now * .9 + r.seed) * (1 - spread), 0),
+		Vector3.new(0, 0, -.2 * shout))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		-- positive: the wing beats down (its tip falls)
+		set(r, "Wing" .. side, CFrame.Angles(0, sign * (.25 * swoop), sign * (.55 * flap - .25 * spread + .5 * swoop - .3 * climb)))
+		set(r, "ForeWing" .. side, CFrame.Angles(0, sign * .3 * swoop, sign * (.35 * lag + .15 * spread + .3 * swoop)))
+		set(r, "WingTip" .. side, CFrame.Angles(0, 0, sign * (.3 * tip + .1 * spread)))
+		set(r, "Leg" .. side, CFrame.Angles(.4 * m + .5 * swoop + .1 * math.sin(now * 2 + index), 0, 0))
+	end
+	set(r, "Tail", CFrame.Angles(-.3 * m - .4 * swoop, .3 * math.sin(now * 2.3 + r.seed), 0))
+	set(r, "TailTip", CFrame.Angles(0, .4 * math.sin(now * 2.3 + r.seed - 1), 0))
+	glow(r, {GlowEyes = 1 + 1.6 * math.max(spread, climb) + .2 * breath, GlowWings = 1 + .35 * math.abs(flap) + 1.5 * shout + .8 * swoop})
+	paint(r, .9 + .2 * math.abs(flap) + .8 * shout + .5 * swoop)
+end
+
+-- The boss. Heavy strides, its heart beating light. Asleep (Dormant): kneeling, head bowed, arms hanging, its crystals
+-- dark. Awaken (EnemyService.wake): the eyes and heart ignite, it rises, roars with its chest out, raises its fists and
+-- slams the arena. Slam: both fists overhead, then down in a squat. Rain: arms to the sky, head back, a shudder.
+-- Lances: the right fist raised and punched into the ground. Spores: hunched, shoulders shaking out spores. Summon: arms
+-- spread. Nova: a deep crouch, arms crossed, the heart blazing, then flung wide. Beam: chest thrust out, heart blazing,
+-- sweeping from its left to its right. Roar: head back, arms out.
+local function behemoth(r, now, breath, action, t, windup, dormant)
+	local m, s, c = r.moving, math.sin(r.phase), math.cos(r.phase)
+	local kneel, ignite, rise, roar, lift, strike, rain, shake, punchUp, punch, hunch, summon, gather, burst, beam = 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	local sweepYaw = 0
+	if dormant then
+		kneel = 1
+	elseif action == "Awaken" then
+		-- the timeline EnemyService.wake times its effects to: ignite at 0.8, roar at 3.0, slam at 5.8 (windup 7.2)
+		kneel = 1 - smooth((t - 1.4) / 1.6)
+		ignite = smooth((t - .6) / .8)
+		roar = pulse(t - 2.8, .3, 1.2, .5)
+		lift = pulse(t - 4.2, 1.2, 1.4, .15)
+		strike = pulse(t - 5.6, .2, .6, .8)
+	elseif action == "Slam" then
+		lift = pulse(t, windup * .75, windup * .85, windup * .15)
+		strike = pulse(t - windup * .85, windup * .15, windup * .15 + .3, .5)
+	elseif action == "Rain" then
+		rain = pulse(t, windup * .8, windup + .2, .4)
+		shake = pulse(t - windup, .08, .35, .4)
+	elseif action == "Lances" then
+		punchUp = pulse(t, windup * .75, windup * .85, windup * .15)
+		punch = pulse(t - windup * .85, windup * .15, windup * .15 + .45, .5)
+	elseif action == "Spores" then
+		hunch = pulse(t, windup * .6, windup + .5, .4)
+		shake = pulse(t - windup * .5, .1, .6, .3)
+	elseif action == "Summon" then
+		summon = pulse(t, .35, windup + .2, .4)
+	elseif action == "Nova" then
+		gather = pulse(t, windup * .85, windup, .1)
+		burst = pulse(t - windup, .08, .35, .6)
+	elseif action == "Beam" then
+		beam = pulse(t, .4, windup + 1, .4)
+		sweepYaw = .35 - .7 * smooth((t - windup + .1) / .9)
+	elseif action == "Roar" then
+		roar = pulse(t, .3, windup, .4)
+	end
+	local busy = math.max(kneel, rise, roar, lift, strike, rain, punchUp, punch, hunch, summon, gather, burst, beam)
+	local gait = m * (1 - busy)
+	local stride = s * gait
+	local sway = r.sway
+	local beat = math.max(0, math.sin(now * 2.2 + r.seed)) ^ 6
+	set(r, "Hips", CFrame.Angles(0, .06 * stride + sweepYaw * beam, .03 * stride),
+		Vector3.new(0, -.4 * math.abs(s) * gait - 4.2 * kneel - 1.8 * strike - 1.4 * punch - 2 * gather + .06 * breath, 0))
+	set(r, "Chest", CFrame.Angles(.04 * breath - .5 * kneel + .4 * roar + .2 * lift - .5 * strike + .3 * rain - .45 * punch
+		- .35 * hunch - .5 * gather + .35 * burst + .3 * beam, -.07 * stride + .3 * punchUp - .2 * punch, .03 * stride
+		+ .04 * shake * math.sin(now * 26)), Vector3.new(0, .08 * breath, 0))
+	set(r, "Head", CFrame.Angles(-.55 * kneel + .45 * roar + .25 * rain - .2 * strike + .05 * breath - .15 * hunch,
+		.1 * math.sin(now * .4 + r.seed) * (1 - busy), 0))
+	for index, side in {"L", "R"} do
+		local sign = if index == 1 then 1 else -1
+		local right = side == "R"
+		local out = -sign * (.8 * roar + 1.1 * summon + 1.3 * burst + .4 * shake + .6 * beam) + sign * (.5 * gather + .15 * kneel)
+		local pitch = -sign * stride * .3 + 2.7 * lift + .3 * strike + 2.4 * rain + .9 * roar + .6 * summon + .9 * gather
+			- .3 * kneel - .4 * beam
+		if right then
+			pitch += 2.4 * punchUp - .2 * punch
+		else
+			pitch += .3 * punch
+		end
+		set(r, "UpperArm" .. side, CFrame.Angles(pitch, 0, out))
+		set(r, "Forearm" .. side, CFrame.Angles(.2 + .6 * lift - .2 * strike + .5 * rain + .3 * gait * math.abs(s) + .5 * gather
+			+ .4 * kneel, 0, 0))
+		set(r, "Claw" .. side, CFrame.Angles(.2 * lift - .3 * strike + (if right then -.3 * punch else 0), 0, -sign * .3 * summon))
+		set(r, "Thigh" .. side, CFrame.Angles(sign * stride * .4 + 1.3 * kneel + .5 * strike + .4 * punch + .55 * gather, 0, 0))
+		set(r, "Shin" .. side, CFrame.Angles(-.5 * math.max(0, -sign * c) * gait - 1.5 * kneel - .6 * strike - .5 * punch
+			- .75 * gather, 0, 0))
+	end
+	local awake = if dormant then 0 elseif action == "Awaken" then ignite else 1
+	local flare = 2.4 * gather + 1.6 * roar + 1.2 * beam + .8 * math.max(lift, punchUp, rain)
+	glow(r, {GlowHeart = .1 + awake * (1 + .8 * beat) + flare + 1.5 * beam, GlowEyes = .05 + awake * (1 + 1.2 * roar + .5 * rain),
+		all = .1 + awake * (1 + .6 * math.max(lift, punch, burst, strike))})
+	paint(r, .12 + awake * (.88 + .25 * beat + .6 * flare + .8 * strike))
+end
+
+local SKINNED = {VenomSpitter = true, SporeShaman = true, MireBrute = true, MyceliumOverlord = true,
+	CrystalCrawler = true, SporeStalker = true, CrystalWingBat = true, SporeBehemoth = true}
+local STRIDE = {SporeShaman = 1.6, MireBrute = .75, MyceliumOverlord = .5, -- gait radians per stud walked
+	CrystalCrawler = .95, SporeStalker = 1.05, SporeBehemoth = .42}
+local BREATH = {VenomSpitter = 3.1, SporeShaman = 1.9, MireBrute = 1.5, MyceliumOverlord = 1.2, -- radians a second
+	CrystalCrawler = 1.6, SporeStalker = 1.4, CrystalWingBat = 2.2, SporeBehemoth = 1}
 
 local function register(model)
 	local art, root = model:FindFirstChild("Art"), model.PrimaryPart
@@ -393,6 +625,14 @@ RunService.PreSimulation:Connect(function(dt)
 				sporeShaman(r, now, breath, action, t, windup)
 			elseif r.kind == "MireBrute" then
 				mireBrute(r, now, breath, action, t, windup)
+			elseif r.kind == "CrystalCrawler" then
+				crystalCrawler(r, now, breath, action, t, windup)
+			elseif r.kind == "SporeStalker" then
+				sporeStalker(r, now, breath, action, t, windup)
+			elseif r.kind == "CrystalWingBat" then
+				crystalWingBat(r, now, breath, action, t, windup)
+			elseif r.kind == "SporeBehemoth" then
+				behemoth(r, now, breath, action, t, windup, model:GetAttribute("Dormant") == true)
 			elseif SKINNED[r.kind] then
 				overlord(r, now, breath, action, t, windup)
 			end

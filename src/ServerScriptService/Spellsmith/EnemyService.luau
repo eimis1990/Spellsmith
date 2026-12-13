@@ -73,15 +73,16 @@ local function add(model, root, cf, props)
 	return p
 end
 
--- Keep the physical footprint independent of the animated silhouette.
-local function collider(model, root, cf, size)
-	return add(model, root, cf, {Name = "Collider", Size = size, Transparency = 1, CanCollide = true})
+-- Keep the physical footprint independent of the animated silhouette. A ghost collider is only there to be clicked
+-- (the target lock) and blocks nobody: a flying bat's body, up in the air.
+local function collider(model, root, cf, size, ghost)
+	return add(model, root, cf, {Name = "Collider", Size = size, Transparency = 1, CanCollide = not ghost})
 end
 
--- Mission 1's rigs are in EnemyModels (studio/build_enemies.luau); Mission 2's skinned rigs in Mission2EnemyModels
--- (studio/build_mission2_enemies.luau, kept in the place).
+-- Mission 1's rigs are in EnemyModels (studio/build_enemies.luau); Mission 2's and Mission 3's skinned rigs in
+-- Mission2EnemyModels and Mission3EnemyModels (studio/build_mission2_enemies.luau, kept in the place).
 local function template(kind)
-	for _, name in { "EnemyModels", "Mission2EnemyModels" } do
+	for _, name in { "EnemyModels", "Mission2EnemyModels", "Mission3EnemyModels" } do
 		local library = storage:FindFirstChild(name)
 		local rig = library and library:FindFirstChild(kind)
 		if rig then
@@ -94,7 +95,8 @@ end
 local function buildEnemy(model, root, def, kind)
 	local rig = template(kind):Clone()
 	rig.Name = "Art"
-	local floor = -def.size.Y / 2 - HIP - rig:GetAttribute("MeshBottom")
+	-- a flyer's art hangs def.fly studs over its root's feet (the root walks the ground; hits are 2D)
+	local floor = -def.size.Y / 2 - HIP - rig:GetAttribute("MeshBottom") + (def.fly or 0)
 	rig:PivotTo(CFrame.new(0, floor, 0))
 	local mount = Instance.new("WeldConstraint")
 	mount.Part0, mount.Part1, mount.Parent = root, rig.PrimaryPart, root
@@ -103,9 +105,9 @@ local function buildEnemy(model, root, def, kind)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("EnemyKind", kind)
 	model:SetAttribute("ArtTop", floor + rig:GetAttribute("MeshBottom") + rig:GetAttribute("MeshHeight"))
-	if def.colliders then -- { offset from the root's centre, size }
+	if def.colliders then -- { offset from the root's centre, size[, ghost] }
 		for _, c in def.colliders do
-			collider(model, root, CFrame.new(c[1]), c[2])
+			collider(model, root, CFrame.new(c[1]), c[2], c[3])
 		end
 	elseif def.hop then
 		collider(model, root, CFrame.identity, def.size)
@@ -257,6 +259,55 @@ local Types = {
 		},
 		muzzle = Vector3.new(0, 9, -1),
 	},
+	-- Mission 3, the Crystal Spore Grotto (wiki/entities/mission-3-enemies.md): skinned rigs from the owner's models,
+	-- each with a brain in EnemyBrains.luau.
+	CrystalCrawler = {
+		element = "Earth",
+		name = "Crystal Crawler", hp = 300, speed = 8, attackRange = 30, attackCd = 2.6,
+		aggro = 36, xp = 55, coins = 24, radius = 3.4, pullable = false, ccMult = 0.5,
+		resist = { Earth = 0.5 }, -- granite plates
+		-- Crystal Charge, each shard of the Shard Volley, the Spine Burst after its Crystal Guard, the Crushing Bite;
+		-- guard: the share of a hit it takes while curled behind its spines
+		rush = 26, shard = 14, spines = 22, bite = 20, guard = 0.3,
+		size = Vector3.new(6.4, 6.2, 7.2), color = Color3.fromRGB(120, 215, 255), build = buildEnemy, brain = "CrystalCrawler",
+		colliders = { { Vector3.new(0, -0.6, 0), Vector3.new(6.2, 5, 7) } }, muzzle = Vector3.new(0, 3, 0),
+	},
+	SporeStalker = {
+		element = "Nature",
+		name = "Spore Stalker", hp = 200, speed = 9, attackRange = 30, attackCd = 2.4, keepAway = 9,
+		aggro = 36, xp = 40, coins = 17, radius = 2.4,
+		resist = { Nature = 0.5 }, -- a walking spore garden
+		-- Spore Spit, each tick of a spore cloud (every 0.5 s, and it slows), each swipe of Root Claw, Root Snare
+		spit = 14, cloud = 3, claw = 16, snare = 16,
+		size = Vector3.new(4.5, 8.6, 4), color = Color3.fromRGB(170, 240, 110), build = buildEnemy, brain = "SporeStalker",
+		colliders = { { Vector3.new(0, 0, 0), Vector3.new(4, 8.4, 3.6) } }, muzzle = Vector3.new(0, 2.2, -2.4),
+	},
+	CrystalWingBat = {
+		element = "Arcane",
+		name = "Crystal-Wing Bat", hp = 100, speed = 15, attackRange = 26, attackCd = 2.2,
+		aggro = 38, xp = 30, coins = 13, radius = 2.6, fly = 6.5,
+		resist = { Wind = 0.5 }, -- it rides the wind
+		screech = 15, dive = 20, pod = 12, -- Sonic Screech, Dive Bomb, each Spore Pod
+		size = Vector3.new(3, 3, 3), color = Color3.fromRGB(190, 150, 255), build = buildEnemy, brain = "CrystalWingBat",
+		-- the body up in the air, to be clicked; nothing on the ground to bump into
+		colliders = { { Vector3.new(0, 6.8, 0), Vector3.new(7, 4, 3), true } }, muzzle = Vector3.new(0, 6.6, -1.6),
+	},
+	SporeBehemoth = {
+		element = "Arcane",
+		name = "Crystalline Spore Behemoth", boss = true, hp = 2400, speed = 6, attackRange = 14, attackCd = 2.9,
+		aggro = 96, xp = 500, coins = 220, radius = 6, pullable = false, ccMult = 0.25, awaken = 7.2,
+		resist = { Earth = 0.5, Nature = 0.5 }, -- crystal and stone, crowned in spores
+		-- Crystal Slam, each Shard Lance, each crystal of Crystal Rain, a spore cloud's tick, each Prism Beam,
+		-- Shatter Nova
+		slam = 38, lance = 28, shardRain = 24, cloud = 5, prism = 30, nova = 34,
+		size = Vector3.new(12, 25.6, 9), color = Color3.fromRGB(150, 205, 255), build = buildEnemy, brain = "SporeBehemoth",
+		colliders = {
+			{ Vector3.new(0, 2, 0), Vector3.new(11, 12, 8) },
+			{ Vector3.new(-3.2, -7.9, 0), Vector3.new(4.2, 9.6, 4.6) },
+			{ Vector3.new(3.2, -7.9, 0), Vector3.new(4.2, 9.6, 4.6) },
+		},
+		muzzle = Vector3.new(0, 1, -4),
+	},
 	Dummy = {
 		name = "Training Dummy", dummy = true, hp = math.huge, radius = 1.8, pullable = false,
 		size = Vector3.new(3, 6, 2), color = Color3.fromRGB(210, 180, 120), build = buildDummy,
@@ -295,6 +346,15 @@ local function groundAt(pos, above, depth)
 	return hit and hit.Position.Y
 end
 EnemyService.groundAt = groundAt
+
+-- The solid floor under pos, through water: an enemy's step never takes a pond's surface for ground (Mission 3's marsh).
+local function solidAt(pos, above, depth)
+	local params = rays()
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(pos + Vector3.new(0, above or 4, 0), Vector3.new(0, -(depth or 60), 0), params)
+	params.IgnoreWater = false
+	return hit and hit.Position.Y
+end
 
 ---------------------------------------------------------------- spawning
 
@@ -515,6 +575,10 @@ function EnemyService.spawn(typeId, position, opts)
 	if def.boss then
 		model:SetAttribute("Boss", true) -- the HUD's boss bar looks for it
 	end
+	if def.awaken then -- it waits, head bowed and dim, until the gate seals behind a player (EnemyService.awaken)
+		e.dormant = true
+		model:SetAttribute("Dormant", true)
+	end
 	model.Parent = folder
 	if hum then
 		root:SetNetworkOwner(nil) -- server-owned so clients cannot move enemies
@@ -600,6 +664,15 @@ function EnemyService.healBosses()
 			e.enraged = false -- the Overlord's second phase starts again
 			e.phase = 0
 			showHealth(e)
+			if e.def.awaken then -- the Behemoth goes back to sleep at home: the next player through the gate wakes it again
+				e.dormant = true
+				e.provoked = nil
+				e.busyUntil, e.immuneUntil = 0, 0
+				e.model:SetAttribute("Dormant", true)
+				e.model:SetAttribute("Action", nil)
+				e.hum:Move(Vector3.zero)
+				e.model:PivotTo(CFrame.new(e.home + Vector3.new(0, e.def.size.Y / 2 + HIP, 0)) * CFrame.Angles(0, e.yaw, 0))
+			end
 		end
 	end
 end
@@ -632,11 +705,21 @@ function EnemyService.damage(e, amount, elementId, player)
 		return dmg, false
 	end
 
+	if now < (e.immuneUntil or 0) then
+		return 0, true -- the Behemoth while it awakens
+	end
+	if now < (e.guardUntil or 0) then -- a Crystal Crawler curled behind its spines
+		dmg = math.max(1, math.floor(dmg * def.guard + 0.5))
+	end
+	e.lastHurt = now
 	if player then
 		e.contributors[player] = true
 		-- being hit provokes the enemy, so sniping from outside its territory still starts a fight
 		e.provoked = player
 		e.provokedUntil = os.clock() + 6
+	end
+	if e.dormant then
+		EnemyService.wake(e, false) -- hit in its sleep: it wakes at once, with a roar but no cinematic
 	end
 	e.hp -= dmg
 	showHealth(e)
@@ -812,18 +895,37 @@ local function floorPoint(pos)
 end
 
 -- Shows a ground indicator on every client, then damages players still inside after `delay`. kind picks how it lands
--- on the clients (nil: the plain slam; "slam", "bloom", "sporefall", "nova", "shot"). Returns the floor point.
-function EnemyService.telegraph(pos, radius, delay, damage, source, kind)
+-- on the clients (nil: the plain slam; "slam", "bloom", "sporefall", "nova", "shot"; Mission 3's "spines", "snare",
+-- "crystalslam", "shatter", "shardfall", "cloud"). onHit(list), when given, gets the players it hit. Returns the floor
+-- point.
+function EnemyService.telegraph(pos, radius, delay, damage, source, kind, onHit)
 	local at = floorPoint(pos)
 	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = delay, kind = kind })
 	task.delay(delay, function()
 		if peaceful or (source and source.dead) then
 			return
 		end
-		hurt(playersIn(at, radius), damage, source)
+		local list = playersIn(at, radius)
+		hurt(list, damage, source)
+		if onHit and #list > 0 then
+			onHit(list)
+		end
 	end)
 	return at
 end
+
+-- Players slowed by spore clouds and roots until a time (os.clock), on top of the Frost Slime's aura: the AI step sets
+-- their walking speed and the Spored attribute the HUD shows.
+local sporedUntil = {}
+function EnemyService.slowPlayers(list, seconds)
+	local untilT = os.clock() + seconds
+	for _, p in ipairs(list) do
+		sporedUntil[p.player] = math.max(sporedUntil[p.player] or 0, untilT)
+	end
+end
+Players.PlayerRemoving:Connect(function(player)
+	sporedUntil[player] = nil
+end)
 
 ---------------------------------------------------------------- AI
 
@@ -889,7 +991,7 @@ local function safeMove(e, pos, speed, now)
 	if dir.Magnitude > 1.5 then
 		local feet = feetOf(e)
 		local ahead = here + dir.Unit * (e.def.radius + 2.5)
-		local floor = groundAt(Vector3.new(ahead.X, feet, ahead.Z), 3, 9)
+		local floor = solidAt(Vector3.new(ahead.X, feet, ahead.Z), 3, 9)
 		if not floor or floor < feet - 3.5 then
 			e.hum:Move(Vector3.zero)
 			return false
@@ -926,23 +1028,30 @@ local ctx = {
 	face = face,
 	action = action,
 	groundAt = groundAt,
-	circle = function(pos, radius, delay, damage, source, kind)
-		return EnemyService.telegraph(pos, radius, delay, damage, source, kind)
+	circle = function(pos, radius, delay, damage, source, kind, onHit)
+		return EnemyService.telegraph(pos, radius, delay, damage, source, kind, onHit)
 	end,
 	fx = function(name, data)
 		Fx:FireAllClients(name, data)
 	end,
 }
 
--- A line telegraph: a band `width` wide from `from` to `to` that fills over `delay`, then hurts who is on it.
-function ctx.line(from, to, width, delay, damage, source, kind)
+-- A line telegraph: a band `width` wide from `from` to `to` that fills over `delay`, then hurts who is on it (and
+-- passes them to onHit, when given). Mission 3's kinds: "lance" (crystal spikes burst up along it), "sonic" (rings of
+-- sound fly down it), "prism" (a beam of light from the Behemoth's heart).
+function ctx.line(from, to, width, delay, damage, source, kind, onHit)
 	local a, b = floorPoint(from), floorPoint(to)
-	Fx:FireAllClients("telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind })
+	Fx:FireAllClients("telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind,
+		origin = kind == "prism" and source and source.root and source.root.CFrame:PointToWorldSpace(source.def.muzzle) or nil })
 	task.delay(delay, function()
 		if peaceful or (source and source.dead) then
 			return
 		end
-		hurt(playersNear(a, b, width / 2 + 1), damage, source)
+		local list = playersNear(a, b, width / 2 + 1)
+		hurt(list, damage, source)
+		if onHit and #list > 0 then
+			onHit(list)
+		end
 	end)
 end
 
@@ -985,7 +1094,7 @@ end
 
 -- A rush down a line towards `to`, cut short before a drop or a wall (it never leaves its terrace). Players it runs
 -- into are hurt once and shoved aside on their own client. Returns false when there is no room to run.
-function ctx.charge(e, to, width, damage, push)
+function ctx.charge(e, to, width, damage, push, actionName, lineKind)
 	local here = e.root.Position
 	local feet = feetOf(e)
 	local dir = flat(to - here)
@@ -997,7 +1106,7 @@ function ctx.charge(e, to, width, damage, push)
 	local reach = 0
 	for d = 2, length, 2 do
 		local p = here + dir * d
-		local floor = groundAt(Vector3.new(p.X, feet, p.Z), 3, 8)
+		local floor = solidAt(Vector3.new(p.X, feet, p.Z), 3, 8)
 		if not floor or math.abs(floor - feet) > 2.5 then
 			break
 		end
@@ -1013,8 +1122,8 @@ function ctx.charge(e, to, width, damage, push)
 	local windup, speed = 0.8, 40
 	local seconds = reach / speed
 	local a = Vector3.new(here.X, feet, here.Z)
-	action(e, "Charge", windup)
-	Fx:FireAllClients("telegraphLine", { from = a, to = a + dir * (reach + e.def.radius), width = width, delay = windup, kind = "charge" })
+	action(e, actionName or "Charge", windup)
+	Fx:FireAllClients("telegraphLine", { from = a, to = a + dir * (reach + e.def.radius), width = width, delay = windup, kind = lineKind or "charge" })
 	e.busyUntil = os.clock() + windup + seconds + 0.5
 	task.delay(windup, function()
 		if e.dead or peaceful then
@@ -1111,7 +1220,75 @@ function ctx.summon(e, kind, count, ring)
 	end
 end
 
+-- A spore cloud: the circle warns for `delay`, then a cloud hangs there for `seconds`, hurting who stands in it every
+-- 0.5 s and slowing them for a second after each tick (Spore Stalker, Behemoth).
+function ctx.cloud(pos, radius, delay, seconds, tick, source)
+	local at = floorPoint(pos)
+	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = delay, kind = "cloud" })
+	task.delay(delay, function()
+		if peaceful or (source and source.dead) then
+			return
+		end
+		Fx:FireAllClients("hazard", { pos = at, radius = radius, seconds = seconds, kind = "spores" })
+		for _ = 1, math.floor(seconds / 0.5) do
+			task.wait(0.5)
+			if peaceful then
+				return
+			end
+			local list = playersIn(at, radius)
+			hurt(list, tick, source)
+			EnemyService.slowPlayers(list, 1)
+		end
+	end)
+end
+
+ctx.slow = function(list, seconds)
+	EnemyService.slowPlayers(list, seconds)
+end
+
 local brains = Brains(ctx)
+
+-- The Crystalline Spore Behemoth's awakening (wiki/entities/crystalline-spore-behemoth.md). With the cinematic (the
+-- gate sealed behind a player): it rises from its crouch over def.awaken seconds, its eyes and heart lighting, roars,
+-- raises its fists and slams the arena; it takes no damage and does nothing else meanwhile, and the clients get the
+-- world's effects at the moments the pose reaches them ("awaken" events). Without (hit in its sleep): a short roar.
+function EnemyService.wake(e, cinematic)
+	if not e.dormant or e.dead then
+		return
+	end
+	e.dormant = false
+	e.model:SetAttribute("Dormant", nil)
+	local now = os.clock()
+	local here = e.root.Position
+	if cinematic then
+		local seconds = e.def.awaken
+		action(e, "Awaken", seconds)
+		e.busyUntil = now + seconds + 0.3
+		e.immuneUntil = now + seconds
+		e.nextAttack = now + seconds + 1
+		for _, beat in { { 0.8, "ignite" }, { 3.0, "roar" }, { 3.3, "spikes" }, { 5.8, "slam" } } do
+			task.delay(beat[1], function()
+				if not e.dead then
+					Fx:FireAllClients("awaken", { step = beat[2], pos = e.root.Position, model = e.model })
+				end
+			end)
+		end
+	else
+		action(e, "Roar", 1.4)
+		e.busyUntil = now + 1.6
+		e.nextAttack = now + 2.2
+		Fx:FireAllClients("awaken", { step = "roar", pos = here, model = e.model })
+	end
+end
+
+-- Wakes every sleeping boss with its cinematic: MissionService calls it as the camera reaches the boss.
+function EnemyService.awaken()
+	for _, e in ipairs(enemies) do
+		if e.dormant then
+			EnemyService.wake(e, true)
+		end
+	end
+end
 
 -- Predictable three-step cycle: slam around itself, crystal rain on players, summon slimes.
 local function bossAttack(e, targets, now)
@@ -1212,9 +1389,9 @@ local function step()
 		end
 
 		local hum = e.hum
-		if peaceful then
+		if peaceful or e.dormant then
 			hum:Move(Vector3.zero)
-			continue -- mission complete: enemies stand down and cannot hurt players
+			continue -- mission complete: enemies stand down and cannot hurt players; a sleeping boss waits
 		end
 		if now < e.knockUntil then
 			continue -- being pushed back: no steering, no attacking
@@ -1281,7 +1458,7 @@ local function step()
 		Fx:FireAllClients("hits", { element = batch.element, dot = true, hits = batch.hits, player = who })
 	end
 
-	-- Frost Slime aura: slow players standing near one
+	-- Frost Slime aura: slow players standing near one; spore clouds and roots slow the same way (Spored)
 	for _, p in ipairs(players) do
 		local chilled = false
 		for _, e in ipairs(enemies) do
@@ -1290,9 +1467,11 @@ local function step()
 				break
 			end
 		end
-		if p.player:GetAttribute("Chilled") ~= chilled then
+		local spored = not peaceful and now < (sporedUntil[p.player] or 0)
+		if p.player:GetAttribute("Chilled") ~= chilled or (p.player:GetAttribute("Spored") == true) ~= spored then
 			p.player:SetAttribute("Chilled", chilled)
-			p.hum.WalkSpeed = chilled and 9 or 16
+			p.player:SetAttribute("Spored", spored or nil)
+			p.hum.WalkSpeed = (chilled or spored) and 9 or 16
 		end
 	end
 end

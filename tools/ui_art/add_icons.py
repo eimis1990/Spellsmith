@@ -71,6 +71,15 @@ WALLPAPERS = {
                            "trees with bright green crowns, giant glowing blue and purple mushrooms, mossy grey stone "
                            "walls, drifting low mist over the water, fireflies and soft teal and violet light. "
                            "Moody but inviting. No people or other figures."),
+    # Mission 3 (2026-12-13, its first): the Crystal Spore Grotto, from above the marsh's path to the Runic Gate
+    "wallpaper_mission3": ("refs/mission3.jpg",
+                           "a magical crystal grotto under a violet night sky full of stars: a dirt path through a "
+                           "glowing marsh of giant purple and blue mushrooms and still ponds leads up stone stairs to "
+                           "a walled courtyard of ancient ruins and a great runic gate shining gold, beyond it a round "
+                           "arena crowned with tall glowing cyan and violet crystals; on the left a sandy quarry with a "
+                           "wooden mine tower, on the right deep purple caverns full of glowing crystals. Spores and "
+                           "sparkles drifting in the air, teal and violet light. Mysterious and exciting. No people or "
+                           "other figures."),
     "wallpaper_arena": ("refs/arena.jpg",
                         "a magical battle arena at night under a purple starry sky: a square white stone tournament "
                         "stage with four tall pointed spires and a glowing magic circle, inside a great ring of "

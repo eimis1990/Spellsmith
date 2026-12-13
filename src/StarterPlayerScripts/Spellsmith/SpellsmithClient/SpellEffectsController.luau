@@ -1015,7 +1015,237 @@ local KIND_COLOR = {
 	nova = Color3.fromRGB(230, 110, 255),
 	roots = Color3.fromRGB(150, 210, 90),
 	charge = Color3.fromRGB(255, 150, 70),
+	-- Mission 3 (EnemyBrains.luau): crystal attacks cyan, spores green, the bats' and the Behemoth's magic lilac
+	spines = Color3.fromRGB(110, 225, 255),
+	crystalslam = Color3.fromRGB(110, 225, 255),
+	shardfall = Color3.fromRGB(150, 230, 255),
+	lance = Color3.fromRGB(110, 225, 255),
+	shatter = Color3.fromRGB(200, 150, 255),
+	cloud = Color3.fromRGB(160, 240, 110),
+	snare = Color3.fromRGB(150, 210, 90),
+	sonic = Color3.fromRGB(200, 160, 255),
+	dive = Color3.fromRGB(200, 160, 255),
+	prism = Color3.fromRGB(220, 240, 255),
 }
+
+---------------------------------------------------------------- Mission 3's crystal effects (wiki/entities/mission-3-enemies.md)
+
+local CRYSTAL = Color3.fromRGB(120, 220, 255)
+local CRYSTAL_DEEP = Color3.fromRGB(80, 150, 235)
+
+-- A crystal spike bursting up out of the floor at pos, `height` tall, leaning a little, then sinking away.
+local function crystalSpike(pos, height, color, hold)
+	local width = math.max(0.8, height * 0.28)
+	local lean = CFrame.Angles(math.random() * 0.5 - 0.25, math.random() * 6.28, math.random() * 0.5 - 0.25)
+	local base = CFrame.new(GroundSurface.at(pos, 1, 0)) * lean
+	local spike = newPart({ Name = "CrystalSpike", Material = Enum.Material.Glass, Transparency = 0.15, Color = color or CRYSTAL,
+		Size = Vector3.new(width, height, width), CFrame = base * CFrame.new(0, -height / 2, 0) })
+	local core = newPart({ Name = "SpikeCore", Color = color or CRYSTAL, Transparency = 0.35,
+		Size = Vector3.new(width * 0.45, height * 0.9, width * 0.45), CFrame = spike.CFrame })
+	-- a pointed tip: a square turned 45 degrees and stood on its corner
+	local tipSize = width * 0.72
+	local tipAt = CFrame.new(0, height / 2, 0) * CFrame.Angles(0, math.rad(45), math.rad(45))
+	local tip = newPart({ Name = "SpikeTip", Material = Enum.Material.Glass, Transparency = 0.15, Color = color or CRYSTAL,
+		Size = Vector3.new(tipSize, tipSize, width), CFrame = spike.CFrame * tipAt })
+	local up = base * CFrame.new(0, height * 0.42, 0)
+	tween(spike, 0.12, { CFrame = up }, Enum.EasingStyle.Back)
+	tween(core, 0.12, { CFrame = up }, Enum.EasingStyle.Back)
+	tween(tip, 0.12, { CFrame = up * tipAt }, Enum.EasingStyle.Back)
+	task.delay(hold or 0.8, function()
+		local down = base * CFrame.new(0, -height * 0.6, 0)
+		tween(spike, 0.4, { CFrame = down, Transparency = 1 })
+		tween(core, 0.4, { CFrame = down, Transparency = 1 })
+		tween(tip, 0.4, { CFrame = down * tipAt, Transparency = 1 })
+	end)
+	Debris:AddItem(spike, (hold or 0.8) + 0.5)
+	Debris:AddItem(core, (hold or 0.8) + 0.5)
+	Debris:AddItem(tip, (hold or 0.8) + 0.5)
+end
+
+-- Spikes in a ring of `radius` round centre (and, with `fill`, rings inside it), bursting outward a ring at a time.
+local function spikeRing(centre, radius, height, color, fill)
+	local rings = fill and math.max(1, math.floor(radius / 7)) or 1
+	for k = 1, rings do
+		local r = radius * k / rings
+		local count = math.max(5, math.floor(r * 0.7))
+		task.delay((k - 1) * 0.06, function()
+			for i = 1, count do
+				local a = (i + math.random() * 0.4) / count * math.pi * 2
+				crystalSpike(centre + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r), height * (0.75 + math.random() * 0.5), color)
+			end
+		end)
+	end
+end
+
+-- A flat shockwave ring sweeping out over the floor.
+local function shockRing(centre, radius, color, seconds)
+	local base = CFrame.new(GroundSurface.at(centre, 4, 0.3)) * FLAT
+	local ring = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 3, 3), CFrame = base, Color = color, Transparency = 0.55 })
+	tween(ring, seconds or 0.5, { Size = Vector3.new(0.35, radius * 2, radius * 2), Transparency = 1 })
+	Debris:AddItem(ring, (seconds or 0.5) + 0.1)
+end
+
+-- A crystal shard falling from high above onto `to`.
+local function fallCrystal(to, seconds)
+	local shard = newPart({ Name = "FallingShard", Material = Enum.Material.Glass, Transparency = 0.1, Color = CRYSTAL,
+		Size = Vector3.new(1.3, 4.2, 1.3), CFrame = CFrame.new(to + Vector3.new(0, 70, 0)) * CFrame.Angles(0.3, math.random() * 6, 0.2) })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(CRYSTAL)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(0.25, 0.45)
+	pe.Rate = 50
+	pe.Speed = NumberRange.new(0.5, 1.5)
+	pe.Parent = shard
+	tween(shard, seconds, { CFrame = CFrame.new(to + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0.3, 0, 0.2) },
+		Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(shard, seconds + 0.05)
+end
+
+-- How Mission 3's circles land (handlers.telegraph): at the floor point, with the event's data.
+local LANDINGS = {}
+function LANDINGS.spines(at, d)
+	spikeRing(at, d.radius * 0.55, 3.4, CRYSTAL)
+	spikeRing(at, d.radius, 2.6, CRYSTAL)
+	colorPuff(at + UP * 2, CRYSTAL, 40, 24)
+	sfx("shatter", at, 0.8, 0.9)
+	Effects.shake(1, at, d.radius * 3)
+end
+function LANDINGS.crystalslam(at, d)
+	shockRing(at, d.radius * 1.15, CRYSTAL, 0.45)
+	spikeRing(at, d.radius, 6, CRYSTAL, true)
+	colorPuff(at + UP * 2, CRYSTAL, 60, 30)
+	sfx("heavy_boom", at, 0.8, 1)
+	sfx("shatter", at, 0.7, 0.8)
+	Effects.shake(1.6, at, 90)
+end
+function LANDINGS.shatter(at, d)
+	shockRing(at, d.radius * 1.1, KIND_COLOR.shatter, 0.55)
+	shockRing(at, d.radius * 0.6, CRYSTAL, 0.4)
+	spikeRing(at, d.radius, 7, Color3.fromRGB(190, 150, 255), true)
+	colorPuff(at + UP * 4, KIND_COLOR.shatter, 80, 40)
+	sfx("shock_wave", at, 0.75, 1, nil, 160)
+	sfx("shatter", at, 0.6, 1)
+	Effects.shake(2.2, at, 140)
+end
+function LANDINGS.shardfall(at, d)
+	for _ = 1, 3 do
+		crystalSpike(at + Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10), 2.4 + math.random() * 1.5, CRYSTAL, 0.5)
+	end
+	colorPuff(at + UP, CRYSTAL, 30, 22)
+	sfx("shatter", at, 0.9 + math.random() * 0.3, 0.7)
+	Effects.shake(0.7, at, d.radius * 4)
+end
+function LANDINGS.snare(at, d)
+	for i = 1, 9 do
+		local a = i / 9 * math.pi * 2
+		local spot = at + Vector3.new(math.cos(a), 0, math.sin(a)) * d.radius * (0.3 + math.random() * 0.6)
+		local h = 3 + math.random() * 2.5
+		local root = newPart({ Material = Enum.Material.Wood, Color = Color3.fromRGB(96, 70, 52), Size = Vector3.new(0.8, h, 0.8),
+			CFrame = CFrame.new(spot - Vector3.new(0, h / 2, 0)) * CFrame.Angles(math.random() * 0.6 - 0.3, math.random() * 6, math.random() * 0.6 - 0.3) })
+		tween(root, 0.12, { CFrame = root.CFrame + Vector3.new(0, h * 0.85, 0) }, Enum.EasingStyle.Back)
+		task.delay(1.6, function()
+			tween(root, 0.4, { CFrame = root.CFrame - Vector3.new(0, h, 0), Transparency = 1 })
+		end)
+		Debris:AddItem(root, 2.1)
+	end
+	colorPuff(at + UP, KIND_COLOR.snare, 26, 14)
+	sfx("rock_rise", at, 1.1, 0.8)
+end
+function LANDINGS.cloud(at)
+	colorPuff(at + UP * 2, KIND_COLOR.cloud, 30, 10)
+	sfx("burst_Nature", at, 0.8, 0.7)
+end
+
+-- How Mission 3's lines land (handlers.telegraphLine): a, b the floor points at its ends.
+local LINE_LANDINGS = {}
+function LINE_LANDINGS.lance(a, b, d)
+	local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length = dir.Magnitude
+	dir = dir.Unit
+	sfx("rock_rise", a:Lerp(b, 0.4), 1.05, 0.9)
+	sfx("shatter", a:Lerp(b, 0.3), 0.8, 0.7)
+	Effects.shake(1, a:Lerp(b, 0.3), 70)
+	for i = 0, math.floor(length / 3.2) do
+		local spot = a + dir * (i * 3.2 + 1.5) + Vector3.new((math.random() - 0.5) * d.width * 0.5, 0, 0)
+		task.delay(i * 0.022, crystalSpike, spot, 3.5 + math.random() * 3, CRYSTAL, 0.7)
+	end
+end
+function LINE_LANDINGS.sonic(a, b, d)
+	local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length = dir.Magnitude
+	sfx("zap", a, 0.55, 0.9)
+	for k = 0, 2 do
+		task.delay(k * 0.07, function()
+			local ring = newPart({ Shape = Enum.PartType.Cylinder, Color = KIND_COLOR.sonic, Transparency = 0.35,
+				Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.lookAt(a + UP * 3, a + UP * 3 + dir) * CFrame.Angles(0, math.pi / 2, 0) })
+			local finish = CFrame.lookAt(b + UP * 3, b + UP * 3 + dir) * CFrame.Angles(0, math.pi / 2, 0)
+			tween(ring, 0.3, { CFrame = finish, Size = Vector3.new(0.3, d.width * 1.3, d.width * 1.3), Transparency = 0.9 }, Enum.EasingStyle.Linear)
+			Debris:AddItem(ring, 0.35)
+		end)
+	end
+	colorPuff(b + UP * 2, KIND_COLOR.sonic, 18, 14)
+	Effects.shake(0.5, a:Lerp(b, 0.5), length)
+end
+function LINE_LANDINGS.prism(a, b, d)
+	local from = typeof(d.origin) == "Vector3" and d.origin or a + UP * 10
+	local to = b + UP * 1.5
+	local length = (to - from).Magnitude
+	local beam = newPart({ Name = "PrismBeam", Color = KIND_COLOR.prism, Transparency = 0.05,
+		Size = Vector3.new(d.width * 0.55, d.width * 0.55, length), CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to) })
+	local glowBeam = newPart({ Name = "PrismGlow", Color = Color3.fromRGB(170, 140, 255), Transparency = 0.6,
+		Size = Vector3.new(d.width * 1.3, d.width * 1.3, length), CFrame = beam.CFrame })
+	tween(beam, 0.45, { Size = Vector3.new(0.1, 0.1, length), Transparency = 1 })
+	tween(glowBeam, 0.45, { Size = Vector3.new(0.2, 0.2, length), Transparency = 1 })
+	Debris:AddItem(beam, 0.5)
+	Debris:AddItem(glowBeam, 0.5)
+	shockRing(b, 5, KIND_COLOR.prism, 0.3)
+	colorPuff(b + UP, KIND_COLOR.prism, 30, 24)
+	sfx("zap", b, 0.7, 1)
+	sfx("beam_charge", from, 1.3, 0.6)
+	Effects.shake(1, b, 80)
+end
+function LINE_LANDINGS.dive(a, b)
+	colorPuff(b + UP * 2, KIND_COLOR.dive, 20, 16)
+	sfx("dash", a:Lerp(b, 0.5), 0.8, 0.7)
+end
+
+-- The Behemoth's awakening and roars (EnemyService.wake): the world's part of what its pose shows.
+handlers.awaken = function(d)
+	local model = d.model
+	local root = model and model.PrimaryPart
+	local pos = root and root.Position or d.pos
+	local floor = GroundSurface.at(pos, 6, 0)
+	if d.step == "ignite" then
+		local head = pos + Vector3.new(0, 7, -4)
+		local flash = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, Color = CRYSTAL, Position = head, Transparency = 0.2 })
+		tween(flash, 0.6, { Size = Vector3.one * 14, Transparency = 1 })
+		Debris:AddItem(flash, 0.7)
+		colorPuff(head, CRYSTAL, 40, 12)
+		sfx("invoke", head, 0.6, 0.9, nil, 200)
+		sfx("ring", head, 0.7, 0.7, nil, 200)
+	elseif d.step == "roar" then
+		sfx("sub_drop", pos, 0.75, 1, nil, 220)
+		sfx("shock_wave", pos, 0.65, 0.9, nil, 220)
+		Effects.shake(2.4, pos, 180)
+		shockRing(floor, 70, Color3.fromRGB(190, 150, 255), 1)
+		shockRing(floor, 40, CRYSTAL, 0.7)
+	elseif d.step == "spikes" then
+		spikeRing(floor, 22, 7, CRYSTAL)
+		task.delay(0.12, spikeRing, floor, 32, 9, Color3.fromRGB(190, 150, 255))
+		sfx("rock_rise", floor, 0.8, 1, nil, 200)
+		sfx("shatter", floor, 0.6, 1, nil, 200)
+	elseif d.step == "slam" then
+		shockRing(floor, 80, CRYSTAL, 0.9)
+		spikeRing(floor, 18, 8, CRYSTAL, true)
+		colorPuff(floor + UP * 3, CRYSTAL, 90, 40)
+		sfx("quake", floor, 0.8, 1, nil, 220)
+		sfx("heavy_boom", floor, 0.7, 1, nil, 220)
+		Effects.shake(3, floor, 220)
+	end
+end
 
 -- A spore pod or anything else falling from high above onto `to` over `seconds`.
 local function fallOnto(to, seconds, color, size)
@@ -1046,12 +1276,19 @@ handlers.telegraph = function(d)
 	tween(inner, d.delay, { Size = Vector3.new(0.16, diameter, diameter) }, Enum.EasingStyle.Linear)
 	if d.kind == "sporefall" then
 		task.delay(math.max(0, d.delay - 0.55), fallOnto, base.Position, math.min(0.55, d.delay), KIND_COLOR.sporefall, 2.2)
+	elseif d.kind == "shardfall" then
+		task.delay(math.max(0, d.delay - 0.5), fallCrystal, base.Position, math.min(0.5, d.delay))
 	end
 	task.delay(d.delay, function()
 		outer:Destroy()
 		inner.Color = Color3.fromRGB(255, 230, 200)
 		tween(inner, 0.25, { Transparency = 1 })
 		Debris:AddItem(inner, 0.3)
+		local land = LANDINGS[d.kind]
+		if land then
+			land(base.Position, d)
+			return
+		end
 		if d.kind == "shot" then
 			return -- enemyShot plays the impact
 		end
@@ -1089,6 +1326,11 @@ handlers.telegraphLine = function(d)
 		band:Destroy()
 		tween(fill, 0.3, { Transparency = 1 })
 		Debris:AddItem(fill, 0.35)
+		local land = LINE_LANDINGS[d.kind]
+		if land then
+			land(a, b, d)
+			return
+		end
 		if d.kind ~= "roots" then
 			return
 		end
@@ -1123,6 +1365,9 @@ local SHOTS = {
 	venomSmall = { size = 0.8, color = Color3.fromRGB(150, 255, 70), material = Enum.Material.Neon, arc = 3, sound = "pop", puff = 14 },
 	spore = { size = 1.1, color = Color3.fromRGB(130, 225, 255), material = Enum.Material.Neon, arc = 6, sound = "impact_Nature", puff = 22 },
 	boulder = { size = 2.8, color = Color3.fromRGB(108, 112, 96), material = Enum.Material.Slate, arc = 10, sound = "heavy_boom", puff = 30, shake = 1.2 },
+	-- Mission 3: a Crystal Crawler's razor shard (a glass spike, nearly straight), a spore glob (Spore Stalker, Behemoth)
+	shard = { size = 1.4, color = Color3.fromRGB(130, 225, 255), material = Enum.Material.Glass, arc = 1.5, sound = "shatter", puff = 18 },
+	sporeglob = { size = 1.4, color = Color3.fromRGB(170, 245, 110), material = Enum.Material.Neon, arc = 8, sound = "impact_Nature", puff = 24 },
 }
 
 handlers.enemyShot = function(d)
@@ -1130,7 +1375,11 @@ handlers.enemyShot = function(d)
 	local to = GroundSurface.at(d.to, 1, look.size * 0.4)
 	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * look.size,
 		Color = look.color, Material = look.material, Position = d.from })
-	if look.material ~= Enum.Material.Neon then
+	if d.kind == "shard" then
+		ball.Shape = Enum.PartType.Block
+		ball.Size = Vector3.new(look.size * 0.5, look.size * 0.5, look.size * 2.2)
+		ball.Transparency = 0.1
+	elseif look.material ~= Enum.Material.Neon then
 		ball.Shape = Enum.PartType.Block
 		ball.Size = Vector3.new(look.size, look.size * 0.8, look.size * 0.9)
 	else
@@ -1152,7 +1401,8 @@ handlers.enemyShot = function(d)
 	conn = RunService.RenderStepped:Connect(function()
 		local t = math.clamp((os.clock() - start) / d.flight, 0, 1)
 		local pos = d.from:Lerp(to, t) + Vector3.new(0, look.arc * 4 * t * (1 - t), 0)
-		ball.CFrame = CFrame.new(pos) * (if d.kind == "boulder" then spin * CFrame.Angles(t * 9, t * 5, 0) else CFrame.identity)
+		ball.CFrame = if d.kind == "shard" then CFrame.lookAt(pos, to + UP * 0.5)
+			else CFrame.new(pos) * (if d.kind == "boulder" then spin * CFrame.Angles(t * 9, t * 5, 0) else CFrame.identity)
 		if t >= 1 then
 			conn:Disconnect()
 			ball:Destroy()
@@ -1165,8 +1415,51 @@ handlers.enemyShot = function(d)
 	end)
 end
 
+-- A spore cloud (Mission 3's Spore Stalker and Behemoth): billows of green and violet hanging over the floor for
+-- d.seconds, spores drifting in them.
+local function sporeCloud(d)
+	local centre = GroundSurface.at(d.pos, d.radius, 0)
+	local puffs = {}
+	for i = 1, math.clamp(math.floor(d.radius * 0.9), 4, 10) do
+		local a = i / 7 * math.pi * 2 + math.random()
+		local r = d.radius * (0.2 + math.random() * 0.55)
+		local size = d.radius * (0.55 + math.random() * 0.35)
+		local tint = if i % 3 == 0 then Color3.fromRGB(190, 140, 255) else Color3.fromRGB(150, 230, 110)
+		local cloud = newPart({ Name = "SporeCloud", Shape = Enum.PartType.Ball, Material = Enum.Material.SmoothPlastic, Color = tint,
+			Transparency = 1, Size = Vector3.one * size * 0.4,
+			Position = centre + Vector3.new(math.cos(a) * r, size * 0.25, math.sin(a) * r) })
+		tween(cloud, 0.5, { Transparency = 0.82, Size = Vector3.one * size })
+		table.insert(puffs, cloud)
+	end
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(Color3.fromRGB(180, 255, 130), Color3.fromRGB(200, 150, 255))
+	pe.LightEmission = 0.8
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(1.2, 2.2)
+	pe.Rate = 6 * d.radius
+	pe.Speed = NumberRange.new(0.5, 1.5)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Acceleration = Vector3.new(0, 0.6, 0)
+	pe.Shape = Enum.ParticleEmitterShape.Sphere
+	pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	pe.Parent = puffs[1]
+	task.delay(d.seconds, function()
+		pe.Enabled = false
+		for _, cloud in puffs do
+			tween(cloud, 0.8, { Transparency = 1, Size = cloud.Size * 1.3 })
+			Debris:AddItem(cloud, 2.4)
+		end
+	end)
+end
+
 -- A Venom Spitter's puddle: a pool of glowing venom with bubbles that lasts d.seconds.
 handlers.hazard = function(d)
+	if d.kind == "spores" then
+		sporeCloud(d)
+		return
+	end
 	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.12)) * FLAT
 	local diameter = d.radius * 2
 	local pool = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 1, 1), CFrame = base, Color = Color3.fromRGB(120, 235, 60), Transparency = 0.35 })

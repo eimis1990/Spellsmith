@@ -33,6 +33,7 @@ local Art = {
 	minimapMission1 = "rbxassetid://106474689442330",
 	minimapMission1B = "rbxassetid://88874377712854",
 	minimapMission2 = "rbxassetid://136208897192007",
+	minimapMission3 = "rbxassetid://140624127161566", -- baked 2026-12-13 by tools/ui_art/bake_hud_map.py --region 8640 -3336 9360 -2584, cut to 980 x 1024
 	minimapArena = "rbxassetid://86994982243149", -- baked 2026-12-12 by tools/ui_art/bake_hud_map.py --region -3256 -256 -2744 256, the ring wall drawn on in lilac
 	keyEngraved = "rbxassetid://131730554470722",
 	keyGolden = "rbxassetid://134119527423470",

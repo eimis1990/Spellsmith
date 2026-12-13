@@ -16,8 +16,9 @@ local enemies = {} -- alive enemy records
 EnemyService.list = enemies
 EnemyService.onDefeat = nil -- function(player, enemy), for every player who damaged an enemy that fell; set by Main
 EnemyService.onDeath = nil -- function(enemy), once for every enemy that falls; set by Main
--- The share of a hit that reaches a player (their wand or staff's defense); Main points it at Progression.
-EnemyService.defense = function(_player)
+-- The share of a hit that reaches a player (their wand or staff's defense, their cape's resistance to the hit's
+-- element); Main points it at Progression.
+EnemyService.defense = function(_player, _elementId)
 	return 1
 end
 EnemyService.dummies = {} -- the training dummy records: one in each of the lobby's training grounds
@@ -172,9 +173,11 @@ end
 ---------------------------------------------------------------- types
 
 -- resist = { [element id] = share of that element's damage the enemy takes }. An enemy that resists an element is
--- also untouched by its status effect (EnemyService.applyStatus), and its plate says what it resists.
+-- also untouched by its status effect (EnemyService.applyStatus), and its plate says what it resists. element: the
+-- element of its attacks (since 2026-12-13), which a player's wizard cape can resist (wiki/entities/wizard-capes.md).
 local Types = {
 	GreenSlime = {
+		element = "Nature",
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
 		aggro = 26, xp = 10, coins = 4, radius = 1.8, hop = true, -- short aggro keeps the spawn pad, forge and dummy safe
@@ -182,6 +185,7 @@ local Types = {
 		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildEnemy,
 	},
 	FrostSlime = {
+		element = "Frost",
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
 		aggro = 30, xp = 20, coins = 8, radius = 2.2, hop = true,
 		aura = 12, -- players inside this radius are slowed
@@ -189,6 +193,7 @@ local Types = {
 		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildEnemy,
 	},
 	Golem = {
+		element = "Earth",
 		name = "Armored Golem", hp = 200, speed = 6.5, attackRange = 8, attackCd = 2.8,
 		aggro = 32, xp = 45, coins = 20, radius = 3.2,
 		pullable = false, ccMult = 0.5,
@@ -197,6 +202,7 @@ local Types = {
 		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildEnemy,
 	},
 	Guardian = {
+		element = "Arcane",
 		name = "Crystal Guardian", boss = true, hp = 1000, speed = 5, attackRange = 9, attackCd = 3.2,
 		aggro = 44, xp = 200, coins = 100, radius = 5,
 		pullable = false, ccMult = 0.25,
@@ -206,6 +212,7 @@ local Types = {
 	-- Mission 2, the Whispering Mire (wiki/entities/mission-2-enemies.md): skinned rigs from the owner's models, each with
 	-- a brain in EnemyBrains.luau. muzzle: where its shots leave, from the root's centre (the creature faces -Z).
 	VenomSpitter = {
+		element = "Nature",
 		name = "Venom Spitter", hp = 110, speed = 10, attackRange = 30, attackCd = 2.4, keepAway = 10,
 		aggro = 34, xp = 22, coins = 9, radius = 2.3, hop = true, jump = 30,
 		resist = { Water = 0.5 }, -- a toad: soaking water runs off it
@@ -214,6 +221,7 @@ local Types = {
 		colliders = { { Vector3.zero, Vector3.new(4.2, 3.4, 4.6) } }, muzzle = Vector3.new(0, 1, -2.5),
 	},
 	SporeShaman = {
+		element = "Nature",
 		name = "Spore Shaman", hp = 140, speed = 8, attackRange = 32, attackCd = 2.8, keepAway = 12,
 		aggro = 36, xp = 30, coins = 12, radius = 1.9,
 		resist = { Arcane = 0.5 }, -- a mage: raw magic washes over it
@@ -222,6 +230,7 @@ local Types = {
 		colliders = { { Vector3.zero, Vector3.new(3, 6.2, 3) } }, muzzle = Vector3.new(1.9, 2.3, -1.6),
 	},
 	MireBrute = {
+		element = "Earth",
 		name = "Mire Brute", hp = 320, speed = 7, attackRange = 9, attackCd = 2.6,
 		aggro = 38, xp = 60, coins = 26, radius = 3.4, pullable = false, ccMult = 0.5,
 		resist = { Earth = 0.5 }, -- it is made of stone
@@ -235,6 +244,7 @@ local Types = {
 		muzzle = Vector3.new(3, 4.6, -1),
 	},
 	MyceliumOverlord = {
+		element = "Nature",
 		name = "Mycelium Overlord", boss = true, hp = 1500, speed = 6, attackRange = 11, attackCd = 3,
 		aggro = 64, xp = 350, coins = 160, radius = 5, pullable = false, ccMult = 0.25,
 		resist = { Nature = 0.5 }, -- the mire's own growth
@@ -787,9 +797,11 @@ local function playersIn(at, radius)
 	return out
 end
 
-local function hurt(list, damage)
+-- source: the enemy whose attack it is; its type's element (Types) is the hit's, which a cape can resist.
+local function hurt(list, damage, source)
+	local element = source and source.def and source.def.element
 	for _, p in ipairs(list) do
-		p.hum:TakeDamage(damage * EnemyService.defense(p.player))
+		p.hum:TakeDamage(damage * EnemyService.defense(p.player, element))
 	end
 end
 
@@ -808,7 +820,7 @@ function EnemyService.telegraph(pos, radius, delay, damage, source, kind)
 		if peaceful or (source and source.dead) then
 			return
 		end
-		hurt(playersIn(at, radius), damage)
+		hurt(playersIn(at, radius), damage, source)
 	end)
 	return at
 end
@@ -930,7 +942,7 @@ function ctx.line(from, to, width, delay, damage, source, kind)
 		if peaceful or (source and source.dead) then
 			return
 		end
-		hurt(playersNear(a, b, width / 2 + 1), damage)
+		hurt(playersNear(a, b, width / 2 + 1), damage, source)
 	end)
 end
 
@@ -949,7 +961,7 @@ function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
 			if peaceful then
 				return
 			end
-			hurt(playersIn(at, radius), damage)
+			hurt(playersIn(at, radius), damage, e)
 			if onLand then
 				onLand(at)
 			end
@@ -958,7 +970,7 @@ function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
 end
 
 -- A lingering patch (a venom puddle) that hurts who stands in it every 0.5 s for `seconds`.
-function ctx.hazard(pos, radius, seconds, tick, _source, kind)
+function ctx.hazard(pos, radius, seconds, tick, source, kind)
 	Fx:FireAllClients("hazard", { pos = pos, radius = radius, seconds = seconds, kind = kind })
 	task.spawn(function()
 		for _ = 1, math.floor(seconds / 0.5) do
@@ -966,7 +978,7 @@ function ctx.hazard(pos, radius, seconds, tick, _source, kind)
 			if peaceful then
 				return
 			end
-			hurt(playersIn(pos, radius), tick)
+			hurt(playersIn(pos, radius), tick, source)
 		end
 	end)
 end
@@ -1023,7 +1035,7 @@ function ctx.charge(e, to, width, damage, push)
 			for _, p in ipairs(playersIn(foot, width / 2 + 1.5)) do
 				if not hit[p.player] then
 					hit[p.player] = true
-					p.hum:TakeDamage(damage * EnemyService.defense(p.player))
+					p.hum:TakeDamage(damage * EnemyService.defense(p.player, e.def.element))
 					local side = flat(p.root.Position - root.Position)
 					local away = dir + (side.Magnitude > 0.1 and side.Unit or Vector3.zero) * 0.8
 					Fx:FireClient(p.player, "shove", { dir = away.Unit, distance = push })
@@ -1255,7 +1267,7 @@ local function step()
 					e.busyUntil = now + def.slam.windup + 0.4
 				else
 					action(e, "Bump", 0)
-					target.hum:TakeDamage(def.damage * EnemyService.defense(target.player))
+					target.hum:TakeDamage(def.damage * EnemyService.defense(target.player, def.element))
 				end
 			end
 		else

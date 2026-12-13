@@ -16,7 +16,8 @@ local Gestures = {}
 Gestures.RELEASE = 0.06 -- seconds into a Projectile's gesture at which the wand points at the target
 
 local rad = math.rad
-local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "Waist" }
+local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "LeftWrist", "Waist",
+	"RightHip", "RightKnee", "RightAnkle", "LeftHip", "LeftKnee", "LeftAnkle" } -- the legs only for held poses
 
 local function smooth(a, b, t) -- 0 before a, 1 after b, eased between
 	if b <= a then
@@ -135,6 +136,25 @@ local BEHAVIOR = {
 		end,
 	},
 }
+
+-- Held poses (Gestures.hold): one that lasts while something does, under any cast's gesture. Levitate (a wizard cape's
+-- levitation, Levitation.luau): floating upright, arms held out low to the sides with the palms down, one knee drawn up
+-- and the toes pointed, all breathing slowly with the float's bob. Legs: +x swings a hip or bends a knee forward, an
+-- ankle's -x points the toes down.
+local HOLDS = {
+	Levitate = function(t)
+		local s = math.sin(t * 2 * math.pi * 0.55)
+		local lift = 0.06 * s
+		return {
+			RightShoulder = point(0.75, -0.62 + lift, -0.28), RightElbow = bend(22), RightWrist = bend(0, 0, -12),
+			LeftShoulder = point(-0.75, -0.62 + lift, -0.28), LeftElbow = bend(22), LeftWrist = bend(0, 0, 12),
+			Waist = bend(3 + 2 * s),
+			RightHip = bend(18 + 3 * s), RightKnee = bend(-38 - 4 * s), RightAnkle = bend(-30),
+			LeftHip = bend(-4 - 2 * s), LeftKnee = bend(-16), LeftAnkle = bend(-26),
+		}
+	end,
+}
+local HOLD_IN, HOLD_OUT = 0.25, 0.35 -- seconds to blend a held pose in, and out after it ends
 
 local active = {} -- one joint writer per character for the equipped stance and any cast over it
 -- What each joint's own animation set it to, and what we last wrote, so a joint no animation track drives is blended
@@ -255,6 +275,22 @@ local function staffArm(rig, root, dt, pose, weight)
 	end
 end
 
+-- Holds a pose (a name in HOLDS) on a character until untilClock (os.clock()); a cast's gesture plays over it. Called
+-- again, it moves the end; Gestures.hold(char, nil) lets it go now.
+function Gestures.hold(char, name, untilClock)
+	if not char or not (active[char] or char:FindFirstChild("RightShoulder", true)) then return end
+	local rig = rigFor(char)
+	if not name then
+		if rig.hold then rig.hold.stop = math.min(rig.hold.stop, os.clock()) end
+		return
+	end
+	if rig.hold and rig.hold.name == name and os.clock() < rig.hold.stop + HOLD_OUT then
+		rig.hold.stop = untilClock
+	else
+		rig.hold = { name = name, pose = HOLDS[name], start = os.clock(), stop = untilClock }
+	end
+end
+
 function Gestures.play(char, behaviorId, elementId)
 	if not char or not (active[char] or char:FindFirstChild("RightShoulder", true)) then return end
 	local rig = rigFor(char)
@@ -271,12 +307,24 @@ RunService.PreSimulation:Connect(function(dt)
 			rig.staff, rig.grip, rig.phase, rig.gesture = nil, nil, nil, nil
 		end
 		if rig.gesture and now - rig.start >= rig.gesture.length then rig.gesture = nil end
-		local pose, weight = {}, 0
+		if rig.hold and now >= rig.hold.stop + HOLD_OUT then rig.hold = nil end
+		local pose, weight, castWeight = {}, 0, 0
 		if rig.gesture and root then
 			pose, weight = rig.gesture.pose(now - rig.start, rig.hand)
+			castWeight = weight
+		end
+		if rig.hold and root and rig.hold.pose then
+			local h = rig.hold
+			local held = smooth(h.start, h.start + HOLD_IN, now) * (1 - smooth(h.stop, h.stop + HOLD_OUT, now))
+			local hpose = h.pose(now - h.start)
+			if castWeight > 0 then -- the cast plays over the held pose
+				pose, weight = mix(hpose, pose, castWeight), math.max(held, castWeight)
+			else
+				pose, weight = hpose, held
+			end
 		end
 		if rig.staff and root then
-			staffArm(rig, root, dt, pose, weight)
+			staffArm(rig, root, dt, pose, castWeight)
 		end
 		for joint, motor in pairs(rig.motors) do
 			local cf = pose[joint]
@@ -293,7 +341,7 @@ RunService.PreSimulation:Connect(function(dt)
 				written[motor] = nil
 			end
 		end
-		if not char.Parent or (not rig.staff and not rig.gesture) then active[char] = nil end
+		if not char.Parent or (not rig.staff and not rig.gesture and not rig.hold) then active[char] = nil end
 	end
 end)
 

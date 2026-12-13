@@ -1,8 +1,8 @@
 ---
 type: concept
 tags: [combat, ui]
-aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair, Target lock, Lock on, Auto target]
-updated: 2026-12-12
+aliases: [Combat, Controls, Aiming, Shield, Teleport, Blink, Dash, Afterimage, Casting gestures, Aim circle, Crosshair, Target lock, Lock on, Auto target, Levitation, Levitate, Double jump]
+updated: 2026-12-13
 reviewed: true
 ---
 # Combat and controls
@@ -11,7 +11,7 @@ Third-person combat on normal Roblox movement and camera. Casting never locks mo
 
 ## Current design
 
-Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback), `CastGestures.luau` (casting gestures), `AimIndicator.luau` (aim circle and crosshair), `ReplicatedStorage/Spellsmith/CastZones.luau` (where casting works).
+Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback), `CastGestures.luau` (casting gestures and held poses), `AimIndicator.luau` (aim circle and crosshair), `Levitation.luau` (levitation, since 2026-12-13), `ReplicatedStorage/Spellsmith/CastZones.luau` (where casting works).
 
 | Action | Desktop | Mobile |
 |---|---|---|
@@ -22,6 +22,8 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 | Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
 | Teleport (the dash until 2026-12-11) | Q, or the violet round button | The violet round button, above the jump button |
 | Shield | G (F until 2026-12-12), or the blue round button left of Teleport | The blue round button, above and left of Teleport |
+| Levitate (with a [[wizard-capes|wizard cape]] on, since 2026-12-13) | Space twice within 0.4 s (a gamepad's A too) | Roblox's jump button twice |
+| Put on or take off a cape | E at its stand on the lobby's cape podium | Its prompt's button |
 | Spellbook | B, the Spellbook button, or an empty slot, anywhere | Spellbook button, or an empty slot |
 | Shops | E at the Wand Merchant (Wands & Staffs) or the Spell Merchant (Spells Market) | Their prompt's button |
 
@@ -115,6 +117,24 @@ Textures: `tools/vfx/shield_textures.py` draws the hexagon shell, the shield emb
 
 **Checked in Studio playtests on 2026-12-11**, after the afterimage was shared and the feel added: the server received the `Teleport` claim with the right start and landing; `Teleport.remote`, run on the client with a start point 10 studs off, laid the see-through silhouette there (captured); the camera, sampled each frame, glided from z 72.3 through 60.8 and 55.8 to 54.6 in 0.2 s while the view widened to 86 and the blur cleared; no errors. A second player's screen was not tried: Studio's playtest through the MCP runs one player. Earlier the same day: from the spawn facing the gate the wizard moved 21.5 studs; facing back, again, leaving the silhouette (captured); facing the south wall from 16 studs away the jump stopped at 2.7 studs from the wall's line; no errors from the game's scripts. Not checked: the rise and pose by eye at full speed, on a phone (the round button), next to the Mission 1 barriers, two players.
 
+**Levitation** (`Levitation.luau`, since 2026-12-13; numbers in `Config.luau`; [[feedback-2026-12-13-wizard-capes-and-levitation]])
+
+| | |
+|---|---|
+| Who | A player wearing a [[wizard-capes|wizard cape]] (their `Cape` attribute and the cape on their character). Without one, a double press of Jump is only a jump |
+| Start | A second press of Jump within 0.4 s of the first (`LevitateDoubleTap`): Space or a gamepad's A on desktop (not while typing), Roblox's own jump button on touch. Not while seated, swimming, climbing, fallen or dead, or while a loading screen, cinematic or item reveal has the screen |
+| Rise | To 7.5 studs from the floor they last stood on to their feet (`LevitateHeight`; under the lobby wall's 9.8, a little over a jump's 7.2), never more than that over where they are when it starts (so a fall off a ledge is caught, not reversed); up at no more than 14 studs a second (`LevitateRise`): about 0.3 s from a jump |
+| Float | The cape's `float`: 4 s (tier I) to 8 s (tier X) ([[wizard-capes]]), bobbing 0.22 up and down at 0.55 a second. They move the way they steer, at their walking speed times the cape's `speed` (×1.0 to ×1.5; a slow still slows them), turning as they go. Floating onto something higher counts as landing and ends it |
+| End | They sink at 10 studs a second (`LevitateSink`) until they touch the floor (at most 3 s): about 0.75 s from full height |
+| Again | Once a jump: they must land before the next. The cape's `cooldown` from one lift-off to the next: 9 s (tier I) to 5 s (tier X). Too soon, a toast says "Levitation is recharging" or "Land first to levitate again", at most every 2 s |
+| Look (every client, for every levitating wizard) | The held Levitate pose: upright, arms out low to the sides with the palms down, the right knee drawn up, toes pointed, breathing with the bob (`CastGestures`' held pose: a cast plays over it). A magic circle in the cape's design and colours under the feet, 5.5 across, turning fast, sparkles falling from it; a flash of the circle at lift-off. The cape billows and its glow brightens ([[wizard-capes]]) |
+| Sound | A low whoosh and a high chime at lift-off; a soft pop on landing |
+| Cut short | A teleport ends it (Q starts with that), and so do a loading screen, a death and a new character; the client then tells the server, which ends it for everyone else too |
+
+The wearer's own client moves the character, since Roblox gives each client its character's physics: a `LinearVelocity` on the root sets its whole velocity (its force 6 times the character's weight): upwards towards the float's height, and level the way the Humanoid's `MoveDirection` points at its `WalkSpeed` times the cape's speed (until 2026-12-13 it held only the vertical speed and the Humanoid's own air control walked it about). As it lifts off the client sends the `Levitate` remote; the server sets the player's `LevitateUntil` attribute (server time) to the cape's float if they wear a cape, are alive and its cooldown less 0.3 s has passed since their last one, and every other client draws it from that attribute. A trail in the cape's colours follows the wearer while afloat ([[wizard-capes]]). The server cannot stop a changed client from floating, as with any character movement.
+
+**Checked in Studio playtests on 2026-12-13** (desktop, one player, a throwaway save key): a double press of Space lifted the wearer's feet to 7.5 studs within 0.3 s; they bobbed between 7.32 and 7.67 for 5 s, walked forward in the air with W, sank at 10 studs a second and landed after about 0.75 s; the server set `LevitateUntil` 5 s ahead; recorded, the pose, the circle, the sparkles and the cape billowing back. Without a cape the double press was only a jump; a double press 1.6 s after landing (7.2 s after lift-off) did not lift. Not checked: touch's jump button, a gamepad, another player watching, missions and the Battle Arena, a ceiling over the float, the toasts on screen.
+
 **Feel**
 
 Floating damage numbers (each player sees only their own), a white flash and a small knockback on hit enemies, camera shake on the caster's own spells' landings by their tier, on enemy slams and when hurt, a recoil of the view on the caster's own casts, a red screen flash when hurt. From tier 4 the screen reacts to a landing; a tier 5 spell (an ultimate) holds its caster still for its 0.75 s invoke, protected from enemies, while their camera plays its cinematic, which any key, click or tap skips. See [[spell-tiers]] and [[effects-and-audio]].
@@ -147,6 +167,10 @@ Floating damage numbers (each player sees only their own), a white flash and a s
 - **2026-12-13 — Picking a target casts at it.** A click or tap on an enemy locks onto it and casts the spell in hand at it, on desktop and touch. *Why:* the owner: "Do a first shoot with a target set" ([[feedback-2026-12-13-target-lock-first-shot]]). *Instead of:* a first click that only locked, so picking never wasted mana (2026-12-12).
 - **2026-12-13 — The lock's reticle fits the body and stays behind the player; no outline.** *Why:* the owner, with screenshots of a far Frost Slime locked in Mission 1: "got this scaled up target". The model's bounding box held the slime's 24-stud aura disc, and a `Highlight` cannot leave that disc out, so it went; the reticle is sized from the body, plus a few pixels for far ones, and drawn behind the player like the guide's arrow. *Instead of:* the bounding box, and the gold outline (2026-12-12).
 
+- **2026-12-13 — A wizard cape gives levitation: a double press of Jump, 5 s afloat.** The owner's: "if player is with a cape on it can double click jump button and get in to the air in levitation like state for 5s but also can move in air" ([[feedback-2026-12-13-wizard-capes-and-levitation]]). Claude's numbers for what was left open: 7.5 studs over the floor left (above a jump, below the lobby wall), at most that over where it starts, once a jump and 8 s from one lift-off to the next, a 10 studs a second sink as it ends instead of a drop, and a teleport ends it. The client moves the character and the server only passes the news on through an attribute, as for the teleport and the shield. *Why:* without a landing rule and a cooldown, chained floats would be flight; held at a height, it clears gaps and lifts over enemies' reach but never over a wall. *Instead of:* a float that follows the ground under it (it would climb walls), or a fixed fall at the end (a hard drop from 7.5 studs).
+
+- **2026-12-13 — Each cape floats its own way.** Float time, speed afloat and cooldown are the cape's (`Config.Capes`): 4 to 8 s, ×1.0 to ×1.5, 9 to 5 s. Speed comes from a full-velocity `LinearVelocity` steered by the Humanoid's move direction. *Why:* the owner: "some might allow to have faster floating and some a bit longer floating time" ([[feedback-2026-12-13-ten-capes]]); the Humanoid's air control could not be made faster without changing `WalkSpeed`, which the server sets for slows. *Instead of:* one levitation for every cape (`LevitateDuration` 5 s, `LevitateCooldown` 8 s, removed). Supersedes those numbers in "A wizard cape gives levitation" above.
+
 ## Related
 
-[[hud-and-spellbook]] · [[effects-and-audio]] · [[mana-and-cooldowns]] · [[feedback-2026-12-12-target-lock]] · [[feedback-2026-12-13-target-lock-first-shot]]
+[[hud-and-spellbook]] · [[effects-and-audio]] · [[mana-and-cooldowns]] · [[feedback-2026-12-12-target-lock]] · [[feedback-2026-12-13-target-lock-first-shot]] · [[wizard-capes]]

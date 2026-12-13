@@ -14,6 +14,7 @@ local Mission = require(script.Parent.MissionService)
 local Arena = require(script.Parent.ArenaService)
 local Spell = require(script.Parent.SpellService)
 local Store = require(script.Parent.StoreService)
+local Capes = require(script.Parent.CapeService)
 Store.start() -- the Coin Shop's Robux purchases: first, so a purchase waiting since a last visit is paid on joining
 
 if RunService:IsStudio() then
@@ -157,11 +158,13 @@ end
 
 local function onPlayer(player)
 	player.CharacterAdded:Connect(function(char)
+		task.spawn(Capes.characterAdded, player, char) -- the cape worn, once the avatar has loaded
 		char:WaitForChild("RightHand", 5)
 		hold(player, char)
 	end)
 	Progression.add(player) -- yields while the saved progress loads
 	hold(player, player.Character)
+	Capes.dress(player) -- the character may have come before the saved cape did
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -336,6 +339,10 @@ Enemy.defense = Progression.defense
 Progression.onGear = function(player)
 	hold(player, player.Character)
 end
+Progression.onCape = function(player)
+	Capes.dress(player)
+end
+Capes.start(Progression) -- the podium's capes and levitation's check (CapeService)
 Portal.refusal = Progression.portalRefusal -- no wand or no training, no missions
 Portal.onUse = Mission.portalUsed
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do

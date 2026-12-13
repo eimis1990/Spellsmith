@@ -16,6 +16,7 @@ local Progression = {}
 local store = {}
 
 Progression.onGear = nil -- set by Main: called with the player when the item in hand changes
+Progression.onCape = nil -- set by Main: called with the player when the cape worn may have changed (a reset)
 
 -- ponytail: plain GetAsync/SetAsync with no session lock. Fine while the game is one place; add a lock (or
 -- UpdateAsync with a session id) when missions become places of their own and a teleport can race a save.
@@ -96,6 +97,8 @@ local function fresh()
 		guideM1 = nil, -- "done" once the player has cleared Mission 1, which ends its first-run guide (Tutorial.luau)
 		hints = {}, -- [hint id] = true: the contextual introductions this player has had (Progression.hintSeen)
 		receipts = {}, -- the Robux purchase ids already paid, newest last, at most Config.ReceiptsKept (Progression.grantPack)
+		capes = {}, -- [cape id] = true: the wizard capes this player has had (free for now, 2026-12-13)
+		cape = nil, -- the cape id worn, or nil (CapeService puts it on the character)
 	}
 end
 
@@ -172,10 +175,11 @@ function Progression.gainMana(player, amount)
 	Progression.syncMana(player, data, now)
 end
 
--- The share of an enemy's hit that reaches this player: the item in hand takes its defense off, and a raised shield
--- (the ShieldUntil attribute, in server time, set by Main.server.luau) takes Config.ShieldReduction off what is left.
+-- The share of an enemy's hit, or another player's spell, that reaches this player: the item in hand takes its defense
+-- off, the cape worn its resistance to the hit's element (elementId, nil for an attack of no element), and a raised
+-- shield (the ShieldUntil attribute, in server time, set by Main.server.luau) takes Config.ShieldReduction off the rest.
 -- While they invoke an ultimate (the InvokeUntil attribute, set by SpellService) nothing reaches them.
-function Progression.defense(player)
+function Progression.defense(player, elementId)
 	local invokeUntil = player:GetAttribute("InvokeUntil")
 	if type(invokeUntil) == "number" and workspace:GetServerTimeNow() < invokeUntil then
 		return 0
@@ -183,6 +187,8 @@ function Progression.defense(player)
 	local data = store[player]
 	local item = data and Progression.item(data)
 	local share = 1 - (item and item.defense or 0) / 100
+	-- the cape worn takes its share off a hit of an element it resists (wiki/entities/wizard-capes.md)
+	share *= 1 - Config.capeResist(data and Config.cape(data.cape), elementId)
 	local shieldUntil = player:GetAttribute("ShieldUntil")
 	if type(shieldUntil) == "number" and workspace:GetServerTimeNow() < shieldUntil then
 		share *= 1 - Config.ShieldReduction
@@ -213,6 +219,8 @@ function Progression.push(player)
 		missions = data.missions,
 		guideM1 = data.guideM1,
 		hints = data.hints,
+		capes = list(data.capes),
+		cape = data.cape,
 	})
 end
 
@@ -229,7 +237,7 @@ local function pack(data)
 		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
 		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
-		hints = list(data.hints), receipts = data.receipts,
+		hints = list(data.hints), receipts = data.receipts, capes = list(data.capes), cape = data.cape,
 	}
 end
 
@@ -332,6 +340,14 @@ local function restore(data, saved)
 	end
 	while #data.receipts > Config.ReceiptsKept do
 		table.remove(data.receipts, 1)
+	end
+	for _, id in ipairs(type(saved.capes) == "table" and saved.capes or {}) do
+		if Config.cape(id) then
+			data.capes[id] = true
+		end
+	end
+	if type(saved.cape) == "string" and data.capes[saved.cape] then
+		data.cape = saved.cape
 	end
 end
 
@@ -704,6 +720,38 @@ function Progression.hintSeen(player, id)
 end
 
 -- The first trip through the portal ends the tutorial.
+-- The wizard capes (wiki/entities/wizard-capes.md): E at a cape's stand on the podium buys it, when the player has
+-- not got it yet, has reached its level and can pay (tier I costs nothing), and puts it on; E at one they have puts it
+-- on; E at the one worn takes it off. Returns what happened: "on" (with true when it was just bought), "off", or nil
+-- and a line saying why not. CapeService checks the player stands at the podium.
+function Progression.toggleCape(player, id)
+	local data = store[player]
+	local cape = Config.cape(id)
+	if not data or not cape then
+		return nil
+	end
+	if data.cape == id then
+		data.cape = nil
+		changed(player, data)
+		return "off"
+	end
+	local bought = false
+	if not data.capes[id] then
+		if data.level < cape.level then
+			return nil, string.format("Reach level %d for the %s", cape.level, cape.name)
+		end
+		if data.coins < cape.price then
+			return nil, string.format("The %s costs %d coins", cape.name, cape.price)
+		end
+		data.coins -= cape.price
+		data.capes[id] = true
+		bought = true
+	end
+	data.cape = id
+	changed(player, data)
+	return "on", bought
+end
+
 function Progression.portalUsed(player)
 	local data = store[player]
 	if data and data.tutorial ~= "done" then
@@ -902,6 +950,10 @@ function Progression.devReset(player, saved)
 		data[field] = value
 	end
 	data.guideM1 = new.guideM1 -- nil in a new player's progress, which pairs above never visits
+	data.cape = new.cape -- likewise
+	if Progression.onCape then
+		Progression.onCape(player)
+	end
 	if saved ~= nil then
 		data.loaded = false
 		player:SetAttribute("Unsaved", true)

@@ -249,7 +249,7 @@ function Arena.damage(rec, amount, elementId, attacker, raw)
 		return 0, false
 	end
 	local now = os.clock()
-	local mult = raw and 1 or SETTINGS.damage * Progression.defense(rec.player)
+	local mult = raw and 1 or SETTINGS.damage * Progression.defense(rec.player, elementId) -- a cape resists its elements
 	if now < rec.crackUntil then
 		mult *= rec.crackFactor
 	end

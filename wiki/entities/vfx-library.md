@@ -2,7 +2,7 @@
 type: entity
 tags: [effects, spells, workflow]
 aliases: [VFX library, SpellsmithVFX, VFXSource, VFX packs, Particle packs, Item effects, Spell effects library]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # VFX library
@@ -18,9 +18,10 @@ Checkpoint 3 adds `Signatures.<SpellId>.<stage>` for all ten [[ready-spells]]. T
 | What | Where | Made by |
 |---|---|---|
 | The two source places | "VFX Effects 1" (place 82408213269659: a folder "Particle effects", 100 effects, 235 emitters) and "VFX Effects 2" (place 76432408234165: "THE ULTRA VFX AND PARTICLES PACK", 313 effects, 736 emitters, with meshes and texture boards) | The owner |
-| The chosen effects, unchanged | `ServerStorage.Spellsmith.VFXSource`: one Model per effect, named after its place and place in that place's list as catalogued on 2026-12-08, then its own name ("V1-37 J - ELECTRIC ORB"); its `Source` attribute is that code | Copied through the Studio MCP, scripts left out: 45 on 2026-12-08, 34 for checkpoint 2 and nine more from VFX Effects 2 for checkpoint 3 (88 source models) |
+| The chosen effects, unchanged | `ServerStorage.Spellsmith.VFXSource`: one Model per effect, named after its place and place in that place's list as catalogued on 2026-12-08, then its own name ("V1-37 J - ELECTRIC ORB"); its `Source` attribute is that code | Copied through the Studio MCP, scripts left out: 45 on 2026-12-08, 34 for checkpoint 2, nine more from VFX Effects 2 for checkpoint 3, and ten from VFX Effects 2 for the [[wizard-capes]] on 2026-12-13 (V2-224 Fireflies, V2-209 Cloud, V2-202 Mage Throwing BubbleWater, V2-37 glitch effect, V2-191 SuperUFO, V2-103 Core (stars), V2-190 Statue, V2-8 demonic, V2-18 Sparkling effect, V2-21 shadow) (98 source models) |
 | Working files: contact sheets, the two catalogs, checkpoint 2's casting list, the copy tools | `assets/vfx/` on the Mac and this PC, git-ignored: `sheets_2026-12-08/`, `sheets2/`, `casting.md`, `tools/` (`cat1.json`, `cat2.json`, `transfer.py`, `review.py`) | Claude |
 | The library the game uses | `ReplicatedStorage.SpellsmithVFX`: `Items`, `Spells`, `Modifiers`, `Status` (below) | `studio/build_vfx.luau`, run in Edit mode |
+| The capes' effects (since 2026-12-13) | `ReplicatedStorage.SpellsmithCapeFX`: the moving parts' meshes and each cape's tuned emitters and the Void's tendril beam, cloned from `VFXSource` (V2-250, V2-224, V2-103, V2-114, V2-209, V2-202, V2-25, V2-199, V2-37, V2-21, V2-191, V1-88, V2-18, V1-35) | `studio/build_cape_fx.luau`, run in Edit mode ([[wizard-capes]]) |
 | Who plays it | `Main.server.luau` (items in hand and on the shop's rack), `SpellEffectsController.luau` (spells, modifiers, the knock puff and drain wisp), `EnemyService.luau` (status effects on enemies) | `src/` |
 | Its checks and contact sheets | `studio/check_vfx.luau` checks the library against the stage format (Edit mode); `studio/preview_vfx.luau` lays one set out on a plate for contact sheets (Edit mode); the "vfx:" section of `studio/check_casts.luau` checks the client playing it in a playtest | the repo |
 

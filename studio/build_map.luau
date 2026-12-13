@@ -94,6 +94,7 @@ local SAND_X0, SAND_Z0, SAND_X1, SAND_Z1 = -8, 40, 56, 88 -- tile corners of loa
 -- walls and the stream, and a loam neck (x -8 to 8, z 32 to 40) up to the bridge
 local SAND_GRASS = { { 50, 47, 8 }, { 54, 84, 8 } } -- {x, z, r}: lawn kept round the willow's and the maple's trunks
 local SPAWN_X, SPAWN_Z = 24, 64 -- the spawn sigil, in the middle of the loam
+local CAPE_X, CAPE_Z = 46, 67 -- the wizard capes' podium: 23.6 across and 15 deep, its front 14.5 east of the spawn, facing it
 local GATE_SCALE = 1.25 -- the mission gate's size: its landing is 8.1 up, level with the dais wings
 local GATE_CENTRE_Z = -32 -- the portal's surface; the gate fills z -40 to -20
 -- The training wing: x -176 to 0, z 32 to 160, walled. With the lobby's first box (x -64 to 64, z -40 to 96) it makes
@@ -629,6 +630,12 @@ end
 -- The spawn ground: loam (lobbyMaterial) with the gold sigil in its middle. No lanterns since 2026-12-11.
 kitAt("spawn_sigil", at(SPAWN_X, SPAWN_Z, 0))
 busy(SPAWN_X, SPAWN_Z, 6)
+
+-- The wizard capes' podium (kit.py's cape_podium; wiki/entities/wizard-capes.md), since 2026-12-13: on the loam east of
+-- the spawn, between the willow and the maple, its front turned to the spawn. CapeService floats a cape over each of its
+-- ten stands (Stand_<cape id>: tiers I-V in front, VI-X on the raised back row) and gives each its prompt.
+kitAt("cape_podium", at(CAPE_X, CAPE_Z, 90)).Name = "CapePodium"
+busy(CAPE_X, CAPE_Z, 9)
 
 -- The training grounds in the training wing, west of the spawn ground: kit.py's fenced, checkered long yard without
 -- its dummy, its gap (the gate) turned to the lane. The game's dummies (enemy records, EnemyService.luau) stand in the

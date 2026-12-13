@@ -58,3 +58,7 @@ raw/2026-12-12-art-epic-staffs-reference.webp
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau
 assets/models/mission2_enemies/build/
+
+# Wizard capes: the textures, rigged GLBs, renders and .blend are rebuilt by assets/models/capes/paint.py and build.py;
+# the uploaded ids are in src/ServerStorage/Spellsmith/CapeData.luau
+assets/models/capes/build/

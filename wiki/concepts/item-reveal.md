@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, effects, progression]
 aliases: [Item reveal, Item acquired, Item acquisition animation, Acquired screen, ItemReveal]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Item reveal
@@ -33,11 +33,13 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - Its layer is 60: above the shop (35), below the cinematic (90) and the loading screen (100).
 - While it is up the game takes no input of its own (casts, slot keys, dash), and the screen itself takes every click, so nothing under it can be pressed.
 - Only the game's own screens are hidden (those named `Spellsmith…` and `WandMarket…`); Roblox's touch controls and chat are left alone.
-- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]), and since 2026-12-12 its `purchased` event, sent when a Coin Shop pack is paid: the name reads "+5,000 Coins" and the detail "Thank you for supporting Spellsmith!", and as it is put away the coins fly into the purse ([[coin-store]]). Equipping something already owned does not. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
+- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]), and since 2026-12-12 its `purchased` event, sent when a Coin Shop pack is paid: the name reads "+5,000 Coins" and the detail "Thank you for supporting Spellsmith!", and as it is put away the coins fly into the purse ([[coin-store]]). Since 2026-12-13 also the `cape` event, when a player buys one of the [[wizard-capes]] (or takes the free one): "CAPE ACQUIRED", its name and "Double-tap Jump to levitate · Ns afloat", the cape turning (a copy of the one on show at the podium; `Capes.displayModel`). Equipping something already owned does not, nor putting a cape on again. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
 - While a reveal is up, the Spell Merchant's prompt does not open the shop.
 - **For later**: `Reveal.show({ heading, name, detail, model, image, picture, after })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model; `picture` an image's asset id (since 2026-12-12, the Coin Shop's packs); `after` runs once the item is put away. `Reveal.showImage({ title, name, line, rune or spell })` shows a rune or a built spell through `RuneArt`. Reveals asked for while one is up wait their turn.
 
 **Checked in a Studio playtest on 2026-12-08** (one player, desktop): the reveal for a wand (Suspended Focus) in the lobby and for a staff (Sunwheel) over the open shop, recorded with the MCP's video capture and looked at frame by frame: the flash, the sunbursts opening, the item springing up, the words, the hold, and the item dropping away as the shop returned. The HUD and the shop were hidden during it and back after; the blur and the screen were gone after; Space skipped it; the new sound sheet loaded; no script errors. Both were started by sending the `bought` event from the server, so the owner's save stayed as it was. Not verified: the two sounds by ear, a purchase from the Buy button after this change (the server's side did not change), two reveals in a row, phones.
+
+**Checked in a Studio playtest on 2026-12-13** (one player, desktop, a throwaway save key): E at the Ember Cloak's stand, recorded: "CAPE ACQUIRED", "Ember Cloak" and "Double-tap Jump to levitate" over the sunburst, the cloak turning with its hood and flames ([[wizard-capes]]).
 
 **Checked on 2026-12-12** (one player, desktop; the `bought` event sent from the server, so the save was not touched): Astral Compass turned with its white bloom, gold halo and arcs over it, and no client errors. Not checked: a purchase from the Buy button, phones.
 ## Decisions

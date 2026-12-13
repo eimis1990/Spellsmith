@@ -2,7 +2,7 @@
 type: concept
 tags: [progression]
 aliases: [Progression, Rune unlocks, Runes owned, Levels, XP, Coins, Currency, Economy, Saving, DataStore, Shelves]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Progression
@@ -70,6 +70,7 @@ The prices and levels of all 40 are on [[spells-market]].
 **Checked in Studio playtests on 2026-12-08 and 2026-12-09** (one player, saving switched off in the place's copy of `ProgressionService`, test saves restored with `devRestore`): the progression section of `studio/check_casts.luau`, 13 checks then and 14 since the final review's fixes. An old save keeps its runes, slots, numbers and step; ready spells and their slots are kept only when owned; a save without a wand goes back to `wand` with 250; DEV unlock all and DEV reset; refused purchases cost nothing (too few coins, too low a level, unknown ids, a wrong kind, no wand); a purchase within 24 studs of the Spell Merchant takes the price once and never works from 30; a ready spell goes into the first empty slot, equips and casts; a slot whose runes are not owned is dropped and casts nothing; a restored test save never saves; a first wand that leaves no rune money goes on to the training; the tutorial's order. Added with the final review's fixes on 2026-12-09, and passed: a save at the `rune` step with 149 coins comes back at `train` (with 150 it stays at `rune`); the refusal from 30 studs comes with "Walk back to the Spell Merchant"; `devRestore` without a table changes nothing. The owner's real save was read before and after the change: under the new code it loads with every field equal, plus an empty list of ready spells, and it was never written.
 - **Saved since 2026-12-11**: `guideM1`, `"done"` once the player has finished Mission 1's first-run guide, so it plays only until then ([[onboarding]]). Since 2026-12-12 the server sets it when the player first clears Mission 1 (the guide's arrows to the chests and the gate show on every run until then).
 - **Saved since 2026-12-12**: `receipts`, the newest 50 Robux purchase ids paid (`Config.ReceiptsKept`), so a pack Roblox sends again is never paid twice; a pack is paid only once the save holds its coins and its id (`Progression.grantPack`). DEV reset and `devRestore` keep it; an old save without it has bought nothing ([[coin-store]]).
+- **Saved since 2026-12-13**: `capes`, the list of the [[wizard-capes]] the player has (bought with coins from their level since the ladder of ten, tier I free; the first three were free that morning and stay owned), and `cape`, the one worn or nothing. Only capes `Config.Capes` knows are kept, and the one worn only if it is among them. An old save without them has had none. DEV reset clears them and takes the cape off.
 - **Saved since 2026-12-12**: `hints`, the list of the tutorial's contextual introductions the player has had (`teleport`, `shield`, `swap`, `staff`, `runes`, `afford:<item id>`, `area:<mission id>`), so each comes once ([[onboarding]]). The client names one through the `Mission` remote's `hint`; the server keeps only ids of a word, optionally a colon and a second word, 40 characters at most, 64 at most per player. An old save without it reads as one that has had none. DEV reset clears it, and the admin action `guide` too ([[admin-menu]]).
 
 ## Decisions

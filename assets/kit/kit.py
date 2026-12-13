@@ -1078,6 +1078,78 @@ def lobby_wall_pier(top=WALL_TOP):
     return out
 
 
+CAPE_STANDS = (  # (cape id, name plate), tier I to X: I-V along the front row, VI-X along the raised back row
+    ("Wanderer", "Wanderer's Cloak"), ("Ember", "Ember Cloak"), ("Frost", "Frostweave Cape"), ("Wildwood", "Wildwood Mantle"),
+    ("Astral", "Astral Mantle"), ("Storm", "Stormcaller Cloak"), ("Tide", "Tidecaller Cape"), ("Holo", "Holo Mantle"),
+    ("Void", "Void Shroud"), ("Chrono", "Chrono Mantle"))
+CAPE_SPACING = 4.6     # between neighbouring stands along a row
+CAPE_FRONT = (0.9, -3.6)   # (the level's top, the row's z)
+CAPE_BACK = (2.3, 3.8)
+
+
+def cape_pedestal(cape, label, x, base, z):
+    """One stand: a plinth, a shaft with a gold band and a name plate on its front, a cap and a purple top plate named
+    Stand_<cape id> with a gold star; its top 2.13 over `base`."""
+    y = base
+    out = [B((2.2, 0.4, 2.2), (x, y + 0.2, z), "wall_concrete_dark"),
+           B((1.5, 1.3, 1.5), (x, y + 0.4 + 0.65, z), "wall_concrete"),
+           D((1.62, 0.14, 1.62), (x, y + 1.62, z), "gate_gold"),
+           B((2.0, 0.35, 2.0), (x, y + 1.875, z), "wall_concrete_light"),
+           B((1.8, 0.08, 1.8), (x, y + 2.09, z), "gate_purple", studs=False, name=f"Stand_{cape}")]
+    out += move(star(0.6, 0.18, 0.04, "gate_gold", **DECO), (x, y + 2.15, z), (-90, 0, 0))
+    pz = z - 0.75
+    out += [B((1.34, 0.56, 0.08), (x, y + 1.05, pz - 0.05), "gate_purple", studs=False, collide=False,
+              text={"v": label, "c": "sign_text", "s": "sign_stroke", "w": 0.9, "h": 0.62}),
+            D((1.46, 0.07, 0.1), (x, y + 1.36, pz - 0.06), "gate_gold"),
+            D((1.46, 0.07, 0.1), (x, y + 0.74, pz - 0.06), "gate_gold")]
+    return out
+
+
+def cape_podium():
+    """The wizard capes' podium (wiki/entities/wizard-capes.md), for the ten tiers: a platform of warm concrete 23.6 wide
+    and 15 deep in two levels, a low front row (0.9 up) for tiers I to V and a raised back terrace (2.3 up) for VI to X,
+    gold bands along their front edges and a purple strip inlaid along each row; five stands on each row, tier I on a
+    visitor's left; a sign "Wizard Capes" in a gold frame high on two piers behind. The game floats each cape over its
+    stand's top plate (Stand_<cape id>) and puts the prompt there. Origin on the ground under the front edge's middle
+    plus 7.5 back (the platform's middle); it faces -Z."""
+    half = 2 * CAPE_SPACING + 2.6   # 11.8
+    front_top, front_z = CAPE_FRONT
+    back_top, back_z = CAPE_BACK
+    out = []
+    # the front level, the whole platform, and the terrace on its back half, each with a gold band at its front edge
+    out += [B((half * 2, front_top, 15), (0, front_top / 2, 0), "wall_concrete_dark"),
+            B((half * 2 - 0.4, 0.12, 0.2), (0, front_top - 0.18, -7.55), "gate_gold", studs=False),
+            B((half * 2 - 1.2, back_top - front_top, 8.0), (0, (front_top + back_top) / 2, 3.5), "wall_concrete_light"),
+            B((half * 2 - 1.6, 0.12, 0.2), (0, back_top - 0.18, -0.55), "gate_gold", studs=False)]
+    # steps up to the terrace at both ends
+    for sx in (-1, 1):
+        out.append(B((1.6, (front_top + back_top) / 2 - 0.15, 2.4), (sx * (half - 1.6), ((front_top + back_top) / 2 - 0.15) / 2 + front_top / 2, -1.7), "wall_concrete"))
+    # purple strips inlaid along both rows
+    out += [D((half * 2 - 2.0, 0.04, 2.8), (0, front_top + 0.02, front_z), "gate_purple"),
+            D((half * 2 - 2.8, 0.04, 2.8), (0, back_top + 0.02, back_z), "gate_purple")]
+    for i, (cape, label) in enumerate(CAPE_STANDS):
+        col = i % 5
+        x = (2 - col) * CAPE_SPACING  # +x is a visitor's left
+        top, z = (CAPE_FRONT if i < 5 else CAPE_BACK)
+        out += cape_pedestal(cape, label, x, top, z)
+    # the sign on two piers behind the terrace, above the back row's capes
+    for sx in (-1, 1):
+        px = sx * (half - 0.6)
+        out += [B((1.2, 0.4, 1.2), (px, back_top + 0.2, 6.6), "wall_concrete_dark"),
+                B((0.8, 10.6, 0.8), (px, back_top + 0.4 + 5.3, 6.6), "wall_concrete"),
+                D((0.95, 0.14, 0.95), (px, back_top + 9.4, 6.6), "gate_gold"),
+                B((1.1, 0.4, 1.1), (px, back_top + 11.2, 6.6), "wall_concrete_light"),
+                B((0.6, 0.6, 0.6), (px, back_top + 11.7, 6.6), "gate_gold", shape="S", studs=False)]
+    sy, sz = back_top + 10.1, 6.25
+    out += [B((half * 2 - 2.4, 1.9, 0.3), (0, sy, sz), "gate_purple", studs=False, name="Sign",
+              text={"v": "Wizard Capes", "c": "sign_text", "s": "sign_stroke", "w": 0.55, "h": 0.72}),
+            B((half * 2 - 1.8, 0.25, 0.45), (0, sy + 1.05, sz + 0.05), "gate_gold", studs=False),
+            B((half * 2 - 1.8, 0.25, 0.45), (0, sy - 1.05, sz + 0.05), "gate_gold", studs=False)]
+    for sx in (-1, 1):
+        out += move(star(0.5, 0.15, 0.08, "gate_gold", **DECO), (sx * (half - 3.3), sy, sz - 0.2))
+    return out
+
+
 def define_lobby():
     asset("market_stall", "lobby", market_stall())
     asset("wand_market_stall", "lobby", market_stall(wands=True))
@@ -1090,6 +1162,7 @@ def define_lobby():
     asset("lobby_wall_pier", "lobby", lobby_wall_pier())
     asset("lobby_wall_high", "lobby", lobby_wall(16, 5, WALL_TOP_HIGH))  # behind the dais, hiding Mission 1
     asset("lobby_wall_pier_high", "lobby", lobby_wall_pier(WALL_TOP_HIGH))
+    asset("cape_podium", "lobby", cape_podium())  # the wizard capes, east of the spawn (2026-12-13)
 
 
 # ---------------------------------------------------------------- training ground

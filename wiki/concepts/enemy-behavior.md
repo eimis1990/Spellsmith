@@ -61,6 +61,7 @@ Every enemy partly resists one element ([[elements]]), by what it is made of. A 
 | [[mire-brute]] | Earth | 50% | cracked | It is made of stone |
 | [[mycelium-overlord]] | Nature | 50% | poisoned | It is the mire's own growth |
 
+- **Their attacks have elements** (since 2026-12-13, `element` in `Types`, `EnemyService.luau`): Green Slime Nature, Frost Slime Frost, Armored Golem Earth, Crystal Guardian Arcane, Venom Spitter Nature, Spore Shaman Nature, Mire Brute Earth, Mycelium Overlord Nature. Every hit on a player (a bite, a slam, a telegraphed circle or line, a lobbed shot, a puddle's tick, a charge) passes its enemy's element to `ProgressionService.defense`, where the player's [[wizard-capes|wizard cape]] takes its resistance to that element off ([[wizard-capes]]). Without a cape that resists it, nothing changes.
 - The player is told three ways: the enemy's plate says "Resists Frost" under its health bar, in the element's colour; a resisted hit's number is grey and says "resist" ([[effects-and-audio]]); and the HUD's boss bar says it under the bar ([[hud-and-spellbook]]).
 - Each element has a place in Mission 1. Fire, the only element at the start, is right for both slimes and the Guardian. Frost, unlocked after one defeat, is wrong for the Frost Slimes and the Guardian and right for the golems. Lightning, unlocked after twelve, is right for the golems and the Guardian and wrong for the slimes the Guardian summons.
 - A wand stores three spells and there are three elements, so a player can carry one of each and pick by enemy.
@@ -107,6 +108,8 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 - **2026-12-13 — Brains for Mission 2's enemies.** Each new type picks among two or more attacks by distance and state, on shared helpers. *Why:* the owner asked that every enemy have "interesting attacks with at least 2 patterns". *Instead of:* the one melee hit or slam of Mission 1's types, kept for them.
 - **2026-12-13 — Telegraphs and spawns follow the floor.** *Why:* Mission 2's terraces: at y 0 a circle was drawn under the terrace and an enemy placed inside it. *Instead of:* the flat-ground assumption.
 - **2026-12-13 — Mission 2's enemies never walk off a ledge.** *Why:* a toad backing away or a brute chasing would fall off its terrace and leave its wing. *Instead of:* Mission 1's free walking, on flat ground.
+
+- **2026-12-13 — Enemies' attacks have elements.** Each type's by what it is (slimes and the mire's creatures Nature, frost Frost, stone Earth, the crystal boss Arcane). *Why:* the [[wizard-capes]] resist elements ([[feedback-2026-12-13-ten-capes]]); without elemental attacks their resistances would only count in the Battle Arena. Mission 2's three Nature enemies make the Wildwood Mantle the cape for the mire. *Instead of:* resistances that count only against players' spells.
 
 ## Related
 

@@ -37,6 +37,8 @@ local Rewards = require(script:WaitForChild("Rewards"))
 local Arena = require(script:WaitForChild("ArenaController"))
 local CoinStore = require(script:WaitForChild("CoinStore"))
 local Lock = require(script:WaitForChild("TargetLock"))
+local Capes = require(script:WaitForChild("Capes"))
+local Levitation = require(script:WaitForChild("Levitation"))
 local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
@@ -317,6 +319,7 @@ local function dash()
 	if not root or now < dashReady or hum.Health <= 0 then
 		return
 	end
+	Levitation.stop() -- a teleport ends a levitation: it moves the character its own way
 	if Teleport.go(char, hum, root, Gestures, Effects) then
 		dashReady = now + Config.TeleportCooldown
 		HUD.dashUsed(Config.TeleportCooldown)
@@ -532,6 +535,20 @@ CoinStore.init({
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
+-- the wizard capes: their bones on every wearer and on the podium (Capes.luau), and levitation (Levitation.luau)
+Capes.start({
+	state = function()
+		return state
+	end,
+})
+Levitation.start({
+	gestures = Gestures,
+	sound = Effects.sound,
+	toast = HUD.toast,
+	busy = function() -- a loading screen, cinematic or item reveal has the screen
+		return Mission.busy() or Reveal.active()
+	end,
+})
 Music.init(function()
 	local _, _, root = parts()
 	return root
@@ -569,7 +586,7 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions", "capes", "cape" }) do
 		state[field] = snapshot[field]
 	end
 	state.forged = state.forged or {}
@@ -586,6 +603,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	Market.refresh()
 	SpellMarket.refresh()
 	CoinStore.refresh()
+	Capes.refresh() -- the podium's prompts and cards: bought, affordable, in reach of the level
 	Guide.set(state.tutorial)
 end)
 
@@ -606,6 +624,8 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }
 		Rewards.earned(data)
 		Effects.ui("coin")
+	elseif kind == "cape" then -- a cape put on or taken off at the podium: { id, on, first } (Capes.luau)
+		Capes.onFx(data, { reveal = Reveal.show, toast = HUD.toast, sound = Effects.ui })
 	elseif kind == "purchased" then -- a Coin Shop pack bought with Robux and saved: { pack, coins }
 		CoinStore.purchased(data)
 	elseif kind == "bought" then

@@ -2,7 +2,7 @@
 type: concept
 tags: [combat, map, ui, balance, architecture]
 aliases: [Battle Arena, Arena, PvP, Player versus player, Wizards Battle Arena, Kills, Safe zone, Combat zone, Ring]
-updated: 2026-12-12
+updated: 2026-12-13
 reviewed: true
 ---
 # Battle Arena
@@ -38,7 +38,7 @@ A hit counts only while both the caster and the target stand in the ring and are
 | | Value | Where |
 |---|---|---|
 | Players' health | 100, Roblox's default regeneration | the character |
-| A spell hit on a player | the spell's damage × the item's damage × `Config.Arena.damage` (0.5) × the target's share after defense and shield | `Config.Arena.damage` |
+| A spell hit on a player | the spell's damage × the item's damage × `Config.Arena.damage` (0.5) × the target's share after defense, their [[wizard-capes|cape]]'s resistance to the spell's element (since 2026-12-13) and shield | `Config.Arena.damage`, `Config.Capes` |
 | A tier 5 spell's invoke | the invoking player takes no damage, from players too (`Progression.defense`) | [[spell-tiers]] |
 | Crowd control on players | slows, stuns, cracks, soaks and dazes last `Config.Arena.cc` (0.5) of their time; burns and poisons their full time | `Config.Arena.cc` |
 | The kill | goes to the last player who hit them, if within `Config.Arena.killCredit` (10) s of the fall | `Config.Arena.killCredit` |

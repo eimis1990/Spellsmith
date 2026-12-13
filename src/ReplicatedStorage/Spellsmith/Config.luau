@@ -15,6 +15,14 @@ local Config = {
 	ShieldDuration = 5, -- seconds it lasts
 	ShieldCooldown = 10, -- seconds from raising it until it can be raised again
 	ShieldReduction = 0.5, -- share of every enemy hit it takes off while up
+	-- Levitation, a wizard cape's gift (since 2026-12-13; Levitation.luau on clients, CapeService on the server): a second
+	-- press of Jump soon after the first lifts the wearer LevitateHeight studs above the floor they left (never more
+	-- above where they are), where they float and move for their cape's `float` seconds at its `speed` times their
+	-- walking speed, then sink gently back down. Each cape's numbers are in Capes below.
+	LevitateHeight = 7.5, -- studs from the floor left to the feet: under the lobby wall's 9.8, a little over a jump
+	LevitateRise = 14, -- studs a second at most, going up (about 0.4 s from a jump)
+	LevitateSink = 10, -- studs a second at most, going down as it ends: a soft landing
+	LevitateDoubleTap = 0.4, -- seconds between the two presses of Jump
 
 	-- Loading screens (LoadingScreen.luau, wiki/concepts/missions.md): the least time one stays up, on joining and on every
 	-- trip (since 2026-12-12). It stays longer while the world round the player streams in.
@@ -91,6 +99,47 @@ local Config = {
 		{ id = "Vault", name = "Archmage's Vault", coins = 25600, bonus = 60, robux = 799, productId = 3744257895, tag = "BEST VALUE" },
 	},
 	ReceiptsKept = 50, -- the newest Robux purchase ids kept in a save, so a purchase Roblox sends twice pays once
+
+	-- The wizard capes (wiki/entities/wizard-capes.md): ten tiers, I to X, bought with coins (tier I free) from their
+	-- level, kept for good, and worn one at a time. id names the model in ServerStorage.Spellsmith.Capes and the podium's
+	-- top plate Stand_<id>; circle is the magic circle (MagicCircles.DESIGNS) under a levitating wearer and a cape on
+	-- show, color and accent tint it, the sparkles and the trail. Levitation: float seconds afloat, speed times the
+	-- wearer's walking speed while afloat, cooldown seconds from one lift-off to the next, trail how strong the trail it
+	-- leaves is (0 none, 1 the strongest). resist: percent taken off the damage of a spell or enemy attack of that
+	-- element; resistAll: off every other element's. Looks (moving parts, particles) are in CapeLooks.luau.
+	Capes = {
+		{ id = "Wanderer", tier = "I", name = "Wanderer's Cloak", price = 0, level = 1, circle = "terra",
+			color = Color3.fromRGB(196, 150, 98), accent = Color3.fromRGB(236, 214, 170),
+			float = 4, speed = 1.0, cooldown = 9, trail = 0, resist = {} },
+		{ id = "Ember", tier = "II", name = "Ember Cloak", price = 400, level = 2, circle = "solar",
+			color = Color3.fromRGB(255, 110, 40), accent = Color3.fromRGB(255, 214, 110),
+			float = 4.5, speed = 1.0, cooldown = 8.5, trail = 0.25, resist = { Fire = 20 } },
+		{ id = "Frost", tier = "III", name = "Frostweave Cape", price = 800, level = 3, circle = "frost",
+			color = Color3.fromRGB(110, 200, 255), accent = Color3.fromRGB(230, 250, 255),
+			float = 4.5, speed = 1.05, cooldown = 8, trail = 0.3, resist = { Frost = 25 } },
+		{ id = "Wildwood", tier = "IV", name = "Wildwood Mantle", price = 1400, level = 5, circle = "grove",
+			color = Color3.fromRGB(120, 200, 70), accent = Color3.fromRGB(255, 236, 130),
+			float = 5, speed = 1.1, cooldown = 8, trail = 0.35, resist = { Nature = 30, Earth = 10 } },
+		{ id = "Astral", tier = "V", name = "Astral Mantle", price = 2200, level = 7, circle = "astral",
+			color = Color3.fromRGB(150, 110, 255), accent = Color3.fromRGB(255, 222, 140),
+			float = 5.5, speed = 1.15, cooldown = 7.5, trail = 0.5, resist = { Arcane = 30, Light = 10, Shadow = 10 } },
+		{ id = "Storm", tier = "VI", name = "Stormcaller Cloak", price = 3200, level = 9, circle = "storm",
+			color = Color3.fromRGB(130, 190, 255), accent = Color3.fromRGB(235, 245, 255),
+			float = 5.5, speed = 1.4, cooldown = 7, trail = 0.6, resist = { Lightning = 35, Wind = 20 } },
+		{ id = "Tide", tier = "VII", name = "Tidecaller Cape", price = 4500, level = 11, circle = "tide",
+			color = Color3.fromRGB(40, 190, 210), accent = Color3.fromRGB(220, 250, 255),
+			float = 7, speed = 1.15, cooldown = 7, trail = 0.6, resist = { Water = 35, Fire = 15, Frost = 15 } },
+		{ id = "Holo", tier = "VIII", name = "Holo Mantle", price = 6500, level = 13, circle = "astral",
+			color = Color3.fromRGB(170, 220, 255), accent = Color3.fromRGB(255, 190, 240),
+			float = 6.5, speed = 1.3, cooldown = 6.5, trail = 0.8, resist = { Light = 40 }, resistAll = 10 },
+		{ id = "Void", tier = "IX", name = "Void Shroud", price = 9000, level = 16, circle = "umbra",
+			color = Color3.fromRGB(150, 70, 255), accent = Color3.fromRGB(240, 200, 255),
+			float = 7, speed = 1.4, cooldown = 6, trail = 0.9, resist = { Shadow = 50 }, resistAll = 20 },
+		{ id = "Chrono", tier = "X", name = "Chrono Mantle", price = 12500, level = 20, circle = "dawn",
+			color = Color3.fromRGB(255, 196, 80), accent = Color3.fromRGB(150, 235, 255),
+			float = 8, speed = 1.5, cooldown = 5, trail = 1, resist = {}, resistAll = 35 },
+	},
+	CapeRange = 14, -- wearing one works within this distance of its stand (the prompt reaches 9)
 
 	-- How many wands or staffs a player carries at once, by level. The highest entry reached counts.
 	CarrySlots = { { level = 1, slots = 1 }, { level = 8, slots = 2 } },
@@ -188,6 +237,24 @@ end
 -- The equipment entry with this id, or nil.
 function Config.item(id)
 	return byId[id]
+end
+
+-- The cape with this id, or nil.
+function Config.cape(id)
+	for _, cape in ipairs(Config.Capes) do
+		if cape.id == id then
+			return cape
+		end
+	end
+	return nil
+end
+
+-- The share (0..1) of an element's damage a cape takes off: its own number for that element, else its resistAll.
+function Config.capeResist(cape, elementId)
+	if not cape or not elementId then
+		return 0
+	end
+	return math.max(cape.resist[elementId] or 0, cape.resistAll or 0) / 100
 end
 
 -- The coin pack with this id ("Chest") or developer product id, or nil. Product id 0 (not made yet) finds nothing.

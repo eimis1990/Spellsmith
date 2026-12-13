@@ -57,10 +57,12 @@ return {
 			{ prop = "HandLong", at = Vector3.new(0, -1.020, 0.099), bone = "M2", size = 0.62, period = 6, color = C(70, 44, 20) },
 			{ prop = "HandShort", at = Vector3.new(0, -1.020, 0.099), bone = "M2", size = 0.44, period = 60, color = C(70, 44, 20) },
 		},
-		orbit = { -- a dial and a gear turning against each other behind the head, a halo of time, clear of the cloth
-			{ prop = "Dial", count = 1, centre = Vector3.new(0, 0.75, 0.55), radius = 0, plane = "back", period = 40,
-				scale = 2.1, color = C(255, 214, 120), material = Enum.Material.Neon, transparency = 0.45 },
-			{ prop = "Gear", count = 1, centre = Vector3.new(0, 0.75, 0.62), radius = 0, plane = "back", period = -24,
+		orbit = { -- a dial and a gear turning against each other above and behind the head, a halo of time: 1.7 studs
+			-- behind the back, clear of a wide hat's brim (about 1.5 round the head), and high enough that from the usual
+			-- camera behind the player it frames the hat instead of covering the head
+			{ prop = "Dial", count = 1, centre = Vector3.new(0, 2.2, 1.7), radius = 0, plane = "back", period = 40,
+				scale = 2.2, color = C(255, 214, 120), material = Enum.Material.Neon, transparency = 0.45 },
+			{ prop = "Gear", count = 1, centre = Vector3.new(0, 2.2, 1.75), radius = 0, plane = "back", period = -24,
 				scale = 1.0, color = C(214, 164, 70), material = Enum.Material.Metal, transparency = 0.15 },
 		},
 	},

@@ -860,6 +860,7 @@ def paint_extra(name, c, color, glow, metal, height, rng):
     m = np.zeros((h, TEX), np.float32)
     hh = np.zeros((h, TEX), np.float32)
     nrng = np.random.default_rng(3)
+    keep = np.zeros((h, TEX), np.float32)  # what stays drawn here over a generated material: rims, stars, runes
 
     def stamp(draw_fn):
         img = Image.new("L", (TEX * SS, h * SS), 0)
@@ -876,6 +877,7 @@ def paint_extra(name, c, color, glow, metal, height, rng):
         over(foam, col["foam"])
         g = np.maximum(g, foam * 0.5)
         m, hh = foam * 0.3, foam * 0.7
+        keep = foam
     elif c["extra"] == "collar":  # gold along its top and ends, small stars along the middle
         rim = ((b > 0.86) | (a < 0.025) | (a > 0.975)).astype(np.float32)
         over(rim, col["trim"])
@@ -886,6 +888,7 @@ def paint_extra(name, c, color, glow, metal, height, rng):
                               for i in range(13)])
         over(st, col["star"])
         g = np.maximum(g, st)
+        keep = np.maximum(rim, st)
     elif c["extra"] == "hood":
         rim = ((b < 0.07) | (a < 0.035) | (a > 0.965)).astype(np.float32)
         if name == "Holo":  # the same glassy facets as the cloth, glowing edges
@@ -918,6 +921,7 @@ def paint_extra(name, c, color, glow, metal, height, rng):
             base *= (1 + 0.06 * noise((h, TEX), nrng, 14))[..., None]
         over(rim, col["trim"])
         m, hh = np.maximum(m, rim), rim * 0.8
+        keep = np.maximum(rim, g if name in ("Void", "Storm") else 0 * g)
     elif c["extra"] == "pauldrons":  # gold plates with engraved rings and a row of rivets
         rings = ((np.abs(b - 0.35) < 0.03) | (np.abs(b - 0.75) < 0.03)).astype(np.float32)
         base = base * (1 + 0.1 * (1 - b))[..., None]
@@ -927,6 +931,7 @@ def paint_extra(name, c, color, glow, metal, height, rng):
                                for i in range(24)])
         over(riv, col["trim"])
         m = np.full((h, TEX), 1.0, np.float32)
+        keep = np.maximum(rings, riv)
         hh = 0.6 - rings * 0.4 + riv * 0.4
     elif name == "Wildwood":  # moss: green clumps
         clumps = noise((h, TEX), nrng, 3) * 0.5 + noise((h, TEX), nrng, 10) * 0.5
@@ -942,6 +947,8 @@ def paint_extra(name, c, color, glow, metal, height, rng):
     glow[r0:r1] = g
     metal[r0:r1] = m
     height[r0:r1] = hh
+    global EXTRA_KEEP
+    EXTRA_KEEP = keep
     if c.get("leaves"):  # four cells of leaf: green, light green, olive, autumn; a pale vein down each
         l0, l1 = band_rows(specs.LEAVES)
         lh = l1 - l0
@@ -999,6 +1006,108 @@ def save(arr, path, mode):
     Image.fromarray(np.clip(arr * 255 if arr.dtype != np.uint8 else arr, 0, 255).astype(np.uint8), mode).save(path)
 
 
+EXTRA_KEEP = None
+
+
+def hsv_of(rgb_img):
+    """Hue (degrees), saturation, value (0..1) of an H x W x 3 float image."""
+    r, g, b = rgb_img[..., 0], rgb_img[..., 1], rgb_img[..., 2]
+    mx = np.max(rgb_img, axis=2)
+    mn = np.min(rgb_img, axis=2)
+    d = mx - mn + 1e-6
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    s_ = np.where(mx > 1e-6, d / (mx + 1e-6), 0)
+    return h, np.clip(s_, 0, 1), mx
+
+
+def band(mask, lo, hi):
+    return np.clip((mask - lo) / (hi - lo), 0, 1)
+
+
+def hue_in(h, a, b):
+    return ((h >= a) & (h <= b)) if a <= b else ((h >= a) | (h <= b))
+
+
+def spread(mask, px):
+    """A mask grown by px pixels and softened: room for a generated picture to have moved a feature a little."""
+    img = Image.fromarray((np.clip(mask, 0, 1) * 255).astype(np.uint8), "L")
+    img = img.filter(ImageFilter.MaxFilter(px * 2 + 1)).filter(ImageFilter.GaussianBlur(px / 2))
+    return np.asarray(img, np.float32) / 255
+
+
+# Where a generated cloth glows by its own colours (hue in degrees, saturation, value), besides the painted design's
+# glowing features, which keep glowing where the generated picture is bright on them.
+GLOW_RULES = {
+    "Ember": lambda h, s, v, d: hue_in(h, 15, 62) * band(s, 0.25, 0.5) * band(v, 0.82, 0.95),
+    "Frost": lambda h, s, v, d: (s < 0.22) * band(v, 0.9, 0.98) * (d > 1.2),
+    "Wildwood": lambda h, s, v, d: np.maximum(hue_in(h, 300, 350) * band(s, 0.3, 0.5) * band(v, 0.7, 0.85) * 0.6,
+                                              hue_in(h, 40, 70) * band(s, 0.45, 0.7) * band(v, 0.85, 0.97)),
+    "Astral": lambda h, s, v, d: np.maximum(hue_in(h, 30, 62) * band(s, 0.3, 0.5) * band(v, 0.75, 0.92) * 0.8,
+                                            (s < 0.25) * band(v, 0.85, 0.97)),
+    "Storm": lambda h, s, v, d: (s < 0.4) * band(v, 0.8, 0.95),
+    "Tide": lambda h, s, v, d: (s < 0.22) * band(v, 0.86, 0.97) * 0.6,
+    "Holo": lambda h, s, v, d: np.maximum(0.25, (s < 0.2) * band(v, 0.9, 0.98)),
+    "Void": lambda h, s, v, d: hue_in(h, 255, 330) * band(s, 0.25, 0.5) * band(v, 0.5, 0.85),
+    "Chrono": lambda h, s, v, d: np.maximum(hue_in(h, 165, 205) * band(s, 0.35, 0.6) * band(v, 0.55, 0.8),
+                                            (s < 0.25) * band(v, 0.85, 0.95) * 0.3),
+}
+GOLD_CAPES = {"Ember", "Astral", "Chrono", "Wanderer"}  # gold or bronze thread; the others' metal is silver or none
+
+
+def compose(name, cv, gen_path):
+    """The canvas's colour, glow, metal and relief from a generated picture (gen_art.py), the painted design's exact
+    trims kept at the mesh's edges."""
+    c = cv.c
+    G = np.asarray(Image.open(gen_path).convert("RGB").resize((cv.w, cv.h), Image.LANCZOS), np.float32) / 255
+    h, s_, v = hsv_of(G)
+    edge_trim = ((cv.edge < 0.16) | (cv.to_top < 0.09)) & (cv.metal > 0.3)  # the painted border, where the mesh ends
+    trim = spread(edge_trim.astype(np.float32), 1)
+    color = G * (1 - trim[..., None]) + cv.color * trim[..., None]
+    rule = GLOW_RULES.get(name)
+    glow = spread(cv.glow, 6) * band(v, 0.35, 0.8) * (0 if name == "Wanderer" else 1)
+    if rule:
+        glow = np.maximum(glow, rule(h, s_, v, cv.D) * cv.inside)
+    glow = np.maximum(glow * (1 - trim), cv.glow * trim)
+    if name in GOLD_CAPES:
+        gold = hue_in(h, 28, 58) * band(s_, 0.3, 0.55) * band(v, 0.5, 0.75)
+    else:
+        gold = (s_ < 0.2) * band(v, 0.7, 0.9) * spread(cv.metal, 6)
+    metal = np.maximum(np.maximum(gold * 0.9, cv.metal * trim), c.get("metal", 0) * cv.inside)
+    if name == "Wanderer":
+        metal = cv.metal * trim
+    lum = G @ np.array([0.3, 0.59, 0.11], np.float32)
+    blur = np.asarray(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(5)), np.float32) / 255
+    relief = np.clip(0.5 + 2.2 * (lum - blur), 0, 1)  # embroidery and weave from the picture's own detail
+    height = np.maximum(relief * 0.8, cv.height * trim)
+    cv.color, cv.glow, cv.metal, cv.height = color, np.clip(glow, 0, 1), np.clip(metal, 0, 1), height
+
+
+def fit_patch(img, studs, out_w, out_h):
+    """A crop of img in the proportions of a piece `studs` (across, along) big, resized to fill out_w x out_h: the band
+    is stretched back to those proportions on the mesh, so the material keeps its look."""
+    W, H = img.size
+    want = studs[0] / studs[1]
+    if W / H > want:
+        cw, ch = int(H * want), H
+    else:
+        cw, ch = W, int(W / want)
+    x0, y0 = (W - cw) // 2, (H - ch) // 2
+    return np.asarray(img.crop((x0, y0, x0 + cw, y0 + ch)).resize((out_w, out_h), Image.LANCZOS), np.float32) / 255
+
+
+def layout(name):
+    """build/<Cape>/layout.png: the painted design flat in studs, the outside grey, for gen_art.py's reference."""
+    c = CAPES[name]
+    out = HERE / "build" / name
+    out.mkdir(parents=True, exist_ok=True)
+    cv = Canvas(c)
+    PAINTERS[name](cv, random.Random(hash(name) % 1000 + 17))
+    img = cv.color * (0.85 + 0.3 * cv.glow[..., None])
+    img = np.where(cv.inside[..., None], img, 0.5)
+    save(np.clip(img, 0, 1), out / "layout.png", "RGB")
+    print(name, "layout", out / "layout.png")
+
+
 def paint(name):
     c = CAPES[name]
     out = HERE / "build" / name
@@ -1006,6 +1115,11 @@ def paint(name):
     rng = random.Random(hash(name) % 1000 + 17)
     cv = Canvas(c)
     PAINTERS[name](cv, rng)
+    picks = HERE / "build" / "picks.json"
+    take = __import__("json").loads(picks.read_text(encoding="utf-8")).get(name, 1) if picks.exists() else 1
+    gen = out / f"gen_main_{take}.png"
+    if gen.exists() and "--procedural" not in sys.argv:
+        compose(name, cv, gen)
 
     color = np.zeros((TEX, TEX, 3), np.float32)
     glow = np.zeros((TEX, TEX), np.float32)
@@ -1023,17 +1137,33 @@ def paint(name):
     # the lining, with a faint sheen; the trim strip; the extra piece
     lr0, lr1 = band_rows(specs.LINING)
     lining = rgb(c["colors"]["lining"]) * (1 + 0.05 * noise((lr1 - lr0, TEX), np.random.default_rng(2), 40))[..., None]
+    swatch = out / "gen_swatch.png"
+    use_swatch = swatch.exists() and "--procedural" not in sys.argv
+    if use_swatch:  # the generated sheet: its left half the lining, its right half the extra piece's material
+        sw = Image.open(swatch).convert("RGB")
+        W, H = sw.size
+        lining = fit_patch(sw.crop((int(W * 0.04), int(H * 0.06), int(W * 0.46), int(H * 0.94))), (c["BW"], c["L"]), TEX, lr1 - lr0)
     color[lr0:lr1] = lining
     tr0, tr1 = band_rows(specs.TRIM)
     color[tr0:tr1] = rgb(c["colors"]["trim"])
     metal[tr0:tr1] = 1
     height[tr0:tr1] = 0.9
     paint_extra(name, c, color, glow, metal, height, rng)
+    if use_swatch and c["extra"]:
+        er0, er1 = band_rows(specs.EXTRA)
+        mat = fit_patch(sw.crop((int(W * 0.54), int(H * 0.06), int(W * 0.96), int(H * 0.94))),
+                        specs.EXTRA_STUDS[c["extra"]], TEX, er1 - er0)
+        keep = EXTRA_KEEP[..., None]
+        color[er0:er1] = mat * (1 - keep) + color[er0:er1] * keep
+        if c["extra"] == "pauldrons":
+            metal[er0:er1] = 0.85
+        elif name != "Holo":
+            metal[er0:er1] = metal[er0:er1] * EXTRA_KEEP
     # what lies outside every band (the gaps between them) repeats the lining, so filtering never bleeds a seam
     for gap in ((r1, lr0), (lr1, tr0), (tr1, band_rows(specs.EXTRA)[0]), (band_rows(specs.EXTRA)[1], band_rows(specs.LEAVES)[0])):
         color[gap[0]:gap[1]] = rgb(c["colors"]["lining"])
 
-    roughness = 0.86 - 0.5 * metal
+    roughness = np.clip(specs.ROUGH.get(name, 0.86) - 0.45 * metal, 0.08, 1)
     save(color, out / "color.png", "RGB")
     save(np.clip(glow, 0, 1), out / "emissive.png", "L")
     save(metal, out / "metalness.png", "L")
@@ -1046,5 +1176,9 @@ def paint(name):
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or list(CAPES):
-        paint(name)
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(CAPES)
+    for name in names:
+        if "--layout" in sys.argv:
+            layout(name)
+        else:
+            paint(name)

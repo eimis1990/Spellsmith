@@ -111,9 +111,16 @@ local function makeProp(o, folder)
 	return prop
 end
 
+-- The capes' effect library, once it has reached this client: a cape can arrive first (a player's own, as their
+-- character spawns), so a cape is decorated when the library is here, not when the cape is (Capes.luau's frame loop).
+local function fxLibrary()
+	local fx = ReplicatedStorage:FindFirstChild("SpellsmithCapeFX")
+	return fx and fx:FindFirstChild("Props") and fx or nil
+end
+
 local function decorate(rig)
 	local look = Looks[rig.id] or {}
-	local fx = ReplicatedStorage:FindFirstChild("SpellsmithCapeFX")
+	local fx = fxLibrary()
 	local set = fx and fx:FindFirstChild(rig.id)
 	rig.emitters = {}
 	if set then
@@ -234,6 +241,10 @@ local function drawArc(segs, a, b, show)
 end
 
 local function stepLook(rig, dt, t, near, lev)
+	if not rig.decorated and fxLibrary() then
+		rig.decorated = true
+		decorate(rig)
+	end
 	if rig.fx then
 		rig.fx.Parent = if near then fxFolder() else nil
 	end
@@ -352,8 +363,8 @@ local function rigOf(model)
 	local id = model:GetAttribute("Cape")
 	local rig = { mesh = mesh, model = model, id = id, cape = Config.cape(id), chains = chains, bones = bones,
 		boneRest = boneRest, k = model:GetAttribute("Fit") or Vector3.one, swing = 0.05, swingV = 0, side = 0, sideV = 0,
-		phase = math.random() * 10, look = look, glow = model:GetAttribute("Glow") or (look and look.EmissiveStrength) or 1 }
-	decorate(rig)
+		phase = math.random() * 10, look = look, glow = model:GetAttribute("Glow") or (look and look.EmissiveStrength) or 1,
+		emitters = {}, orbits = {}, surface = {}, decorated = false } -- decorated on its first frame with the library here
 	return rig
 end
 
@@ -625,11 +636,16 @@ function Capes.start(context)
 	holder.Size = Vector3.one * 0.1
 	holder.CFrame = CFrame.new()
 	holder.Parent = fxFolder()
+	-- A cape whose mesh or bones have not all arrived yet waits in `pending` and is tried again every half second.
+	local pending = {} -- [model] = "worn" | "display"
 	local function addWorn(model)
 		if model:IsA("Model") and not worn[model] then
 			local rig = rigOf(model)
 			if rig then
 				worn[model] = rig
+				pending[model] = nil
+			else
+				pending[model] = "worn"
 			end
 		end
 	end
@@ -647,6 +663,7 @@ function Capes.start(context)
 	local function addDisplay(model)
 		if model:IsA("Model") and not shown[model] then
 			setUpDisplay(model)
+			pending[model] = if shown[model] then nil else "display"
 		end
 	end
 	CollectionService:GetInstanceAddedSignal(DISPLAY_TAG):Connect(addDisplay)
@@ -664,10 +681,23 @@ function Capes.start(context)
 	player:GetAttributeChangedSignal("Cape"):Connect(Capes.refresh)
 	Capes.refresh()
 
+	local retryAt = 0
 	RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.05)
 		local camPos = workspace.CurrentCamera.CFrame.Position
 		local now = os.clock()
+		if now >= retryAt and next(pending) then
+			retryAt = now + 0.5
+			for model, kind in pending do
+				if not model:IsDescendantOf(game) then
+					pending[model] = nil
+				elseif kind == "worn" and CollectionService:HasTag(model, CAPE_TAG) then
+					addWorn(model)
+				elseif kind == "display" then
+					addDisplay(model)
+				end
+			end
+		end
 		for model, rig in worn do
 			if model.Parent and rig.mesh.Parent then
 				stepWorn(model, rig, dt, now, camPos)

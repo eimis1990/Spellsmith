@@ -1022,3 +1022,11 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - The podium rebuilt for ten in two rows (`cape_podium` in `kit.py`, 197 parts; placed in the place by a one-off script) ([[lobby]]).
 - [[open-questions]]: the capes' row now asks whether the ladder's numbers are right; the not-verified row updated. `AGENTS.md` lists `props.py` and `build_cape_fx.luau`.
 - Checked in Studio playtests on the Windows PC (a throwaway save key, and the owner's save only read): see [[wizard-capes]]. The place equal to `src/`.
+
+## [2026-12-13] change | The capes' cloth generated with Nano Banana 3; their moving parts always attach; the Chrono halo above the hat
+
+- At the owner's word, with two screenshots ([[feedback-2026-12-13-cape-looks]], `raw/2026-12-13-feedback-cape-looks.md`).
+- Missing moving parts: a player's own cape could arrive before `ReplicatedStorage.SpellsmithCapeFX` and was decorated once, bare. `Capes.luau` now decorates a cape on its first frame with the library there, and retries a cape whose bones have not all arrived every half second. Reproduced in a playtest (the library hidden on the client, then shown: the worn cape was decorated) ([[wizard-capes]]).
+- The Chrono Mantle's dial halo and gear: from 0.55 behind the back at the head's height to 1.7 behind and 2.2 up, above the head (`CapeLooks.luau`); checked from the front, the side and behind on the owner's wide hat.
+- New `assets/models/capes/gen_art.py`: Nano Banana 3 (`google/nano-banana-3/edit`) repaints each cape's painted layout (`paint.py --layout`), two takes each (picks in `build/picks.json`), and makes a lining and extra-piece sheet from the chosen take. `paint.py` composes the maps from them: the colour with its own trims at the mesh's edges, glow from the layout's features and colour rules, metal from gold and silver thread, relief from the pictures' detail, a roughness per cloth (`specs.ROUGH`). The texture's bands were widened for the lining and extras (`specs.py`). All ten capes rebuilt and uploaded again (ten models, 40 maps), `CapeData.luau` regenerated, `studio/build_capes.luau` run; `preview.jpg` redrawn.
+- `AGENTS.md` mentions `gen_art.py`. The place equal to `src/`. Not checked: the new cloth on a phone, under the missions' own lighting, every cape worn up close.

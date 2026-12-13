@@ -73,6 +73,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 
 ## Sources
 
+- [[feedback-2026-12-13-cape-looks]] — The owner's report of the Chrono Mantle's missing moving parts and its halo through their hat, and their request for fancier materials generated with Nano Banana 3; the cause and what was built.
 - [[feedback-2026-12-13-ten-capes]] — The owner's request for ten capes as upgrades, simplest to most amazing, with moving parts and particles from the fifth, faster or longer floating, trails and elemental resistances; their answers (ten in all, bought with coins); what was built.
 - [[feedback-2026-12-13-wizard-capes-and-levitation]] — The owner's request for three wizard capes on a podium near the spawn, put on with E for free, that let the wearer levitate for 5 s with a double press of Jump; what was built for each.
 - [[feedback-2026-12-13-mission-2-enemies-and-map]] — The owner's request for Mission 2's enemies from their models (rigged, glowing, two or more attacks each), a reviewed and fixed map, and a boss cinematic; what was built and checked.

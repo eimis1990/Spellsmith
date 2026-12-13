@@ -21,11 +21,18 @@ THICK = 0.045  # the cloth's thickness
 
 # texture layout, fractions of a 1024 x 1024 image from the top (PIL rows)
 TEX = 1024
-OUTER = (0.0, 0.72)    # the outside of the sheet: (u, d) warped to fill it
-LINING = (0.73, 0.83)  # the inside of the sheet (and of the hood and collar)
-TRIM = (0.84, 0.87)    # the rims, clasps: one flat trim colour
-EXTRA = (0.88, 0.95)   # the design's extra piece's outside: (a, b) of the collar, hood, mantle or pauldrons
+OUTER = (0.0, 0.66)    # the outside of the sheet: (u, d) warped to fill it
+LINING = (0.67, 0.75)  # the inside of the sheet (and of the hood and collar)
+TRIM = (0.76, 0.78)    # the rims, clasps: one flat trim colour
+EXTRA = (0.79, 0.945)  # the design's extra piece's outside: (a, b) of the collar, hood, mantle or pauldrons
 LEAVES = (0.955, 1.0)  # the Wildwood Mantle's leaf cards: four cells across (four leaf colours)
+# (until the cloth was generated, 2026-12-13: OUTER 0-0.72, LINING 0.73-0.83, TRIM 0.84-0.87, EXTRA 0.88-0.95)
+
+# how each cloth takes the light (paint.py's roughness map): velvet and wool soft, silk and film glossy
+ROUGH = {"Wanderer": 0.88, "Ember": 0.72, "Frost": 0.5, "Wildwood": 0.9, "Astral": 0.7, "Storm": 0.8, "Tide": 0.38,
+         "Holo": 0.18, "Void": 0.42, "Chrono": 0.45}
+# the extra piece's shape in studs (across, along), so its material keeps its proportions in the band
+EXTRA_STUDS = {"hood": (1.5, 1.3), "collar": (1.9, 0.6), "mantle": (2.0, 1.0), "pauldrons": (3.6, 0.6)}
 
 
 def smoothstep(a, b, x):

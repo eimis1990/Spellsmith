@@ -638,6 +638,7 @@ local function slowUpdate(char)
 	-- the goals panel: in a mission its own panel has the place, in the Battle Arena the players' slots have the top
 	refs.goals.Visible = not forgeOpen and player:GetAttribute("Mission") == nil and not player:GetAttribute("Arena")
 		and player:GetAttribute("TowerStage") == nil -- in a tower stage the stage bar and the gate ahead are the goal
+		and not player:GetAttribute("TowerBar") -- the tower's bars have its place (TowerController: in the funnel, Continue)
 	Goals.tick()
 end
 

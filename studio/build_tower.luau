@@ -38,8 +38,9 @@
 -- (arena 1's centre), Gate1, Pitch, Radius, Arenas, Bank (the z where the funnel meets the stream: south of it a player
 -- is back in the lobby), Entrance (the bridge's south end, facing the tower) and Lobby (over the lobby's spawn, facing
 -- the tower: where the Lobby button puts a player); Map.Tower.Gates.Gate1 to Gate31 (attribute Arena) with their Post
--- parts; Map.Tower.Caves; Map.Tower.JumpStone with its JumpPrompt. Props come from the owner's bought map pack in
--- ServerStorage.Spellsmith.StuddedPack (licensed for use, not redistribution: wiki/entities/studded-map-pack.md).
+-- parts; Map.Tower.Caves; Map.Tower.JumpStone with its JumpPrompt; Map.Tower.ContinuePad with its ContinuePrompt
+-- and Sign. Props come from the owner's bought map pack in ServerStorage.Spellsmith.StuddedPack (licensed for use, not
+-- redistribution: wiki/entities/studded-map-pack.md).
 --
 -- Run in Studio, Edit mode, through the Roblox Studio MCP `execute_luau` tool or the command bar, after
 -- studio/build_map.luau (the lobby leaves the tower's corridor empty). Safe to re-run: it rebuilds only Map.Tower and
@@ -102,16 +103,21 @@ local LAST = centreZ(T.arenas) - R - (PITCH - 2 * R) -- the end of neck 31
 local STRIP = 16 -- the strip behind gate 31 where the lap begins
 local END_Z = LAST - STRIP
 
--- Each ten arenas: { floor cap (lawn: the training lawn's checks over it), floor side, path, the walls' brown and grass
--- and how dark their dark checks are (a Texture's Transparency: 1 = no checks), the caves' frame, props }
+-- Each ten arenas: { floor cap for its first five and cap2 for its last five (lawn: the training lawn's checks over the
+-- first), floor side, path, the walls' colour and their grass and how dark their dark checks are (a Texture's
+-- Transparency: 1 = no checks), the caves' frame, props }. Since 2026-12-15 (the owner: "we should have some different
+-- color ground and a bit walls so players would memorize that with a stage number") each ten's walls are their own:
+-- the forest's brown under bright grass, the mire's dark mud under moss, the grotto's blue-grey stone under crystal blue.
 local LOOKS = {
-	Forest = { cap = LAWN, lawn = true, side = C.dirtDark, path = C.dirt, wall = Color3.fromRGB(150, 94, 56), grass = Color3.fromRGB(96, 178, 60),
+	Forest = { cap = LAWN, lawn = true, cap2 = Color3.fromRGB(104, 172, 84), side = C.dirtDark, path = C.dirt, wall = Color3.fromRGB(150, 94, 56), grass = Color3.fromRGB(96, 178, 60),
 		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(140, 200, 246),
 		props = { "Mossy Boulder", "Fern Cluster", "Mushroom Cluster", "Round Bush" } },
-	Mire = { cap = C.marsh, side = C.mud, path = shade(C.dirtDark, 0.9), wall = Color3.fromRGB(122, 84, 58), grass = Color3.fromRGB(84, 142, 72),
+	Mire = { cap = C.marsh, cap2 = Color3.fromRGB(64, 128, 116), side = C.mud, path = shade(C.dirtDark, 0.9), wall = Color3.fromRGB(92, 70, 52),
+		grass = Color3.fromRGB(116, 142, 50),
 		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(176, 208, 168),
 		props = { "Swamp Fern", "Cattail Clump", "Glow Spore Bush", "Mossy Stump" }, recolor = "mire" },
-	Grotto = { cap = C.caveLight, side = C.cave, path = C.rune, wall = Color3.fromRGB(124, 86, 84), grass = Color3.fromRGB(82, 152, 136),
+	Grotto = { cap = C.caveLight, cap2 = Color3.fromRGB(80, 96, 152), side = C.cave, path = C.rune, wall = Color3.fromRGB(96, 104, 132),
+		grass = Color3.fromRGB(118, 204, 236),
 		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(196, 178, 250),
 		props = { "Ice Crystal Cluster", "Crystal Shrub", "Blue Crystal Spire", "Gem Sprouts" }, recolor = "crystal" },
 }
@@ -194,6 +200,7 @@ local function floorCell(ix, iz, i, path)
 	local look = lookOf(i)
 	local c = land(0, if path then look.path else look.cap, look.side, "tower")
 	c.look, c.path = look, path
+	c.second = i >= 1 and (i - 1) % 10 >= 5 -- the last five arenas of a ten: its second ground
 	setCell(ix, iz, c)
 	floors += 1
 end
@@ -292,13 +299,13 @@ local function hangAlong(look, k, x0, z0, from, d0, d1)
 end
 local function floorSkin(c, cap)
 	local look = c.look
-	cap.Color = if c.path then look.path else look.cap
+	cap.Color = if c.path then look.path elseif c.second then look.cap2 else look.cap
 	cap.MaterialVariant = UNIVERSAL
 	local t = Instance.new("Texture")
 	t.Name = "Checks"
 	t.Face = Enum.NormalId.Top
 	t.StudsPerTileU, t.StudsPerTileV = 8, 8
-	if look.lawn and not c.path then
+	if look.lawn and not c.path and not c.second then
 		t.Texture = LAWN_CHECKS
 	else
 		t.Texture = CHECKS
@@ -525,6 +532,74 @@ prompt.MaxActivationDistance = 10
 prompt.RequiresLineOfSight = false
 prompt.Parent = slab
 stone.Parent = B.root
+
+---------------------------------------------------------------- the Continue hologram, past the bridge
+
+-- A hologram on the funnel's floor just past the bridge, right of the path (since 2026-12-15, the owner: "should be
+-- behind the brige ... on right side of a path and make it like with a hologram, floating Stage number"): a dark round
+-- base with a glowing ring, a column of light rising from it (a Beam, its field of bands scrolling up), sparks rising in
+-- it, and over it a floating sign each client writes ("CONTINUE", the furthest open stage) and bobs. Its prompt takes a
+-- player to that stage (TowerService's "continue"); each client hides the sign, the light and the prompt from a player
+-- who has cleared nothing yet (TowerController.luau). For a few hours that evening it was a plain pad on the walk south
+-- of the bridge.
+local HOLO = Vector3.new(18, 0, 6)
+local CYAN = Color3.fromRGB(90, 235, 255)
+local UP = CFrame.Angles(0, 0, math.pi / 2) -- a cylinder's axis (its X) turned up
+local pad = block(B.root, CFrame.new(HOLO + Vector3.new(0, 0.3, 0)) * UP, Vector3.new(0.6, 8, 8), Color3.fromRGB(44, 52, 80),
+	{ Shape = Enum.PartType.Cylinder, Studs = false, CanTouch = false, Name = "ContinuePad" })
+block(pad, CFrame.new(HOLO + Vector3.new(0, 0.13, 0)) * UP, Vector3.new(0.26, 8.8, 8.8), CYAN,
+	{ Shape = Enum.PartType.Cylinder, Studs = false, Material = Enum.Material.Neon, CanCollide = false, CanTouch = false, CanQuery = false,
+		CastShadow = false, Name = "Ring" })
+block(pad, CFrame.new(HOLO + Vector3.new(0, 0.66, 0)) * UP, Vector3.new(0.06, 5.6, 5.6), CYAN,
+	{ Shape = Enum.PartType.Cylinder, Studs = false, Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false, CanTouch = false,
+		CanQuery = false, CastShadow = false, Name = "Lens" })
+local function attach(name, up)
+	local a = Instance.new("Attachment")
+	a.Name = name
+	a.Position = Vector3.new(up, 0, 0) -- the pad's X is up: `up` studs over its middle
+	a.Parent = pad
+	return a
+end
+local bottom, top = attach("BeamBottom", 0.4), attach("BeamTop", 11)
+local column = Instance.new("Beam")
+column.Name = "Column"
+column.Attachment0, column.Attachment1 = top, bottom -- a Beam draws its image's top at Attachment0
+column.Texture = FIELD
+column.TextureMode = Enum.TextureMode.Wrap
+column.TextureLength = 6
+column.TextureSpeed = -0.5 -- the bands rise
+column.Width0, column.Width1 = 5.6, 7
+column.FaceCamera = true
+column.LightEmission = 1
+column.LightInfluence = 0
+column.Color = ColorSequence.new(CYAN)
+column.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.5), NumberSequenceKeypoint.new(1, 0.22) })
+column.Parent = pad
+local sparks = Instance.new("ParticleEmitter")
+sparks.Name = "Sparks"
+sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+sparks.Color = ColorSequence.new(CYAN, Color3.fromRGB(220, 255, 255))
+sparks.LightEmission = 1
+sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.6), NumberSequenceKeypoint.new(1, 0) })
+sparks.Transparency = NumberSequence.new(0.2, 1)
+sparks.Lifetime = NumberRange.new(1.8, 3)
+sparks.Speed = NumberRange.new(2, 4)
+sparks.EmissionDirection = Enum.NormalId.Right -- up, as the pad lies
+sparks.SpreadAngle = Vector2.new(12, 12)
+sparks.Rate = 16
+sparks.Parent = bottom
+local glow = Instance.new("PointLight")
+glow.Color, glow.Range, glow.Brightness, glow.Shadows = CYAN, 14, 1.2, false
+glow.Parent = top
+attach("Sign", 7.6)
+local go = Instance.new("ProximityPrompt")
+go.Name = "ContinuePrompt"
+go.ActionText = "Continue"
+go.ObjectText = "Endless Tower"
+go.HoldDuration = 0
+go.MaxActivationDistance = 10
+go.RequiresLineOfSight = false
+go.Parent = pad
 
 ---------------------------------------------------------------- the marks
 

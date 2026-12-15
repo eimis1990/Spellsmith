@@ -19,7 +19,12 @@
 --     left", then "Stage n  ·  Clear", or "Endless Tower" between, and Lobby, which takes the player to the lobby's
 --     spawn (the owner: "We need a way to teleport back into lobby")
 --   * Stage 1's three runes, floating in arena 1's middle while one is owed (walking into one takes it: the server)
---   * the jump stone's list: the stages the player may jump to (TowerStages.jumps)
+--   * the jump stone's list: the stages the player may jump to (TowerStages.jumps: every fifth stage cleared and the next,
+--     scrolling, since 2026-12-15)
+--   * Continue (since 2026-12-15, the owner: "if I went all the way to stage 20 and die then I need to go all the way to
+--     the 20 again"): the hologram past the bridge, right of the path, its floating sign saying "CONTINUE" and the
+--     furthest open stage, its prompt sending "continue"; and after a fall in the tower, a bar under the coins offering
+--     Continue for 30 s
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -41,8 +46,11 @@ local TowerController = {}
 local player = Players.LocalPlayer
 local OPEN, SHUT = Color3.fromRGB(40, 255, 100), Color3.fromRGB(255, 36, 52)
 local OPEN_FIELD, SHUT_FIELD = Color3.fromRGB(150, 255, 180), Color3.fromRGB(255, 150, 160) -- the field's bands
-local OPEN_SEE, SHUT_SEE = 0.55, 0.16 -- how see-through each is (0.32 and 0.16 since 2026-12-15, 0.62 and 0.38 before)
-local OPEN_FIELD_SEE, SHUT_FIELD_SEE = 0.45, 0.05 -- and its field
+-- how see-through each is (the owner, 2026-12-15: "green wall should be even more transparent"; through that day 0.62
+-- and 0.38, then 0.32 and 0.16, then 0.55 and 0.16), and its field
+local OPEN_SEE, SHUT_SEE = 0.72, 0.16
+local OPEN_FIELD_SEE, SHUT_FIELD_SEE = 0.62, 0.05
+local BREAK_DELAY = 2 -- a red gate breaks this long after the clear that unlocks it (the owner: so it is noticed)
 local NEAR_IN, NEAR_OUT = 5, 22 -- the camera this near an open gate sees through it almost wholly; from this far it fades
 local GONE = 0.94 -- an open gate's see-through with the camera at it
 local FADE = 0.5 -- how see-through another wizard in the tower is drawn
@@ -55,6 +63,10 @@ local inTowerNow = false -- the player stands in the tower (the bar shows)
 local animUntil = setmetatable({}, { __mode = "k" }) -- [gate] = until when an animation, not the camera, sets its look
 local seeNow = setmetatable({}, { __mode = "k" }) -- [gate] = the see-through last set by the camera's fade
 local lastBest = nil -- the best stage at the last repaint: a rise opens one gate, which breaks
+local breakAt = setmetatable({}, { __mode = "k" }) -- [gate] = when it breaks; until then it stays red
+local padRefs = nil -- the Continue pad's prompt and sign, while it is streamed in
+local continueBar, continueTitle -- the bar that offers Continue after a fall in the tower
+local continueUntil = 0
 
 ---------------------------------------------------------------- other wizards' enemies
 
@@ -129,8 +141,8 @@ local flash, hookBump -- (flash below)
 local function bump(gate)
 	local t = Zones.tower()
 	local i = gate:GetAttribute("Arena")
-	if not (gate.CanCollide and t and type(i) == "number") or os.clock() < bumpAt then
-		return
+	if not (gate.CanCollide and t and type(i) == "number") or os.clock() < bumpAt or breakAt[gate] then
+		return -- (a gate about to break is not shut to the one who unlocked it)
 	end
 	bumpAt = os.clock() + BUMP_EVERY
 	local stage = lap() * t.arenas + i
@@ -239,14 +251,33 @@ local function shatter(gate)
 	end)
 end
 
-local function paintGate(gate, unlocked)
+local paintGate
+function paintGate(gate, unlocked)
 	local i = gate:GetAttribute("Arena")
 	if type(i) ~= "number" or not gate:IsA("BasePart") then
 		return
 	end
 	local stage = lap() * Config.Tower.arenas + i
 	local open = Stages.unlocked(best(), stage)
-	local breaks = open and stage == unlocked and gate:GetAttribute("Open") == false -- red a moment ago, unlocked now
+	if open and breakAt[gate] then
+		open = false -- unlocked, but still red until it breaks
+	elseif open and stage == unlocked and gate:GetAttribute("Open") == false then -- red a moment ago, unlocked now
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - gate.Position).Magnitude < 160 then
+			-- it stays red a moment after the clear (the owner: "after 2s when enemies defeated, it happens now so fast that
+			-- players won't even notice it"), then breaks
+			open = false
+			breakAt[gate] = os.clock() + BREAK_DELAY
+			task.delay(BREAK_DELAY, function()
+				if breakAt[gate] and gate.Parent then
+					breakAt[gate] = nil
+					paintGate(gate) -- green now
+					shatter(gate)
+				end
+			end)
+		end
+	end
 	gate.Color = if open then OPEN else SHUT
 	gate.CanCollide = not open
 	gate.CanTouch = not open -- walking into a red one is felt (bump)
@@ -271,13 +302,6 @@ local function paintGate(gate, unlocked)
 		if gui then
 			gui.Number.Text = "Stage " .. stage
 			gui.Boss.Visible = Stages.boss(stage) ~= nil
-		end
-	end
-	if breaks then
-		local char = player.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position - gate.Position).Magnitude < 160 then
-			shatter(gate)
 		end
 	end
 end
@@ -328,8 +352,90 @@ function TowerController.refresh()
 	for _, gate in ipairs(gates and gates:GetChildren() or {}) do
 		paintGate(gate, unlocked)
 	end
+	TowerController.refreshPad()
 	TowerController.refreshRunes()
 	TowerController.refreshBar()
+end
+
+---------------------------------------------------------------- Continue: the pad by the bridge, and after a fall
+
+-- While either of the tower's bars shows, the HUD's goals panel steps aside (they share the place under the coins): a
+-- client-side attribute, TowerBar, that HUDController reads.
+local function syncBars()
+	local shown = (bar ~= nil and bar.Parent.Enabled) or (continueBar ~= nil and continueBar.Parent.Enabled)
+	if (player:GetAttribute("TowerBar") == true) ~= shown then
+		player:SetAttribute("TowerBar", shown or nil)
+	end
+end
+
+-- The hologram's floating sign ("CONTINUE", "Stage n"), its column of light, its sparks and its prompt, for a player who
+-- has cleared a stage; hidden from one who has cleared none (their Stage 1 is right there). The prompt sends "continue"
+-- (TowerService). The sign bobs (the render step below).
+function TowerController.refreshPad()
+	if not padRefs or not padRefs.prompt.Parent then
+		return
+	end
+	local n = Stages.continueTo(best())
+	local show = best() >= 1 and n ~= nil
+	padRefs.prompt.Enabled = show
+	padRefs.prompt.ObjectText = if n then "Stage " .. n else ""
+	padRefs.gui.Enabled = show
+	padRefs.stage.Text = if n then "Stage " .. n else ""
+	for _, d in padRefs.pad:GetDescendants() do
+		if d:IsA("Beam") or d:IsA("ParticleEmitter") or d:IsA("PointLight") then
+			d.Enabled = show
+		end
+	end
+end
+
+local function hookPad(pad)
+	local prompt, at = pad:WaitForChild("ContinuePrompt", 5), pad:WaitForChild("Sign", 5)
+	if not (prompt and at) then
+		return
+	end
+	prompt.Triggered:Connect(function()
+		Remotes.Tower:FireServer("continue")
+	end)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "ContinueSign"
+	gui.Adornee = at
+	gui.Size = UDim2.fromScale(9, 3.6)
+	gui.LightInfluence = 0
+	gui.MaxDistance = 160
+	gui.Parent = pad
+	UI.image("glow_round", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromScale(1.3, 1.5),
+		ImageColor3 = Color3.fromRGB(90, 235, 255), ImageTransparency = 0.45, ZIndex = 0 }, gui)
+	local head = UI.label({ Name = "Head", Size = UDim2.fromScale(1, 0.32), FontFace = T.Heavy, TextScaled = true,
+		TextColor3 = Color3.fromRGB(150, 250, 255), Text = "CONTINUE", ZIndex = 2 }, gui, false)
+	UI.stroke(head, Color3.fromRGB(10, 60, 90), 2, 0, true)
+	local stage = UI.label({ Name = "Stage", Position = UDim2.fromScale(0, 0.32), Size = UDim2.fromScale(1, 0.68), FontFace = T.Title,
+		TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = "", ZIndex = 2 }, gui, false)
+	UI.stroke(stage, Color3.fromRGB(10, 90, 140), 3, 0, true)
+	padRefs = { prompt = prompt, gui = gui, stage = stage, pad = pad, sign = at, signUp = at.Position.X }
+	TowerController.refreshPad()
+end
+
+-- After a fall in the tower, back at the lobby's spawn: a bar under the coins offers Continue (one click) for 30 s, or
+-- until the player walks into the tower.
+local function offerContinue()
+	local n = Stages.continueTo(best())
+	if not (continueBar and n and best() >= 1) then
+		return
+	end
+	continueTitle.Text = "Back to Stage " .. n
+	continueBar.Parent.Enabled = true
+	continueUntil = os.clock() + 30
+	syncBars()
+end
+
+local function buildContinue()
+	local gui = UI.new("ScreenGui", { Name = "SpellsmithContinue", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
+	continueBar, continueTitle = PlaceBar.new(gui, "", function()
+		gui.Enabled = false
+		syncBars()
+		Remotes.Tower:FireServer("continue")
+	end, { button = "Continue", instant = true, colour = Color3.fromRGB(34, 140, 116) })
 end
 
 ---------------------------------------------------------------- the stage bar
@@ -339,7 +445,8 @@ function TowerController.refreshBar()
 		return
 	end
 	local stage = player:GetAttribute("TowerStage")
-	bar.Parent.Enabled = stage ~= nil or inTowerNow
+	bar.Parent.Enabled = (stage ~= nil or inTowerNow) and not (continueBar and continueBar.Parent.Enabled)
+	syncBars()
 	if not stage then
 		title.Text = "Endless Tower"
 		return
@@ -444,16 +551,21 @@ local function openChooser()
 	local list = Stages.jumps(best())
 	local gui = UI.new("ScreenGui", { Name = "SpellsmithJump", ResetOnSpawn = false, DisplayOrder = 30 }, player.PlayerGui)
 	chooser = gui
+	local rowsH = math.min(46 * #list, 46 * 7) -- at most seven rows show; the rest scroll (every fifth stage cleared)
 	local card = UI.new("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(300, 112 + 46 * #list), BackgroundColor3 = Color3.fromRGB(46, 28, 70), BackgroundTransparency = 0.05 }, gui)
+		Size = UDim2.fromOffset(300, 112 + rowsH), BackgroundColor3 = Color3.fromRGB(46, 28, 70), BackgroundTransparency = 0.05 }, gui)
 	UI.corner(card, 14)
 	UI.stroke(card, T.Gold, 2, 0.1)
 	UI.label({ Name = "Title", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 30), Text = "Tower Stone", FontFace = T.Title,
 		TextSize = 24, TextColor3 = T.GoldLight }, card, true)
+	local scroll = UI.new("ScrollingFrame", { Name = "Stages", Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 0, rowsH),
+		BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 46 * #list),
+		CanvasPosition = Vector2.new(0, math.max(0, 46 * #list - rowsH)) }, card) -- the furthest at the bottom, in view
 	for k, n in ipairs(list) do
-		local row = UI.button({ Name = "Stage" .. n, Position = UDim2.fromOffset(24, 52 + 46 * (k - 1)), Size = UDim2.new(1, -48, 0, 38),
-			BackgroundColor3 = Color3.fromRGB(88, 56, 140), Text = if Stages.boss(n) then string.format("Stage %d  ·  Boss", n) else string.format("Stage %d", n),
-			FontFace = T.Heavy, TextSize = 18, TextColor3 = Color3.new(1, 1, 1) }, card)
+		local row = UI.button({ Name = "Stage" .. n, Position = UDim2.fromOffset(24, 46 * (k - 1)), Size = UDim2.new(1, -48, 0, 38),
+			BackgroundColor3 = Color3.fromRGB(88, 56, 140), Text = if n > best() then string.format("Stage %d  ·  Next", n)
+				elseif Stages.boss(n) then string.format("Stage %d  ·  Boss", n) else string.format("Stage %d", n),
+			FontFace = T.Heavy, TextSize = 18, TextColor3 = Color3.new(1, 1, 1) }, scroll)
 		UI.corner(row, 8)
 		row.Activated:Connect(function()
 			Remotes.Tower:FireServer("jump", n)
@@ -477,10 +589,17 @@ local function watchStone(tower)
 	if stone then
 		hook(stone)
 	end
+	local pad = tower:FindFirstChild("ContinuePad")
+	if pad then
+		task.spawn(hookPad, pad)
+	end
 	tower.ChildAdded:Connect(function(child)
 		if child.Name == "JumpStone" then
 			task.wait()
 			hook(child)
+		elseif child.Name == "ContinuePad" then
+			task.wait()
+			hookPad(child)
 		end
 	end)
 end
@@ -545,6 +664,29 @@ function TowerController.start(context)
 	end
 	ctx.enemies.ChildAdded:Connect(strangers)
 	buildBar()
+	buildContinue()
+	-- a fall in the tower: back at the lobby's spawn, Continue is offered (offerContinue)
+	local fellInTower = false
+	local function watchFall(char)
+		local hum = char:WaitForChild("Humanoid", 10)
+		if hum then
+			hum.Died:Connect(function()
+				if player:GetAttribute("TowerStage") ~= nil or inTowerNow then
+					fellInTower = true
+				end
+			end)
+		end
+	end
+	if player.Character then
+		task.spawn(watchFall, player.Character)
+	end
+	player.CharacterAdded:Connect(function(char)
+		task.spawn(watchFall, char)
+		if fellInTower then
+			fellInTower = false
+			task.delay(1, offerContinue)
+		end
+	end)
 	for _, name in { "TowerStage", "TowerLeft", "TowerCleared" } do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			if name == "TowerStage" then
@@ -580,6 +722,9 @@ function TowerController.start(context)
 				r.part.Position = r.base + Vector3.new(0, math.sin(t * 2 + r.phase) * 0.6, 0)
 			end
 		end
+		if padRefs and padRefs.sign.Parent then -- the hologram's sign floats up and down
+			padRefs.sign.Position = Vector3.new(padRefs.signUp + math.sin(t * 1.6) * 0.35, 0, 0)
+		end
 		for k = #fields, 1, -1 do
 			local field = fields[k]
 			if field.Parent then
@@ -600,6 +745,10 @@ function TowerController.start(context)
 			local now = root ~= nil and Zones.tower() ~= nil and Zones.inTower(root.Position)
 			if now ~= inTowerNow then
 				inTowerNow = now
+				TowerController.refreshBar()
+			end
+			if continueBar and continueBar.Parent.Enabled and (inTowerNow or os.clock() > continueUntil) then
+				continueBar.Parent.Enabled = false -- in the tower again, or not taken
 				TowerController.refreshBar()
 			end
 		end

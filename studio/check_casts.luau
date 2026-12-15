@@ -2303,9 +2303,11 @@ table.insert(checks, { "tower: a first clear breaks the next red gate into piece
 		assert(gate and gate.CanCollide, "gate 4 is not red before the clear")
 		task.wait(1)
 		win()
+		task.wait(0.8)
+		assert(gate.CanCollide and shards == 0, "gate 4 broke at once: it should stay red 2 s after the clear")
 		assert(waitFor(function()
 			return crash and shards >= 48
-		end, 4), string.format("the break: crash %s, %d pieces", tostring(crash), shards))
+		end, 5), string.format("the break: crash %s, %d pieces", tostring(crash), shards))
 		assert(not gate.CanCollide and gate.Color.G > gate.Color.R, "gate 4 did not turn green and open")
 		assert(waitFor(function()
 			return gate.Transparency < 0.95
@@ -2322,6 +2324,70 @@ table.insert(checks, { "tower: a first clear breaks the next red gate into piece
 	watch:Disconnect()
 	out()
 	assert(ok, err)
+end, alone = true })
+
+table.insert(checks, { "tower: Continue, at the pad by the bridge or after a fall, takes me to my furthest open stage", function()
+	restored({ tower = { best = 7 }, level = 30 })
+	out()
+	local pad = workspace.Map.Tower:WaitForChild("ContinuePad", 5)
+	assert(pad, "no Continue pad")
+	moveTo(CFrame.new(pad.Position + Vector3.new(0, 3.5, 5)))
+	local sign = pad:WaitForChild("ContinueSign", 5)
+	assert(sign and sign.Enabled and string.find(texts(sign), "Stage 8", 1, true), "the pad's sign says " .. (sign and texts(sign) or "nothing"))
+	assert(pad.ContinuePrompt.Enabled, "the pad's prompt is off")
+	Remotes.Tower:FireServer("continue") -- as its prompt does
+	assert(waitFor(function()
+		return stage() == 8
+	end, 12), "Continue did not take me to stage 8")
+	fall()
+	char = player.CharacterAdded:Wait()
+	assert(waitFor(function()
+		return pg.SpellsmithContinue.Enabled and string.find(texts(pg.SpellsmithContinue), "Back to Stage 8", 1, true) ~= nil
+	end, 6), "after the fall the bar says " .. texts(pg.SpellsmithContinue))
+	Remotes.Tower:FireServer("continue") -- as its button does
+	assert(waitFor(function()
+		return stage() == 8
+	end, 12), "Continue after the fall did not take me back to stage 8")
+	assert(waitFor(function()
+		return not pg.SpellsmithContinue.Enabled
+	end, 2), "the Continue bar stayed in the tower")
+	out()
+	restored({ tower = { best = 0 }, tutorial = "done" })
+	task.wait(1)
+	assert(not pad.ContinuePrompt.Enabled and not sign.Enabled, "the pad offers Continue to a player who has cleared nothing")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: an enemy's plate: its name with nothing behind it, its bar green, orange under half, red at a fifth or less", function()
+	restored({ tower = { best = 1 }, level = 30 })
+	out()
+	moveTo(arenaAt(1) + Vector3.new(0, 0, 30))
+	local model
+	assert(waitFor(function()
+		for _, m in workspace.Enemies:GetChildren() do
+			if m:GetAttribute("Owner") == player.UserId and m:FindFirstChild("HealthBar", true) then
+				model = m
+				return true
+			end
+		end
+		return false
+	end, 6), "no slime of mine came")
+	local plate = model:FindFirstChild("HealthBar", true)
+	assert(plate:FindFirstChild("Name").BackgroundTransparency == 1, "the name still has a background") -- (plate.Name is the gui's name)
+	local function colour()
+		local mid = plate.Bar.Fill:FindFirstChildOfClass("UIGradient").Color.Keypoints[2].Value
+		return if mid.G > mid.R * 1.5 then "green" elseif mid.R > 0.9 and mid.G > 0.45 then "orange" elseif mid.R > mid.G * 2 then "red" else tostring(mid)
+	end
+	assert(colour() == "green", "at full health the bar is " .. colour())
+	Remotes.Market:FireServer("devHurt", 0.4)
+	assert(waitFor(function()
+		return colour() == "orange"
+	end, 3), "at 40 % the bar is " .. colour())
+	Remotes.Market:FireServer("devHurt", 0.2)
+	assert(waitFor(function()
+		return colour() == "red"
+	end, 3), "at 20 % the bar is " .. colour())
+	out()
 end, alone = true })
 
 table.insert(checks, { "tower: a locked stage gives nothing and puts me back", function()
@@ -2426,7 +2492,7 @@ table.insert(checks, { "tower: the lap: past arena 30 comes stage 31 in arena 1,
 	out()
 end, alone = true })
 
-table.insert(checks, { "tower: the jump stone takes me to my next stage or a boss I beat, and nowhere else", function()
+table.insert(checks, { "tower: the jump stone takes me to my next stage or any fifth stage I cleared, and nowhere else", function()
 	restored({ tower = { best = 12 } })
 	out()
 	Remotes.Tower:FireServer("jump", 13)

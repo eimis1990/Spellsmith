@@ -30,8 +30,10 @@ local ok, result = pcall(function()
 	assert(S.unlocked(0, 1) and not S.unlocked(0, 2) and not S.unlocked(10, 11), "unlocked with 10 open")
 	T.open = math.huge
 	assert(S.unlocked(10, 11), "unlocked with all open")
-	assert(table.concat(S.jumps(0), ",") == "1" and table.concat(S.jumps(12), ",") == "10,13" and table.concat(S.jumps(30), ",") == "10,20,30,31",
+	-- every fifth stage cleared and the next (since 2026-12-15), and Continue's furthest open stage
+	assert(table.concat(S.jumps(0), ",") == "1" and table.concat(S.jumps(12), ",") == "5,10,13" and table.concat(S.jumps(30), ",") == "5,10,15,20,25,30,31",
 		"jumps " .. table.concat(S.jumps(12), ","))
+	assert(S.continueTo(0) == 1 and S.continueTo(24) == 25, "continueTo " .. tostring(S.continueTo(24)))
 
 	-- the map (skipped in a place without the tower)
 	local tower = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Tower")

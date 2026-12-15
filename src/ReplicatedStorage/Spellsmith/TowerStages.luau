@@ -75,19 +75,23 @@ function Stages.unlocked(best, n)
 	return n >= 1 and n <= best + 1 and n <= T().open
 end
 
--- The stages the jump stone offers a player whose highest cleared stage is best, ascending: every boss stage up to best,
--- and best + 1 when it is unlocked.
+-- The stages the jump stone offers a player whose highest cleared stage is best, ascending: every fifth stage up to best
+-- (the bosses among them), to farm, and best + 1 when it is unlocked (since 2026-12-15; until then the bosses alone and
+-- best + 1).
 function Stages.jumps(best)
 	local list = {}
-	for n = 10, best, 10 do
-		if Stages.boss(n) then
-			table.insert(list, n)
-		end
+	for n = 5, best, 5 do
+		table.insert(list, n)
 	end
 	if Stages.unlocked(best, best + 1) then
 		table.insert(list, best + 1)
 	end
 	return list
+end
+
+-- Where Continue takes a player whose highest cleared stage is best: their furthest open stage, or nil.
+function Stages.continueTo(best)
+	return if Stages.unlocked(best, best + 1) then best + 1 else nil
 end
 
 return Stages

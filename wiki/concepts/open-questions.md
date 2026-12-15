@@ -111,8 +111,6 @@ Everything raised but not decided, and everything built but not verified. When o
 | A boss's walk out of its lair | 2026-12-15 | At its speed (the Crystal Guardian 5) a boss takes four or five seconds to walk out of its lair, and stands back in it if no player is near: dramatic or slow? Seen once, in a recording ([[endless-tower]]) |
 | A gate's break on a phone | 2026-12-15 | A stage's unlock breaks its red gate into 96 falling pieces with physics for about three seconds, on the client. Seen on a desktop only; on a weak phone it may hitch ([[endless-tower]]) |
 | The Universal studs on the stage ground, by eye | 2026-12-15 | The Resurface plugin's Universal maps were put on the tower's floors from the plugin's own file; the owner should say whether they are the look meant ([[tower-map]]) |
-| A way back to the furthest stage | 2026-12-15 | A fall ends the run in the lobby, so a player who fell at stage 20 walks twenty arenas back. The owner asked whether to teleport to the last open stage or let players choose between it and farming cleared stages. The jump stone by the bridge already offers the next stage and the bosses beaten, but it is easy to miss. Claude's proposal: a Continue pad on the walk to the bridge and a Continue button after a fall, and the stone offering every fifth cleared stage to farm ([[endless-tower]]) |
-| How different the bands' walls should be | 2026-12-15 | The owner wants each band of stages to have its own ground and a bit different walls, so players remember stages by colour; the walls now differ only in their shade of brown and their grass ([[tower-map]]) |
 
 **Not verified**
 

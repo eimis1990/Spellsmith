@@ -1321,3 +1321,12 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - The owner likes the later stages' different ground and wants each band of stages to keep its own ground and a bit different walls, so players remember stages by colour ([[tower-map]]). How much more the walls should differ is open ([[open-questions]]).
 - The owner asked whether players should teleport to their furthest open stage (a fall at stage 20 means walking twenty arenas back) or choose between it and farming cleared stages; open until they answer ([[endless-tower]], [[open-questions]]).
+
+## [2026-12-15] change | Continue to the furthest stage, stage colours by band, compact enemy plates, a slower gate break
+
+- The owner's notes late that night ([[feedback-2026-12-15-continue-and-plates]], `raw/2026-12-15-feedback-continue-and-plates.md`), built the same night on `endless-tower`.
+- Continue: a hologram on the funnel's floor past the bridge, right of the path (`Map.Tower.ContinuePad`: a glowing base, a column of light with sparks, a floating "CONTINUE · Stage n"), and after a fall a bar under the coins with a one-click Continue for 30 s, both to the furthest open stage (`Remotes.Tower` "continue", `TowerStages.continueTo`); the jump stone offers every fifth stage cleared and the next, scrolling; the HUD's goals panel steps aside while a tower bar shows ([[endless-tower]], [[tower-map]], [[hud-and-spellbook]]).
+- Colours: each ten's walls their own (the mire's dark mud under moss, the grotto's blue-grey stone under crystal blue), each ten's last five arenas a second ground ([[tower-map]]).
+- Enemy plates: the name in outlined white with nothing behind it, a thin bar green at half or more, orange under half, red at a fifth or less; Studio's `Market` "devHurt" for the checks ([[enemy-behavior]]).
+- Gates: green ones 0.72 see-through; a red gate breaks 2 s after the clear that unlocks it ([[endless-tower]]).
+- Checked in Studio playtests (saving off, on the owner's save, unwritten): `check_casts`' tower (16, two new: Continue at the hologram and after a fall, the plate's colours; the break's 2 s delay checked), HUD (2), tutorial (6), first minute (5), owner (4) and progression (13) sections, ALL PASS, the tower's in groups; `check_tower` "ok: tower"; no errors. Looked at: the hologram with "CONTINUE · Stage 25" floating over it, the plates at full health, 35 % and 5 %, the bands' walls and grounds in arenas 7, 13, 23 and 27. Not heard or seen on a phone ([[open-questions]]).

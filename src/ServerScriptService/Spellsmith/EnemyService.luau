@@ -490,9 +490,12 @@ local function statusEmitter(root, name, texture, c1, c2, accelY)
 	return { pe }
 end
 
--- Name plate and health bar over an enemy, styled like the HUD (raw/2026-12-07-gui-concept-hud.webp):
--- a dark name pill over a rounded bar with the hit points written on it, and under the bar what the enemy
--- resists, in that element's colour.
+-- Name plate and health bar over an enemy (since 2026-12-15, the owner: "name wouldn't have that pill background and
+-- lifes bar should be more compact and start with green color ... less than 50% hp left then it becomes orange and when
+-- it's less than 10% it goes to red"): the name in white with a dark outline, nothing behind it; under it a thin
+-- rounded bar with the hit points written on it, green from full to half, orange under half, red at a fifth or less
+-- (showHealth; the owner then: "do red for HP when it's 20% or less", under a tenth before that); under the bar what the enemy resists, in that element's colour. Until then a dark name pill over a bar
+-- half as tall again, red (a boss's violet) whatever the health. The HUD's boss bar is its own (HUDController).
 local HEAVY = Font.new("rbxasset://fonts/families/Nunito.json", Enum.FontWeight.Heavy)
 local INK = Color3.fromRGB(36, 18, 52)
 
@@ -517,56 +520,66 @@ local function resistance(def)
 	return color and "Resists " .. table.concat(names, " & "), color
 end
 
+-- the bar's colours by health: its gradient's top, middle and bottom; green at half or more, orange over a fifth, red at
+-- a fifth or less
+local HEALTH_BANDS = {
+	{ Color3.fromRGB(170, 255, 130), Color3.fromRGB(80, 214, 72), Color3.fromRGB(34, 150, 52) }, -- green
+	{ Color3.fromRGB(255, 216, 120), Color3.fromRGB(255, 152, 40), Color3.fromRGB(206, 98, 20) }, -- orange
+	{ Color3.fromRGB(255, 130, 130), Color3.fromRGB(235, 64, 72), Color3.fromRGB(168, 28, 40) }, -- red
+}
+local function healthBand(share)
+	return if share >= 0.5 then 1 elseif share > 0.2 then 2 else 3
+end
+local function healthColors(i)
+	local b = HEALTH_BANDS[i]
+	return ColorSequence.new({ ColorSequenceKeypoint.new(0, b[1]), ColorSequenceKeypoint.new(0.45, b[2]), ColorSequenceKeypoint.new(1, b[3]) })
+end
+
 local function healthBar(root, def, maxHp)
 	local resists, resistColor = resistance(def)
-	local grow = resists and 1.36 or 1 -- the line under the bar makes the plate that much taller
-	local height = (def.boss and 2.4 or 1.7) * grow
+	local boss = def.boss == true
+	-- rows in studs: the name, a gap, the bar, and the resists line when there is one
+	local nameH, barH, resistH = (if boss then 0.62 else 0.46), (if boss then 0.42 else 0.3), (if resists then 0.3 else 0)
+	local height = nameH + 0.04 + barH + (if resists then 0.02 + resistH else 0)
 	local gui = ui("BillboardGui", {
 		Name = "HealthBar",
-		-- in studs: scales with the enemy and with distance, like the world
-		Size = UDim2.fromScale(def.boss and def.size.X * 1.1 or math.max(5, def.size.X * 1.6), height),
-		-- the plate grows upwards: its lower edge stays where it was
-		StudsOffset = Vector3.new(0, root.Parent:GetAttribute("ArtTop") + (def.boss and 2.2 or 1.6) + (height - height / grow) / 2, 0),
+		-- in studs: scales with the enemy and with distance, like the world (until 2026-12-15 1.6 times an enemy's
+		-- width, at least 5; a boss's 1.1 times)
+		Size = UDim2.fromScale(if boss then def.size.X * 0.9 else math.max(3.6, def.size.X * 1.15), height),
+		-- its lower edge a little over the enemy's art
+		StudsOffset = Vector3.new(0, root.Parent:GetAttribute("ArtTop") + (if boss then 1.4 else 0.9) + height / 2, 0),
 		MaxDistance = 110,
 		LightInfluence = 0,
 	}, nil)
-	local plate = ui("TextLabel", {
-		Name = "Name", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.8, 0.46 / grow),
-		BackgroundColor3 = Color3.fromRGB(30, 22, 48), BackgroundTransparency = 0.08, BorderSizePixel = 0,
+	local name = ui("TextLabel", {
+		Name = "Name", Size = UDim2.fromScale(1, nameH / height), BackgroundTransparency = 1,
 		FontFace = HEAVY, TextScaled = true, TextColor3 = Color3.new(1, 1, 1), Text = def.name,
 	}, gui)
-	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, plate)
-	ui("UIPadding", { PaddingTop = UDim.new(0.14, 0), PaddingBottom = UDim.new(0.12, 0), PaddingLeft = UDim.new(0.08, 0), PaddingRight = UDim.new(0.08, 0) }, plate)
-	ui("UIStroke", { Color = Color3.fromRGB(150, 120, 210), Transparency = 0.55, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, plate)
+	ui("UIStroke", { Color = INK, Thickness = 1.8, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, name)
 
-	local back = ui("Frame", { Name = "Bar", Position = UDim2.fromScale(0, 0.54 / grow), Size = UDim2.fromScale(1, 0.44 / grow), BackgroundColor3 = Color3.fromRGB(26, 14, 30), BorderSizePixel = 0 }, gui)
+	local back = ui("Frame", { Name = "Bar", Position = UDim2.fromScale(0, (nameH + 0.04) / height), Size = UDim2.fromScale(1, barH / height),
+		BackgroundColor3 = Color3.fromRGB(26, 14, 30), BorderSizePixel = 0 }, gui)
 	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, back)
-	ui("UIStroke", { Color = INK, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
+	ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, back)
 	local fill = ui("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, back)
 	ui("UICorner", { CornerRadius = UDim.new(1, 0) }, fill)
-	local top, mid, bottom
-	if def.boss then
-		top, mid, bottom = Color3.fromRGB(236, 180, 255), Color3.fromRGB(200, 90, 255), Color3.fromRGB(120, 40, 190)
-	else
-		top, mid, bottom = Color3.fromRGB(255, 130, 130), Color3.fromRGB(235, 64, 72), Color3.fromRGB(168, 28, 40)
-	end
-	ui("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.45, mid), ColorSequenceKeypoint.new(1, bottom) }) }, fill)
+	local gradient = ui("UIGradient", { Rotation = 90, Color = healthColors(1) }, fill)
 	local text = ui("TextLabel", {
 		Name = "HP", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = HEAVY, TextScaled = true,
 		TextColor3 = Color3.new(1, 1, 1), Text = maxHp .. " / " .. maxHp, ZIndex = 2,
 	}, back)
-	ui("UIPadding", { PaddingTop = UDim.new(0.1, 0), PaddingBottom = UDim.new(0.08, 0) }, text)
-	ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, text)
+	ui("UIPadding", { PaddingTop = UDim.new(0.06, 0), PaddingBottom = UDim.new(0.04, 0) }, text)
+	ui("UIStroke", { Color = INK, Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, text)
 	if resists then
 		local line = ui("TextLabel", {
-			Name = "Resists", Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(1, 0.24), BackgroundTransparency = 1,
-			FontFace = HEAVY, TextScaled = true, TextColor3 = resistColor, Text = resists,
+			Name = "Resists", Position = UDim2.fromScale(0, 1 - resistH / height), Size = UDim2.fromScale(1, resistH / height),
+			BackgroundTransparency = 1, FontFace = HEAVY, TextScaled = true, TextColor3 = resistColor, Text = resists,
 		}, gui)
-		ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, line)
+		ui("UIStroke", { Color = INK, Thickness = 1.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, line)
 		root.Parent:SetAttribute("Resists", resists) -- the HUD's boss bar shows it too
 	end
 	gui.Parent = root
-	return fill, text
+	return fill, text, gradient
 end
 
 function EnemyService.spawn(typeId, position, opts)
@@ -669,7 +682,8 @@ function EnemyService.spawn(typeId, position, opts)
 		e.label = root.Stats.Label
 		table.insert(EnemyService.dummies, e)
 	else
-		e.fill, e.hpText = healthBar(root, def, maxHp)
+		e.fill, e.hpText, e.hpGradient = healthBar(root, def, maxHp)
+		e.hpBand = 1
 		model:SetAttribute("HP", maxHp)
 		model:SetAttribute("MaxHP", maxHp)
 	end
@@ -729,9 +743,24 @@ local function kill(e)
 end
 
 local function showHealth(e)
-	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
+	local share = math.clamp(e.hp / e.maxHp, 0, 1)
+	e.fill.Size = UDim2.fromScale(share, 1)
 	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. e.maxHp
+	local band = healthBand(share)
+	if band ~= e.hpBand and e.hpGradient then -- green, orange or red by what is left
+		e.hpBand = band
+		e.hpGradient.Color = healthColors(band)
+	end
 	e.model:SetAttribute("HP", math.max(0, e.hp))
+end
+
+-- Sets a living enemy's health (Studio's "devHurt", for the health bar's colours) and shows it.
+function EnemyService.setHealth(e, hp)
+	if e.dead or not e.fill then
+		return
+	end
+	e.hp = math.clamp(hp, 1, e.maxHp)
+	showHealth(e)
 end
 
 local peaceful = false -- true after a mission's boss falls: remaining enemies stand down and deal no damage

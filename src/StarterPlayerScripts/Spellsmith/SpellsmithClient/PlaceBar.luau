@@ -25,7 +25,8 @@ local STROKE, STROKE_ARMED = Color3.fromRGB(212, 168, 86), Color3.fromRGB(248, 2
 
 -- Builds the bar in `parent` (a ScreenGui, or a frame filling the screen). onLeave runs on the confirming click.
 -- Returns the anchor (a frame of no size at the bar's top right, scaled with it: hang more from it at y HEIGHT and
--- below, anchored at their top right) and the name's label. opts (optional): { button = its text, "Leave" if none }.
+-- below, anchored at their top right) and the name's label. opts (optional): { button = its text, "Leave" if none,
+-- instant = true: one click does it, no "Confirm?" (the tower's Continue after a fall), colour = the button's }.
 function PlaceBar.new(parent, name, onLeave, opts)
 	local word = opts and opts.button or "Leave"
 	local anchor = UI.new("Frame", { Name = "PlaceBar", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(0, 0) }, parent)
@@ -39,7 +40,8 @@ function PlaceBar.new(parent, name, onLeave, opts)
 	local title = UI.label({ Name = "Title", LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Text = name or "",
 		FontFace = T.Title, TextSize = 19, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left }, bar, false)
 
-	local leave = UI.button({ Name = "Leave", LayoutOrder = 2, Size = UDim2.fromOffset(72, 26), BackgroundColor3 = IDLE, BackgroundTransparency = 0,
+	local idle, hover = opts and opts.colour or IDLE, opts and opts.colour and opts.colour:Lerp(Color3.new(1, 1, 1), 0.15) or HOVER
+	local leave = UI.button({ Name = "Leave", LayoutOrder = 2, Size = UDim2.fromOffset(if opts and opts.instant then 86 else 72, 26), BackgroundColor3 = idle, BackgroundTransparency = 0,
 		Text = word, FontFace = T.Heavy, TextSize = 13, TextColor3 = Color3.fromRGB(255, 246, 224) }, bar)
 	UI.corner(leave, 5)
 	local stroke = UI.stroke(leave, STROKE, 1.4, 0.1)
@@ -47,7 +49,7 @@ function PlaceBar.new(parent, name, onLeave, opts)
 	local function paint()
 		local armed = os.clock() < armedUntil
 		leave.Text = if armed then "Confirm?" else word
-		leave.BackgroundColor3 = if armed then (if hovered then ARMED_HOVER else ARMED) else (if hovered then HOVER else IDLE)
+		leave.BackgroundColor3 = if armed then (if hovered then ARMED_HOVER else ARMED) else (if hovered then hover else idle)
 		stroke.Color = if armed then STROKE_ARMED else STROKE
 	end
 	leave.MouseEnter:Connect(function()
@@ -59,6 +61,10 @@ function PlaceBar.new(parent, name, onLeave, opts)
 		paint()
 	end)
 	leave.Activated:Connect(function()
+		if opts and opts.instant then
+			onLeave()
+			return
+		end
 		if os.clock() < armedUntil then
 			armedUntil = 0
 			paint()

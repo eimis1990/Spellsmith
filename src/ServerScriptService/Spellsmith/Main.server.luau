@@ -289,6 +289,10 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 		Remotes.Fx:FireClient(player, "devOwned", { list = list })
 	elseif action == "devUnown" and type(a) == "number" then
 		Enemy.removeOwned(a)
+	elseif action == "devHurt" and type(a) == "number" then -- the health bar's colours: my enemies at that share of health
+		for _, e in Enemy.owned[player.UserId] or {} do
+			Enemy.setHealth(e, e.maxHp * math.clamp(a, 0.01, 1))
+		end
 	end
 end)
 

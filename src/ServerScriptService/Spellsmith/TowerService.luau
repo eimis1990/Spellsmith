@@ -24,8 +24,10 @@
 --     adopts them); once Stage 1's rune is owed, arena 1 brings them no enemies and the three first runes stand in its
 --     middle until they walk into one (after having been out of reach of all three)
 -- Remotes.Tower, client to server: "leave" (the Lobby button, anywhere in the tower: to the lobby's spawn); "jump",
--- stage (at the jump stone: a boss stage beaten or the next one); in Studio "devWin" (fells their stage's enemies as
--- their own hits would, those still to come out of the caves included) and "devFall" (their character dies).
+-- stage (at the jump stone: every fifth stage cleared, or the next one); "continue" (the Continue hologram past the
+-- bridge or the button after a fall: the furthest open stage, from anywhere but a mission or the arena); in Studio
+-- "devWin" (fells their stage's enemies as their own hits would, those still to come out of the caves included) and
+-- "devFall" (their character dies).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -519,6 +521,16 @@ function Tower.start()
 			leaveStage(player, s)
 			s.lap, s.cleared = Stages.lap(a), {} -- a new run
 			moveTo(player, s, insideGate(Stages.arena(a), 8))
+		elseif action == "continue" then -- the Continue hologram past the bridge, or the button after a fall: the
+			-- furthest open stage, a new run, from anywhere but a mission or the arena (since 2026-12-15)
+			local data = Progression.get(player)
+			local n = data and Stages.continueTo(data.tower.best)
+			if not (n and rootOf(player)) or player:GetAttribute("Mission") or player:GetAttribute("Arena") then
+				return
+			end
+			leaveStage(player, s)
+			s.lap, s.cleared = Stages.lap(n), {}
+			moveTo(player, s, insideGate(Stages.arena(n), 8))
 		elseif not RunService:IsStudio() then
 			return -- the dev actions are ignored on live servers
 		elseif action == "devWin" then

@@ -68,6 +68,7 @@ raw/2026-12-15-screenshot-tower-wall-reference.webp
 # wiki/sources/feedback-2026-12-15-tower-polish.md
 raw/2026-12-15-screenshot-through-a-gate.webp
 raw/2026-12-15-screenshot-camera-in-cave.webp
+raw/2026-12-15-screenshot-enemy-plates.webp
 
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau

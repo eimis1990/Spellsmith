@@ -23,7 +23,7 @@ This is the one page that holds everything agreed on 2026-12-15: why the game is
 Two branches were pushed on 2026-12-15:
 
 - `endless-tower`: where all of this lives and where the building happens.
-- `mac-wip-2026-12-10`: the Mac's uncommitted work of 2026-12-10, as it was, one commit on top of `7bd0110`. Not merged. It holds that day's wiki entries (Mission 1 Option B, the Golden Key chests, the Boss Gate, the Spellbook), `studio/build_mission1_option_b.luau`, two art tools, and edits to `studio/build_map.luau` and `tools/ui_art/bake_hud_map.py`. One file was left out and is only on the Mac: `tools/ui_art/build_spellbook.py`, which holds a personal folder path.
+- `mac-wip-2026-12-10`: the Mac's uncommitted work of 2026-12-10, as it was, one commit on top of `7bd0110`. Not merged. What it holds that main does not: that day's wiki entries (Mission 1 Option B, the Golden Key chests, the Boss Gate, the Spellbook), `studio/build_mission1_option_b.luau` and two art tools. Its other files are earlier states of scripts main went on from, or edits main's later versions replace; the tower plan's Task 1 lists which. One file was left out and is only on the Mac: `tools/ui_art/build_spellbook.py`, which holds a personal folder path.
 
 ## Why
 

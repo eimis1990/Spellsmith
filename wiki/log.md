@@ -2,7 +2,7 @@
 type: log
 tags: [log]
 aliases: [Log, Change log, History]
-updated: 2026-12-14
+updated: 2026-12-15
 reviewed: true
 ---
 # Log
@@ -1128,3 +1128,13 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - At the owner's word ("commit all we have right now to github … so we could continue on other pc"): everything in the working tree was committed, and the branch `lobby-abilities-2026-12-11`, 20 commits ahead of GitHub's `main` and never pushed before, was pushed.
 - Before the push, every line the 20 commits add was scanned for keys, tokens, emails and personal paths: none found.
 - Three screenshots of Mission 1 that a commit of 2026-12-12 had added to `raw/` show the licensed map pack's pieces. Asked, the owner chose to leave them out: they were taken out of the unpushed commits (nothing else in them changed), are listed in `.gitignore` and stay on the owner's PC ([[studded-map-pack]], [[feedback-2026-12-11-notifications-gate-forge-guide]]). `AGENTS.md` now says the rule covers `raw/` too.
+
+## [2026-12-15] ingest | The owner's redesign: an endless tower, co-op maps in three difficulties, a gear screen
+
+- On the Mac, the owner asked Claude for a study of 2026's most played Roblox games and for a review of Spellsmith against it and against a video on the first three minutes ([[review-2026-12-15-first-minutes-and-market]]), then chose to rework the game in three projects ([[feedback-2026-12-15-endless-tower-coop-gear]], `raw/2026-12-15-feedback-endless-tower-coop-gear.md`).
+- The first project's design was written and approved by the owner the same day: `docs/superpowers/specs/2026-12-15-endless-tower-design.md` (an endless single-player tower of 30 stages north of the bridge with enemies private to each player, a new player holding the first wand at spawn, the markets, the gate and the leaderboards behind the spawn). It names the decisions it reverses on [[onboarding]], [[progression]], [[lobby]], [[missions]] and [[effects-and-audio]]; those pages change when it is built.
+- Approved with the design: the join screen loses its 5 s minimum (the owner's request of 2026-12-12, pointed out before the approval; mission trips keep it), and Stage 1's rune is offered as three runes floating in the cleared arena.
+- The plans: `docs/superpowers/plans/2026-12-15-redesign-roadmap.md` (all three projects, everything decided and everything open, how to continue) and `docs/superpowers/plans/2026-12-15-endless-tower.md` (the tower, task by task).
+- Nothing in the game changed: no script, no map, no number. At the owner's word nothing is built on the Mac; the work continues on the other PC.
+- [[open-questions]] has seven new rows (enchanting's rules, whether tagged enemies are light enough for 20 players, the Mac's set-aside work, rare runes from bosses and chests, support runes instead of classes, bought power in the Battle Arena, what co-op still lacks a design for) and a note on enemy weaknesses.
+- Git: the Mac's copy was 21 commits behind and held uncommitted work of 2026-12-10. That work was set aside, the 21 commits were pulled, and the work was committed as it was to the branch `mac-wip-2026-12-10` (not merged; one tool with a personal folder path left out). Today's design, plans and wiki are on the branch `endless-tower`. Whether the place equals `src/` was not checked: the place was not open in Studio on the Mac.

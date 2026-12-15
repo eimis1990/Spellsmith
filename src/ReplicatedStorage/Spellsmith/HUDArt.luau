@@ -27,7 +27,17 @@ local sprites = {
 	wand = { 0, 2, 630, 520, 241 },
 }
 
-local Art = { minimap = "rbxassetid://100954490597398" }
+local Art = {
+	minimap = "rbxassetid://100954490597398",
+	minimapLobby = "rbxassetid://120979073058238",
+	minimapMission1 = "rbxassetid://106474689442330",
+	minimapMission1B = "rbxassetid://88874377712854",
+	minimapMission2 = "rbxassetid://136208897192007",
+	keyEngraved = "rbxassetid://131730554470722",
+	keyGolden = "rbxassetid://134119527423470",
+	missionCompletePanel = "rbxassetid://109152918947285",
+	missionCompleteButton = "rbxassetid://134940403967439",
+}
 function Art.set(image, name)
 	local rect = sprites[name]
 	image.Image = pages[rect[1]]

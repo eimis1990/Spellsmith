@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, workflow]
 aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # GUI art
@@ -11,9 +11,11 @@ The art in the HUD and the Spell Forge window is generated images, not hand-draw
 
 ## Current design
 
-The gameplay HUD uses two 1024 × 1024 sprite atlases and one terrain chart in `HUDArt.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode. After a layout change, rebake the chart, upload it and update its asset ID. The client shows a 104-stud square of the chart through the compass and updates position and heading five times per second.
+The gameplay HUD uses two 1024 × 1024 sprite atlases, separate baked terrain charts (`minimapLobby`, `minimapMission1`, `minimapMission1B`), key-slot icons (`keyEngraved`, `keyGolden`), and the storybook Mission Complete frame & gold return button (`missionCompletePanel`, `missionCompleteButton`) in `HUDArt.luau`. The two HUD sheets in `assets/ui/hud/source/` feed `tools/ui_art/build_hud.py`. It removes the grey matte, opens the portrait and compass centres, and makes separate empty and full HP, MP and XP artwork. `tools/ui_art/bake_hud_map.py <studio id>` samples the open place in Edit mode. After a layout change, rebake the chart, upload it and update its asset ID. The client shows a 104-stud square of the chart through the compass and updates position and heading five times per second.
 
 The [[spells-market]] uses five additional Roblox images registered in `MarketBookArt.luau` (the library, two book halves and two sprite atlases). `tools/ui_art/build_market_book.py` rebuilds them from the five original files in the local `assets/ui/market-book/source/` folder. Prices, lock requirements, descriptions and stat values are live UI text.
+
+The **Spellbook** uses three bespoke Roblox images registered in `SpellbookArt.luau` — a clean two-page open leather & parchment spread (`bookLeft` `rbxassetid://77810698137744`, `bookRight` `rbxassetid://135137209855586`) and a packed `1024 × 1024` sprite atlas (`atlas0` `rbxassetid://93916170569224`: illuminated gold `"Spellbook"` calligraphy, 16:9 amethyst-cornered preview frame, carved gold & purple action buttons, normal/gold rune tiles, octagonal formula medallion, and amethyst-topped active hotbar slot plaque) — built by `tools/ui_art/build_spellbook.py` while sharing the matching library backdrop, tabs, rows, wallet, seals and stat icons from `MarketBookArt.luau`.
 
 **Original UIAssets registry** (133 registered images: 86 uploaded on 2026-12-07, six on 2026-12-08 and 41 on 2026-12-09)
 
@@ -86,6 +88,8 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-09 — Match ready-spell art to the slot shape.** Market rows and previews use the landscape painting. Forge tiles and the hotbar use its square crop. *Why:* this keeps the spell recognizable at small sizes. *Instead of:* fitting one landscape image into every slot.
 
 - **2026-12-09 — Use the supplied sheets for the gameplay HUD.** Pack the interface pieces into atlases and bake the chart from the place. *Why:* the reference provides both equipment frames, and the map must match the playable ground. *Instead of:* a static screenshot behind the compass or a second live 3D world.
+- **2026-12-10 — Storybook Mission Complete frame & button art, plus 10 geometric element magic circles.** Generated hand-painted walnut/bronze/parchment Mission Complete window (`mission_complete_panel.png`, `rbxassetid://109152918947285`, `828×739`) and carved gold return button (`mission_complete_button.png`, `rbxassetid://134940403967439`, `640×195`) on chroma `#00FF00`, keyed cleanly with `tools/ui_art/process.py`, and registered them in `HUDArt.luau`. Generated 10 distinct supersampled (`2048→1024`) element ground magic circles + 1 orbital halo via `tools/vfx/build_element_circles.py` and registered their asset IDs in `AimIndicator.luau`. *Why:* owner requested illustrated Mission Complete UI matching the storybook HUD theme and distinct ground ornament patterns for each element rather than recolours of one circle. *Instead of:* keeping the legacy dark-purple `frame_window` dialog or a single shared rune texture.
+- **2026-12-10 — Bespoke open-book Spellbook spread and packed sprite atlas.** Generated an open leather & clean-parchment spread (omitting Spells Market's centre zodiac wheel so both pages hold wide rune rows, spell lists and slot pickers), gold `"Spellbook"` calligraphy, 16:9 amethyst preview frame, rune tiles, formula medallion, active slot plaque, and gold/purple action buttons; extracted and packed them via `tools/ui_art/build_spellbook.py` into `bookLeft`, `bookRight` and `atlas0` (`SpellbookArt.luau`). *Why:* owner asked for a dedicated Spellbook sprite sheet matching the Spells Market style. *Instead of:* forcing Forge controls over Spells Market's zodiac-printed pages or keeping the dark-purple forge window.
 
 ## Open questions
 

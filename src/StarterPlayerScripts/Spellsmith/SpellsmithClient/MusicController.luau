@@ -2,6 +2,7 @@
 -- player walks (or is moved by the portal) from one to the other. While the lobby and Mission 1 share a place, the
 -- track follows the player's position: north of the lobby's gate wall is Mission 1. Once each mission is its own
 -- place, each place plays its own track.
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
 local Audio = require(script.Parent:WaitForChild("AudioAssets"))
@@ -10,7 +11,7 @@ local Music = {}
 
 local VOLUME = 0.3 -- each track is levelled to about -18 dBFS; this sits it under the spell sounds
 local FADE = 2.5 -- seconds for a crossfade
-local MISSION_Z = -40 -- Mission 1 begins at the gate wall (GATE_Z in studio/build_map.luau); -Z is north
+local MISSION_Z = -1500 -- halfway between the lobby (z >= -41) and Mission 1 (z <= -3041, studio/build_map.luau)
 local MARGIN = 1 -- studs either side of the line before the track changes, so standing on it never flickers
 
 local tracks = {}
@@ -37,6 +38,9 @@ function Music.init(getRoot)
 end
 
 local function want()
+	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("Mission") then
+		return "mission1"
+	end
 	local r = root()
 	if not r then
 		return current or "lobby"

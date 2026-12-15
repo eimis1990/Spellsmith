@@ -72,8 +72,7 @@ function Book.new(count, tabs)
 		self.tabs[i] = tab
 	end
 	local purse = sprite(header,"Purse","wallet",2016,118,298,93)
-	words(purse,"Label","Coins",80,9,119,30,26,right)
-	self.wallet = words(purse,"Balance","",67,34,132,48,38,right)
+	self.wallet = words(purse,"Balance","",72,22,126,50,42,right)
 	local plus = make("TextButton",purse,"CoinInfo",209,10,78,73)
 	plus.Text = ""
 	local hint = words(header,"CoinHint","Earn coins from enemies and mission clears.",1858,216,520,50,24,center,gold)

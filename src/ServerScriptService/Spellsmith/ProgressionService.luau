@@ -55,11 +55,31 @@ local function list(set)
 	return ids
 end
 
+local MAX_FORGED = 30 -- maximum saved custom spell recipes in the player's Spellbook library
+
+local function rememberForged(data, config)
+	if not config or config.SpellId ~= nil or not Factory.isValid(config) or not Progression.owns(data, config) then
+		return
+	end
+	for _, existing in ipairs(data.forged) do
+		if existing.ElementId == config.ElementId
+			and existing.BehaviorId == config.BehaviorId
+			and existing.ModifierId == config.ModifierId then
+			return
+		end
+	end
+	table.insert(data.forged, 1, copy(config))
+	while #data.forged > MAX_FORGED do
+		table.remove(data.forged)
+	end
+end
+
 -- What a new player has: the free runes, a purse for the first wand and a rune, and no wand yet.
 local function fresh()
 	return {
 		unlocked = table.clone(Defs.free), -- [rune id] = true: Fire, Projectile and None, the rest bought
 		spells = {}, -- [ready spell id] = true: bought in the Spells Market
+		forged = { starterSpell() }, -- custom forged spell recipes saved in the Spellbook's My Spells tab
 		defeats = 0,
 		level = 1,
 		xp = 0,
@@ -163,6 +183,7 @@ function Progression.push(player)
 	Remotes.State:FireClient(player, {
 		unlocked = data.unlocked,
 		spells = list(data.spells), -- the ready spells owned
+		forged = data.forged, -- custom forged spell recipes saved in the Spellbook
 		defeats = data.defeats,
 		level = data.level,
 		xp = data.xp,
@@ -188,7 +209,7 @@ end
 -- as one that owns no ready spell.
 local function pack(data)
 	return {
-		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), defeats = data.defeats, level = data.level,
+		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
 		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions,
 	}
@@ -236,9 +257,16 @@ local function restore(data, saved)
 				local config = type(record.spells) == "table" and record.spells[i]
 				if Factory.isValid(config) and Progression.owns(data, config) then -- runes and spells are restored first
 					spells[i] = copy(config)
+					rememberForged(data, config)
 				end
 			end
 			data.owned[id] = { spells = spells }
+		end
+	end
+	-- Restore saved custom forged spells (oldest last so newest stay on top)
+	if type(saved.forged) == "table" then
+		for i = #saved.forged, 1, -1 do
+			rememberForged(data, saved.forged[i])
 		end
 	end
 	for _, id in ipairs(type(saved.carried) == "table" and saved.carried or {}) do
@@ -434,6 +462,7 @@ function Progression.saveSpell(player, slot, config)
 	if item and type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= item.slots
 		and Factory.isValid(config) and Progression.owns(data, config) then
 		record.spells[slot] = copy(config)
+		rememberForged(data, config)
 		data.dirty = true
 		if data.tutorial == "forge" then
 			data.tutorial = "train" -- next: the training ground

@@ -1391,7 +1391,8 @@ end, alone = true })
 -- It wants a test save past the tutorial (devRestore with tutorial = "done") with Wand I in hand: its numbers assume
 -- Wand I's x1.0 damage ("the bolt hits for 24"), and with a stronger item (Staff V's x2.0) the Light and Wind bolts kill
 -- the slimes they must leave alive, and four checks fail.
-local homes = { A = Vector3.new(-12, 0, -72), B = Vector3.new(6, 0, -76), C = Vector3.new(-4, 0, -90), D = Vector3.new(-16, 0, -98) }
+local M1_Z = -3000
+local homes = { A = Vector3.new(-12, 0, M1_Z - 72), B = Vector3.new(6, 0, M1_Z - 76), C = Vector3.new(-4, 0, M1_Z - 90), D = Vector3.new(-16, 0, M1_Z - 98) }
 local slimes = {}
 local shockShows -- the control for the resisted-element check: Lightning's stun shows on the dummy
 
@@ -1440,7 +1441,7 @@ table.insert(checks, { "mission 1: the portal takes the player to the trail head
 		task.wait()
 	until shockShows or os.clock() - t > 1.5
 	char:PivotTo(CFrame.new(0, 11.5, -32)) -- inside the portal's trigger, on its landing
-	local arrival = Vector3.new(0, 0, -48)
+	local arrival = Vector3.new(0, 0, M1_Z - 48)
 	t = os.clock()
 	repeat
 		task.wait(0.1)
@@ -1465,7 +1466,7 @@ end, alone = true })
 
 table.insert(checks, { "mission 1: a resisted element gives no status (Lightning on a Green Slime)", function()
 	assert(shockShows, "control: a Lightning hit showed no stun on the dummy")
-	goTo(0, -46) -- outside every slime's territory: only the hit brings slime A over
+	goTo(0, M1_Z - 46) -- outside every slime's territory: only the hit brings slime A over
 	seen = {}
 	local a = slimes.A
 	local d = nextHit(castAt("Lightning", "Projectile", "None", a))
@@ -1496,7 +1497,7 @@ end, alone = true })
 
 table.insert(checks, { "mission 1: a dazed slime next to the player deals no damage for 2 s", function()
 	local b = slimes.B
-	goTo(6, -52) -- inside slime B's territory only (A is gone): B comes over and bumps the player
+	goTo(6, M1_Z - 52) -- inside slime B's territory only (A is gone): B comes over and bumps the player
 	local log, conn = healthLog(char.Humanoid)
 	local function bumps(from, to) -- how often the player lost health between these times
 		local n = 0
@@ -1559,7 +1560,7 @@ end, alone = true })
 
 table.insert(checks, { "mission 1: a Fire|Projectile|Shards hit sprays shards at a slime nearby", function()
 	local c, d = slimes.C, slimes.D
-	goTo(-4, -76) -- inside the territories of C (provoked already) and D only: both come for the player
+	goTo(-4, M1_Z - 76) -- inside the territories of C (provoked already) and D only: both come for the player
 	local function near(m)
 		return flatDist(m:GetPivot().Position, char:GetPivot().Position)
 	end

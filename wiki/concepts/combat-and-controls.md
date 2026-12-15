@@ -11,13 +11,13 @@ Third-person combat on normal Roblox movement and camera. Casting never locks mo
 
 ## Current design
 
-Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback), `CastGestures.luau` (casting gestures), `AimIndicator.luau` (aim circle and crosshair), `ReplicatedStorage/Spellsmith/CastZones.luau` (where casting works).
+Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau` (feedback), `CastGestures.luau` (casting gestures), `AimIndicator.luau` (element ground ornaments, crosshair and pointing-hand UI cursor), `GroundSurface.luau` (floor-height sampling above paths and plazas), `ReplicatedStorage/Spellsmith/CastZones.luau` (where casting works).
 
 | Action | Desktop | Mobile |
 |---|---|---|
 | Move / jump | WASD / Space | Joystick / jump button |
 | Cast | Left mouse | Gold cast button |
-| Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spell Forge, the keys pick the slot Create & Equip saves to) | Tap a slot |
+| Switch spell | 1–4, or click a slot; 4 only with a staff in hand (in the Spellbook, the keys pick the target hotbar slot) | Tap a slot |
 | Swap the item in hand | R, or the Swap button by the hotbar, once two are carried ([[equipment]]) | Swap button |
 | Dash | Q | Dash button |
 | Spellbook | B, the Spellbook button, or an empty slot, anywhere | Spellbook button, or an empty slot |
@@ -25,11 +25,11 @@ Code: `SpellsmithClient/init.client.luau` (input), `SpellEffectsController.luau`
 
 **Casting**
 
-- Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. Test Spell from the forge is not limited ([[hud-and-spellbook]]). `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
+- Spells work everywhere except in the [[lobby]], where they work only on the [[training-ground]]'s lawn, within 21.7 studs of its centre (−39.8, 56.2). Elsewhere in the lobby a click only shows the toast "Spells work only in the training ground" (at most every 1.5 s) with the deny sound, and the server ignores a cast sent from there and sends the mana back. `CastZones.canCast(position)`, shared by the client and the server, reads the area from attributes `studio/build_map.luau` sets on `Map.Lobby`; where the map has none, casting works everywhere.
 - Casting needs a wand or staff in hand. A new player has none until they buy one ([[onboarding]]): a click on the training ground then only says "Buy your first wand at Wands & Staffs".
 - While a loading screen or a mission's cinematic has the screen, the game takes no casts, slot keys, dash or swap, and the character does not move ([[missions]]).
 - Holding the cast input re-casts as soon as the cooldown ends.
-- Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks).
+- Desktop aims at the enemy or ground spot under the cursor; trees, leaves and props are ignored by the aim (spells still stop on trunks). When hovering over any visible UI panel or button on desktop, `AimIndicator.luau` hides the crosshair/aim circle and shows a custom illustrated pointing-hand cursor (`rbxassetid://120052275501641`) instead.
 - Mobile aims along the camera and snaps to the enemy closest to that line, within about 37° and 75 studs; with no enemy it aims 40 studs ahead.
 - The character turns to face the aim direction on each cast.
 - Feedback is instant and local: the casting gesture, the cast sound, the hotbar cooldown, and a flare at the wand's tip (for a Projectile 0.06 s into the gesture, when the wand points at the target). The spell itself appears when the server confirms.
@@ -62,11 +62,11 @@ While a spell is equipped, the Spell Forge is closed and spells work where the p
 
 | Spell | Shows | Details |
 |---|---|---|
-| Burst, Vortex, Meteor, Rain | A magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24, Meteor 18, Rain 20, or a ready spell's own radius), in the element's colors: an outer circle and a smaller inner one turning the other way. The spot is worked out as the server does it, so past `Config.MaxCastRange` (60) the circle stops at the range limit. It dims while the spell cools down or the cursor is past range, and flashes outward when cast |
-| Nova | The magic circle round the caster, on the ground under them | As wide as the ring (24 studs; Absolute Zero 32), following the caster. It dims while the spell cools down and flashes outward round the caster when cast |
+| Burst, Vortex, Meteor, Rain | An element-specific geometric magic circle on the ground where the spell will land | As wide as the area (Burst 20 studs, Vortex 24, Meteor 18, Rain 20, or a ready spell's own radius), using each element's own unique geometric & runic motif (`Fire` solar flame crown, `Frost` hexagonal snowflake astrolabe, `Lightning` jagged hex-arc circuit & bolt, `Earth` octagonal stone monolith, `Wind` cyclone compass spiral, `Water` scalloped wave lattice, `Nature` botanical lotus wreath, `Light` celestial sunburst & crescent, `Shadow` void eclipse all-seeing eye, `Arcane` alchemical orbital pentagram) framed by a delicate counter-rotating orbital halo (`SurfaceGui`, `LightInfluence = 0`). `GroundSurface.luau` samples walkable floor height across the circle's footprint so it renders cleanly above grass, raised solid paths, stone plazas, bridges and dais tiles without clipping underneath. Past `Config.MaxCastRange` (60) it stops at range; it dims on cooldown or out of range and flashes outward on cast |
+| Nova | The element's magic circle round the caster, on the ground under them | As wide as the ring (24 studs; Absolute Zero 32), following the caster cleanly across paths and plazas. It dims while the spell cools down and flashes outward round the caster when cast |
 | Projectile, Barrage, Wave, Orb, Beam (a behavior with a range or a length) | A crosshair in place of the mouse cursor | White; red and 18% larger over an enemy within the spell's reach plus 2 studs: its range (Projectile 95, Barrage 70, Orb 48) or its length (Wave 42, Beam 45; Thornstorm 50, Void Lance 60). Faded while the spell cools down. 40 px at a 720 px screen height, scaled 0.7–1.6 with the screen. No flash on the cast |
 
-Which marker a spell gets follows from its behavior's data in `AimIndicator.luau`: a range or a length means the crosshair; otherwise the circle, round the caster for Nova. On touch screens both sit where the aim assist points. The circle and crosshair images are made by `tools/vfx/aim_textures.py` (the circle generated with fal.ai, the crosshair drawn) and uploaded to Roblox; their working files are in the git-ignored `assets/vfx/`.
+Which marker a spell gets follows from its behavior's data in `AimIndicator.luau`: a range or a length means the crosshair; otherwise the element's ground circle (preloaded at startup via `ContentProvider:PreloadAsync`), round the caster for Nova. On touch screens both sit where the aim assist points. The 10 element circle ornaments and orbital halo are generated by `tools/vfx/build_element_circles.py` (supersampled `2048→1024` RGBA) and the crosshair by `tools/vfx/aim_textures.py`; their working files live in the git-ignored `assets/vfx/`.
 
 **Dash**
 
@@ -98,6 +98,7 @@ Floating damage numbers, a white flash and a small knockback on hit enemies, cam
 - **2026-12-09 — Each behavior gets the marker its data calls for.** A behavior with a range or a length (Projectile, Barrage, Wave, Orb, Beam) shows the crosshair, red over an enemy within that reach plus 2, with no cast flash; Burst, Vortex, Meteor and Rain keep the circle at the landing spot; Nova's circle lies round the caster. *Why:* the aim knew only Projectile and gave every other behavior the circle, sized by a radius that Barrage, Wave and Beam do not have: with one of them selected where spells work, the aim raised an error on every frame, and the frame loop stopped before the music and the tutorial's arrows. Nova's and Orb's circles also showed at the cursor, where neither lands. Claude's ruling (ruling R28). *Instead of:* bespoke markers (a cone for Barrage, a lane for Wave, a line for Beam), which stay an open question ([[open-questions]]).
 
 - **2026-12-10 — Use the casting boundary for the staff stance.** *Why:* stepping into the training circle or a mission is already the point at which the player can fight. Reaching forward on casts from that stance keeps the pommel clear. *Instead of:* another control or waiting until after the first shot.
+- **2026-12-10 — Ten distinct element ground ornaments rendered cleanly above all floor heights.** Replaced the single recoloured ground circle decal at hardcoded `y = 0.09` with 10 bespoke geometric & runic element ornaments (`tools/vfx/build_element_circles.py`, `Fire` through `Arcane`) + a counter-rotating orbital halo rendered as self-luminous `SurfaceGui`s (`AlwaysOnTop = false`, `LightInfluence = 0`), positioned dynamically via `GroundSurface.luau` (multi-point raycast over `Map.Ground` + `Terrain`, capped at `+1.6` studs above centre). *Why:* owner asked for distinct ground ornament patterns per element (not just recolours) and reported circles clipping under solid paths and stone plazas that sit slightly above grass (`y = 0.14..0.38`). *Instead of:* reusing one generic rune circle or raising a fixed `GROUND_Y` that would float awkwardly over flat grass.
 
 ## Related
 

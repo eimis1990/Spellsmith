@@ -55,7 +55,8 @@ local Config = {
 	-- mission pays firstBonus coins the first time and bonus coins after that.
 	LobbyPlace = 83850065815448, -- the experience's start place
 	Missions = {
-		{ id = 1, name = "Forest Path", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50 },
+		{ id = 1, name = "Forest Path", folder = "Mission1B", keys = 2, keyObjective = "Collect 2 Golden Keys", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50 },
+		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Explore Whispering Mire", place = 0, firstBonus = 300, bonus = 120 },
 	},
 }
 

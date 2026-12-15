@@ -2,7 +2,7 @@
 type: entity
 tags: [map, workflow]
 aliases: [Studded map pack, 1000+ Studded Map Pack, StuddedPack, Map pack, Bought assets, EmperorDrJack]
-updated: 2026-12-07
+updated: 2026-12-10
 reviewed: true
 ---
 # Studded map pack
@@ -58,6 +58,7 @@ The lobby holds 1,176 of the pack's parts.
 - **2026-12-07 — Only the pieces in use are copied.** 14 pieces: the six on the owner's screenshots and the ones they need (river straight and corner, waterfall, the other path shapes, a plain lamp post). *Why:* a small library is easy to keep track of and more can be copied at any time. *Instead of:* whole biomes, 50 pieces each.
 - **2026-12-07 — Changes are made when the map is built, not to the library.** Cutting, widening, recolouring and `SpellsPass` happen in `studio/build_map.luau`. *Why:* the library stays as bought, and every change is in the repo and reproducible. *Instead of:* editing the pieces in Studio, which would leave the changes only in the place.
 - **2026-12-07 — The trees at scale 2.6, their leaves walk-through.** The maples and the willow are placed at twice their first scale, and their leaves stop colliding when the map is built. *Why:* the owner asked for them about twice as large ([[feedback-2026-12-07-lobby-wall-and-casting]]); at that size their leaves hang over the lawn, the wall and the pond ([[lobby]]). *Instead of:* solid leaves, which would block players and spells under the low branches.
+- **2026-12-10 — 57 more pack pieces copied for Mission 1 Option B (71 pieces total in `StuddedPack`).** Grassland tiles/paths/cliffs/trees, Deep Forest trees/foliage, Frozen Tundra snow/ice river/bridge/arch/pines/crystals/watchtower, Crystal Cavern arena tiles/walls/bridge/gate/portal/spires, Sakura Garden cherry blossom tree/peonies/lanterns, Jungle Ruins vine walls/columns/temple hut, and Coral Reef treasure chest were copied from the owner's open pack place into `ServerStorage.Spellsmith.StuddedPack` with `Credit = "@EmperorDrJack"` on every piece; six pieces whose `PrimaryPart` was tilted or off-centre were normalized to upright bottom-centre pivots. Nothing from the pack is committed to the repo; `studio/build_mission1_option_b.luau` references pieces by name only ([[mission-1-forest-path]]). *Why:* the owner asked to build Mission 1 Option B from the bought pack instead of hand-building assets. *Instead of:* building new box-kit geometry.
 
 ## Open questions
 

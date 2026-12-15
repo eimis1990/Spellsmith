@@ -47,7 +47,8 @@ studs.Parent = game:GetService("MaterialService")
 local rng = Random.new(11) -- fixed seed: the same world every run
 local lobbyRng = Random.new(23) -- the lobby draws its own numbers, so changing it never reshuffles Mission 1
 local TILE = 8 -- ground tiles are 8 x 8; their corners sit on multiples of 8
-local GATE_Z = -40 -- the back of the lobby: the mission gate's back wall, where Mission 1 begins
+local GATE_Z = -40 -- the back of the lobby: the mission gate's back wall
+local MISSION1_Z_OFFSET = -3000 -- Mission 1 is separated 3,000 studs north of the lobby so neither map is ever visible from the other
 local LOBBY_Z1 = 96 -- the lobby's south edge (80 until the stream came; see FOREST_Z1)
 local FOREST_Z1 = 80 -- the forest is scattered round the lobby's first south edge, so Mission 1's random trees stay
 -- exactly where they were; trees that land in the lobby's later extension are taken out again after the scatter
@@ -81,7 +82,7 @@ local function inWater(x, z, pad)
 end
 local RING_SINK = 0.3 * RING_SCALE - 0.03 -- its lawn (0.3 thick before scaling) is sunk so its top is 0.03 above
 -- the ground and ground effects still show on it
-local ARRIVAL = CFrame.new(0, 3.5, -48) -- where the portal puts players: Mission 1's trail head, facing -Z
+local ARRIVAL = CFrame.new(0, 3.5, -48 + MISSION1_Z_OFFSET) -- where the portal puts players: Mission 1's trail head, facing -Z
 -- The market stalls stand at the ends of the crossroads' two branches (z = -8), turned to face along them: each branch
 -- ends at x = +-40, under the front of the counter (3.7 in front of the stall's centre).
 local MARKET_X, MARKET_Z = 43.4, -8
@@ -344,10 +345,11 @@ local function slab(x0, z0, x1, z1)
 	base.BottomSurface = Enum.SurfaceType.Smooth
 	base.Parent = group("Ground")
 end
-slab(-350, -780, 350, HOLE_Z0) -- the old single slab was 700 x 1100 centred on (0, -230)
-slab(-350, HOLE_Z1, 350, 320)
+slab(-350, -320, 350, HOLE_Z0) -- lobby north slab
+slab(-350, HOLE_Z1, 350, 320) -- lobby south slab
 slab(-350, HOLE_Z0, HOLE_X0, HOLE_Z1)
 slab(HOLE_X1, HOLE_Z0, 350, HOLE_Z1)
+slab(-350, -780 + MISSION1_Z_OFFSET, 350, 280 + MISSION1_Z_OFFSET) -- Mission 1's own meadow slab
 
 ---------------------------------------------------------------- stonework helpers
 local function pier(tall, groupName, x, z, yawDeg, banner)
@@ -1009,13 +1011,97 @@ local function wall(x1, z1, x2, z2)
 	w.CFrame = CFrame.lookAt(Vector3.new((x1 + x2) / 2, 30, (z1 + z2) / 2), Vector3.new(x2, 30, z2))
 	w.Parent = group("Bounds")
 end
--- The lobby and Mission 1 share the side walls. The wall behind the mission gate keeps them apart, so the portal is
--- the way into Mission 1; players come back by respawning (until mission end gates teleport).
+-- Separate Lobby and Mission 1 bounds: each map is enclosed on all four sides.
 wall(-HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1)
-wall(-HALF_WIDTH, LOBBY_Z1, -HALF_WIDTH, END_Z)
-wall(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, END_Z)
+wall(-HALF_WIDTH, LOBBY_Z1, -HALF_WIDTH, GATE_Z - 1)
+wall(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, GATE_Z - 1)
 wall(-HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, GATE_Z - 1)
-wall(-HALF_WIDTH, END_Z, HALF_WIDTH, END_Z)
+
+wall(-HALF_WIDTH, GATE_Z - 1 + MISSION1_Z_OFFSET, HALF_WIDTH, GATE_Z - 1 + MISSION1_Z_OFFSET)
+wall(-HALF_WIDTH, GATE_Z - 1 + MISSION1_Z_OFFSET, -HALF_WIDTH, END_Z + MISSION1_Z_OFFSET)
+wall(HALF_WIDTH, GATE_Z - 1 + MISSION1_Z_OFFSET, HALF_WIDTH, END_Z + MISSION1_Z_OFFSET)
+wall(-HALF_WIDTH, END_Z + MISSION1_Z_OFFSET, HALF_WIDTH, END_Z + MISSION1_Z_OFFSET)
+
+-- Separate Mission 1 from the lobby by shifting all Mission 1 geometry by MISSION1_Z_OFFSET, then closing both
+-- newly separated edges (behind the lobby's north wall and behind Mission 1's south edge) with meadow and forest.
+local m1Offset = Vector3.new(0, 0, MISSION1_Z_OFFSET)
+local function shiftChild(c)
+	if c:IsA("Model") then
+		c:PivotTo(c:GetPivot() + m1Offset)
+	elseif c:IsA("BasePart") then
+		c.CFrame = c.CFrame + m1Offset
+	end
+end
+for _, folderName in ipairs({ "Foliage", "Rocks", "Stonework", "Cliffs" }) do
+	for _, c in ipairs(group(folderName):GetChildren()) do
+		shiftChild(c)
+	end
+end
+for _, c in ipairs(group("Forest"):GetChildren()) do
+	local z = c:IsA("Model") and c:GetPivot().Position.Z or c.Position.Z
+	if z < GATE_Z then
+		shiftChild(c)
+	end
+end
+for _, c in ipairs(group("Ground"):GetChildren()) do
+	if c.Name ~= "GroundBase" then
+		local z = c:IsA("Model") and c:GetPivot().Position.Z or c.Position.Z
+		if z < GATE_Z then
+			shiftChild(c)
+		end
+	end
+end
+local function fillMeadowBackdrop(j0, j1)
+	for i = I0, I1 - 1 do
+		for j = j0, j1 do
+			local x, z = i * TILE + TILE / 2, j * TILE + TILE / 2
+			local tr = Random.new(key(i, j))
+			place("lc_tile_meadow", "Ground", x, z, tr:NextInteger(0, 3) * 90)
+		end
+	end
+end
+fillMeadowBackdrop(-13, -6) -- lobby north backdrop (z = -104..-40)
+fillMeadowBackdrop(-5 + MISSION1_Z_OFFSET / TILE, 2 + MISSION1_Z_OFFSET / TILE) -- Mission 1 south backdrop (z = -3040..-2976)
+
+local backdropTrees = {}
+for _, c in ipairs(group("Forest"):GetChildren()) do
+	local p = c:IsA("Model") and c:GetPivot().Position or c.Position
+	if (p.Z >= -130 and p.Z <= -10) or (p.Z >= MISSION1_Z_OFFSET - 70 and p.Z <= MISSION1_Z_OFFSET + 50) then
+		table.insert(backdropTrees, { p.X, p.Z })
+	end
+end
+local function nearBackdrop(x, z, spacing)
+	local s2 = spacing * spacing
+	for _, t in ipairs(backdropTrees) do
+		local dx, dz = t[1] - x, t[2] - z
+		if dx * dx + dz * dz < s2 then
+			return true
+		end
+	end
+	return false
+end
+local function fillTreeBackdrop(bRng, zMin, zMax, lineZ, keepPt)
+	for _ = 1, 1400 do
+		local x, z = bRng:NextNumber(-126, 126), bRng:NextNumber(zMin, zMax)
+		local roll = bRng:NextNumber()
+		local kind = roll < 0.42 and "oak" or (roll < 0.82 and "tall_oak" or "spruce")
+		local scale = bRng:NextNumber(1.4, 1.75)
+		local spacing = math.abs(z - lineZ) < 16 and 14 or 19
+		local ok = not nearBackdrop(x, z, spacing)
+		if ok and keepPt then
+			local dx, dz = x - keepPt[1], z - keepPt[2]
+			if dx * dx + dz * dz < keepPt[3] * keepPt[3] then
+				ok = false
+			end
+		end
+		if ok then
+			put(Kit.tree(kind, at(x, z, bRng:NextNumber(0, 360)), { scale = scale, seed = bRng:NextInteger(1, 1000000) }), "Forest")
+			table.insert(backdropTrees, { x, z })
+		end
+	end
+end
+fillTreeBackdrop(Random.new(41), -104, -47, -47, nil)
+fillTreeBackdrop(Random.new(43), MISSION1_Z_OFFSET - 34, MISSION1_Z_OFFSET + 24, MISSION1_Z_OFFSET - 34, { 0, MISSION1_Z_OFFSET - 48, 12 })
 
 -- Where spells may be cast (src/ReplicatedStorage/Spellsmith/CastZones.luau reads these): nowhere in the lobby's box
 -- except inside the training ground's lawn.
@@ -1054,7 +1140,7 @@ local function marker(enemyType, x, z, yaw)
 	m.Parent = markers
 end
 for _, home in ipairs(enemyHomes) do
-	marker(home[1], home[2], home[3], 180) -- facing +Z: towards players arriving from the lobby
+	marker(home[1], home[2], home[3] + MISSION1_Z_OFFSET, 180) -- facing +Z: towards players arriving at the trail head
 end
 marker("Dummy", RING_X, RING_Z, frontYaw(RING_X, RING_Z, 0, SPAWN_Z)) -- the training ground, facing its gap and the spawn
 markers.Parent = workspace
@@ -1094,6 +1180,16 @@ end
 local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", workspace.Terrain)
 clouds.Cover = 0.5
 clouds.Density = 0.55
+local creatorAssets = game:GetService("ServerStorage").Spellsmith:FindFirstChild("CreatorAssets")
+local skyTpl = creatorAssets and creatorAssets:FindFirstChild("ForestFantasySky")
+if skyTpl and skyTpl:IsA("Sky") then
+	for _, oldSky in ipairs(Lighting:GetChildren()) do
+		if oldSky:IsA("Sky") then oldSky:Destroy() end
+	end
+	local sky = skyTpl:Clone()
+	sky.Name = "ForestFantasySky"
+	sky.Parent = Lighting
+end
 
 local parts, neon = 0, 0
 for _, d in ipairs(map:GetDescendants()) do

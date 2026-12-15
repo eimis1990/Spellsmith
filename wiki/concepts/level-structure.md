@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression]
 aliases: [Level structure, Missions, Mission flow, World layout, Gates]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Level structure
@@ -17,7 +17,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 - **End gates**: the gate at the end of a mission is meant to lead to the next one. Mission 1's end gate is sealed, because Mission 2 does not exist; the mission ends when its boss falls, and the completion view takes the player back to the lobby ([[missions]]).
 - **Width**: about three times wider than the owner's scene reference or more. Mission 1's play area is 128 studs wide; trails 14 to 24 studs wide fork and wind through it.
 - **Inside the environment, free to explore**: a mission is walked through, not past. Mission 1's forest fills the whole strip, its trails fork, wind and lead to side pockets, and the open ground between the big trees can be walked anywhere, so the straight layout does not read as straight.
-- **One place today, built to split**: the lobby and Mission 1 are still in the same place, with a wall behind the lobby's gate between them. Stepping into the portal starts the trip: a loading screen, the player put at Mission 1's trail head, a cinematic, and a run that ends with a completion view and the trip back. Each mission in `Config.Missions` names its place; while that is 0, or in Studio, the trip moves the player inside the place, and once it is a place's id the lobby teleports the player to a reserved, solo server of that place and that server teleports them back. What the owner has to do to switch that on is on [[missions]].
+- **One place today, separated maps, built to split**: the lobby and Mission 1 still live in the same place (so Studio playtests work), but since 2026-12-10 they are spatially separated by 3,000 studs (`MISSION1_Z_OFFSET = -3000`), each with its own bounds, meadow slab and surrounding forest backdrop so neither is ever visible from the other. Stepping into the portal starts the trip: a loading screen, the player put at Mission 1's trail head (`(0, 3.5, -3048)`), a cinematic, and a run that ends with a completion view and the trip back. Each mission in `Config.Missions` names its place; while that is 0, or in Studio, the trip moves the player inside the place, and once it is a place's id the lobby teleports the player to a reserved, solo server of that place and that server teleports them back. What the owner has to do to switch that on is on [[missions]].
 - **Generated, not hand-built**: each area is placed by `studio/build_map.luau` from the [[asset-kit]], so it can be rebuilt from the repo.
 
 ```
@@ -43,6 +43,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 
 - **2026-12-08 — The split is staged.** One code path for the trip, with the real teleport switched on by a place id. The owner's choice ([[feedback-2026-12-08-mission-run-loading-cutscene]]); the reasons and the options not taken are on [[missions]]. This is how "Until the split, the portal moves players within the place" and "The lobby and each mission are separate places in one experience" above meet.
 - **2026-12-08 — A mission ends at its boss.** Completion, not the end gate, takes the player back to the lobby. *Why:* there is no next mission for the gate to lead to. The "End gate sealed until Mission 2 exists" decision stands.
+- **2026-12-10 — Lobby and Mission 1 are spatially separated by 3,000 studs inside the shared place.** Mission 1 sits at `z = -3041..-3512` with its own bounds, ground slab and forest closing its south edge, and the lobby gets its own meadow and forest behind its north wall (`z = -41..-104`). *Why:* the owner asked that Mission 1 be a separate map where the lobby is never visible behind the player after teleporting. *Instead of:* leaving Mission 1 directly behind the lobby's north wall at `z = -41`.
 
 ## Open questions
 

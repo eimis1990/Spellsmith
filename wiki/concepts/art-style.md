@@ -2,7 +2,7 @@
 type: concept
 tags: [map, effects, workflow]
 aliases: [Art style, Stud style, Stud texture, Studs MaterialVariant, Glow rule, Lantern Court look, Palette, Colours, Look, Scale, Sizes]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Art style
@@ -92,7 +92,7 @@ The [[mission-gate]] at scale 1 is 29.9 tall to its gear, with a 32 × 16 footpr
 | Training ground (`tg_`, sampled from its image, then darkened a little so the sheet matches it) | tg_grass_light 128,168,36 · tg_grass_dark 100,145,30 · tg_wood 198,112,58 · tg_wood_dark 160,90,42 · tg_wood_deep 118,64,28 · tg_base 170,104,70 · tg_star 246,230,200 · tg_lilac 222,168,238 · tg_peach 247,200,148 · tg_stem 108,150,36 · tg_leaf 122,164,42 · tg_tuft 156,196,60 · tg_tuft_dark 120,162,44 |
 | Mission gate glow | trim_glow 255,172,52 · portal_violet 140,44,214 · swirl_outer 178,56,236 · swirl_mid 218,78,248 · swirl 240,124,252 · swirl_light 255,214,255 · crystal_pink 214,84,240 |
 
-**Lighting** (set by `studio/build_map.luau`): a clear afternoon (clock 15.6, brightness 2.6), a lilac-blue haze (atmosphere density 0.42) that fades long views between the trunks, faint sun rays, a light warm grade with no extra saturation, clouds, mild bloom, depth of field off.
+**Lighting** (set by `studio/build_map.luau` and `studio/build_mission1_option_b.luau`): a clear afternoon (clock 15.6, brightness 2.6), a lilac-blue haze (atmosphere density 0.42) that fades long views between the trunks, faint sun rays, a light warm grade with no extra saturation, clouds, mild bloom, depth of field off, and since 2026-12-10 the Creator Store **Forest Fantasy Sky** (`assetId 73534733857981`, stored in `ServerStorage.Spellsmith.CreatorAssets.ForestFantasySky` and cloned into `Lighting`).
 
 ## Decisions
 

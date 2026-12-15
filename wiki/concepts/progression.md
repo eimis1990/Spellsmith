@@ -2,7 +2,7 @@
 type: concept
 tags: [progression]
 aliases: [Progression, Rune unlocks, Runes owned, Levels, XP, Coins, Currency, Economy, Saving, DataStore, Shelves]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Progression
@@ -56,7 +56,7 @@ The prices and levels of all 40 are on [[spells-market]].
 
 **Saving**
 
-- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: the runes owned, the ready spells owned, defeats, level, XP, coins, every owned item with the spells stored in its slots (forged spells or ready spells), which items are carried and which is in hand, the tutorial step with its count of training hits, and how many times each mission was completed. Mana and cooldowns last for the session. The save's version is still 1: the ready spells and the `{ SpellId }` slots are optional fields, so an older save reads as one that owns no ready spell.
+- Saved for each player in the DataStore `SpellsmithPlayer_v1`, under `u_<UserId>`: the runes owned, the ready spells owned, saved custom forged spell recipes (`forged`, up to 30 unique recipes, auto-seeded from owned wands/staffs on load for older saves), defeats, level, XP, coins, every owned item with the spells stored in its slots (forged spells or ready spells), which items are carried and which is in hand, the tutorial step with its count of training hits, and how many times each mission was completed. Mana and cooldowns last for the session. The save's version is still 1: `spells`, `forged`, and `{ SpellId }` slots are optional fields, so older saves migrate seamlessly.
 - Loaded when the player joins; saved when they leave, when the server closes, every 120 s if something changed, and before a teleport to another place, so the next server reads what this one wrote ([[missions]]).
 - What is loaded is checked against the game: a rune, ready spell, item or slot that no longer exists is dropped; a slot whose runes, or whose ready spell, the save does not own is dropped; a player who owns items but carries none gets their best one in hand.
 - Runes owned before 2026-12-08, the ones the defeat milestones gave included, stay owned.

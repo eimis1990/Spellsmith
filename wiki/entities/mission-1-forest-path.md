@@ -2,7 +2,7 @@
 type: entity
 tags: [map, enemies]
 aliases: [Mission 1, Forest Path, First mission, First level, Deep forest, Magical forest]
-updated: 2026-12-09
+updated: 2026-12-10
 reviewed: true
 ---
 # Mission 1: Forest Path
@@ -11,7 +11,7 @@ The first mission: a magical forest to explore, from the trail head behind the [
 
 ## Current design
 
-Source: `studio/build_map.luau`. Coordinates are (x, z) in studs; the mission runs towards -Z. A player is 5.5 studs tall.
+Source: `studio/build_map.luau`. Coordinates are (x, z) in studs; the mission runs towards -Z. A player is 5.5 studs tall. Since 2026-12-10, Mission 1 sits 3,000 studs north of the lobby (`MISSION1_Z_OFFSET = -3000`), completely separated from it; the trail, clearing and enemy tables below list local coordinates (add −3000 to z for world coordinates).
 
 The 14 spawn markers use the animated Blender enemies, including the crystal crab in the court. Summoned green slimes use the same fern rig as the opening clearing. [[animated-forest-path-enemies-2026-12-08]]
 
@@ -19,11 +19,11 @@ The 14 spawn markers use the animated Blender enemies, including the crystal cra
 
 | Measure | Value |
 |---|---|
-| Play area | x from -64 to 64 (128 studs), z from -41 (the wall behind the lobby's gate) to -512 |
-| Arrival | (0, -48) at the trail head, facing -Z: where the lobby portal puts players (`PortalService.luau`) |
+| Play area | x from -64 to 64 (128 studs), z from -3041 to -3512 (local z -41 to -512, offset by `MISSION1_Z_OFFSET = -3000`) |
+| Arrival | (0, -3048) at the trail head, facing -Z: where the lobby portal puts players (`PortalService.luau`, `MissionService.luau`) |
 | Trails | Loam, about 14 to 24 studs wide: half-width 8 on the main line, 7 on the forks and through the ruins, 6 on the side paths. Drawn on the 8-stud tile grid with meadow transition tiles |
 | Off the trails | Open meadow under big trees, walkable everywhere inside the walls |
-| Bounds | Invisible walls at x = ±64 (one pair shared with the lobby), at z = -41 behind the lobby's gate, and at z = -512. At z = -41 the lobby's high stone wall (19.8 high) closes the south end: from the trail head it reads as the lobby's back wall with the gate's crown above it, and from the lobby it hides Mission 1 ([[lobby]]). A closer tree line (trunks about 14 studs apart) hides the side walls |
+| Bounds | Four invisible walls of its own at x = ±64, z = -3041 (south) and z = -3512 (north). Dense forest and meadow tiles (`z = -3040` to `-2976`) close the south edge behind the trail head so the lobby is never visible; a closer tree line (trunks about 14 studs apart) hides the side walls |
 
 **Trails** (smooth curves through these points)
 
@@ -83,7 +83,7 @@ The 14 spawn markers use the animated Blender enemies, including the crystal cra
 
 **Size**: 12,343 parts for the whole world: ground 2,671, forest 4,081, lobby 5,392, grass and petals 103, rocks 38, stonework 39, cliffs 14, bounds 5. 8,779 carry the stud texture. 188 Neon parts, all in the lobby: its pink crystals and its portal. No lights in the map; each client adds the portal's. Measured in Studio on 2026-12-08; recounted on 2026-12-09: 12,671 in `Map`, the lobby 5,720 ([[lobby]]).
 
-**Music**: the Mission 1 track (adventurous enchanted forest) plays from the gate wall at z = −40 northward, crossfading from the lobby track ([[audio]]).
+**Music**: the Mission 1 track (adventurous enchanted forest) plays north of z = −1500 (halfway between the lobby and Mission 1), crossfading from the lobby track ([[audio]]).
 
 ## Decisions
 
@@ -105,8 +105,11 @@ The 14 spawn markers use the animated Blender enemies, including the crystal cra
 - **2026-12-07 — No snow on the ground; frosted spruces mark the frost glade.** *Why:* Lantern Court has no snow tiles, and meadow tiles tinted white looked like rugs laid on the grass. *Instead of:* tinted tiles. Snow pieces are an open question.
 - **2026-12-07 — Spruces lift their lowest branches to about 13 studs.** *Why:* walking under low branches buried the third-person camera in leaves.
 - **2026-12-07 — A walled end instead of a gate arch.** Crenellated bays run right across the strip; the bannered bay in the middle is the sealed gate. *Why:* the library has no gate piece, and a wall reads clearly as the end of the mission.
-- **2026-12-07 — Mission 1 starts behind the lobby's portal.** The mission gate stands at the back of the rebuilt [[lobby]]; a wall at z = -41 behind it closes the lobby, and the portal puts players at the trail head, (0, -48). The old garden-wall gateway and the circular lobby walls are gone. *Why:* the lobby plan puts the portal at the back of the lobby, and Mission 1 will be a place of its own, reached only through the portal ([[level-structure]]). *Instead of:* walking out of the lobby through an open gateway. The first slimes are no longer seen from the spawn; the nearest is about 27 studs from the arrival point.
+- **2026-12-07 — Mission 1 starts behind the lobby's portal.** The mission gate stands at the back of the rebuilt [[lobby]]; a wall at z = -41 behind it closes the lobby, and the portal puts players at the trail head, (0, -48). The old garden-wall gateway and the circular lobby walls are gone. *Why:* the lobby plan puts the portal at the back of the lobby, and Mission 1 will be a place of its own, reached only through the portal ([[level-structure]]). *Instead of:* walking out of the lobby through an open gateway. The first slimes are no longer seen from the spawn; the nearest is about 27 studs from the arrival point. Superseded on 2026-12-10 by "Mission 1 separated 3,000 studs north of the lobby" below.
 - **2026-12-07 — The random forest was redrawn once.** Ground tiles now draw their variants from their own seeds, which changed the shared random sequence the trees draw from: 269 trees instead of 293, 86 instead of 97 in play. Trails, clearings, landmarks and enemy homes are unchanged, and the lobby draws from its own sequence. *Why:* accepted once so that later changes to the lobby or the ground no longer reshuffle the forest. *Instead of:* keeping the old draw order, which any new lobby piece would have broken again. Checked from the trail head and from above: the forest still reads as open stands of big trees.
+- **2026-12-10 — Mission 1 separated 3,000 studs north of the lobby.** All Mission 1 geometry, ground tiles, enemy spawn markers, cutscene camera shots (`Cutscene.luau`) and `PortalTrigger.Arrival` shifted by `MISSION1_Z_OFFSET = -3000` (arrival at `(0, 3.5, -3048)`), with its own four bounds walls, its own meadow slab, and meadow + dense forest closing the south edge (`z = -3040..-2976`). *Why:* the owner did not want the lobby visible behind the player after teleporting into Mission 1 ("I still see my lobby behind my once I'm teleported it should not be the case, mission's 1 map should be separated map"). *Instead of:* keeping Mission 1 glued behind the lobby's back wall at `z = -41`, or splitting into a second Roblox place immediately (which cannot be playtested in Studio).
+- **2026-12-10 — Option B prototype ("Ancient Crossroads & Twin-Route Valley") built alongside original Mission 1.** Built at `ORIGIN = (3000, 0, -3000)` (`studio/build_mission1_option_b.luau`) from 57 additional modular pieces of the [[studded-map-pack]] in `Map.Mission1B` and `Map.Ground.Mission1B`, while keeping original Mission 1 intact at `(0, -3000)` (disconnected from the portal; its 14 markers archived in `workspace.EnemySpawns_OldMission1`) for owner approval. Features Arrival Glade `(3000, -2952)`, the Great Blossom Crossroads (`(3000, -3032)`), West Wing Frozen Brook & Frost Glade with `Snow Plank Bridge` and Ice Cavern Alcove (`KeyBox1`), East Wing Overgrown Watchtower & Keep with Sunken Reliquary (`KeyBox2`), Rune-Stone Bridge & Gorge River, dynamic `BossGate` (`locked` → `open` on 2 keys → `sealed` on arena entry), and a large octagonal Crystal Guardian Court (`~112×112` studs, nearly 4× the original court) with 15 enemies (5 Green Slimes, 4 Frost Slimes, 3 Armored Golems, 2 eastern Green Slimes, 1 Crystal Guardian) and a baked `640×800` minimap (`HUDArt.minimapMission1B`). *Why:* the owner found the original narrow corridor too basic and chose Option B to encourage exploration with key chests and a locked boss fight. *Instead of:* deleting original Mission 1 before approval.
+- **2026-12-10 — Option B enclosed Sunken Reliquary, warded key chests, and unobstructed South-facing Boss Gate.** Closed the Sunken Reliquary stone/vine walls flush on North, East, and South (with interior backup colliders) leaving a single West doorway at `(98, -112)` directly guarded by 2 Armored Golems (`GuardKey = 2`), and tagged 3 Frost Slimes across the Frozen Brook Bridge & Ice Cavern Arch (`GuardKey = 1`) to guard `KeyBox1`; encased both Creator Store treasure chests in shimmering cyan/violet `ForceField` `Ward` domes + floor rings. Rotated `Crystal Zone Gate` to face South toward approaching players (`yaw = 180`), lifted its crystal crest cleanly onto the top stone lintel for full doorway clearance, and mounted `BossGatePrompt` at eye level `(0, 4.2, -209.5)` (`MaxActivationDistance = 16`). *Why:* owner feedback on sneaking behind Golems for `KeyBox2` plus playtest catch of the low hanging gate sign and high prompt anchor. *Instead of:* leaving back gaps around the Reliquary or a low sign obstructing the gate arch.
 
 ## Open questions
 

@@ -721,3 +721,145 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 
 - Applied the owner's [[feedback-2026-12-10-staff-holding-poses|pose references]] to all five [[wizard-staffs]]. The right hand grips the shaft through idle, ready and casting poses. See [[equipment]], [[combat-and-controls]] and [[architecture]].
 - Checked all five through both stance changes in Studio. Checked the largest staff during Projectile, Burst and Vortex, in motion, after a weapon swap and after respawning in Mission 1. Also checked the idle and ready poses on an R6 rig.
+
+## [2026-12-10] change | Separate Mission 1 map 3,000 studs north of the lobby
+
+- Separated Mission 1 from the lobby in Studio (preserving all hand edits in `Map.Lobby` and `workspace.Salesmen`) and updated `studio/build_map.luau` with `MISSION1_Z_OFFSET = -3000`:
+  - Shifted Mission 1's geometry (`Foliage`, `Rocks`, `Stonework`, `Cliffs`, Mission 1 `Forest` trees, Mission 1 `Ground` tiles), all 14 Mission 1 `EnemySpawns` markers, and `PortalTrigger.Arrival` (`(0, 3.5, -3048)`) by `(0, 0, -3000)`.
+  - Replaced the 5 shared bounds walls with 8 separate walls (4 enclosing the lobby, 4 enclosing Mission 1), split the `GroundBase` slab so each map has its own meadow slab, and added 512 meadow tiles and 77 dense forest backdrop trees closing both the lobby's north edge (`z = -104..-40`) and Mission 1's south edge (`z = -3040..-2976`).
+- Updated `Cutscene.luau` (Mission 1 shots offset by `M1_Z = -3000`), `MusicController.luau` (`MISSION_Z = -1500`), `HUDController.luau` (minimap maps Mission 1's `-3000` Z back onto the baked chart and clamps each map to its own region), and `studio/check_casts.luau` (Mission 1 `homes`, `arrival`, and `goTo` positions offset by `-3000`); pushed `src/` (synced with `origin/main`, 59 scripts) to Studio.
+- Updated [[mission-1-forest-path]], [[lobby]], [[missions]], and [[level-structure]].
+- Verified in Studio:
+  - Edit-mode screenshots from Mission 1's trail head looking south (dense forest only, zero lobby visible), looking north down the trail, and above the lobby's mission gate looking north (dense forest only, zero Mission 1 visible).
+  - Playtest: spawned at lobby `(0, 3.3, 58)`, stepped into portal, arrived at `(0, 3.2, -3048)` with `Mission = 1` and all 14 enemies spawned (`z = -3452..-3072`), left back to lobby `(0, 3.2, 58)`; 0 client errors, 0 server errors.
+  - Not verified: full combat run, cinematic at full length, phones, real multi-place teleport. The place is not saved yet.
+
+## [2026-12-10] change | Crisp rotating minimap, icon-only coin counters, padded objective card, aligned left buttons
+
+- Reworked `tools/ui_art/bake_hud_map.py` to bake separate native-resolution maps (`minimap_lobby.png` 512×512 at 2.0 px/stud, `minimap_mission1.png` 512×1024 at 1.6 px/stud) and uploaded both to Roblox (`HUDArt.luau`: `minimapLobby`, `minimapMission1`).
+- `HUDController.luau`:
+  - Rebuilt the minimap inside a circular `CanvasGroup` so the map chart rotates smoothly around the centred player with camera heading, N/E/S/W compass markers rotate around the bezel, and the centred arrow shows character facing relative to camera.
+  - Removed the redundant `"Coins"` text from the HUD wallet (showing coin icon + number only).
+  - Scaled the left-side `Spellbook`, `Runes`, and `Quests` buttons to `88×88` with wider caption margins and horizontally aligned them with the profile circle and `LV.` badge centre.
+- Removed the redundant `"Coins"` label beside the coin icon in `MarketBookView.luau` (Spells Market purse) and `MarketView.luau` (Wands & Staffs purse), centring the balance number.
+- `MissionController.luau`: enlarged the Mission 1 objective parchment to `316×152` with 34 px horizontal and 22 px vertical padding so all text sits cleanly clear of the corner ornaments.
+- Pushed `src/` to Studio (`59 scripts in the place; 0 difference(s)`) and updated [[hud-and-spellbook]].
+- Verified in a Studio playtest with screenshots in both the Lobby and Mission 1 (including rotated camera view): crisp rotating minimap, icon-only `518` wallet, padded `Forest Path` objective card, and centred left menu buttons. Not verified: mobile layout, shop purses by eye in this pass.
+
+## [2026-12-10] change | Styled Mission Leave button and custom pointing-hand UI cursor
+
+- `MissionController.luau`: styled `Leave` as a rounded royal-plum button (`96×28`) with gold stroke, hover state, and crimson `"Confirm?"` state on first click.
+- Generated a matching illustrated wizard pointing-hand cursor (`assets/ui/hud/out/cursor_hand.png`, `128×128` RGBA, fingertip hotspot `(0.070, 0.023)`) and uploaded it (`rbxassetid://120052275501641`).
+- `AimIndicator.luau`: raised `SpellsmithAim` to `DisplayOrder = 100` and added PC UI hover detection (`PlayerGui:GetGuiObjectsAtPosition`) so hovering over any visible UI panel or button replaces the aiming crosshair/circle with the pointing-hand cursor.
+- Pushed `src/` to Studio (`59 scripts in the place; 0 difference(s)`) and updated [[hud-and-spellbook]] and [[combat-and-controls]].
+- Verified in a Studio playtest: styled `Leave` button rendered cleanly on the Mission 1 objective parchment (and the Mission 1 cinematic camera framed the Crystal Guardian at the new `-3000` Z offset). Not verified: live OS pointer movement over every shop/modal in a single pass.
+
+## [2026-12-10] change | Compact red Leave button and wider left inset on objective card
+
+- `MissionController.luau`: resized the Mission 1 objective parchment to `324×154` with a 44 px left/right inset so `MISSION 1` and `Enemies defeated` sit well clear of the corner ornaments; shrank `Leave` to `74×22` and coloured it crimson red (`#A82C34`, brighter on hover/confirm).
+- Pushed `src/` to Studio (`59 scripts in the place; 0 difference(s)`) and updated [[hud-and-spellbook]].
+
+## [2026-12-10] build | Mission 1 Option B prototype, Golden Key chests, sealing Boss Arena Gate, and key-slot UI
+
+- Copied 57 additional modular pieces from the owner's open `1000+ Studded Map Pack.rbxl` into `ServerStorage.Spellsmith.StuddedPack` (71 pieces total, all carrying `Credit = "@EmperorDrJack"`, none committed to the repo; normalized upright centred pivots on 6 tilted/offset pieces) ([[studded-map-pack]]).
+- Built **Mission 1 Option B ("Ancient Crossroads & Twin-Route Valley")** in Studio via new `studio/build_mission1_option_b.luau` at `ORIGIN = (3000, 0, -3000)` (`Map.Mission1B`, `Map.Ground.Mission1B`; 748 models, 267 trees, 110 props, 15 enemies), keeping original Mission 1 intact at `(0, -3000)` and archiving its 14 markers in `workspace.EnemySpawns_OldMission1`:
+  - Arrival Glade (`(3000, 3.5, -2952)`, wired to `PortalTrigger.Arrival`), Great Blossom Crossroads, West Wing Frozen Brook & Frost Glade with `Snow Plank Bridge` and Ice Cavern Alcove (`KeyBox1`), East Wing Overgrown Watchtower & Keep with Sunken Reliquary (`KeyBox2`), Rune-Stone Bridge & Gorge River, dynamic `BossGate`, and large octagonal Crystal Guardian Court (`~112×112` studs) with Sealed Mission 2 Gate.
+- Baked `640×800` Option B minimap (`tools/ui_art/bake_hud_map.py`, uploaded `rbxassetid://88874377712854`) and wired `HUDArt.minimapMission1B` + `HUDController.luau`.
+- Generated matching supersampled engraved key slot (`key_engraved.png`, `rbxassetid://131730554470722`) and gleaming golden key (`key_golden.png`, `rbxassetid://134119527423470`) via `tools/ui_art/build_key_icons.py`.
+- Gameplay & UI (`Config.luau`, `MissionService.luau`, `MissionController.luau`, `Cutscene.luau`, `MusicController.luau`):
+  - Two Golden Key chests (`E` prompt) increment `MissionKeys` (`0 → 1 → 2`), pop golden keys into two `56×56` engraved slots beneath the Mission parchment, and unlock `BossGate` at `2 / 2` keys.
+  - Entering the Boss Arena (`ArenaMin`..`ArenaMax`) automatically seals the Boss Gate behind the player (`BossGateState = "sealed"`), reopening on boss defeat or solo death/respawn (keeping collected keys).
+  - Mission parchment (`324×176`) now lists both objectives: `Collect 2 Golden Keys (N / 2)` (turns green with `✓` on completion) and `Defeat the Crystal Guardian`.
+- Pushed `src/` to Studio (`59 scripts in the place; 0 difference(s)`) and updated [[mission-1-forest-path]], [[missions]], [[hud-and-spellbook]], and [[studded-map-pack]].
+- Verified in Studio:
+  - Edit-mode inspection across all 6 zones (fixed 6 tilted/off-centre pivots, Boss Gate barrier fit, cobble corners, studded boss arena floor, and dense horizon trees).
+  - Full playtest: lobby portal → Arrival Glade `(3000, -2952)` with 15 enemies, `0/2` keys, `gateState = locked` (`wallCollide = true`); real `E` press on `KeyBox1` → `1/2` keys (slot 1 golden key popped in, slot 2 engraved); real `E` press on `KeyBox2` → `2/2` keys (`✓ Collect 2 Golden Keys (2 / 2)`, both slots filled, `gateState = open`, `wallCollide = false`); entered Boss Arena → `gateState = sealed` (`wallCollide = true`); died to Guardian → respawned at Arrival Glade with keys kept; left to Lobby → reset to `keys = 0`, `gateState = locked`; `0` client errors, `0` server errors.
+  - Not verified: killing the Guardian end-to-end on Option B, mobile layout, saving the place to Roblox.
+
+## [2026-12-10] change | Fix Option B floating paths, broken corners, physical rocky borders, cohesive keep ruins, uncluttered ground, and right-aligned key slots
+
+- Fixed `clonePack` in `studio/build_mission1_option_b.luau` to clear `PrimaryPart = nil` and set `WorldPivot = CFrame.identity` before placing pack pieces: all `Grass Tile 32`, `Snow Tile 32`, `Crystal Tile 32`, and river tiles now sit flush at `y = 0.00` (fixing the −1.5 stud drop that made paths float at chest height), and all path straights, corners, and T-junctions connect edge-to-edge on the 16-stud grid with zero breaks, plus cobblestone connectors through the Boss Gate into the Boss Arena.
+- Replaced open-grass invisible walls with continuous physical sculpted rocky cliff walls (`Cliff Wall 16` / `Snow Cliff Wall 16` facing inward) along the South, East, West, and Gorge borders, plus a low `Stone Wall 16` parapet along the Gorge River south bank so the map boundaries are clearly visible.
+- Cleaned up ground clutter: stripped protruding micro-tufts from playable ground tiles and reduced scattered ground accents from 110 down to 18 intentional clusters near Arrival Glade and quiet corners.
+- Rebuilt the East Wing Golem area into a cohesive Ruined Keep & Watchtower Courtyard (continuous `58×76` studded stone courtyard floor, continuous castle curtain walls connecting both stone Watchtowers, pillar-lantern gateways, interior ruined hall wall + single fallen column, and walled Sunken Reliquary sanctuary with stone dais under `KeyBox2`).
+- `MissionController.luau`: right-aligned the two engraved key slots (`AnchorPoint = (1, 0)`, `Position = UDim2.new(1, -18, 1, 6)`) directly beneath the right edge of the Mission view parchment; pushed `src/` (`59 scripts in the place; 0 difference(s)`).
+- Updated [[hud-and-spellbook]].
+- Verified in Studio (Edit close-ups of flush path edge, snow corner/T-junction, cohesive East Keep ruins, inward sculpted rocky cliff walls + Playtest confirming player `Y = 3.33` flush on ground and right-aligned key slots).
+
+## [2026-12-10] change | Solid walkable paths, Creator Store Treasure Chest, and Forest Fantasy Sky
+
+- `studio/build_mission1_option_b.luau`:
+  - Moved Option B's `Paths` folder inside `Map.Ground.Mission1B` and enabled solid `CanCollide = true`, `CanQuery = true` on all path floor/curb/cobble slabs (and all stone plazas/boss arena floors) so both players and enemies walk cleanly ON TOP of paths (`yOnPath = 3.67`, `yOnCobble = 3.62`, `yOnGrass = 3.33`, `+0.34` stud step).
+  - Inserted Creator Store **Treasure Chest** (`assetId 118016628427330`) into `ServerStorage.Spellsmith.CreatorAssets.TreasureChest` and replaced both Golden Key chests (`KeyBox1`, `KeyBox2`) with it at scale `1.85` (anchored, bottom-centred, keyhole facing the approaching player).
+  - Inserted Creator Store **Forest Fantasy Sky** (`assetId 73534733857981`) into `ServerStorage.Spellsmith.CreatorAssets.ForestFantasySky` and applied it in `Lighting` (and wired `studio/build_map.luau` to preserve/clone it too).
+- Updated [[art-style]].
+- Verified in Studio: close-up screenshots of both Treasure Chests (facing cleanly toward the player), wide shot of the Forest Fantasy Sky over the Great Blossom Crossroads, and a live Playtest confirming players stand solidly on top of both dirt and cobblestone paths (`+0.34` studs above grass).
+
+## [2026-12-10] change | Guardian-warded Golden Key chests, non-fullscreen key fly-in, and Boss Gate opening & closing cutscenes
+
+- `studio/build_mission1_option_b.luau`:
+  - Enclosed the East Sunken Reliquary walls flush on North (`lz = -146`), East (`lx = 136`), and South (`lz = -100`) with backup colliders tucked inside the stone walls, leaving only one West doorway at `(98, -112)` framed by lanterns so players cannot sneak around behind the Golems.
+  - Added shimmering `ForceField` `Ward` domes and glowing `Neon` `WardRing` floor rings to both Golden Key chests (icy cyan on `KeyBox1`, mystic violet on `KeyBox2`), and tagged enemy spawn markers with `GuardKey` (`1` on 3 Frost Slimes guarding Frozen Brook Bridge & Ice Cavern Arch; `2` on 2 Armored Golems guarding the Sunken Reliquary doorway & dais).
+  - Rotated `Crystal Zone Gate` to face South (`yaw = 180`), lifted its crystal crest emblem cleanly onto the top stone arch beam for unobstructed doorway clearance, and placed `BossGatePrompt` on an eye-level `PromptAnchor` at `(0, 4.2, -209.5)` (`MaxActivationDistance = 16`).
+- `EnemyService.luau` & `MissionService.luau`:
+  - Tracked per-chest living guardians (`run.guards[keyIndex]`): guarded chests show `"Guarded Chest (N Frost Slimes/Golems left)"`, refuse `E` with a clear notice until all guardians fall, and shatter their `Ward` + fire `chestUnlocked` when the final guardian dies.
+  - Switched Boss Gate unlocking from automatic at `2 / 2` keys to manual `E` interaction (`"Unlock Boss Gate"`): pressing `E` triggers `"opening"` + fires `bossGate { state = "opening" }` and tweens the golden bars upward/fading at `0.85 s`; stepping into the Boss Arena locks `Wall.CanCollide = true` immediately (`"sealing"`), fires `bossGate { state = "sealed" }`, and slams crimson-violet bars sharply down from above at `0.45 s` (cancelling any prior barrier tweens safely).
+- `Cutscene.luau` & `MissionController.luau`:
+  - Refactored `Cutscene.luau` around a shared letterboxed `playSequence` runner (with 0.35 s skip grace window) and added `Cutscene.playGateOpen` (`~3.5 s`, 2 shots: golden barrier dissolving + glide revealing Crystal Guardian) and `Cutscene.playGateSeal` (`~2.1 s`, looking back South as crimson-violet bars slam shut behind the player's back with camera shake).
+  - Added `handlers.chestUnlocked` (`shatter` SFX + cyan/violet 3D burst + toast), non-fullscreen `animateKeyToSlot` in `handlers.keyCollected` (`unlock` SFX + golden 3D burst + glowing key popping from the chest's projected screen position and flying straight into its right-aligned engraved `KeySlot` with `coin` lock-in chime, bounce, and expanding gold slot ring), Objective 1 progress (`Collect 2 Golden Keys (N / 2)` → `Unlock the Boss Gate (E)` → `✓ Boss Gate Unlocked`), and `Cutscene.active()` guard in `refreshPanel()` so the mission parchment stays hidden during cutscenes.
+- Pushed `src/` to Studio (`59 scripts in the place; 0 difference(s)`) and updated [[missions]], [[mission-1-forest-path]], and [[hud-and-spellbook]].
+- Verified in Studio (with `ProgressionService`'s `save` temporarily bypassed in Studio's copy only during the playtest and restored cleanly afterwards via `push_src.py`):
+  - Edit-mode close-ups confirming flush enclosed Sunken Reliquary walls, both shimmering Ward domes, and South-facing unobstructed Boss Gate crest.
+  - Full live Playtest: guarded `KeyBox2` refused `E` (`"Defeat the Armored Golems guarding this chest first! (2 left)"`); defeating the 2 Reliquary Golems shattered the Ward (`WardT = 1.00`) and enabled `"Open Chest"`; pressing `E` launched the non-fullscreen flying Golden Key right out of the chest into `KeySlot1`; defeating the 3 Frost Slimes shattered `KeyBox1`'s Ward and opening it filled `KeySlot2` (`2 / 2` keys, Objective 1 switched to `"Unlock the Boss Gate (E)"`, Boss Gate stayed `"locked"`); pressing `E` at the Boss Gate played `Cutscene.playGateOpen` showing the rising golden barrier & burst and opened the gate (`WallCollide = false`); stepping into the Boss Arena triggered `Cutscene.playGateSeal` showing the crimson-violet bars slamming shut behind the player (`state = "sealed"`, `WallCollide = true`); `0` client errors, `0` server errors.
+  - Caught and fixed two bugs during playtest: Objective parchment reappearing mid-cutscene when `BossGateState` replicated (fixed via `not Cutscene.active()` in `refreshPanel()`), and `Crystal Zone Gate`'s hanging sign sitting at head height facing North (fixed by rotating to `yaw = 180`, lifting the sign crest onto the top arch beam, and lowering `BossGatePrompt` to eye level).
+  - Not verified: live listening to the audio chimes/slams by ear, mobile/touch layout, saving the Studio place to Roblox.
+
+## [2026-12-10] change | Ten element ground magic ornaments above all floor heights, victory minion banish, and storybook Mission Complete UI
+
+- **Distinct element ground ornaments & floor-hugging height**:
+  - Created `tools/vfx/build_element_circles.py` to generate 10 distinct 2× supersampled (`2048→1024`) white-on-transparent geometric & runic ground ornaments (`Fire` solar flame crown, `Frost` hexagonal snowflake astrolabe, `Lightning` jagged hex-arc circuit & bolt, `Earth` octagonal stone monolith, `Wind` cyclone compass spiral, `Water` scalloped wave lattice, `Nature` botanical lotus wreath, `Light` celestial sunburst & crescent, `Shadow` void eclipse all-seeing eye, `Arcane` alchemical orbital pentagram) + 1 counter-rotating orbital halo (`circle_Orbit.png`), uploaded all 11 to Roblox.
+  - Added `src/StarterPlayerScripts/Spellsmith/SpellsmithClient/GroundSurface.luau` to sample walkable `Map.Ground` + `Terrain` height across a spell circle's centre and 12 ring points (capped at `+1.6` studs above centre).
+  - Updated `AimIndicator.luau` to render each element's unique ornament + counter-rotating orbital halo via self-luminous `SurfaceGui`s (`AlwaysOnTop = false`, `LightInfluence = 0`) smoothly riding `GroundSurface.height(...) + 0.08` above grass, raised dirt/cobble/snow paths, stone plazas, bridges, and dais, with background `ContentProvider:PreloadAsync` on init.
+  - Updated `SpellEffectsController.luau` to place `Burst`, `Vortex`, `Meteor`, `Rain`, `Pool` ground runes/discs, `ripple`s, and enemy `telegraph`s at `GroundSurface.at(...)` so spell floor effects also sit cleanly above raised paths and plazas.
+- **Boss defeat victory safety**:
+  - `EnemyService.luau` & `MissionService.luau`: added `EnemyService.banishMinions()` (immediately dissolves all boss-summoned slimes with a death puff using `e.def.size.Y` and no extra kill/coin credit) and `EnemyService.setPeaceful(true)` (halts enemy chasing, melee hits, and in-flight telegraphs upon boss death, reset on `clear()` and `startRun()`).
+- **Hand-painted storybook `Mission Complete!` UI**:
+  - Generated matching storybook parchment/walnut/bronze Mission Complete frame with winged amethyst crest (`mission_complete_panel.png`, `rbxassetid://109152918947285`, `828×739`) and carved gold return button (`mission_complete_button.png`, `rbxassetid://134940403967439`, `640×195`), chroma-keyed cleanly via `tools/ui_art/process.py`, and registered them in `HUDArt.luau`.
+  - Redesigned `showComplete` in `MissionController.luau` to use the new storybook artwork, warm espresso/plum/gold ink on parchment, coin icons beside coin counts (removing redundant `"coins"` text), a golden highlight band for the completion bonus, `Mission.busy()` + control locking while open, and `ContentProvider:PreloadAsync` at init.
+- Pushed `src/` to Studio (`60 scripts in the place; 0 difference(s)`) and updated [[combat-and-controls]], [[effects-and-audio]], [[missions]], and [[gui-art]].
+- Verified in Studio Playtests (with `ProgressionService`'s `save` temporarily bypassed during the boss kill test and restored cleanly via `push_src.py` afterwards):
+  - Visual comparison at Blossom Crossroads dirt-path + stone-plaza + grass junction: **Lightning** (`Tempest Hex-Arc Circuit`) and **Frost** (`Hexagonal Snowflake Astrolabe`) rendered as completely distinct geometric ornaments sitting cleanly ON TOP of grass, dirt path, and stone plaza with zero clipping.
+  - Live Crystal Guardian kill with 2 active summoned Green Slime minions: immediately on boss death minions dropped `2 → 0`, player HP remained unchanged (`10000.0 → 10000.0`) through the 2.5 s victory pause and completion screen, and the new hand-painted storybook `Mission Complete!` UI rendered crisply with coin icons, zero green fringe, and pointing-hand cursor.
+  - Caught and fixed one Client log error during the boss-kill test (`banishMinions()` passed `e.def.size` Vector3 instead of `e.def.size.Y` number to `death` VFX); follow-up Playtest verified `0` client errors and `0` server errors.
+  - Not verified: viewing all remaining 8 element ornaments individually in-game (all 10 verified on tinted review sheet), mobile/touch layout, saving/publishing the place to Roblox.
+
+## [2026-12-10] build | Illustrated open-book Spellbook matching Spells Market, Forge & Spells tabs, forged-spell library, and interactive hotbar slot picker
+
+- **Spellbook sprite sheet & open spread** (`tools/ui_art/build_spellbook.py`, new `SpellbookArt.luau`):
+  - Generated and cleanly chroma-keyed a matching open leather-bound illuminated parchment book spread without a centre zodiac wheel (`bookLeft` `rbxassetid://77810698137744`, `bookRight` `rbxassetid://135137209855586`), gold `"✦ Spellbook ✦"` calligraphy, 16:9 amethyst-cornered spell preview frame, normal & selected gold rune tiles, octagonal formula medallion, amethyst-crowned active hotbar slot plaque, carved gold primary button, and royal-purple & gold Test Spell button; packed all 8 controls into `atlas0` (`rbxassetid://93916170569224`) while sharing the Spells Market library backdrop, tabs, rows, wallet, seals, locks and stat icons from `MarketBookArt.luau`.
+- **Saved user-forged spell library** (`ProgressionService.luau`, `init.client.luau`):
+  - Added `data.forged` (up to 30 deduplicated custom forged recipes persisted in `SpellsmithPlayer_v1`, backwards-compatible and auto-seeded on load from any custom spells already equipped on the player's wands/staffs, plus optimistic client sync on `saveSpell`) so players never lose custom spells when rearranging hotbar slots.
+- **Redesigned Spellbook UI** (`SpellbookController.luau`):
+  - Full-screen open book (`DisplayOrder = 35/36`, `2720 × 1530` responsive scale) with two top bookmark tabs:
+    - **Forge**: 10-wide `88 × 88` framed rune tiles per category (Element, Behavior, Modifier) + 3 octagonal formula medallions on the left page.
+    - **Spells**: `All` / `My Forged` / `Premade` filter pills over illustrated parchment rows combining **My Forged Spells** (with thumbnails, modifier badges, recipes, and green `SLOT N` badges) and all 10 **Premade Spells** from the Spells Market (owned ones ready to equip first; unowned ones dimmed with padlocks and crimson `Req. Lv. N` wax seals).
+  - Shared right page with gothic title + flourish, ornate framed 16:9 spell showcase, 2×2 parchment stats card, explicit **Choose Hotbar Slot** interactive plaques (`1–3` on Wands, `1–4` on Staffs, clickable or via keys `1–4`, displaying each slot's current spell icon & name), carved gold **FORGE & EQUIP · SLOT N** / **EQUIP TO SLOT N** button (keeping the **Spells** tab open after equipping so players can assign multiple slots smoothly), and royal-purple **TEST SPELL** button.
+- Pushed `src/` to Studio (`61 scripts in the place; 0 difference(s)`) and updated [[hud-and-spellbook]], [[gui-art]], and [[progression]].
+- Verified in Studio Playtests (with `ProgressionService`'s `save` temporarily bypassed during the live equip test and restored cleanly via `push_src.py` afterwards):
+  - Inspected both **Forge** and **Spells** tabs live: caught and fixed 4 pixel details on the first pass (row thumbnail & text alignment against the baked icon box in `MarketBookArt` rows, replacing missing Nunito `✦` glyph with `orn_sparkle`, right-padding `WeaponInfo` and `StatsCard` `Runes` text, and high-contrast active slot digit badge); re-captured **Spells** tab confirming clean flush alignment across all elements.
+  - Verified live slot selection + premade spell equipping (`DEV: unlock all` → selected `Boulder Crash` → clicked `Slot 2` → clicked `EQUIP TO SLOT 2` → Slot 2 plaque updated live to `"Boulder Crash"` and button switched to `"EQUIPPED IN SLOT 2"` with book staying open). Zero client or server errors.
+  - Not verified: mobile/portrait layout, Staff 4-slot view in live Playtest, saving/publishing the place to Roblox.
+
+## [2026-12-10] change | Polish Spellbook fit, spine-centred tabs, slot selection, unstretched spell cards, and remove Test Spell
+
+- **`SpellbookController.luau`**:
+  - **Viewport fit & responsive mobile mode**: centred the open book spread symmetrically around `SPINE_X = 1360` with generous `95%` breathing margin on PC/landscape (`math.min((size.X - 48) / 2720, (size.Y - 36) / 1530) * 0.95`) so the library frames every edge cleanly, and added an automatic portrait mobile single-page stacked layout (`980 × 2060`, `size.X < size.Y`, `forgeScale`/`spellsScale`/`rightScale = 0.88`, zero pane overlap).
+  - **Spine-centred tabs**: moved the `TabRail` (`1000..1720`), **Forge** (`1056..1346`), and **Spells** (`1374..1664`) tabs dead-centre over the open book's spine.
+  - **Unstretched spell cards & locked assets (`Spells` tab)**: replaced horizontally stretched `MarketBookArt` row sprites (`553×90` stretched to `918×102`) with crisp unstretched rounded parchment cards (`888 × 100`), equal-width `284 px` filter pills (`All | My Forged | Premade`) aligned flush across `888 px`, native 16:9 framed thumbnails (`144 × 80`), native-aspect bronze padlocks (`40 × 56`, `ScaleType.Fit`), and native `1:1` crimson `Req. Lv. N` wax seals (`84 × 84`, `ScaleType.Fit`).
+  - **Centred right-page hierarchy & unmistakable slot selection**: unified the right page into a single centred vertical column (eyebrow → gothic title → flourish → 16:9 framed painting → centred description → unstretched 3-column stat bar `Damage | Cooldown | Mana` + centred `Runes:` caption → centred **Choose Target Slot** cards → single grand centred primary action button). Each slot card sits in its own `SlotWrap1..SlotWrap4` container so the golden outer glow stays cleanly behind its card; the selected target slot highlights in bright cream-gold (`#FFF3C4`) with thick `4 px` gold outline, royal-purple `✓ TARGET · SLOT N` top banner, amethyst frame, and smart status caption (`Already here`, `Replaces: <spell>`, or `Will fill empty slot`; neutral name when inspecting an unowned premade spell).
+  - **Removed Test Spell**: removed the `Test Spell` button and `watchDummy` loop completely so players cannot preview-cast spells before forging or buying them; centred the remaining carved primary button (`btnGold` at native `516 × 122`, or locked `btnPurple` with a horizontally centred `[lock] SPELLS MARKET · LEVEL N` row inside the button).
+- Pushed `src/` to Studio (`61 scripts in the place; 0 difference(s)`) and updated [[hud-and-spellbook]], [[training-dummy]], and [[combat-and-controls]].
+- Verified in Studio Playtest (read-only on owner's live save; no DataStore writes):
+  - Inspected 4 captures covering **Forge** (Slot 1 selected), **Forge** (clicked Slot 2 → verified `✓ TARGET · SLOT 2`, golden glow halo, `Replaces: Echoing...`, and `FORGE & EQUIP → SLOT 2`), **Spells** (owned forged spell selected → equal-width filter pills, unstretched parchment rows/padlocks/seals, `EQUIP TO SLOT 2`), and **Spells** (clicked locked `Boulder Crash` → centred `[lock] SPELLS MARKET · LEVEL 5` inside purple button, neutral Slot 2 caption).
+  - Caught and fixed two visual bugs on the first capture pass (`Slot1Glow` sitting directly inside `SlotRow`'s `UIListLayout` as an extra box, fixed via `SlotWrap1..4`; and `PrimaryLock` sitting below the purple button, fixed via a centred `UIListLayout` inside `Primary`). Re-verified cleanly with `0` client errors and `0` server errors.
+  - Not verified: physical mobile device / portrait emulator view, 4-slot Staff view in live Playtest, saving/publishing the place to Roblox.

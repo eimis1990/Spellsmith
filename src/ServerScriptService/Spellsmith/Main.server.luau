@@ -192,10 +192,17 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 	end
 end)
 
--- Buying and equipping aside, the only thing a client asks of a mission is to leave it.
-Remotes.Mission.OnServerEvent:Connect(function(player, action)
+-- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving.
+Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 	if action == "leave" then
 		Mission.leave(player)
+	elseif action == "enter" then
+		local refusal = Progression.portalRefusal(player)
+		if refusal then
+			Remotes.Fx:FireClient(player, "notice", { text = refusal })
+			return
+		end
+		Mission.enter(player, tonumber(missionId) or 1)
 	end
 end)
 
@@ -211,7 +218,7 @@ Progression.onGear = function(player)
 	hold(player, player.Character)
 end
 Portal.refusal = Progression.portalRefusal -- no wand or no training, no missions
-Portal.onUse = Mission.enter
+Portal.onUse = Mission.portalUsed
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	if marker:GetAttribute("EnemyType") == "Dummy" then
 		Enemy.spawn("Dummy", marker.Position, { yaw = math.rad(marker.Orientation.Y) })

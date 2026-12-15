@@ -352,6 +352,7 @@ function EnemyService.spawn(typeId, position, opts)
 		aggro = opts.aggro or def.aggro, -- territory radius around home; a spawn can override it
 		minion = opts.minion,
 		summoner = opts.summoner,
+		guardKey = opts.guardKey,
 		minions = 0,
 		phase = 0,
 		contributors = {},
@@ -431,8 +432,11 @@ local function showHealth(e)
 	e.model:SetAttribute("HP", math.max(0, e.hp))
 end
 
+local peaceful = false -- true after a mission's boss falls: remaining enemies stand down and deal no damage
+
 -- Removes every enemy but the training dummy, without rewards: the end of a mission run.
 function EnemyService.clear()
+	peaceful = false
 	for i = #enemies, 1, -1 do
 		local e = enemies[i]
 		if not e.def.dummy then
@@ -441,6 +445,28 @@ function EnemyService.clear()
 			e.model:Destroy()
 		end
 	end
+end
+
+-- Immediately dissolves every boss-summoned minion with a visual puff (no rewards) when the boss falls.
+function EnemyService.banishMinions()
+	for i = #enemies, 1, -1 do
+		local e = enemies[i]
+		if e.minion then
+			e.dead = true
+			local pos = e.root and e.root.Position
+			table.remove(enemies, i)
+			if pos then
+				Fx:FireAllClients("death", { pos = pos, color = e.def.color, size = e.def.size.Y, boss = false })
+			end
+			if e.model then
+				e.model:Destroy()
+			end
+		end
+	end
+end
+
+function EnemyService.setPeaceful(on)
+	peaceful = on == true
 end
 
 -- A boss that outlives a player is at full health when they come back.
@@ -633,7 +659,7 @@ function EnemyService.telegraph(pos, radius, delay, damage, source)
 	pos = Vector3.new(pos.X, 0, pos.Z)
 	Fx:FireAllClients("telegraph", { pos = pos, radius = radius, delay = delay })
 	task.delay(delay, function()
-		if source and source.dead then
+		if peaceful or (source and source.dead) then
 			return
 		end
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -781,6 +807,10 @@ local function step()
 		end
 
 		local hum = e.hum
+		if peaceful then
+			hum:Move(Vector3.zero)
+			continue -- mission complete: enemies stand down and cannot hurt players
+		end
 		if now < e.knockUntil then
 			continue -- being pushed back: no steering, no attacking
 		end

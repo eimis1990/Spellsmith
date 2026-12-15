@@ -45,6 +45,7 @@ local state = {
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
 	spells = {}, -- the spells stored in the item in hand: saved configs, false = empty slot
 	readySpells = {}, -- ids of the ready spells owned (the State's "spells")
+	forged = {}, -- saved custom forged spell recipes shown in the Spellbook's Spells tab
 	newRune = nil, -- the rune bought last in this session: the tutorial's forge step starts from it
 	built = {}, -- SpellFactory results per slot
 	slot = 1,
@@ -318,6 +319,18 @@ local ctx = {
 	end,
 	saveSpell = function(slot, config) -- Create & Equip; a ready spell goes in through the Spells Market's equip
 		state.spells[slot] = config
+		if not config.SpellId then
+			local exists = false
+			for _, f in ipairs(state.forged) do
+				if f.ElementId == config.ElementId and f.BehaviorId == config.BehaviorId and f.ModifierId == config.ModifierId then
+					exists = true
+					break
+				end
+			end
+			if not exists then
+				table.insert(state.forged, 1, { ElementId = config.ElementId, BehaviorId = config.BehaviorId, ModifierId = config.ModifierId })
+			end
+		end
 		rebuild()
 		state.slot = slot
 		HUD.refresh()
@@ -342,6 +355,9 @@ local ctx = {
 		Remotes.DevUnlockAll:FireServer()
 	end,
 	-- the mission trip (MissionController)
+	enterMission = function(missionId)
+		Remotes.Mission:FireServer("enter", missionId)
+	end,
 	leaveMission = function()
 		Remotes.Mission:FireServer("leave")
 	end,
@@ -399,9 +415,10 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged" }) do
 		state[field] = snapshot[field]
 	end
+	state.forged = state.forged or {}
 	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then

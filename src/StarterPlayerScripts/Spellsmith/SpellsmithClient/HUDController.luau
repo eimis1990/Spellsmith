@@ -186,7 +186,7 @@ end
 -- pixel instead of jumping a whole one (until 2026-12-11 it moved five times a second, rounded to whole pixels).
 local MINIMAP_PX_PER_STUD = 1.6
 local MINIMAPS = {
-	lobby = { image = HUDArt.minimapLobby, x0 = -208, x1 = 224, z0 = -100, z1 = 192 }, -- with the training wing since 2026-12-12, the Cape Hall since 2026-12-14
+	lobby = { image = HUDArt.minimapLobby, x0 = -256, x1 = 240, z0 = -112, z1 = 224 }, -- the new lobby and the tower's first arena since 2026-12-15
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
 	mission3 = { image = HUDArt.minimapMission3, x0 = 8640, x1 = 9360, z0 = -3336, z1 = -2584 },
@@ -637,6 +637,7 @@ local function slowUpdate(char)
 
 	-- the goals panel: in a mission its own panel has the place, in the Battle Arena the players' slots have the top
 	refs.goals.Visible = not forgeOpen and player:GetAttribute("Mission") == nil and not player:GetAttribute("Arena")
+		and player:GetAttribute("TowerStage") == nil -- in a tower stage the stage bar and the gate ahead are the goal
 	Goals.tick()
 end
 
@@ -1026,6 +1027,28 @@ end
 
 function HUD.notifyLevel(level, carry, from)
 	notify({ level = level, carry = carry, from = from })
+end
+
+-- A level gained flashes both XP bars (the player panel's and the forge's compact one) gold and pops them (since
+-- 2026-12-15, in place of a burst in the middle of the screen, which could land in a fight: the owner, "not in middle
+-- of screen"). The toast and the sound stay.
+function HUD.flashXp()
+	for _, fill in { refs.xpFill, refs.compactFill } do
+		local bar = fill and fill.Parent and fill.Parent.Parent -- the gauge's empty sprite
+		if bar then
+			local glow = UI.new("Frame", { Name = "Flash", BackgroundColor3 = Color3.fromRGB(255, 226, 120), BackgroundTransparency = 0.15,
+				Size = UDim2.fromScale(1, 1), ZIndex = 8 }, bar)
+			UI.corner(glow, UDim.new(0.5, 0))
+			local pop = bar:FindFirstChild("Pop") or UI.new("UIScale", { Name = "Pop" }, bar)
+			pop.Scale = 1.18
+			game:GetService("TweenService"):Create(pop, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			local fade = game:GetService("TweenService"):Create(glow, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+			fade:Play()
+			fade.Completed:Connect(function()
+				glow:Destroy()
+			end)
+		end
+	end
 end
 
 -- { header, name, blurb, icon }: news from the tutorial's contextual introductions.

@@ -73,9 +73,7 @@ local Config = {
 	Starting = { "Fire", "Projectile", "None" }, -- the spell a first wand comes with (element, behavior, modifier); its runes are Defs.free
 
 	-- Coins (wiki/concepts/progression.md). Enemies pay the `coins` in EnemyService's Types.
-	StartCoins = 250, -- a new player's purse
-	TrainingHits = 5, -- casts that must hit the training dummy in the tutorial; together they pay the XP to level 2
-	TrainingHitCoins = 10, -- coins each of those hits pays (since 2026-12-12), so the first minute already earns
+	StartCoins = 0, -- a new player's purse: every coin is earned, from Stage 1 on (250 until 2026-12-15, for the first wand and a rune)
 	-- Tutorial hints (Tutorial.luau, wiki/concepts/onboarding.md): a hint shows only when the player has not done the
 	-- expected thing within this many seconds, and goes the moment they do it
 	HintDelay = 5, -- seconds before a button or row is pointed at
@@ -396,6 +394,43 @@ local Config = {
 			atmosphere = { Density = 0.24, Offset = 0.1, Color = Color3.fromRGB(150, 120, 210), Decay = Color3.fromRGB(80, 56, 140), Glare = 0, Haze = 1.1 },
 			grade = { Brightness = 0.02, Contrast = 0.12, Saturation = 0.18, TintColor = Color3.fromRGB(248, 244, 255) },
 		},
+	},
+
+	-- The first minute's funnel (wiki/concepts/onboarding.md, since 2026-12-15): the steps a new player takes, in order,
+	-- each logged once per player to Roblox's onboarding funnel (AnalyticsService:LogOnboardingFunnelStepEvent) with its
+	-- number here, so the Creator Hub shows where new players stop. Only players who first join after it existed count.
+	Funnel = { "joined", "firstCast", "firstKill", "stage1", "runePicked", "spellForged", "stage2", "stage5", "stage10" },
+
+	-- The endless tower (wiki/concepts/endless-tower.md, since 2026-12-15): a chain of round arenas north of the lobby's
+	-- bridge, one stage each, private to each player (its enemies belong to them alone). TowerStages.luau reads this.
+	-- arenas: how many are built (studio/build_tower.luau); stage n is played in arena ((n - 1) % arenas) + 1, stronger
+	-- each lap. open: the highest stage that can be entered. maxEnemies: the most enemies a player's stage holds at once
+	-- (the boss and its summons included): a first guess until the trial at full load on a phone (the plan's Task 2).
+	-- Sizes in studs: an arena's half-width (radius), the distance from one arena's centre to the next (pitch), a neck's
+	-- width. beat: seconds between walking into a stage and its enemies appearing; ring: how far from the arena's middle
+	-- the regular enemies stand; aggro and bossAggro: how far they see. growth: strength(n) = 1 + growth * (n - 1)
+	-- multiplies an enemy's health, its hits, its coins and its XP. clear: a stage's first clear pays coins + coinsPerStage
+	-- * n and xp + xpPerStage * n, times bossMult on a boss stage.
+	Tower = {
+		arenas = 30,
+		open = math.huge, -- every stage can be entered (10 while stages 11 to 30 waited for their bosses, 2026-12-15)
+		maxEnemies = 8,
+		radius = 48, pitch = 104, neck = 16, -- a neck is two 8-stud tiles wide (a boss's 12 passes)
+		beat = 1.2, ring = 16, aggro = 36, bossAggro = 48, bossMinions = 3,
+		growth = 0.03,
+		clear = { coins = 20, coinsPerStage = 5, xp = 10, xpPerStage = 5, bossMult = 5 },
+		-- each ten arenas: its look (studio/build_tower.luau) and the enemies it draws from, its boss at the tenth
+		themes = {
+			{ name = "Forest", enemies = { "GreenSlime", "FrostSlime", "Golem" }, boss = "Guardian" },
+			{ name = "Mire", enemies = { "VenomSpitter", "SporeShaman", "MireBrute" }, boss = "MyceliumOverlord" },
+			{ name = "Grotto", enemies = { "CrystalCrawler", "SporeStalker", "CrystalWingBat" }, boss = "SporeBehemoth" },
+		},
+		-- stages 1 to 9 of a ten: how many of the theme's first, second and third enemy
+		mix = { { 3, 0, 0 }, { 3, 1, 0 }, { 2, 2, 0 }, { 3, 2, 0 }, { 3, 1, 1 }, { 2, 2, 1 }, { 3, 2, 1 }, { 2, 3, 1 }, { 2, 2, 2 } },
+		-- Stage 1's first clear offers one of these runes, free (the new first minute: wiki/concepts/onboarding.md); they
+		-- float runeSpacing apart in the arena's middle and are taken by walking within runeReach of one. stoneReach: how
+		-- near the jump stone a jump is obeyed. coverBeyond: a move farther than this is covered by the travel screen.
+		firstRunes = { "Frost", "Burst", "Chain" }, runeSpacing = 10, runeReach = 4, stoneReach = 14, coverBeyond = 200,
 	},
 }
 

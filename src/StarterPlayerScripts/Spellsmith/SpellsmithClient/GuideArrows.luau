@@ -23,33 +23,29 @@ local SPACING = 4 -- studs: the length of one chevron
 local HEIGHT = 2.6 -- the line floats this far above the ground: about waist height
 local GOLD = Color3.fromRGB(255, 214, 110)
 local MARKER_W, MARKER_H = 150, 104 -- the hovering arrow and its label, in pixels on screen
--- Each step: where the line leads (the last point of `route`, x and z on the lobby's ground; the earlier points are
--- the walk it used to follow, kept for reference), where the arrow hovers, and what it says. The coordinates follow studio/build_map.luau: the spawn at (24, 64) on the loam ground east of the
--- training wing, the bridge and main path along x = 0, the crossroads at (0, -8), the markets' paths east to Wands &
--- Staffs and west to the Spells Market, the gate's stairs north, and the first of the wing's four training grounds,
--- centred at (-48.5, 64), whose gate in its south fence (x -54.2 to -42.8, z 86.5) opens onto the training lane (z 96)
--- that runs west from the spawn ground.
+-- The lobby's places a hint can point at (studio/build_map.luau, since 2026-12-15 after the owner's sketch): the spawn at
+-- (0, 96) in the plaza's middle, the walk north to the bridge and the tower, the co-op portal north-west of the spawn
+-- (the mission gate at (-48, 60), its front to the spawn), the Spells Market (88, 40) and Wands & Staffs (128, 40) side
+-- by side in the north-east with their counters to the plaza, and the training grounds west of the spawn, the nearest
+-- centred at (-112, 64), whose gate in its south fence opens onto the lane (z 96). Each: where the line leads (the last
+-- point of `route`, x and z on the lobby's ground) and where the arrow hovers.
+Guide.PLACES = {
+	-- the endless tower's first arena, whose middle (0, -64) is studio/build_tower.luau's Origin: the line runs over the
+	-- bridge and through the funnel; the arrow hovers over the middle, where Stage 1's three runes float once it is cleared
+	stage1 = { route = { { 0, -64 } }, marker = Vector3.new(0, 12, -64) },
+	rune = { route = { { 0, -64 } }, marker = Vector3.new(0, 10, -64) },
+	wands = { route = { { 128, 54 } }, marker = Vector3.new(130.8, 8.4, 43) }, -- in front of the counter; over the Wand Merchant
+	spells = { route = { { 88, 54 } }, marker = Vector3.new(88, 8.4, 43) }, -- over the Spell Merchant
+	yard = { route = { { -112, 92 }, { -112, 80 } }, marker = Vector3.new(-112, 10, 64) }, -- in through its gate, onto the lawn
+	portal = { route = { { -36, 69 } }, marker = Vector3.new(-45.6, 15.5, 61.8) }, -- the foot of the gate's stairs; over the portal
+}
+-- Each tutorial step that points at a place: its place, what it says, and lineNow when its line of arrows shows at once
+-- (the owner, 2026-12-15: "show arrows to go to stage 1"; every other line waits Config.LineDelay without the player
+-- getting closer). Since 2026-12-15: Stage 1, then its rune; until then the wand, the rune at the Spells Market, the
+-- training dummy and the portal.
 local STEPS = {
-	wand = {
-		route = { { 16, 54 }, { 0, 38 }, { 0, -8 }, { 34, -8 } },
-		marker = Vector3.new(39.5, 8.4, -6.5),
-		text = "Wands & Staffs",
-	},
-	rune = { -- the wand's way, left at the crossroads; the arrow hovers over the Spell Merchant (x -43.3, z -8)
-		route = { { 16, 54 }, { 0, 38 }, { 0, -8 }, { -34, -8 } },
-		marker = Vector3.new(-39.5, 8.4, -8),
-		text = "Spells Market",
-	},
-	train = { -- from the Spells Market, where the forge step usually ends
-		route = { { -34, -8 }, { 0, -8 }, { 0, 36 }, { -8, 92 }, { -48.5, 92 }, { -48.5, 80 } }, -- in through the gate, onto the lawn
-		marker = Vector3.new(-48.5, 10, 64),
-		text = "Training dummy",
-	},
-	portal = {
-		route = { { -48.5, 80 }, { -48.5, 92 }, { -8, 92 }, { 0, 36 }, { 0, -8 }, { 0, -18 } }, -- to the foot of the gate's stairs
-		marker = Vector3.new(0, 15.5, -29),
-		text = "Mission portal",
-	},
+	stage1 = { route = Guide.PLACES.stage1.route, marker = Guide.PLACES.stage1.marker, text = "Stage 1", lineNow = true },
+	rune = { route = Guide.PLACES.rune.route, marker = Guide.PLACES.rune.marker, text = "Pick a rune" },
 }
 
 local holder, marker, lead = nil, nil, nil
@@ -162,7 +158,7 @@ local function build(step)
 	holder.Parent = workspace
 end
 
--- Shows the arrows for a tutorial step: "wand", "rune", "train", "portal", or anything else for none.
+-- Shows the arrows for a tutorial step: "stage1", "rune", or anything else for none.
 function Guide.set(stepName)
 	local step = STEPS[stepName]
 	tutorialStep = step
@@ -264,7 +260,7 @@ function Guide.update()
 	if distance < closest - GETTING_CLOSER or closest == math.huge then
 		closest, progressAt = distance, now
 	end
-	if not lineOn and not current.noLine and now - progressAt >= Config.LineDelay then
+	if not lineOn and not current.noLine and (current.lineNow or now - progressAt >= Config.LineDelay) then
 		lineOn = true
 	end
 	-- close to the place there is nothing left to point along: the hovering arrow takes over

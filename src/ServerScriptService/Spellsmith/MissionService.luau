@@ -384,7 +384,7 @@ local function anyPlayerInArena()
 end
 
 local function anyBossAlive()
-	for _, e in ipairs(Enemy.list) do
+	for _, e in ipairs(Enemy.shared) do -- a tower stage's boss (owned, on the same server in Studio) is not the mission's
 		if e.def and e.def.boss and not e.dead then
 			return true
 		end

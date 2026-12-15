@@ -5,6 +5,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local AnalyticsService = game:GetService("AnalyticsService")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Remotes = Shared:WaitForChild("Remotes")
@@ -79,8 +80,13 @@ local function rememberForged(data, config)
 	end
 end
 
--- What a new player has: the free runes, a purse for the first wand and a rune, and no wand yet.
+-- What a new player has (since 2026-12-15, the new first minute: wiki/concepts/onboarding.md): the free runes, the
+-- first wand (Set Spark) in hand with the starter spell, Fireball, in its first slot, and an empty purse: every coin is
+-- earned, from Stage 1 of the endless tower on. (Until 2026-12-15 a purse of 250 for buying the first wand and a rune.)
 local function fresh()
+	local wand = Config.Equipment[1]
+	local slots = table.create(wand.slots, false)
+	slots[1] = starterSpell()
 	return {
 		unlocked = table.clone(Defs.free), -- [rune id] = true: Fire, Projectile and None, the rest bought
 		spells = {}, -- [ready spell id] = true: bought in the Spells Market
@@ -89,13 +95,16 @@ local function fresh()
 		level = 1,
 		xp = 0,
 		coins = Config.StartCoins,
-		owned = {}, -- [item id] = { spells = { config or false, ... } }: the spells live in the wand or staff
-		carried = {}, -- ids of the items taken along, at most Config.carryLimit(level)
+		owned = { [wand.id] = { spells = slots } }, -- [item id] = { spells = { config or false, ... } }: the spells live in the wand or staff
+		carried = { wand.id }, -- ids of the items taken along, at most Config.carryLimit(level)
 		active = 1, -- index in carried of the item in hand
-		-- "wand" (buy the first one), "rune" (buy one in the Spells Market), "forge" (save a spell in the Spellbook),
-		-- "train" (hit the dummy), "portal" (step into it), "done"
-		tutorial = "wand",
-		trainHits = 0, -- casts that hit the training dummy during the "train" step
+		-- the tutorial's step: "stage1" (clear the tower's first stage), "rune" (take one of the three runes its first
+		-- clear offers), "forge" (save a spell with it in the Spellbook), "done". Until 2026-12-15: "wand", "rune",
+		-- "forge", "train", "portal"
+		tutorial = "stage1",
+		tower = { best = 0 }, -- the endless tower: the highest stage cleared; rune: Stage 1's rune, "owed" or "taken"
+		-- the first minute's funnel (Config.Funnel): on for a player whose first visit came after it; steps: the ones logged
+		funnel = { on = true, steps = {} },
 		missions = {}, -- [mission id as text] = how many times it was completed
 		guideM1 = nil, -- "done" once the player has cleared Mission 1, which ends its first-run guide (Tutorial.luau)
 		hints = {}, -- [hint id] = true: the contextual introductions this player has had (Progression.hintSeen)
@@ -134,21 +143,9 @@ function Progression.item(data)
 	return Config.item(id), data.owned[id]
 end
 
--- The tutorial's steps after the first wand that come before any mission, and the portal's line for each.
-local NOT_YET = {
-	rune = "Learn a rune at the Spells Market first",
-	forge = "Forge your new spell first",
-	train = string.format("Hit the training dummy %d times first", Config.TrainingHits),
-}
-
--- Why the mission portal stays shut for this player, as a line to show them, or nil when it lets them through.
-function Progression.portalRefusal(player)
-	local data = store[player]
-	if not data or #data.carried == 0 then
-		return "Buy your first wand at Wands & Staffs"
-	end
-	return NOT_YET[data.tutorial]
-end
+-- The portal refuses nobody (since 2026-12-15): a player who goes to a mission or the Battle Arena before the tutorial
+-- is done has ended it (Progression.portalUsed); Stage 1's rune stays owed. Until then it stayed shut until the first
+-- wand was bought, a rune learned, a spell forged and the training dummy hit five times.
 
 -- The session's cooldown ends for an item's slots: each carried item keeps its own.
 function Progression.cooldowns(data, id)
@@ -312,7 +309,7 @@ function Progression.push(player)
 		active = data.active,
 		carry = Progression.carryLimit(data),
 		tutorial = data.tutorial,
-		trainHits = data.trainHits,
+		tower = data.tower,
 		missions = data.missions,
 		guideM1 = data.guideM1,
 		hints = data.hints,
@@ -353,7 +350,8 @@ local function pack(data)
 	return {
 		v = 1, unlocked = list(data.unlocked), spells = list(data.spells), forged = data.forged, defeats = data.defeats, level = data.level,
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
-		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
+		tutorial = data.tutorial, tower = data.tower, missions = data.missions, guideM1 = data.guideM1,
+		funnel = { on = data.funnel.on, steps = list(data.funnel.steps) },
 		hints = list(data.hints), receipts = data.receipts, capes = list(data.capes), cape = data.cape,
 		rebirths = data.rebirths, bundles = list(data.bundles), daily = data.daily, quests = data.quests,
 		codes = list(data.codes), referrals = data.referrals, invitedBy = data.invitedBy,
@@ -361,19 +359,7 @@ local function pack(data)
 	}
 end
 
-local STEPS = { wand = true, rune = true, forge = true, train = true, portal = true, done = true }
-
--- Whether the player could buy a rune now: one not owned, at their level, within their purse.
-local function runeWithin(data)
-	for _, category in ipairs(Defs.Categories) do
-		for id, def in pairs(category.defs) do
-			if not data.unlocked[id] and data.level >= def.level and data.coins >= def.price then
-				return true
-			end
-		end
-	end
-	return false
-end
+local STEPS = { stage1 = true, rune = true, forge = true, done = true }
 
 -- Copies a saved table into fresh data, keeping only what the game still knows: a rune, ready spell, item or slot
 -- that no longer exists is dropped instead of breaking the player. Runes from the old defeat milestones stay owned.
@@ -416,6 +402,7 @@ local function restore(data, saved)
 		end
 	end
 	data.rebirths = math.clamp(math.floor(tonumber(saved.rebirths) or 0), 0, Config.Rebirth.max)
+	data.carried = {} -- what the save carries (a new player's carry the first wand: fresh)
 	for _, id in ipairs(type(saved.carried) == "table" and saved.carried or {}) do
 		-- a Holster pass is not known yet while loading (StoreService checks it after): its third item comes back to hand
 		-- from the inventory when it is
@@ -436,17 +423,24 @@ local function restore(data, saved)
 		end
 	end
 	data.active = math.clamp(math.floor(tonumber(saved.active) or 1), 1, math.max(1, #data.carried))
-	if #data.carried == 0 then -- nothing to hold: back to the first step, with a purse that can pay for it
-		data.tutorial = "wand"
-		data.coins = math.max(data.coins, Config.StartCoins)
+	-- The endless tower (since 2026-12-15): a save without it starts at stage 0. The tutorial: a save from before the
+	-- tower is past it (it bought a wand, or never started: then the new first minute starts), and so is a step the game
+	-- does not know.
+	local tower = type(saved.tower) == "table" and saved.tower or nil
+	data.tower = { best = math.max(0, math.floor(tonumber(tower and tower.best) or 0)),
+		rune = tower and (tower.rune == "owed" or tower.rune == "taken") and tower.rune or nil }
+	if not tower then
+		data.tutorial = if saved.tutorial == "wand" then "stage1" else "done"
 	else
-		-- a step the game does not know goes on to the portal; a rune step with no rune within reach (prices changed
-		-- since the save) goes on to the training, as after a dearer first wand, or it could never end
-		data.tutorial = STEPS[saved.tutorial] and saved.tutorial or "portal"
-		if data.tutorial == "rune" and not runeWithin(data) then
-			data.tutorial = "train"
+		data.tutorial = STEPS[saved.tutorial] and saved.tutorial or "done"
+	end
+	-- a save from before the funnel is a player who was here already: they are not counted
+	local funnel = type(saved.funnel) == "table" and saved.funnel or {}
+	data.funnel = { on = funnel.on == true, steps = {} }
+	for _, step in ipairs(type(funnel.steps) == "table" and funnel.steps or {}) do
+		if table.find(Config.Funnel, step) then
+			data.funnel.steps[step] = true
 		end
-		data.trainHits = math.clamp(math.floor(tonumber(saved.trainHits) or 0), 0, Config.TrainingHits)
 	end
 	if saved.guideM1 == "done" then
 		data.guideM1 = "done"
@@ -608,6 +602,29 @@ function Progression.add(player)
 	store[player] = data
 	Progression.syncMana(player, data, now)
 	Progression.push(player) -- the client's Ready may have come before the load finished
+	Progression.funnel(player, "joined")
+end
+
+-- The names the funnel's steps have on the Creator Hub.
+local FUNNEL_NAMES = {
+	joined = "Joined", firstCast = "First cast", firstKill = "First kill", stage1 = "Stage 1 cleared", runePicked = "Rune picked",
+	spellForged = "Spell forged", stage2 = "Stage 2 cleared", stage5 = "Stage 5 cleared", stage10 = "Stage 10 cleared",
+}
+-- Logs a step of the first minute's funnel (Config.Funnel) for this player, the first time only, and only for a player
+-- the funnel counts. Roblox records it on live servers only (a Studio playtest's call does nothing there); in Studio the
+-- client hears it ("funnel": { step, index }) for the checks.
+function Progression.funnel(player, step)
+	local data = store[player]
+	local index = table.find(Config.Funnel, step)
+	if not data or not index or not data.funnel.on or data.funnel.steps[step] then
+		return
+	end
+	data.funnel.steps[step] = true
+	data.dirty = true
+	pcall(AnalyticsService.LogOnboardingFunnelStepEvent, AnalyticsService, player, index, FUNNEL_NAMES[step] or step)
+	if RunService:IsStudio() then
+		Remotes.Fx:FireClient(player, "funnel", { step = step, index = index })
+	end
 end
 
 function Progression.remove(player)
@@ -658,23 +675,59 @@ function Progression.earn(player, coins, xp, pos, kind)
 	return coins, xp
 end
 
--- A cast of this player's hit the training dummy at pos (SpellService). During the tutorial's training step each hit
--- pays an equal share of the XP from level 1 to level 2, so the last one levels the player up and ends the step, and
--- Config.TrainingHitCoins coins; the client pops both numbers over the dummy ("reward").
-function Progression.trainingHit(player, pos)
+-- A stage of the endless tower cleared (TowerService): the first time a stage above the player's best is cleared, it
+-- becomes their best and pays its clear reward ({ coins, xp }, popping at pos). Stage 1's first clear also brings level
+-- 2 (the XP still missing at level 1 is added) and owes the player one of Config.Tower.firstRunes, and the tutorial
+-- moves on to taking it. Returns whether it was a first clear.
+function Progression.towerClear(player, stage, reward, pos)
 	local data = store[player]
-	if not data or data.tutorial ~= "train" then
-		return
+	if not data or type(stage) ~= "number" or stage <= data.tower.best then
+		return false
 	end
-	data.trainHits += 1
-	local xp = math.ceil(Config.xpNeeded(1) / Config.TrainingHits)
-	data.coins += Config.TrainingHitCoins
-	Remotes.Fx:FireClient(player, "reward", { coins = Config.TrainingHitCoins, xp = xp, pos = pos })
-	gainXp(player, data, xp)
-	if data.trainHits >= Config.TrainingHits then
-		data.tutorial = "portal"
+	data.tower.best = stage
+	Progression.earn(player, reward.coins, reward.xp, pos)
+	if stage == 1 then
+		if data.level == 1 then
+			gainXp(player, data, math.max(0, Config.xpNeeded(1) - data.xp))
+		end
+		if data.tower.rune == nil then
+			data.tower.rune = "owed"
+		end
+		if data.tutorial == "stage1" then
+			data.tutorial = "rune"
+		end
+	end
+	Progression.funnel(player, "stage" .. stage) -- stages 1, 2, 5 and 10 are funnel steps (Config.Funnel)
+	if Progression.onTowerClear then
+		Progression.onTowerClear(player, stage)
 	end
 	changed(player, data)
+	return true
+end
+
+-- One of Stage 1's runes taken (TowerService: the player walked into it), while it is owed: owned from now on, the
+-- tutorial moves on to forging a spell with it, and the client shows the rune learned. Returns whether it was taken.
+function Progression.takeRune(player, id)
+	local data = store[player]
+	if not data or data.tower.rune ~= "owed" or not table.find(Config.Tower.firstRunes, id) then
+		return false
+	end
+	local def = Defs.find(id)
+	if not def then
+		return false
+	end
+	data.unlocked[id] = true
+	data.tower.rune = "taken"
+	if data.tutorial == "rune" then
+		data.tutorial = "forge"
+	end
+	Remotes.Fx:FireClient(player, "learned", { kind = def.category, id = id }) -- "Element", "Behavior" or "Modifier"
+	Progression.funnel(player, "runePicked")
+	if Progression.onRuneTaken then
+		Progression.onRuneTaken(player, id)
+	end
+	changed(player, data)
+	return true
 end
 
 -- Called once per contributing player when an enemy dies.
@@ -684,8 +737,11 @@ function Progression.onDefeat(player, enemy)
 		return
 	end
 	data.defeats += 1
-	-- the numbers pop where it fell, and the coins fly to the purse (multiplied: Progression.earn)
-	Progression.earn(player, enemy.def.coins or 0, enemy.def.xp or 0, enemy.root.Position)
+	-- the numbers pop where it fell, and the coins fly to the purse (multiplied: Progression.earn); a tower enemy pays
+	-- as much more as it was stronger (its strength: TowerStages.strength)
+	local strength = enemy.strength or 1
+	Progression.earn(player, (enemy.def.coins or 0) * strength, (enemy.def.xp or 0) * strength, enemy.root.Position)
+	Progression.funnel(player, "firstKill")
 	if Progression.onEvent then
 		Progression.onEvent(player, "defeat", 1)
 		if enemy.def.boss then
@@ -723,8 +779,14 @@ function Progression.saveSpell(player, slot, config)
 		record.spells[slot] = copy(config)
 		rememberForged(data, config)
 		data.dirty = true
+		if not config.SpellId and not (Defs.free[config.ElementId] and Defs.free[config.BehaviorId] and Defs.free[config.ModifierId]) then
+			Progression.funnel(player, "spellForged") -- a spell of the player's own making, with a rune they earned
+		end
 		if data.tutorial == "forge" then
-			data.tutorial = "train" -- next: the training ground
+			data.tutorial = "done" -- the first self-made spell ends the tutorial (since 2026-12-15)
+			if Progression.onForged then
+				Progression.onForged(player, config)
+			end
 		end
 	end
 	Progression.push(player) -- also corrects a client that predicted a rejected save
@@ -815,14 +877,6 @@ function Progression.gear(player, action, id)
 		end
 		data.owned[id] = { spells = spells }
 		equip(data, id)
-		if data.tutorial == "wand" then
-			data.tutorial = "rune" -- next: a rune from the Spells Market
-		end
-		if data.tutorial == "rune" and not runeWithin(data) then
-			-- the purse went on a dearer wand: no rune to buy at this level, so on to the training ground instead of
-			-- a step that could never end (the portal waits for it, and nothing in the lobby pays)
-			data.tutorial = "train"
-		end
 		Remotes.Fx:FireClient(player, "bought", { id = id })
 		gearChanged(player, data)
 	elseif action == "equip" and data.owned[id] and data.carried[data.active] ~= id then

@@ -7,7 +7,7 @@ reviewed: true
 ---
 # Feedback 2026-12-15: an endless single-player tower, co-op maps in three difficulties, a gear screen
 
-On 2026-12-15, after Claude's review of the game ([[review-2026-12-15-first-minutes-and-market]]), the owner chose to rework Spellsmith instead of starting a new game. Over one conversation they asked for an endless single-player map that starts in front of the spawn, co-op maps in three difficulties in place of many hand-built solo missions, and a gear screen where equipment is upgraded. Saved unchanged in `raw/2026-12-15-feedback-endless-tower-coop-gear.md`; the pictures sent with it are not kept (other games' screenshots, generated concepts, and a lobby view that shows the licensed map pack: [[studded-map-pack]]). **Nothing is built yet**, and nothing was built on the Mac: the owner continues on the other PC.
+On 2026-12-15, after Claude's review of the game ([[review-2026-12-15-first-minutes-and-market]]), the owner chose to rework Spellsmith instead of starting a new game. Over one conversation they asked for an endless single-player map that starts in front of the spawn, co-op maps in three difficulties in place of many hand-built solo missions, and a gear screen where equipment is upgraded. Saved unchanged in `raw/2026-12-15-feedback-endless-tower-coop-gear.md`; the pictures sent with it are not kept (other games' screenshots, generated concepts, and a lobby view that shows the licensed map pack: [[studded-map-pack]]). Nothing was built on the Mac. **The first project was built the same day on the Windows PC** ([[endless-tower]], [[tower-map]], [[onboarding]], [[lobby]]), with the lobby rearranged to a new drawing of the owner's instead of the south plaza ([[feedback-2026-12-15-new-lobby-layout]]); what is left is the owner's: the trial at full load on a phone, the player limit of 20, the stopwatch run and a second account.
 
 Where it is written down:
 
@@ -19,7 +19,7 @@ Where it is written down:
 
 ## Current design
 
-Everything below is agreed and not built. "The owner" marks the owner's own decision; "Claude's call" a choice the owner approved with the design; "proposed" something Claude suggested that the owner has not confirmed.
+Everything below was agreed; project 1 (the tower, the first minute and the lobby) is built as recorded on its pages, the lobby to the owner's later drawing rather than the south plaza below. "The owner" marks the owner's own decision; "Claude's call" a choice the owner approved with the design; "proposed" something Claude suggested that the owner has not confirmed.
 
 **The order** (the owner: "Yes!"): 1. the tower with the new first minute and the lobby move; 2. the gear screen and enchanting; 3. co-op maps. One at a time, each with its own design.
 

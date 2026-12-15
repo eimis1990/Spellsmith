@@ -5,13 +5,15 @@
 return function(Enemy, Arena)
 	local Targets = {}
 
-	-- Everything this caster's spell could hit: the enemies, then the players it can fight.
+	-- Everything this caster's spell could hit: the enemies they may fight (the shared ones and their own tower enemies:
+	-- another wizard's are not there for them), then the players they can fight.
 	function Targets.list(cast)
 		local fighters = Arena.fighters(cast.player)
+		local enemies = Enemy.targets(cast.player.UserId)
 		if #fighters == 0 then
-			return Enemy.list
+			return enemies
 		end
-		local all = table.clone(Enemy.list)
+		local all = table.clone(enemies)
 		table.move(fighters, 1, #fighters, #all + 1, all)
 		return all
 	end
@@ -21,7 +23,7 @@ return function(Enemy, Arena)
 	function Targets.inRadius(cast, pos, radius, cap, exclude)
 		local fighters = Arena.fighters(cast.player)
 		if #fighters == 0 then
-			return Enemy.inRadius(pos, radius, cap, exclude)
+			return Enemy.inRadius(pos, radius, cap, exclude, cast.player.UserId)
 		end
 		local found = {}
 		local function consider(e)
@@ -33,7 +35,7 @@ return function(Enemy, Arena)
 				table.insert(found, { e = e, d2 = d2 })
 			end
 		end
-		for _, e in ipairs(Enemy.inRadius(pos, radius, nil, exclude)) do
+		for _, e in ipairs(Enemy.inRadius(pos, radius, nil, exclude, cast.player.UserId)) do
 			consider(e)
 		end
 		for _, rec in ipairs(fighters) do

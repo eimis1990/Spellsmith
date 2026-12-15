@@ -50,6 +50,7 @@ local CodesWindow = require(script:WaitForChild("CodesWindow"))
 local MetaHUD = require(script:WaitForChild("MetaHUD"))
 local NamePlates = require(script:WaitForChild("NamePlates"))
 local ShopDisplays = require(script:WaitForChild("ShopDisplays"))
+local TowerController = require(script:WaitForChild("TowerController"))
 local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
@@ -66,8 +67,8 @@ local state = {
 	carried = {}, -- ids of the items taken along
 	active = 1, -- index in carried of the item in hand
 	carry = 1, -- how many items may be carried at this level
-	tutorial = "wand", -- "wand", "rune", "forge", "train", "portal" or "done" (GuideArrows)
-	trainHits = 0, -- casts that hit the training dummy during the "train" step
+	tutorial = "stage1", -- "stage1", "rune", "forge" or "done" (Tutorial.luau; until 2026-12-15 "wand", "rune", "forge", "train", "portal")
+	tower = { best = 0 }, -- the endless tower: the highest stage cleared, and Stage 1's rune ("owed" or "taken")
 	missions = {}, -- [mission id as text] = times cleared
 	hints = {}, -- [hint id] = true: the contextual introductions already had (Tutorial.luau)
 	item = nil, -- the Config.Equipment entry in hand; nil until the first wand is bought
@@ -673,6 +674,7 @@ Music.init(function()
 	local _, _, root = parts()
 	return root
 end)
+TowerController.start({ enemies = enemies, state = state }) -- before anything walks the enemies: other wizards' go first
 Lock.init({
 	enemies = enemies,
 	rivals = opponents, -- the other wizards in the Battle Arena
@@ -706,7 +708,7 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions", "capes", "cape",
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "tower", "forged", "guideM1", "hints", "missions", "capes", "cape",
 		"rebirths", "rebirthLevel", "stats", "bonusLines", "passes", "boosts", "bundles", "daily", "quests", "gifts", "premium", "inGroup" }) do
 		state[field] = snapshot[field]
 	end
@@ -718,6 +720,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	state.forged = state.forged or {}
 	state.hints = state.hints or {}
 	state.missions = state.missions or {} -- [mission id as text] = times cleared (the goals panel, the tutorial)
+	state.tower = state.tower or { best = 0 }
 	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then
@@ -740,21 +743,28 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	MetaHUD.refresh()
 	MetaHUD.layout()
 	ShopDisplays.refresh()
+	TowerController.refresh() -- the gates' colours and Stage 1's runes follow the best stage
 end)
 
--- Once a visit, after the loading screen: today's daily reward when it waits (a player past the tutorial's first steps),
--- and a minute later, for a wizard without the Starter Pack, a word about it.
+-- Once a visit, after the loading screen: today's daily reward when it waits, and a minute later, for a wizard without
+-- the Starter Pack, a word about it. Both wait until the tutorial is done and the player is out of the tower (since
+-- 2026-12-15: no window opens by itself over a new player's first minutes, or over a fight).
+local function free()
+	return synced and not Mission.busy() and not Reveal.active() and state.tutorial == "done" and player:GetAttribute("TowerStage") == nil
+end
 task.spawn(function()
 	repeat
 		task.wait(1)
-	until synced and not Mission.busy() and not Reveal.active()
+	until free()
 	task.wait(2.5)
-	local past = state.tutorial == "portal" or state.tutorial == "done"
-	if past and state.daily and not state.daily.claimed and not shopOpen() then
+	if free() and state.daily and not state.daily.claimed and not shopOpen() then
 		DailyWindow.open("Login")
 	end
 	task.wait(75)
-	if past and not table.find(state.bundles or {}, "Starter") then
+	repeat
+		task.wait(1)
+	until free()
+	if not table.find(state.bundles or {}, "Starter") then
 		HUD.notifyNews({ header = "STARTER PACK  ·  80% OFF", name = "3,000 coins, a cape & potions",
 			blurb = "Only once per wizard. Open the Shop to see it!" })
 	end
@@ -770,7 +780,7 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "levelUp" then
 		HUD.notifyLevel(data.level, data.carry, data.from)
 		Effects.ui("levelup")
-		Rewards.levelUp(data.level)
+		HUD.flashXp() -- the bars flash; no burst in the middle of the screen (since 2026-12-15)
 		if data.rebirth then -- the level the next rebirth needs
 			HUD.notifyNews({ header = "REBIRTH READY", name = "You can be reborn!", blurb = "Open Rebirth for permanent bonuses." })
 		end

@@ -865,7 +865,7 @@ function handlers.travel(d)
 		Loading.creep()
 		return
 	end
-	Loading.fill(nil, function()
+	Loading.fill(if d.quick then 0 else nil, function() -- quick: a move inside the tower (TowerService), no least time
 		return from == nil or groundReady(from)
 	end)
 	if d.to == "mission" then
@@ -1018,7 +1018,9 @@ function Mission.arrive()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		return typeof(at) ~= "CFrame" or (root ~= nil and (root.Position - at.Position).Magnitude < 300)
 	end
-	Loading.fill(nil, function()
+	-- joining a lobby server has no least time (since 2026-12-15: the first seconds are the ones that count), a mission's
+	-- server keeps Config.LoadingMinSeconds
+	Loading.fill(if mission then nil else 0, function()
 		return ctx.synced() and groundReady(nil) and atTrailHead()
 	end)
 	if mission then

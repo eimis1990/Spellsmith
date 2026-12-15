@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Mycelium Overlord, Overlord, Mission 2 boss, Mushroom boss]
-updated: 2026-12-13
+updated: 2026-12-15
 reviewed: true
 ---
 # Mycelium Overlord
@@ -41,12 +41,15 @@ Its summoned minions do not count towards the mission's tally and vanish when it
 
 **The boss reveal**: when a player steps into the sanctum and the gate seals behind them, the cinematic's "NO ESCAPE" shot is followed by a push in on the Overlord as it roars, captioned "MYCELIUM OVERLORD" and "Lord of the Whispering Mire" ([[missions]]). The roar is played on that player's client only.
 
+**In the endless tower** (since 2026-12-15): the boss of stage 20 of each lap, in the middle of its arena with three of its theme's first enemy, at the stage's strength (×1.27 at stage 10, ×1.57 at 20, ×1.87 at 30), owned by the player who entered; its summons are theirs and never take them past 8 enemies ([[endless-tower]]).
+
 ## Decisions
 
 - **2026-12-13 — Phases: a roar at half health that adds the Nova and minions.** *Why:* a boss fight should change as it goes; the roar also tells the player they are halfway. *Instead of:* one cycle from start to end, like the [[crystal-guardian]].
 - **2026-12-13 — Health 1,500.** *Why:* about 38 s of unbroken casting at Mission 1's rate (40 damage a second from mana); Mission 2 players carry better wands. A first guess ([[open-questions]]). *Instead of:* the Guardian's 1,000.
 - **2026-12-13 — Resists Nature.** *Why:* it is the mire's growth ([[enemy-behavior]]).
 - **2026-12-13 — A boss reveal in the seal cinematic.** *Why:* the owner: "make sure we show cut scene for boss like we do for mission 1 boss"; Mission 2 had the gate's two cinematics but never showed its boss. *Instead of:* the gate shots alone.
+- **2026-12-15 — It is the tower's boss of stage 20 of each lap.** *Why:* the three bosses the game has cover stages 10, 20 and 30 at launch ([[endless-tower]]). *Instead of:* seven new bosses first.
 
 ## Related
 

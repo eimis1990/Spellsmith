@@ -504,10 +504,12 @@ local function market(...) -- one Market request; returns the State the server a
 	end)
 end
 
-local function restored(fields) -- the State after restoring an old save (v = 1): a Set Spark carried, level 1, and fields
+-- The State after restoring a save (v = 1): a Set Spark carried, level 1, past the tower's Stage 1 and its rune (so no
+-- slimes stand waiting for the test player: TowerService), and fields. bare: a save from before the tower (no `tower`).
+local function restored(fields, bare)
 	local saved = { v = 1, unlocked = { "Fire", "Projectile", "None" }, defeats = 0, level = 1, xp = 0, coins = 0,
 		owned = { Wand01 = { spells = { { ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" }, false, false } } },
-		carried = { "Wand01" }, active = 1, tutorial = "done", trainHits = 0, missions = {} }
+		carried = { "Wand01" }, active = 1, tutorial = "done", missions = {}, tower = if bare then nil else { best = 1, rune = "taken" } }
 	for k, v in fields do
 		saved[k] = v
 	end
@@ -547,20 +549,21 @@ end })
 table.insert(checks, { "progression: an old save keeps its runes, slots, numbers and tutorial step", function()
 	local s = restored({
 		unlocked = { "Fire", "Projectile", "None", "Frost", "Burst", "Nope" }, tutorial = "portal",
-		level = 4, xp = 12, defeats = 9, coins = 37, trainHits = 5, missions = { ["1"] = 2 },
+		level = 4, xp = 12, defeats = 9, coins = 37, missions = { ["1"] = 2 },
 		owned = { Wand01 = { spells = {
 			{ ElementId = "Frost", BehaviorId = "Burst", ModifierId = "None" },
 			{ ElementId = "Nope", BehaviorId = "Projectile", ModifierId = "None" }, -- a rune that does not exist
 			{ ElementId = "Lightning", BehaviorId = "Projectile", ModifierId = "None" }, -- a rune not owned
 		} } },
-	})
+	}, true)
 	assert(sorted(s.unlocked) == "Burst Fire Frost None Projectile", "unlocked: " .. sorted(s.unlocked))
 	local first = slotOf(s, 1)
 	assert(first and first.ElementId == "Frost" and first.BehaviorId == "Burst" and first.ModifierId == "None", "slot 1 (Frost|Burst|None) lost")
 	assert(not slotOf(s, 2), "slot 2 (an unknown rune) kept")
 	assert(not slotOf(s, 3), "slot 3 (Lightning, not owned) kept")
-	assert(s.tutorial == "portal", "tutorial " .. tostring(s.tutorial) .. ", want portal")
-	assert(s.level == 4 and s.xp == 12 and s.defeats == 9 and s.coins == 37 and s.trainHits == 5 and s.missions["1"] == 2, "a number changed")
+	assert(s.tutorial == "done", "tutorial " .. tostring(s.tutorial) .. ", want done (a save from before the tower is past it)")
+	assert(s.level == 4 and s.xp == 12 and s.defeats == 9 and s.coins == 37 and s.missions["1"] == 2, "a number changed")
+	assert(s.tower and s.tower.best == 0, "a save without the tower does not start at stage 0")
 	assert(s.carried[1] == "Wand01" and s.spells and #s.spells == 0, "carried or ready spells wrong")
 end })
 
@@ -575,18 +578,20 @@ table.insert(checks, { "progression: a save keeps the ready spells that exist, i
 	assert(not slotOf(s, 2) and not slotOf(s, 3), "a slot with a ready spell not owned, or unknown, kept")
 end })
 
-table.insert(checks, { "progression: a save keeps its tutorial step; one without a wand goes back to wand with 250", function()
-	for _, step in { "rune", "forge", "train", "portal", "done" } do
-		local got = restored({ tutorial = step, coins = 150 }).tutorial
+table.insert(checks, { "progression: a save keeps its tutorial step; one from before the tower is past it; one at the wand step starts Stage 1", function()
+	for _, step in { "stage1", "rune", "forge", "done" } do
+		local got = restored({ tutorial = step }).tutorial
 		assert(got == step, "step " .. step .. " came back as " .. tostring(got))
 	end
-	local got = restored({ tutorial = "rune", coins = 149 }).tutorial -- no rune within reach: the step could never end
-	assert(got == "train", "a rune step with 149 coins came back as " .. tostring(got) .. ", want train")
-	got = restored({ tutorial = "banana" }).tutorial
-	assert(got == "portal", "an unknown step with a wand came back as " .. tostring(got) .. ", want portal")
-	local s = restored({ owned = {}, carried = {}, coins = 40 })
-	assert(s.tutorial == "wand" and s.coins == 250 and #s.carried == 0, string.format("no wand: %s with %d coins, want wand with 250", tostring(s.tutorial), s.coins))
-	assert(restored({ owned = {}, carried = {}, coins = 900 }).coins == 900, "a purse over 250 shrank")
+	local got = restored({ tutorial = "banana" }).tutorial
+	assert(got == "done", "an unknown step came back as " .. tostring(got) .. ", want done")
+	for _, step in { "rune", "forge", "train", "portal" } do -- the old steps, from a save before the tower
+		got = restored({ tutorial = step }, true).tutorial
+		assert(got == "done", "a save from before the tower at " .. step .. " came back as " .. tostring(got) .. ", want done")
+	end
+	local s = restored({ owned = {}, carried = {}, coins = 40, tutorial = "wand" }, true) -- never bought a wand
+	assert(s.tutorial == "stage1" and s.carried[1] == "Wand01" and s.coins == 40, string.format("a wand-step save: %s, %s, %d coins",
+		tostring(s.tutorial), tostring(s.carried[1]), s.coins))
 end })
 
 table.insert(checks, { "progression: DEV unlock all owns every rune and ready spell; DEV reset is a new player", function()
@@ -600,7 +605,8 @@ table.insert(checks, { "progression: DEV unlock all owns every rune and ready sp
 	assert(runes == 30 and s.spells and #s.spells == 20, runes .. " runes and " .. #(s.spells or {}) .. " ready spells, want 30 and 20")
 	s = market("devReset")
 	assert(sorted(s.unlocked) == "Fire None Projectile" and #s.spells == 0, "a new player owns " .. sorted(s.unlocked) .. " and " .. #s.spells .. " ready spells")
-	assert(s.coins == 250 and #s.carried == 0 and s.tutorial == "wand", "a new player has no 250 coins, a wand or the wand step")
+	assert(s.coins == 0 and s.carried[1] == "Wand01" and slotOf(s, 1) and slotOf(s, 1).ElementId == "Fire" and s.tutorial == "stage1"
+		and s.tower and s.tower.best == 0, "a new player has coins, no Set Spark with Fireball, or is not at Stage 1")
 end })
 
 table.insert(checks, { "progression: refused purchases cost nothing (coins, level, unknown id, wrong kind)", function()
@@ -716,36 +722,11 @@ table.insert(checks, { "progression: devRestore without a saved table changes no
 	assert(s.coins == 37 and s.carried[1] == "Wand01", string.format("devRestore without a table reset the player (%d coins)", s.coins))
 end })
 
-table.insert(checks, { "progression: a first wand that leaves no rune money goes on to the training", function()
-	restored({ owned = {}, carried = {}, coins = 250, tutorial = "wand" })
-	standBy("Wand Merchant", 8)
-	local s = answered(function()
-		Remotes.Gear:FireServer("buy", "Wand02") -- 200 of the 250: every rune at level 1 costs 150
-	end)
-	assert(s.tutorial == "train" and s.coins == 50, "after a 200-coin first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins, want train with 50")
-end })
-
-table.insert(checks, { "progression: the tutorial goes wand, rune, forge, train, and the portal waits for it", function()
-	local s = restored({ owned = {}, carried = {}, coins = 250, tutorial = "wand" })
-	standBy("Spell Merchant", 8)
-	s = market("buy", "Element", "Frost") -- no runes before the first wand: the purse is for both
-	assert(s.coins == 250 and s.tutorial == "wand" and not s.unlocked.Frost, "a rune was sold before the first wand")
-	standBy("Wand Merchant", 8)
-	s = answered(function()
-		Remotes.Gear:FireServer("buy", "Wand01")
-	end)
-	assert(s.tutorial == "rune" and s.coins == 150, "after the first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins, want rune with 150")
-	seen = {}
-	char:PivotTo(CFrame.new(0, 11.5, -32)) -- into the portal's trigger, with a wand
-	local t = os.clock()
-	repeat
-		task.wait(0.1)
-	until count("notice") + count("portal") > 0 or os.clock() - t > 3
-	assert(count("portal") == 0, "the portal let a player at the rune step through")
-	assert(count("notice") == 1 and string.find(seen.notice[1].text, "rune", 1, true), "no notice about the rune step")
+table.insert(checks, { "progression: a rune bought at the rune step moves on to the forge; the forge ends the tutorial", function()
+	local s = restored({ coins = 150, tutorial = "rune", tower = { best = 1, rune = "owed" } })
 	standBy("Spell Merchant", 8)
 	s = market("buy", "Element", "Frost")
-	assert(s.tutorial == "forge" and s.coins == 0, "after the first rune: " .. tostring(s.tutorial) .. ", want forge")
+	assert(s.tutorial == "forge" and s.coins == 0 and s.tower.rune == "owed", "after buying a rune: " .. tostring(s.tutorial) .. ", want forge with the tower's rune still owed")
 	s = answered(function()
 		Remotes.SaveSpell:FireServer(2, { ElementId = "Lightning", BehaviorId = "Projectile", ModifierId = "None" }) -- not owned
 	end)
@@ -753,7 +734,7 @@ table.insert(checks, { "progression: the tutorial goes wand, rune, forge, train,
 	s = answered(function()
 		Remotes.SaveSpell:FireServer(2, { ElementId = "Frost", BehaviorId = "Projectile", ModifierId = "None" })
 	end)
-	assert(s.tutorial == "train" and slotOf(s, 2) and slotOf(s, 2).ElementId == "Frost", "after the save: " .. tostring(s.tutorial) .. ", want train")
+	assert(s.tutorial == "done" and slotOf(s, 2) and slotOf(s, 2).ElementId == "Frost", "after the save: " .. tostring(s.tutorial) .. ", want done")
 	standAt(25)
 end })
 
@@ -767,8 +748,9 @@ end })
 local pg = player.PlayerGui
 local Defs = require(RS.Spellsmith.SpellDefinitions)
 -- what the goals panel's first row says at each step (since 2026-12-12 it holds what the banner said: Goals.luau)
-local RUNE = { "STEP 2 OF 5", "Learn a rune" }
-local FORGE = { "STEP 3 OF 5", "Forge a new spell" }
+local STAGE1 = { "STEP 1 OF 3", "Clear Stage 1" }
+local RUNE = { "STEP 2 OF 3", "Pick a rune" }
+local FORGE = { "STEP 3 OF 3", "Forge a new spell" }
 -- The Spellbook since its restyle of 2026-12-11 (SpellbookController.luau). SpellsmithSpellbook is the library behind
 -- the book, enabled while the book is open; the book itself is in SpellsmithSpellbookControls, under BOOK: the Header
 -- (ForgeTab, SpellsTab, Close), the left page's ForgePane (a holder per rune named by its id, holding its Tile button
@@ -833,7 +815,13 @@ local function progress() -- the server's view of the player's progress: a refus
 	return market("buy", "Element", "Nope")
 end
 
-local function calm() -- no reveal up, the shop and the Spellbook closed: where every check starts
+local function calm() -- no reveal up, the shop and the Spellbook closed, out of the tower: where every check starts
+	if player:GetAttribute("TowerStage") ~= nil then
+		Remotes.Tower:FireServer("leave")
+		waitFor(function()
+			return player:GetAttribute("TowerStage") == nil and Vector3.new(char:GetPivot().Position.X, 0, char:GetPivot().Position.Z - 36).Magnitude < 6
+		end, 10)
+	end
 	waitFor(function()
 		return pg:FindFirstChild("SpellsmithReveal") == nil
 	end, 8)
@@ -911,85 +899,57 @@ local function bookNudged() -- the HUD's Spellbook button glows, and bobs: its h
 	return high - low > 2
 end
 
-local function portalSays() -- steps into the mission portal, which must refuse; returns its notice
-	seen = {}
-	char:PivotTo(CFrame.new(0, 11.5, -32))
-	waitFor(function()
-		return count("notice") + count("portal") > 0
-	end)
-	assert(count("portal") == 0, "the portal let the player through")
-	return seen.notice and seen.notice[1].text
+local function intoPortal() -- steps into the co-op portal (its trigger, wherever the lobby puts it)
+	char:PivotTo(workspace.Map.Lobby.MissionPortal.PortalTrigger.CFrame)
 end
 
-table.insert(checks, { "tutorial: a new player's first wand leads on to the Spells Market (goal and arrows)", function()
+table.insert(checks, { "tutorial: a new player is sent to Stage 1 at once (goal, arrows, line)", function()
 	calm()
-	local s = restored({ owned = {}, carried = {}, coins = 250 }) -- no wand: a new player's step and purse
-	assert(s.tutorial == "wand" and s.coins == 250, "the test player is at " .. tostring(s.tutorial))
-	expectGoal("STEP 1 OF 5", "Buy your first wand")
+	local s = market("devReset")
+	assert(s.tutorial == "stage1" and s.coins == 0 and s.carried[1] == "Wand01", "a new player is at " .. tostring(s.tutorial))
+	expectGoal(table.unpack(STAGE1))
 	assert(waitFor(function()
-		return arrows() == "Wands & Staffs"
-	end), "no arrows to Wands & Staffs")
-	standBy("Wand Merchant", 8)
-	s = answered(function()
-		Remotes.Gear:FireServer("buy", "Wand01")
-	end)
-	assert(s.tutorial == "rune" and s.coins == 150, "after the first wand: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
-	calm() -- the wand's reveal
+		return arrows() == "Stage 1"
+	end, 2), "no arrows to Stage 1, but to " .. tostring(arrows()))
+	assert(waitFor(function()
+		local holder = workspace:FindFirstChild("GuideArrows")
+		local lead = holder and holder:FindFirstChildWhichIsA("Beam")
+		return lead ~= nil and lead.Enabled
+	end, 2), "the line to Stage 1 did not show at once")
+end, alone = true })
+
+table.insert(checks, { "tutorial: at the rune step the arrow hovers over the middle rune; taking it moves on to the forge (nudge, notification)", function()
+	calm()
+	restored({ tutorial = "rune", tower = { best = 1, rune = "owed" } })
 	expectGoal(table.unpack(RUNE))
 	assert(waitFor(function()
-		return arrows() == "Spells Market"
-	end), "the arrows lead to " .. tostring(arrows()) .. ", want the Spells Market")
+		return arrows() == "Pick a rune"
+	end), "the arrows lead to " .. tostring(arrows()))
 	local _, at = arrows()
-	local merchant = workspace.Salesmen["Spell Merchant"].HumanoidRootPart.Position
-	assert(Vector3.new(at.X - merchant.X, 0, at.Z - merchant.Z).Magnitude < 6, "the arrow hovers at " .. tostring(at) .. ", not over the Spell Merchant")
-end, alone = true })
-
-table.insert(checks, { "tutorial: closing the Spells Market without buying keeps the rune step and its goal", function()
-	calm()
-	restored({ coins = 150, tutorial = "rune" }) -- a Set Spark with Fireball and 150 coins, as after the first wand
-	local shop = openShop()
-	assert(shop.Header.Title.Text == "Spells Market" and shop.ItemDetails.ItemName.Text == "Frost", "the shop opened at " .. shop.ItemDetails.ItemName.Text .. ", want Frost")
-	ask("click WandMarketControls.SafeArea.Shop.Header.Close")
-	assert(not pg:FindFirstChild("WandMarketControls"), "the shop did not close")
-	local s = progress()
-	assert(s.tutorial == "rune" and s.coins == 150, "after closing the shop: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
-	expectGoal(table.unpack(RUNE))
-end, alone = true })
-
-table.insert(checks, { "tutorial: opening the forge at the rune step changes nothing; the portal asks for a rune", function()
-	calm()
-	restored({ coins = 150, tutorial = "rune" })
-	standBy("Spell Merchant", 8)
-	openForge()
-	ask("key B")
-	assert(not pg.SpellsmithSpellbook.Enabled, "B did not close the forge")
-	assert(progress().tutorial == "rune", "the forge moved the step on")
-	expectGoal(table.unpack(RUNE))
-	local said = portalSays()
-	assert(said == "Learn a rune at the Spells Market first", "the portal says " .. tostring(said))
-end, alone = true })
-
-table.insert(checks, { "tutorial: the first rune leads on to the forge step (goal, Spellbook nudge, no arrows, notification)", function()
-	calm()
-	restored({ coins = 150, tutorial = "rune" })
-	local shop = openShop()
-	assert(shop.ItemDetails.ItemName.Text == "Frost", "the shop opened at " .. shop.ItemDetails.ItemName.Text .. ", want Frost")
-	ask("click WandMarketControls.SafeArea.Shop.ItemDetails.Action") -- Buy · 150 coins
-	local s = progress()
-	assert(s.tutorial == "forge" and s.unlocked.Frost and s.coins == 0, "after buying Frost: " .. tostring(s.tutorial) .. " with " .. s.coins .. " coins")
+	local middle = require(RS.Spellsmith.CastZones).arenaCentre(1)
+	assert(Vector3.new(at.X - middle.X, 0, at.Z - middle.Z).Magnitude < 4, "the arrow hovers at " .. tostring(at) .. ", not over the middle rune")
+	moveTo(CFrame.new(middle + Vector3.new(0, 3.5, 14))) -- in arena 1, off the runes
+	task.wait(0.6) -- the tower's tick (every 0.2 s) sees me out of reach of all three first
+	moveTo(CFrame.new(middle + Vector3.new(0, 3.5, 0))) -- into the middle one: Burst
+	local s
 	assert(waitFor(function()
-		return pg:FindFirstChild("WandMarketControls") == nil
-	end), "the shop did not close behind the reveal")
-	calm() -- the rune's reveal
+		s = progress()
+		return s.tutorial == "forge"
+	end, 4), "taking the rune did not move on to the forge")
+	assert(s.unlocked.Burst and s.tower.rune == "taken", "Burst was not taken")
+	Remotes.Tower:FireServer("leave") -- out of the stage, where the goals panel steps aside for the stage's bar
+	assert(waitFor(function()
+		return player:GetAttribute("TowerStage") == nil and Vector3.new(char:GetPivot().Position.X, 0, char:GetPivot().Position.Z - 36).Magnitude < 6
+	end, 10), "Leave did not take me out of the tower")
+	calm() -- its reveal
 	expectGoal(table.unpack(FORGE))
 	assert(not arrows(), "arrows at the forge step, to " .. tostring(arrows()))
 	assert(bookNudged(), "the Spellbook button does not glow and bob")
-	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11 (under the buttons on phones since 2026-12-12), slid in from the left
+	local notify = pg.SpellsmithHUD.Menu.Notify
 	assert(waitFor(function()
 		return notify.Position.X.Offset > -100 and string.find(texts(notify), "NEW RUNE LEARNED", 1, true) ~= nil
 	end), "no NEW RUNE LEARNED notification: " .. texts(notify))
-	local said = texts(notify)
-	assert(string.find(said, "Frost Rune", 1, true) and string.find(said, "OPEN", 1, true), "the notification says " .. said)
+	assert(string.find(texts(notify), "Burst", 1, true), "the notification says " .. texts(notify))
 end, alone = true })
 
 table.insert(checks, { "tutorial: at the forge step the forge starts from the new rune, aims at slot 2 and Forge & Equip glows", function()
@@ -1006,14 +966,12 @@ table.insert(checks, { "tutorial: at the forge step the forge starts from the ne
 	ask("key B")
 end, alone = true })
 
-table.insert(checks, { "tutorial: a rejoin at the forge step shows the forge goal; the portal asks for the forge", function()
+table.insert(checks, { "tutorial: a rejoin at the forge step shows the forge goal", function()
 	calm()
 	local s = restored({ unlocked = { "Fire", "Projectile", "None", "Frost" }, tutorial = "forge" }) -- as a join restores it
 	assert(s.tutorial == "forge", "the save came back at " .. tostring(s.tutorial))
 	expectGoal(table.unpack(FORGE))
 	assert(bookNudged(), "the Spellbook button does not glow and bob")
-	local said = portalSays()
-	assert(said == "Forge your new spell first", "the portal says " .. tostring(said))
 end, alone = true })
 
 table.insert(checks, { "tutorial: a second rune bought at the forge step keeps the forge step", function()
@@ -1026,7 +984,7 @@ table.insert(checks, { "tutorial: a second rune bought at the forge step keeps t
 	expectGoal(table.unpack(FORGE))
 end, alone = true })
 
-table.insert(checks, { "tutorial: Forge & Equip at the forge step moves on to the training ground", function()
+table.insert(checks, { "tutorial: Forge & Equip at the forge step ends the tutorial", function()
 	calm()
 	local b = openBook()
 	assert(b.ForgePane.Visible, "the Spellbook opened on its Spells tab, not the forge")
@@ -1036,11 +994,10 @@ table.insert(checks, { "tutorial: Forge & Equip at the forge step moves on to th
 	assert(not pg.SpellsmithSpellbook.Enabled, "the forge stayed open")
 	local s = progress()
 	local second = slotOf(s, 2)
-	assert(s.tutorial == "train" and second and second.BehaviorId == "Burst", "after Forge & Equip: " .. tostring(s.tutorial))
-	expectGoal("STEP 4 OF 5", "Hit the training dummy")
+	assert(s.tutorial == "done" and second and second.BehaviorId == "Burst", "after Forge & Equip: " .. tostring(s.tutorial))
 	assert(waitFor(function()
-		return arrows() == "Training dummy"
-	end), "no arrows to the training dummy")
+		return not string.find(goalNow(), "STEP", 1, true)
+	end), "the goals panel still shows a step: " .. goalNow())
 end, alone = true })
 
 table.insert(checks, { "forge: ten runes a row inside the rune pane; a rune not owned is dimmed and locked and says where to learn it", function()
@@ -1132,15 +1089,22 @@ table.insert(checks, { "hud: the Runes popover counts the runes and names the ne
 	assert(string.find(said, "Runes  5 / 30", 1, true) and string.find(said, "Next in the Spells Market: Lightning at level 3", 1, true), "the popover says " .. said)
 end, alone = true })
 
-table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's shelves", function()
+table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's shelves, flashes the XP bar and bursts nothing", function()
 	calm()
-	restored({ tutorial = "train", level = 2, xp = 75 }) -- one training hit (12 XP) short of level 3
-	standAt(12)
+	restored({ level = 2, xp = 75 }) -- a Stage 1 slime (10 XP) short of level 3
+	moveTo(CFrame.new(require(RS.Spellsmith.CastZones).arenaCentre(1) + Vector3.new(0, 3.5, 30)))
+	assert(waitFor(function()
+		return player:GetAttribute("TowerLeft") == 3
+	end, 5), "Stage 1's slimes did not come")
 	seen = {}
-	Remotes.Cast:FireServer(1, dummy:GetPivot().Position)
+	Remotes.Tower:FireServer("devWin")
 	assert(waitFor(function()
 		return count("levelUp") > 0
 	end), "no level-up")
+	assert(waitFor(function()
+		return pg.SpellsmithHUD:FindFirstChild("Flash", true) ~= nil
+	end, 2), "the XP bar did not flash")
+	assert(not pg:FindFirstChild("LevelUp", true), "a level-up burst in the middle of the screen")
 	local notify = pg.SpellsmithHUD.Menu.Notify -- beside the Spellbook button since 2026-12-11 (under the buttons on phones since 2026-12-12), slid in from the left
 	assert(waitFor(function() -- it may wait behind a rune's notification
 		return notify.Position.X.Offset > -100 and string.find(texts(notify), "Level 3", 1, true) ~= nil
@@ -1148,6 +1112,7 @@ table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's
 	local said = texts(notify)
 	assert(string.find(said, "New in the Spells Market: Lightning, Vortex, Echo", 1, true), "the level-up says " .. said)
 	assert(string.find(said, "AT THE MARKET", 1, true), "it does not say where: " .. said)
+	Remotes.Tower:FireServer("leave")
 	standAt(25)
 end, alone = true })
 
@@ -1559,7 +1524,7 @@ table.insert(checks, { "mission 1: the portal takes the player to the trail head
 		shockShows = stunned(dummy)
 		task.wait()
 	until shockShows or os.clock() - t > 1.5
-	char:PivotTo(CFrame.new(0, 11.5, -32)) -- inside the portal's trigger, on its landing
+	intoPortal() -- inside the portal's trigger, on its landing
 	local arrival = Vector3.new(0, 0, -48)
 	t = os.clock()
 	repeat
@@ -1777,6 +1742,502 @@ table.insert(checks, { "tier: ground: a tier 5 landing breaks the ground, and 9 
 	end, 10), #folder:GetChildren() .. " pieces of broken ground are left")
 	assert(workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable, "the camera was not handed back")
 end })
+
+-- owner, first minute and tower sections (since 2026-12-15; wiki/concepts/endless-tower.md): private enemies, the new
+-- first minute and the endless tower. Every one is alone: `python3 tools/run_checks.py <studio id> "tower:"` (and
+-- "owner:", "first minute:"). They move the player into the tower and back, and restore test saves (saving off).
+local TowerConfig = require(RS.Spellsmith.Config).Tower
+local CastZones = require(RS.Spellsmith.CastZones)
+local ME, STRANGER = player.UserId, -1
+local function gates()
+	return workspace.Map.Tower:WaitForChild("Gates")
+end
+local function arenaAt(i) -- 3.5 over arena i's middle, facing north
+	local c = CastZones.arenaCentre(i)
+	return CFrame.lookAt(c + Vector3.new(0, 3.5, 0), c + Vector3.new(0, 3.5, -10))
+end
+local function stage()
+	return player:GetAttribute("TowerStage")
+end
+local function win()
+	Remotes.Tower:FireServer("devWin")
+end
+local function fall()
+	Remotes.Tower:FireServer("devFall")
+end
+local function byStone()
+	local s = workspace.Map.Tower.JumpStone.Stone.Position
+	return CFrame.new(s.X - 6, 3.5, s.Z)
+end
+local function owned() -- the server's owned enemies: { type, owner, pos, home, hp, dormant }
+	seen.devOwned = nil
+	Remotes.Market:FireServer("devOwned")
+	waitFor(function()
+		return seen.devOwned ~= nil
+	end, 3)
+	return seen.devOwned and seen.devOwned[1].list or {}
+end
+local function mineOwned()
+	local list = {}
+	for _, e in owned() do
+		if e.owner == ME then
+			table.insert(list, e)
+		end
+	end
+	return list
+end
+local function unown(owner)
+	Remotes.Market:FireServer("devUnown", owner)
+end
+local function spawnOwned(kind, owner, pos)
+	Remotes.Market:FireServer("devSpawn", { type = kind, owner = owner, pos = pos })
+end
+local function here()
+	return char:GetPivot().Position
+end
+local function out() -- back to the lobby, out of the tower, every owned enemy gone
+	local inside = stage() ~= nil or CastZones.towerArena(here()) ~= nil
+	Remotes.Tower:FireServer("leave")
+	waitFor(function()
+		return stage() == nil
+	end, 4)
+	if inside then -- Leave's move to the entrance is covered and lands a moment later: wait for it
+		waitFor(function()
+			return flatDist(here(), Vector3.new(0, 0, 36)) < 6
+		end, 12)
+	end
+	unown(STRANGER)
+	standAt(25)
+end
+
+table.insert(checks, { "owner: a stranger's slimes leave me alone; my own comes for me", function()
+	restored({ level = 30 }) -- strong enough to stand a hit or two
+	out()
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hurt, last = false, hum.Health -- any drop of health (regeneration outpaces a slime's bump at level 30)
+	local conn = hum.HealthChanged:Connect(function(h)
+		if h < last - 0.01 then
+			hurt = true
+		end
+		last = h
+	end)
+	local spot = here()
+	spawnOwned("GreenSlime", STRANGER, spot + Vector3.new(10, 0, 0))
+	spawnOwned("FrostSlime", STRANGER, spot + Vector3.new(-8, 0, 0))
+	task.wait(4)
+	for _, e in owned() do
+		assert(e.owner ~= STRANGER or flatDist(e.pos, e.home) < 3, e.type .. " of a stranger left its home")
+	end
+	assert(not hurt and player:GetAttribute("Chilled") ~= true, "a stranger's slime hurt or chilled me")
+	for _, m in workspace.Enemies:GetChildren() do
+		assert(m:GetAttribute("Owner") ~= STRANGER, "a stranger's enemy is in my world: " .. m.Name)
+	end
+	spawnOwned("GreenSlime", ME, spot + Vector3.new(0, 0, 10))
+	local ok = waitFor(function()
+		return hurt
+	end, 8)
+	conn:Disconnect()
+	assert(ok, "my own slime never reached me")
+	unown(ME)
+	unown(STRANGER)
+end, alone = true })
+
+table.insert(checks, { "owner: my spells pass through a stranger's slime, and nothing about it reaches my client", function()
+	restored({})
+	out()
+	local spot = here() + Vector3.new(0, 0, -12)
+	spawnOwned("GreenSlime", STRANGER, spot)
+	task.wait(1)
+	local coins = progress().coins
+	seen = {}
+	Remotes.TestSpell:FireServer({ ElementId = "Fire", BehaviorId = "Burst", ModifierId = "None" }) -- the dummy's; the slime is beside
+	Remotes.Cast:FireServer(1, spot)
+	task.wait(2)
+	local stranger
+	for _, e in owned() do
+		if e.owner == STRANGER then
+			stranger = e
+		end
+	end
+	assert(stranger and stranger.hp == 35, "the stranger's slime was hurt: " .. tostring(stranger and stranger.hp))
+	assert(progress().coins == coins, "the stranger's slime paid me")
+	for _, kind in { "death", "telegraph", "coins" } do
+		for _, d in seen[kind] or {} do
+			assert(d.pos == nil or flatDist(d.pos, spot) > 6, kind .. " of the stranger's slime reached me")
+		end
+	end
+	unown(STRANGER)
+end, alone = true })
+
+table.insert(checks, { "owner: a mission's calls leave owned enemies alone", function()
+	restored({ level = 30 })
+	out()
+	spawnOwned("Guardian", STRANGER, here() + Vector3.new(0, 0, 40))
+	task.wait(1)
+	local before = owned()
+	Remotes.Mission:FireServer("enter", 1)
+	assert(waitFor(function()
+		return player:GetAttribute("Mission") == 1
+	end, 25), "the mission did not start")
+	assert(waitFor(function() -- a leave during the arrival's cinematic is not taken: ask again until it is
+		if player:GetAttribute("Mission") ~= nil then
+			Remotes.Mission:FireServer("leave")
+			task.wait(2)
+		end
+		return player:GetAttribute("Mission") == nil
+	end, 40), "the mission did not end")
+	local after = owned()
+	assert(#before == 1 and #after == 1 and after[1].hp == before[1].hp, #after .. " owned enemies after a mission's clear, want the stranger's Guardian untouched")
+	unown(STRANGER)
+	standAt(25)
+end, alone = true })
+
+table.insert(checks, { "owner: collision groups: owned enemies touch the map only; wizards pass through each other in the lobby", function()
+	local P = game:GetService("PhysicsService")
+	assert(not P:CollisionGroupsAreCollidable("TowerEnemy", "Wizards") and not P:CollisionGroupsAreCollidable("TowerEnemy", "TowerEnemy"),
+		"TowerEnemy collides with wizards or itself")
+	assert(not P:CollisionGroupsAreCollidable("Wizards", "Wizards"), "wizards collide in the lobby")
+	for _, part in char:GetDescendants() do
+		if part:IsA("BasePart") then
+			assert(part.CollisionGroup == "Wizards", part.Name .. " is not a wizard's part")
+		end
+	end
+	spawnOwned("GreenSlime", ME, here() + Vector3.new(0, 0, 14))
+	local m
+	assert(waitFor(function()
+		for _, c in workspace.Enemies:GetChildren() do
+			if c:GetAttribute("Owner") == ME then
+				m = c
+			end
+		end
+		return m ~= nil
+	end, 3), "my slime did not come to my client")
+	for _, part in m:GetDescendants() do
+		if part:IsA("BasePart") then
+			assert(part.CollisionGroup == "TowerEnemy", part.Name .. " of my slime is not TowerEnemy")
+		end
+	end
+	unown(ME)
+end, alone = true })
+
+table.insert(checks, { "first minute: a new player holds the first wand with Fireball, has no coins and is sent to Stage 1", function()
+	out()
+	local s = market("devReset")
+	assert(s.coins == 0 and s.carried[1] == "Wand01" and slotOf(s, 1) and slotOf(s, 1).ElementId == "Fire" and s.tutorial == "stage1"
+		and s.tower.best == 0, "a new player: " .. s.coins .. " coins, " .. tostring(s.carried[1]) .. ", " .. tostring(s.tutorial))
+	assert(waitFor(function()
+		return arrows() == "Stage 1"
+	end, 2), "the arrows to Stage 1 did not show at once")
+	assert(waitFor(function()
+		return #mineOwned() == 3
+	end, 4), "no three slimes wait in Stage 1")
+end, alone = true })
+
+table.insert(checks, { "first minute: Stage 1's clear brings level 2 and three runes, one of them free, once", function()
+	market("devReset")
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 4), "Stage 1 did not begin with its three slimes")
+	seen = {}
+	win()
+	assert(waitFor(function()
+		return progress().level == 2
+	end, 4) and count("levelUp") == 1, "Stage 1's clear did not bring level 2")
+	assert(pg:FindFirstChild("SpellsmithReveal") == nil and not pg.SpellsmithSpellbook.Enabled, "a window opened by itself")
+	task.wait(2) -- standing on the middle rune's spot as it appears: nothing is taken
+	local s = progress()
+	assert(s.tutorial == "rune" and s.tower.rune == "owed" and not s.unlocked.Burst, "the rune was taken without stepping off: " .. tostring(s.tutorial))
+	moveTo(arenaAt(1) + Vector3.new(0, 0, 12))
+	task.wait(0.6) -- the tower's tick sees me off the runes first
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return progress().unlocked.Burst
+	end, 4), "walking into the middle rune did not take Burst")
+	s = progress()
+	assert(s.tutorial == "forge" and s.tower.rune == "taken" and not s.unlocked.Frost, "after the rune: " .. tostring(s.tutorial))
+	moveTo(arenaAt(1) + Vector3.new(-10, 0, 12))
+	task.wait(0.6)
+	moveTo(arenaAt(1) + Vector3.new(-10, 0, 0))
+	task.wait(1.5)
+	assert(not progress().unlocked.Frost, "a second rune was taken")
+	out()
+end, alone = true })
+
+table.insert(checks, { "first minute: a player who strays keeps the rune, and the portal refuses nobody", function()
+	restored({ tower = { best = 1, rune = "owed" }, tutorial = "rune" })
+	out()
+	seen = {}
+	intoPortal()
+	assert(waitFor(function()
+		return count("chooseMission") > 0
+	end, 4) and count("notice") == 0, "the portal refused or did not open Mission Select")
+	Remotes.Mission:FireServer("enter", 1)
+	assert(waitFor(function()
+		return player:GetAttribute("Mission") == 1
+	end, 25), "the mission did not start")
+	assert(waitFor(function() -- a leave during the arrival's cinematic is not taken: ask again until it is
+		if player:GetAttribute("Mission") ~= nil then
+			Remotes.Mission:FireServer("leave")
+			task.wait(2)
+		end
+		return player:GetAttribute("Mission") == nil
+	end, 40), "the mission did not end")
+	local s = progress()
+	assert(s.tutorial == "done" and s.tower.rune == "owed", "after a mission: " .. tostring(s.tutorial) .. ", rune " .. tostring(s.tower.rune))
+	moveTo(arenaAt(1) + Vector3.new(0, 0, 14))
+	task.wait(0.6)
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return progress().unlocked.Burst
+	end, 4) and #mineOwned() == 0, "the owed rune was not offered again, or slimes came")
+	out()
+end, alone = true })
+
+table.insert(checks, { "first minute: a save from before the tower that owns a wand counts as done", function()
+	local s = restored({ tutorial = "train" }, true)
+	assert(s.tutorial == "done" and s.tower.best == 0 and s.carried[1] == "Wand01", "a save at the old train step: " .. tostring(s.tutorial))
+	s = restored({ owned = { Staff01 = { spells = { false, false, false, false } } }, carried = { "Staff01" }, tutorial = "portal" }, true)
+	assert(s.carried[1] == "Staff01" and #s.carried == 1 and s.tutorial == "done", "a staff's save came back carrying " .. table.concat(s.carried, " "))
+	out()
+end, alone = true })
+
+table.insert(checks, { "first minute: the funnel logs each step once, in order", function()
+	out()
+	market("devReset")
+	seen = {}
+	moveTo(arenaAt(1) + Vector3.new(0, 0, 30))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 4), "Stage 1 did not begin")
+	Remotes.Cast:FireServer(1, CastZones.arenaCentre(1))
+	task.wait(1)
+	win()
+	assert(waitFor(function()
+		return progress().tower.rune == "owed"
+	end, 4), "Stage 1 was not cleared")
+	moveTo(arenaAt(1) + Vector3.new(0, 0, 12))
+	task.wait(0.6) -- the tower's tick sees me off the runes first
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return progress().unlocked.Burst
+	end, 4), "no rune")
+	answered(function()
+		Remotes.SaveSpell:FireServer(2, { ElementId = "Fire", BehaviorId = "Burst", ModifierId = "None" })
+	end)
+	moveTo(arenaAt(2))
+	assert(waitFor(function()
+		return stage() == 2 and player:GetAttribute("TowerLeft") ~= nil
+	end, 5), "Stage 2 did not begin")
+	win()
+	assert(waitFor(function()
+		return player:GetAttribute("TowerCleared") == true
+	end, 4), "Stage 2 was not cleared")
+	task.wait(1)
+	local steps = {}
+	for _, d in seen.funnel or {} do
+		table.insert(steps, d.step)
+	end
+	assert(table.concat(steps, " ") == "firstCast firstKill stage1 runePicked spellForged stage2", table.concat(steps, " "))
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 5), "Stage 1 did not begin again")
+	win()
+	task.wait(1.5)
+	assert(#seen.funnel == 6, "a step was logged twice: " .. #seen.funnel)
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: Stage 1 brings three slimes, and clearing it pays once and opens stage 2", function()
+	out()
+	local coins = restored({ tower = { best = 0, rune = "taken" } }).coins -- the rune already had: replays bring slimes
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 4), "Stage 1 did not begin with three")
+	for _, e in mineOwned() do
+		assert(e.type == "GreenSlime" and e.hp == 35, e.type .. " with " .. e.hp)
+	end
+	win()
+	assert(waitFor(function()
+		return player:GetAttribute("TowerCleared") == true
+	end, 3), "not cleared")
+	local s = progress()
+	local first = s.coins - coins
+	assert(s.tower.best == 1 and first >= 25 + 12 and #mineOwned() == 0, "after the first clear: best " .. s.tower.best .. ", +" .. first .. " coins")
+	moveTo(arenaAt(2))
+	assert(waitFor(function()
+		return stage() == 2
+	end, 4), "stage 2 did not open")
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 5), "stage 1 did not bring its slimes again")
+	coins = progress().coins
+	win()
+	task.wait(1)
+	assert(progress().tower.best == 1 and progress().coins - coins < first, "a second clear paid the clear reward")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: leaving any way removes my enemies", function()
+	restored({ tower = { best = 3 }, level = 30 })
+	out()
+	for _, how in { "walk", "leave", "fall" } do
+		moveTo(arenaAt(2))
+		assert(waitFor(function()
+			return #mineOwned() == 4
+		end, 5), how .. ": stage 2's enemies did not come")
+		if how == "walk" then
+			moveTo(CFrame.new(0, 3.5, 60))
+		elseif how == "leave" then
+			Remotes.Tower:FireServer("leave")
+		else
+			fall()
+		end
+		assert(waitFor(function()
+			return #mineOwned() == 0
+		end, 3), "enemies left after " .. how)
+		if how == "leave" then -- Leave's move to the entrance is covered and comes a moment later
+			assert(waitFor(function()
+				return flatDist(here(), Vector3.new(0, 0, 36)) < 6
+			end, 10), "Leave did not put me at the tower's entrance")
+		end
+	end
+	char = player.CharacterAdded:Wait()
+	assert(waitFor(function()
+		return stage() == 2 and #mineOwned() == 4
+	end, 15), "the stage did not start over where I fell")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: a locked stage gives nothing and puts me back", function()
+	restored({ tower = { best = 0 } })
+	out()
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1
+	end, 4), "stage 1 did not begin")
+	char:PivotTo(arenaAt(2))
+	task.wait(2)
+	assert(stage() == 1 and CastZones.towerArena(here()) == 1, "walking into the locked stage 2 did not put me back into arena 1")
+	char:PivotTo(arenaAt(5))
+	assert(waitFor(function() -- a far move is covered, and the place there streams in first
+		return stage() == nil and flatDist(here(), Vector3.new(0, 0, 36)) < 6
+	end, 12) and progress().tower.best == 0, "a jump into stage 5 was not sent back to the entrance")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: a save without the field starts at 0, and a rebirth keeps it", function()
+	assert(restored({}, true).tower.best == 0, "a save without the tower did not start at 0")
+	restored({ tower = { best = 7 }, level = 25 })
+	Remotes.Meta:FireServer("rebirth")
+	task.wait(1.5)
+	local s = progress()
+	assert(s.rebirths == 1 and s.tower.best == 7, "after a rebirth: rebirths " .. tostring(s.rebirths) .. ", best " .. tostring(s.tower.best))
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: gates are green up to my best stage plus one and red past it, the bar counts my enemies", function()
+	restored({ tower = { best = 1 } })
+	moveTo(arenaAt(1))
+	local function open(i)
+		local g = gates():FindFirstChild("Gate" .. i)
+		return g and not g.CanCollide and g.Color.G > g.Color.R
+	end
+	assert(waitFor(function()
+		return open(1) and open(2) and gates():FindFirstChild("Gate3") ~= nil and not open(3)
+	end, 5), "the gates are not green, green, red")
+	assert(string.find(texts(gates().Gate2), "Stage 2", 1, true), "gate 2 does not say Stage 2")
+	assert(waitFor(function()
+		return string.find(texts(pg.SpellsmithTower), "Stage 1  ·  3 left", 1, true) ~= nil and goalNow() == ""
+	end, 5), "the bar says " .. texts(pg.SpellsmithTower) .. " and the goals panel " .. goalNow())
+	win()
+	assert(waitFor(function()
+		return string.find(texts(pg.SpellsmithTower), "Stage 1  ·  Clear", 1, true) ~= nil
+	end, 3), "the bar does not say Clear")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: boss stages: the boss with its minions, never past the cap, cleared when the boss falls", function()
+	for _, n in { 10, 20, 30 } do
+		restored({ tower = { best = n - 1 }, level = 80 })
+		out()
+		moveTo(byStone())
+		Remotes.Tower:FireServer("jump", n)
+		assert(waitFor(function()
+			return stage() == n
+		end, 12), "no jump to " .. n)
+		assert(waitFor(function()
+			return #mineOwned() == 1 + TowerConfig.bossMinions
+		end, 5), "stage " .. n .. " has " .. #mineOwned() .. " enemies")
+		for _, e in mineOwned() do
+			assert(not e.dormant, e.type .. " sleeps")
+		end
+		assert(string.find(texts(gates()["Gate" .. n]), "BOSS", 1, true), "gate " .. n .. " does not say BOSS")
+		local t = os.clock()
+		while n == 10 and os.clock() - t < 12 do -- past the Guardian's first summons
+			assert(#mineOwned() <= TowerConfig.maxEnemies, "over the cap")
+			task.wait(0.5)
+		end
+		win()
+		assert(waitFor(function()
+			return player:GetAttribute("TowerCleared") == true and #mineOwned() == 0
+		end, 4) and progress().tower.best == n, "stage " .. n .. " was not cleared")
+	end
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: the lap: past arena 30 comes stage 31 in arena 1, stronger, under the lobby's music", function()
+	restored({ tower = { best = 30 }, level = 80 })
+	out()
+	moveTo(byStone())
+	Remotes.Tower:FireServer("jump", 30)
+	assert(waitFor(function()
+		return stage() == 30
+	end, 12), "no jump to 30")
+	win()
+	task.wait(1)
+	local lobby = game:GetService("SoundService"):FindFirstChild("Music_lobby")
+	assert(waitFor(function()
+		return lobby and lobby.Volume > 0
+	end, 6), "the lobby's music does not play in arena 30")
+	moveTo(arenaAt(30) + Vector3.new(0, 0, -64))
+	assert(waitFor(function()
+		return stage() == 31 and CastZones.towerArena(here()) == 1
+	end, 15), "no stage 31 in arena 1")
+	assert(waitFor(function()
+		return #mineOwned() == 3
+	end, 5) and mineOwned()[1].hp > 35, "stage 31's slimes are not stronger")
+	assert(string.find(texts(gates().Gate2), "32", 1, true), "gate 2 does not say 32 on the second lap")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: the jump stone takes me to my next stage or a boss I beat, and nowhere else", function()
+	restored({ tower = { best = 12 } })
+	out()
+	Remotes.Tower:FireServer("jump", 13)
+	task.wait(2)
+	assert(stage() == nil, "a jump away from the stone worked")
+	moveTo(byStone())
+	Remotes.Tower:FireServer("jump", 12)
+	task.wait(2)
+	assert(stage() == nil, "a jump to a stage not offered worked")
+	Remotes.Tower:FireServer("jump", 10)
+	assert(waitFor(function()
+		return stage() == 10
+	end, 12), "the jump to the beaten boss stage 10 did not work")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: the Highest Stage board stands with the other two", function()
+	local boards = workspace.Map.Lobby.Leaderboards
+	assert(boards:FindFirstChild("Power") and boards:FindFirstChild("Stage") and boards:FindFirstChild("Rebirths"), "three boards are not there")
+	assert(waitFor(function()
+		return string.find(texts(boards.Stage), "HIGHEST STAGE", 1, true) ~= nil
+	end, 5), "the middle board does not say HIGHEST STAGE")
+end, alone = true })
 
 local report, failed = {}, 0
 Remotes.DevUnlockAll:FireServer()

@@ -17,6 +17,7 @@ local Store = require(script.Parent.StoreService)
 local Capes = require(script.Parent.CapeService)
 local Rewards = require(script.Parent.RewardsService)
 local Boards = require(script.Parent.LeaderboardService)
+local Tower = require(script.Parent.TowerService)
 Store.start() -- the Robux purchases: first, so a purchase waiting since a last visit is paid on joining
 Rewards.start() -- daily rewards, gifts, quests, codes, friends and invites: before any progress loads (it restores quests)
 
@@ -167,14 +168,34 @@ local function setWalk(char)
 	end
 end
 
+-- Every part of a wizard is in the Wizards collision group (since 2026-12-15): owned tower enemies never touch it
+-- (EnemyService's groups), and on a lobby server wizards pass through each other, so nobody blocks a gate or a counter.
+local PhysicsService = game:GetService("PhysicsService")
+PhysicsService:CollisionGroupSetCollidable("Wizards", "Wizards", Mission.isMissionServer())
+local function wizard(char)
+	local function put(part)
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Wizards"
+		end
+	end
+	for _, part in char:GetDescendants() do
+		put(part)
+	end
+	char.DescendantAdded:Connect(put)
+end
+
 local function onPlayer(player)
 	player.CharacterAdded:Connect(function(char)
+		wizard(char)
 		task.spawn(Capes.characterAdded, player, char) -- the cape worn, once the avatar has loaded
 		setWalk(char)
 		Progression.applyHealth(player, true) -- health from level, rebirths and cape (wiki/concepts/player-stats.md)
 		char:WaitForChild("RightHand", 5)
 		hold(player, char)
 	end)
+	if player.Character then
+		wizard(player.Character)
+	end
 	Progression.add(player) -- yields while the saved progress loads
 	setWalk(player.Character) -- the character may have come before the hook above
 	hold(player, player.Character)
@@ -254,6 +275,20 @@ Remotes.Market.OnServerEvent:Connect(function(player, action, a, b)
 	elseif action == "devWhere" then
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		Remotes.Fx:FireClient(player, "where", { pos = root and root.Position })
+	-- the owner checks (studio/check_casts.luau, since 2026-12-15): an enemy with an owner (another's: a made-up id such
+	-- as -1), the server's list of owned enemies, and an owner's enemies removed
+	elseif action == "devSpawn" and type(a) == "table" and typeof(a.pos) == "Vector3" and type(a.type) == "string" then
+		Enemy.spawn(a.type, a.pos, { ownerId = tonumber(a.owner), aggro = 30 })
+	elseif action == "devOwned" then
+		local list = {}
+		for owner, enemies in Enemy.owned do
+			for _, e in enemies do
+				table.insert(list, { type = e.typeId, owner = owner, pos = e.root.Position, home = e.home, hp = e.hp, dormant = e.dormant == true })
+			end
+		end
+		Remotes.Fx:FireClient(player, "devOwned", { list = list })
+	elseif action == "devUnown" and type(a) == "number" then
+		Enemy.removeOwned(a)
 	end
 end)
 
@@ -372,11 +407,7 @@ Remotes.Mission.OnServerEvent:Connect(function(player, action, missionId)
 	if action == "leave" then
 		Mission.leave(player)
 	elseif action == "enter" or action == "arena" then
-		local refusal = Progression.portalRefusal(player)
-		if refusal then
-			Remotes.Fx:FireClient(player, "notice", { text = refusal })
-			return
-		end
+		-- the portal refuses nobody (since 2026-12-15); going on ends the tutorial (Progression.portalUsed)
 		if action == "arena" then
 			if not (Mission.engaged(player) or Mission.isMissionServer()) then
 				Arena.enter(player)
@@ -406,7 +437,6 @@ Progression.onCape = function(player)
 	Capes.dress(player)
 end
 Capes.start(Progression) -- the podium's capes and levitation's check (CapeService)
-Portal.refusal = Progression.portalRefusal -- no wand or no training, no missions
 Portal.onUse = Mission.portalUsed
 for _, marker in ipairs(workspace:WaitForChild("EnemySpawns"):GetChildren()) do
 	if marker:GetAttribute("EnemyType") == "Dummy" then
@@ -417,6 +447,7 @@ Enemy.start()
 Portal.start()
 Mission.start()
 Arena.start()
+Tower.start() -- the endless tower, on lobby servers (TowerService)
 Boards.start() -- the lobby's leaderboards
 
 -- The shop's rack and wall show each wand and staff with its effects too.

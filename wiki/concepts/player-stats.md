@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, combat, balance, ui]
 aliases: [Player stats, Stats, Power, Health, Max health, Mana stat, Mana regen, Damage multiplier, Coin multiplier, XP multiplier, Name plates, Leaderboards, Stats.luau, Wizard Stats]
-updated: 2026-12-14
+updated: 2026-12-15
 reviewed: true
 ---
 # Player stats
@@ -38,7 +38,7 @@ At level 70 with ten rebirths and the same gear Power is about 2,640. The number
 | Doubled by | the 2x Coins pass, a coin potion (×4 with both) | the 2x XP pass, an XP potion |
 | Then + percent | VIP 25, rebirths 25 each, friends in the server 10 each (up to 4), Premium 10, the group 10 | VIP 25, rebirths 20 each, friends 10 each, Premium 10 |
 
-So coins go from ×1 to ×17.4 (both doubles, VIP, ten rebirths, four friends, Premium, the group). The tutorial's training hits, daily rewards, gifts, codes and bought coins are not multiplied. The Wizard Stats window lists each bonus a player has (`Stats.bonusLines`).
+So coins go from ×1 to ×17.4 (both doubles, VIP, ten rebirths, four friends, Premium, the group). Daily rewards, gifts, codes and bought coins are not multiplied (nor, until 2026-12-15, the tutorial's training hits). The Wizard Stats window lists each bonus a player has (`Stats.bonusLines`).
 
 **Where they show**
 
@@ -49,11 +49,14 @@ So coins go from ×1 to ×17.4 (both doubles, VIP, ten rebirths, four friends, P
 
 **Checked in Studio playtests on 2026-12-14** (a throwaway save key, deleted after, and the test scores taken off the boards): at level 30 health 216 and mana 158 (Power 374); the Sakura Mantle bought: health 276, damage ×1.29, Power 562; reborn: health 185, mana 110, damage ×1.42, coins ×1.25, XP ×1.20; VIP coins ×1.50, a Mega Potion and VIP ×3.00; at level 50 with 5 rebirths and the Archmage Regalia health 601, damage ×2.62, Power 1,287 (no item in hand), each as the rules above give. The Power badge, potion pills, Wizard Stats window and a name plate seen; the boards drawn with entries. Not checked: two players (friend bonus, others' plates), Premium, a group, a live server's boards over time.
 
+**Highest Stage** (since 2026-12-15): a third leaderboard, "HIGHEST STAGE", the middle of three along the lobby's south wall (Power at (−32, 150), Highest Stage at (0, 150), Rebirths at (32, 150)): each player's `tower.best` ([[endless-tower]]), in the OrderedDataStore `SpellsmithStage_v1` (`LeaderboardService.luau`); a score of 0 is not written.
+
 ## Decisions
 
 - **2026-12-14 — Stats from levels, rebirths, the item and the cape; Power as their sum.** Health +4 and mana +2 a level, +25 and +10 a rebirth; damage multiplied by item, cape and rebirths; Power = health + mana + damage, defense and resistance points. *Why:* the owner asked for health and mana that increase and "a general power number which could be all stats combined"; levels gave nothing past level 20 before. One shared module keeps the server's numbers and the client's display equal. *Instead of:* a separate stat point system to spend (more UI, little gain), or Power as a level-only number.
 - **2026-12-14 — Multipliers: doubles multiply, bonuses add.** The 2x passes and potions multiply; VIP, rebirths, friends, Premium and the group add percents. *Why:* doubling is what players expect a "2x" to do, while stacking every percent multiplicatively would run away. *Instead of:* everything multiplying.
 - **2026-12-14 — Name plates and two leaderboards.** *Why:* progress others can see is a reason to progress (status), and boards near the spawn invite competition. *Instead of:* Roblox's leaderstats list only.
+- **2026-12-15 — A third leaderboard, Highest Stage, between the other two along the south wall.** *Why:* the tower's design: the highest stage is what the tower is played for. *Instead of:* two boards by the walk to the bridge (2026-12-14), which the new lobby moved.
 
 ## Related
 

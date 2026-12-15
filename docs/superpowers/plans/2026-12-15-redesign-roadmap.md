@@ -41,7 +41,7 @@ Agreed by the owner ("Yes!"): one project at a time, each with its own design, t
 
 | # | Project | State |
 |---|---|---|
-| 1 | The endless tower, the new first minute and the lobby move | Designed and approved. Plan written. Not built |
+| 1 | The endless tower, the new first minute and the lobby move | Built on 2026-12-15 on the Windows PC (the lobby to the owner's new drawing); the trial on a phone, 20 players a server and the stopwatch run are the owner's steps |
 | 2 | The gear screen and enchanting | Agreed in outline. Several rules are proposals. Needs its design |
 | 3 | Co-op maps in three difficulties | Agreed in outline. Needs its design |
 

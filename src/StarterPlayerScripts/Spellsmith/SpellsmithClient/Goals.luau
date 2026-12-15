@@ -15,6 +15,7 @@
 -- one line a row. Nothing here decides anything: it only reads the player's state.
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local player = game:GetService("Players").LocalPlayer
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
@@ -50,7 +51,7 @@ local CW, CROW, CTOP, CBOTTOM, CSLICE = 340, 26, 9, 9, 0.1
 local C_TEXT_X, C_TITLE_X, C_TEXT_R = 44, 84, 322 -- the tag, the title, the right end of the numbers and the bar
 local BAR_GOLD = Color3.fromRGB(226, 164, 46)
 local TURN = 7 -- seconds each long-term goal shows before the next
-local STEPS = { "wand", "rune", "forge", "train", "portal" } -- the tutorial's steps, for "Step n / 5"
+local STEPS = { "stage1", "rune", "forge" } -- the tutorial's steps, for "Step n of 3" (since 2026-12-15; five before: wand, rune, forge, train, portal)
 
 local panel, rows = nil, {}
 local state
@@ -87,19 +88,16 @@ local function nowGoal()
 	if step ~= "done" then
 		local n = stepIndex(step)
 		local goal = { key = "tutorial:" .. step, head = "NOW  ·  STEP " .. n .. " OF " .. #STEPS, have = n - 1, need = #STEPS }
-		if step == "wand" then
-			goal.title, goal.icon = "Buy your first wand", { ui = "icon_wand" }
+		if step == "stage1" then
+			goal.title, goal.icon = "Clear Stage 1", { ui = "icon_play" }
+			local left = player:GetAttribute("TowerStage") == 1 and player:GetAttribute("TowerLeft")
+			goal.value = if type(left) == "number" then left .. " left" else "Over the bridge"
 		elseif step == "rune" then
-			goal.title, goal.icon = "Learn a rune", { ui = "icon_runes" }
-		elseif step == "forge" then
+			goal.title, goal.icon = "Pick a rune", { ui = "icon_runes" }
+			goal.value = "Walk into one"
+		else
 			goal.title, goal.icon = "Forge a new spell", { ui = "icon_spellbook" }
 			goal.value = touch and "Spellbook" or "Press B"
-		elseif step == "train" then
-			goal.title, goal.icon = "Hit the training dummy", { ui = "icon_mouse" }
-			goal.have, goal.need = state.trainHits or 0, Config.TrainingHits
-			goal.key ..= ":" .. goal.have
-		else
-			goal.title, goal.icon = "Step into the portal", { ui = "icon_play" }
 		end
 		return goal
 	end

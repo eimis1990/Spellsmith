@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Crystalline Spore Behemoth, Behemoth, Mission 3 boss, SporeBehemoth]
-updated: 2026-12-13
+updated: 2026-12-15
 reviewed: true
 ---
 # Crystalline Spore Behemoth
@@ -46,12 +46,15 @@ Its summoned minions do not count towards the mission's tally and vanish when it
 
 **Motion**: slow, heavy strides with its arms swinging; the heart crystal beats with light; the crown glints; spores drift from its shoulders' mushrooms and crystal dust from its claws.
 
+**In the endless tower** (since 2026-12-15): the boss of stage 30 of each lap, woken at once there (it sleeps until a mission's gate seals), in the middle of its arena with three of its theme's first enemy, at the stage's strength (×1.27 at stage 10, ×1.57 at 20, ×1.87 at 30), owned by the player who entered; its summons are theirs and never take them past 8 enemies ([[endless-tower]]).
+
 ## Decisions
 
 - **2026-12-13 — It sleeps until the gate seals, and its awakening is the server's.** *Why:* the owner: the boss should have a cinematic like every mission's and "show off somehow during that cut scene so it would show how strong he is"; a server-timed awakening shows every player the same rise, roar, spikes and slam, and keeps it from attacking during the cinematic. *Instead of:* Mission 2's roar played on the watching client only, while the boss could already act.
 - **2026-12-13 — Health 2,400, two phases.** *Why:* Mission 3's players carry better wands than Mission 2's (the Overlord has 1,500); the second phase adds two new patterns, as the Overlord's does. A first guess ([[open-questions]]). In a playtest, the owner's level-40 save brought it from 2,400 to 106 in 16 s of casting.
 - **2026-12-13 — Resists Earth and Nature.** *Why:* it is crystal on stone, crowned in spores ([[enemy-behavior]]).
 - **2026-12-13 — Its glow at 1.4.** *Why:* at 2.2 it looked white all over when awake. *Instead of:* the Overlord's strength.
+- **2026-12-15 — It is the tower's boss of stage 30 of each lap.** *Why:* the three bosses the game has cover stages 10, 20 and 30 at launch ([[endless-tower]]). *Instead of:* seven new bosses first.
 
 ## Related
 

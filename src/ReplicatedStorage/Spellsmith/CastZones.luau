@@ -110,6 +110,41 @@ function CastZones.canCast(position)
 	return false
 end
 
+-- The endless tower's marks (since 2026-12-15; studio/build_tower.luau writes them on Map.Tower, a Folder, so every
+-- client has them): { origin = arena 1's centre, gate1, pitch (centre to centre), radius, arenas, entrance (a CFrame:
+-- the bridge's south end, facing the tower) }, or nil in a place without the tower.
+local tower = nil
+function CastZones.tower()
+	if tower then
+		return tower
+	end
+	local map = workspace:FindFirstChild("Map")
+	local folder = map and map:FindFirstChild("Tower")
+	local origin = folder and folder:GetAttribute("Origin")
+	if typeof(origin) == "Vector3" then
+		tower = { origin = origin, gate1 = folder:GetAttribute("Gate1"), pitch = folder:GetAttribute("Pitch"),
+			radius = folder:GetAttribute("Radius"), arenas = folder:GetAttribute("Arenas"), entrance = folder:GetAttribute("Entrance") }
+	end
+	return tower
+end
+
+-- The middle of arena i, on its floor.
+function CastZones.arenaCentre(i)
+	local t = CastZones.tower()
+	return t.origin + Vector3.new(0, 0, -t.pitch * (i - 1))
+end
+
+-- The arena a position is in: for one north of gate 1 within radius + 8 of the tower's line, the arena whose slot it is
+-- in (arena i's runs from gate i to gate i + 1; the strip behind the last gate is slot arenas + 1); else nil.
+function CastZones.towerArena(position)
+	local t = CastZones.tower()
+	if not t or position.Z > t.gate1.Z or math.abs(position.X - t.origin.X) > t.radius + 8 then
+		return nil
+	end
+	local slot = math.floor((t.gate1.Z - position.Z) / t.pitch) + 1
+	return if slot <= t.arenas + 1 then slot else nil
+end
+
 -- What the client says when a cast is refused at position: the arena's safe zone, or the lobby.
 function CastZones.refusal(position)
 	if CastZones.inArena(position) then

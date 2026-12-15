@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
+local PhysicsService = game:GetService("PhysicsService")
 local HUDArt = require(ReplicatedStorage.Spellsmith:WaitForChild("HUDArt"))
 local Defs = require(ReplicatedStorage.Spellsmith:WaitForChild("SpellDefinitions"))
 local Config = require(ReplicatedStorage.Spellsmith:WaitForChild("Config"))
@@ -15,6 +16,56 @@ local Brains = require(script.Parent:WaitForChild("EnemyBrains"))
 local EnemyService = {}
 local enemies = {} -- alive enemy records
 EnemyService.list = enemies
+-- Ownership (since 2026-12-15, the endless tower: wiki/concepts/endless-tower.md). An enemy spawned with an owner (a
+-- player's UserId, opts.ownerId) chases, hurts, slows, alarms, heals and pays that player alone, is hit only by their
+-- spells, and sends its events to their client only; every other client takes it out of its own world
+-- (TowerController.luau). shared: the enemies with no owner (the missions', the training dummies); owned[userId]: each
+-- owner's. Both are kept in step with list by track and untrack.
+local shared, owned = {}, {}
+EnemyService.shared, EnemyService.owned = shared, owned
+EnemyService.onOwnedDeath = nil -- function(enemy), for an owned enemy that falls, in place of onDeath; set by TowerService
+EnemyService.ownedCap = math.huge -- a summons is skipped while its owner has this many enemies alive (TowerService)
+local function track(e)
+	table.insert(enemies, e)
+	if e.ownerId then
+		owned[e.ownerId] = owned[e.ownerId] or {}
+		table.insert(owned[e.ownerId], e)
+	else
+		table.insert(shared, e)
+	end
+end
+local function untrack(e)
+	local list = if e.ownerId then owned[e.ownerId] else shared
+	for _, l in { enemies, list } do
+		local i = l and table.find(l, e)
+		if i then
+			table.remove(l, i)
+		end
+	end
+	if e.ownerId and owned[e.ownerId] and #owned[e.ownerId] == 0 then
+		owned[e.ownerId] = nil
+	end
+end
+-- The enemies a player (by UserId; nil: nobody's) may fight: the shared ones and their own.
+function EnemyService.targets(userId)
+	local mine = userId and owned[userId]
+	if not mine then
+		return shared
+	end
+	local all = table.clone(shared)
+	table.move(mine, 1, #mine, #all + 1, all)
+	return all
+end
+-- How many enemies this owner has alive.
+function EnemyService.ownedCount(userId)
+	local mine = owned[userId]
+	return mine and #mine or 0
+end
+-- Whether enemy e may deal with this player at all: e has no owner, or the player is its owner.
+local function mine(e, player)
+	return e.ownerId == nil or (player ~= nil and player.UserId == e.ownerId)
+end
+EnemyService.mine = mine
 EnemyService.onDefeat = nil -- function(player, enemy), for every player who damaged an enemy that fell; set by Main
 EnemyService.onDeath = nil -- function(enemy), once for every enemy that falls; set by Main
 -- The share of a hit that reaches a player (their wand or staff's defense, their cape's resistance to the hit's
@@ -47,6 +98,31 @@ local KNOCK_SPEED = 30 -- studs a second at which a knockback drives an enemy ba
 local SHOVE = 1 -- studs a projectile's hit pushes its enemy back
 local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
+
+-- Collision groups (since 2026-12-15): an owned enemy's parts are TowerEnemy, which collides with the map but not with
+-- wizards (Main.server.luau puts every character in Wizards) or other owned enemies, so one player's fight never blocks
+-- another's. The groups are made here, on the server, and replicate.
+for _, name in { "TowerEnemy", "Wizards" } do
+	if not PhysicsService:IsCollisionGroupRegistered(name) then
+		PhysicsService:RegisterCollisionGroup(name)
+	end
+end
+PhysicsService:CollisionGroupSetCollidable("TowerEnemy", "Wizards", false)
+PhysicsService:CollisionGroupSetCollidable("TowerEnemy", "TowerEnemy", false)
+
+-- Sends an enemy's event: to its owner's client alone when it has an owner (to nobody once they have left), else to
+-- every client. e may be nil (an event with no enemy behind it), or { ownerId = ... }.
+local function send(e, name, data)
+	local owner = e and e.ownerId
+	if owner then
+		local player = Players:GetPlayerByUserId(owner)
+		if player then
+			Fx:FireClient(player, name, data)
+		end
+	else
+		Fx:FireAllClients(name, data)
+	end
+end
 
 local function flat(v)
 	return Vector3.new(v.X, 0, v.Z)
@@ -434,7 +510,7 @@ local function resistance(def)
 	return color and "Resists " .. table.concat(names, " & "), color
 end
 
-local function healthBar(root, def)
+local function healthBar(root, def, maxHp)
 	local resists, resistColor = resistance(def)
 	local grow = resists and 1.36 or 1 -- the line under the bar makes the plate that much taller
 	local height = (def.boss and 2.4 or 1.7) * grow
@@ -470,7 +546,7 @@ local function healthBar(root, def)
 	ui("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, top), ColorSequenceKeypoint.new(0.45, mid), ColorSequenceKeypoint.new(1, bottom) }) }, fill)
 	local text = ui("TextLabel", {
 		Name = "HP", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = HEAVY, TextScaled = true,
-		TextColor3 = Color3.new(1, 1, 1), Text = def.hp .. " / " .. def.hp, ZIndex = 2,
+		TextColor3 = Color3.new(1, 1, 1), Text = maxHp .. " / " .. maxHp, ZIndex = 2,
 	}, back)
 	ui("UIPadding", { PaddingTop = UDim.new(0.1, 0), PaddingBottom = UDim.new(0.08, 0) }, text)
 	ui("UIStroke", { Color = INK, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, text)
@@ -534,13 +610,19 @@ function EnemyService.spawn(typeId, position, opts)
 		end
 	end
 
+	-- an owned enemy's strength (TowerStages.strength) multiplies its health, its hits, its coins and its XP
+	local strength = opts.strength or 1
+	local maxHp = if def.dummy then def.hp else math.max(1, math.floor(def.hp * strength + 0.5))
 	local e = {
 		typeId = typeId,
 		def = def,
 		model = model,
 		root = root,
 		hum = hum,
-		hp = def.hp,
+		hp = maxHp,
+		maxHp = maxHp,
+		strength = strength,
+		ownerId = opts.ownerId,
 		home = Vector3.new(position.X, position.Y, position.Z), -- its Y is set to the floor below
 		yaw = opts.yaw or 0,
 		aggro = opts.aggro or def.aggro, -- territory radius around home; a spawn can override it
@@ -580,9 +662,9 @@ function EnemyService.spawn(typeId, position, opts)
 		e.label = root.Stats.Label
 		table.insert(EnemyService.dummies, e)
 	else
-		e.fill, e.hpText = healthBar(root, def)
-		model:SetAttribute("HP", def.hp)
-		model:SetAttribute("MaxHP", def.hp)
+		e.fill, e.hpText = healthBar(root, def, maxHp)
+		model:SetAttribute("HP", maxHp)
+		model:SetAttribute("MaxHP", maxHp)
 	end
 
 	-- stood on the floor under the marker (until 2026-12-13 on y = 0, where Mission 1's ground is)
@@ -596,11 +678,19 @@ function EnemyService.spawn(typeId, position, opts)
 		e.dormant = true
 		model:SetAttribute("Dormant", true)
 	end
+	if e.ownerId then -- before it is parented, so no other client ever sees it without its owner
+		model:SetAttribute("Owner", e.ownerId)
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CollisionGroup = "TowerEnemy"
+			end
+		end
+	end
 	model.Parent = folder
 	if hum then
 		root:SetNetworkOwner(nil) -- server-owned so clients cannot move enemies
 	end
-	table.insert(enemies, e)
+	track(e)
 	return e
 end
 
@@ -608,20 +698,21 @@ end
 
 local function kill(e)
 	e.dead = true
-	local index = table.find(enemies, e)
-	if index then
-		table.remove(enemies, index)
-	end
-	Fx:FireAllClients("death", { pos = e.root.Position, color = e.def.color, size = e.def.radius, boss = e.def.boss })
+	untrack(e)
+	send(e, "death", { pos = e.root.Position, color = e.def.color, size = e.def.radius, boss = e.def.boss })
 	if EnemyService.onDefeat then
-		-- progression is awarded once to every player who damaged this enemy
+		-- progression is awarded once to every player who damaged this enemy (an owned one: only its owner can)
 		for player in pairs(e.contributors) do
-			if player.Parent then
+			if player.Parent and mine(e, player) then
 				EnemyService.onDefeat(player, e)
 			end
 		end
 	end
-	if EnemyService.onDeath then
+	if e.ownerId then
+		if EnemyService.onOwnedDeath then
+			EnemyService.onOwnedDeath(e)
+		end
+	elseif EnemyService.onDeath then
 		EnemyService.onDeath(e)
 	end
 	if e.summoner then
@@ -631,36 +722,59 @@ local function kill(e)
 end
 
 local function showHealth(e)
-	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / e.def.hp, 0, 1), 1)
-	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. e.def.hp
+	e.fill.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1)
+	e.hpText.Text = math.max(0, math.ceil(e.hp)) .. " / " .. e.maxHp
 	e.model:SetAttribute("HP", math.max(0, e.hp))
 end
 
 local peaceful = false -- true after a mission's boss falls: remaining enemies stand down and deal no damage
+-- Whether enemy e stands down: a mission's peace reaches only the enemies nobody owns (a tower stage on the same server
+-- in Studio fights on). e may be nil (an attack with no enemy behind it).
+local function calm(e)
+	return peaceful and not (e and e.ownerId)
+end
 
--- Removes every enemy but the training dummy, without rewards: the end of a mission run.
+-- Removes every enemy but the training dummy and the owned ones, without rewards: the end of a mission run.
 function EnemyService.clear()
 	peaceful = false
 	for i = #enemies, 1, -1 do
 		local e = enemies[i]
-		if not e.def.dummy then
+		if not e.def.dummy and not e.ownerId then
 			e.dead = true
-			table.remove(enemies, i)
+			untrack(e)
 			e.model:Destroy()
 		end
 	end
+end
+
+-- Removes this owner's enemies, without rewards, events or callbacks: they left their stage, fell, jumped away or left
+-- the game. Returns how many went.
+function EnemyService.removeOwned(ownerId)
+	local list = owned[ownerId]
+	if not list then
+		return 0
+	end
+	local n = 0
+	for _, e in ipairs(table.clone(list)) do
+		e.dead = true
+		untrack(e)
+		e.model:Destroy()
+		n += 1
+	end
+	owned[ownerId] = nil
+	return n
 end
 
 -- Immediately dissolves every boss-summoned minion with a visual puff (no rewards) when the boss falls.
 function EnemyService.banishMinions()
 	for i = #enemies, 1, -1 do
 		local e = enemies[i]
-		if e.minion then
+		if e.minion and not e.ownerId then -- a mission's: a tower boss's minions are its stage's (TowerService)
 			e.dead = true
 			local pos = e.root and e.root.Position
-			table.remove(enemies, i)
+			untrack(e)
 			if pos then
-				Fx:FireAllClients("death", { pos = pos, color = e.def.color, size = e.def.size.Y, boss = false })
+				send(e, "death", { pos = pos, color = e.def.color, size = e.def.size.Y, boss = false })
 			end
 			if e.model then
 				e.model:Destroy()
@@ -676,8 +790,8 @@ end
 -- A boss that outlives a player is at full health when they come back.
 function EnemyService.healBosses()
 	for _, e in ipairs(enemies) do
-		if e.def.boss then
-			e.hp = e.def.hp
+		if e.def.boss and not e.ownerId then
+			e.hp = e.maxHp
 			e.enraged = false -- the Overlord's second phase starts again
 			e.phase = 0
 			showHealth(e)
@@ -696,8 +810,8 @@ end
 
 -- Returns damage dealt and whether it was resisted. The amount always comes from server-side spell stats.
 function EnemyService.damage(e, amount, elementId, player)
-	if e.dead then
-		return 0, false
+	if e.dead or (player and not mine(e, player)) then
+		return 0, false -- another wizard's tower enemy: their spells pass it by
 	end
 	local def = e.def
 	local mult = def.resist and def.resist[elementId] or 1
@@ -859,10 +973,11 @@ function EnemyService.knock(e, dir, distance)
 	return true
 end
 
--- Enemies whose body overlaps the circle, nearest first. ponytail: 2D test, assumes a flat arena.
-function EnemyService.inRadius(pos, radius, cap, exclude)
+-- Enemies whose body overlaps the circle, nearest first, of those a player (by UserId) may fight: the shared ones and
+-- their own (all of them when userId is nil). ponytail: 2D test, assumes a flat arena.
+function EnemyService.inRadius(pos, radius, cap, exclude, userId)
 	local found = {}
-	for _, e in ipairs(enemies) do
+	for _, e in ipairs(if userId then EnemyService.targets(userId) else enemies) do
 		if not (exclude and exclude[e]) then
 			local p = e.root.Position
 			local dx, dz = p.X - pos.X, p.Z - pos.Z
@@ -885,9 +1000,12 @@ end
 
 -- Players standing in a circle on the floor at `at` (2D, within a band of height: Mission 2 has terraces), each with
 -- their character's root. Players more than 4 studs below the floor or 10 above it are out of it.
-local function playersIn(at, radius)
+local function playersIn(at, radius, ownerId)
 	local out = {}
 	for _, player in ipairs(Players:GetPlayers()) do
+		if ownerId and player.UserId ~= ownerId then
+			continue -- an owned enemy's attack reaches its owner alone
+		end
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -904,8 +1022,9 @@ end
 -- source: the enemy whose attack it is; its type's element (Types) is the hit's, which a cape can resist.
 local function hurt(list, damage, source)
 	local element = source and source.def and source.def.element
+	local strength = source and source.strength or 1
 	for _, p in ipairs(list) do
-		p.hum:TakeDamage(damage * EnemyService.defense(p.player, element))
+		p.hum:TakeDamage(damage * strength * EnemyService.defense(p.player, element))
 	end
 end
 
@@ -921,12 +1040,12 @@ end
 -- point.
 function EnemyService.telegraph(pos, radius, delay, damage, source, kind, onHit)
 	local at = floorPoint(pos)
-	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = delay, kind = kind })
+	send(source, "telegraph", { pos = at, radius = radius, delay = delay, kind = kind })
 	task.delay(delay, function()
-		if peaceful or (source and source.dead) then
+		if calm(source) or (source and source.dead) then
 			return
 		end
-		local list = playersIn(at, radius)
+		local list = playersIn(at, radius, source and source.ownerId)
 		hurt(list, damage, source)
 		if onHit and #list > 0 then
 			onHit(list)
@@ -977,7 +1096,7 @@ local function alarm(e, player, now)
 	e.alarmedAt = now
 	local here = e.root.Position
 	for _, other in ipairs(enemies) do
-		if other ~= e and not other.dead and not other.dormant and not other.def.dummy and not other.def.gentle then
+		if other ~= e and other.ownerId == e.ownerId and not other.dead and not other.dormant and not other.def.dummy and not other.def.gentle then
 			local there = other.root.Position
 			local near = flat(there - here).Magnitude <= ALARM and math.abs(there.Y - here.Y) < 20
 			if near or (e.guardKey and other.guardKey == e.guardKey) then
@@ -1070,11 +1189,14 @@ local function safeMove(e, pos, speed, now)
 end
 
 -- Players within half a width of the segment a-b on the floor (2D, with playersIn's band of height).
-local function playersNear(a, b, half)
+local function playersNear(a, b, half, ownerId)
 	local out = {}
 	local ab = flat(b - a)
 	local len2 = math.max(ab:Dot(ab), 1e-3)
 	for _, player in ipairs(Players:GetPlayers()) do
+		if ownerId and player.UserId ~= ownerId then
+			continue
+		end
 		local char = player.Character
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -1099,8 +1221,8 @@ local ctx = {
 	circle = function(pos, radius, delay, damage, source, kind, onHit)
 		return EnemyService.telegraph(pos, radius, delay, damage, source, kind, onHit)
 	end,
-	fx = function(name, data)
-		Fx:FireAllClients(name, data)
+	fx = function(e, name, data) -- to the enemy's owner alone, when it has one
+		send(e, name, data)
 	end,
 }
 
@@ -1109,13 +1231,13 @@ local ctx = {
 -- sound fly down it), "prism" (a beam of light from the Behemoth's heart).
 function ctx.line(from, to, width, delay, damage, source, kind, onHit)
 	local a, b = floorPoint(from), floorPoint(to)
-	Fx:FireAllClients("telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind,
+	send(source, "telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind,
 		origin = kind == "prism" and source and source.root and source.root.CFrame:PointToWorldSpace(source.def.muzzle) or nil })
 	task.delay(delay, function()
-		if peaceful or (source and source.dead) then
+		if calm(source) or (source and source.dead) then
 			return
 		end
-		local list = playersNear(a, b, width / 2 + 1)
+		local list = playersNear(a, b, width / 2 + 1, source and source.ownerId)
 		hurt(list, damage, source)
 		if onHit and #list > 0 then
 			onHit(list)
@@ -1127,18 +1249,18 @@ end
 -- `flight`, hurting who is in the circle, then onLand(floor point). A shot in the air when its enemy falls still lands.
 function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
 	local at = floorPoint(to)
-	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = windup + flight, kind = "shot" })
+	send(e, "telegraph", { pos = at, radius = radius, delay = windup + flight, kind = "shot" })
 	task.delay(windup, function()
-		if e.dead or peaceful then
+		if e.dead or calm(e) then
 			return
 		end
 		local from = e.root.CFrame:PointToWorldSpace(e.def.muzzle or Vector3.new(0, e.def.size.Y * 0.3, -e.def.size.Z / 2))
-		Fx:FireAllClients("enemyShot", { from = from, to = at, flight = flight, kind = kind, radius = radius })
+		send(e, "enemyShot", { from = from, to = at, flight = flight, kind = kind, radius = radius })
 		task.delay(flight, function()
-			if peaceful then
+			if calm(e) then
 				return
 			end
-			hurt(playersIn(at, radius), damage, e)
+			hurt(playersIn(at, radius, e.ownerId), damage, e)
 			if onLand then
 				onLand(at)
 			end
@@ -1148,14 +1270,14 @@ end
 
 -- A lingering patch (a venom puddle) that hurts who stands in it every 0.5 s for `seconds`.
 function ctx.hazard(pos, radius, seconds, tick, source, kind)
-	Fx:FireAllClients("hazard", { pos = pos, radius = radius, seconds = seconds, kind = kind })
+	send(source, "hazard", { pos = pos, radius = radius, seconds = seconds, kind = kind })
 	task.spawn(function()
 		for _ = 1, math.floor(seconds / 0.5) do
 			task.wait(0.5)
-			if peaceful then
+			if calm(source) then
 				return
 			end
-			hurt(playersIn(pos, radius), tick, source)
+			hurt(playersIn(pos, radius, source and source.ownerId), tick, source)
 		end
 	end)
 end
@@ -1191,10 +1313,10 @@ function ctx.charge(e, to, width, damage, push, actionName, lineKind)
 	local seconds = reach / speed
 	local a = Vector3.new(here.X, feet, here.Z)
 	action(e, actionName or "Charge", windup)
-	Fx:FireAllClients("telegraphLine", { from = a, to = a + dir * (reach + e.def.radius), width = width, delay = windup, kind = lineKind or "charge" })
+	send(e, "telegraphLine", { from = a, to = a + dir * (reach + e.def.radius), width = width, delay = windup, kind = lineKind or "charge" })
 	e.busyUntil = os.clock() + windup + seconds + 0.5
 	task.delay(windup, function()
-		if e.dead or peaceful then
+		if e.dead or calm(e) then
 			return
 		end
 		local hum, root = e.hum, e.root
@@ -1206,13 +1328,13 @@ function ctx.charge(e, to, width, damage, push, actionName, lineKind)
 		root.AssemblyLinearVelocity = Vector3.new(dir.X * speed, v.Y, dir.Z * speed)
 		local hit = {}
 		local start = os.clock()
-		while os.clock() - start < seconds and not e.dead and not peaceful do
+		while os.clock() - start < seconds and not e.dead and not calm(e) do
 			RunService.Heartbeat:Wait()
 			local foot = root.Position - Vector3.new(0, e.def.size.Y / 2 + HIP, 0)
-			for _, p in ipairs(playersIn(foot, width / 2 + 1.5)) do
+			for _, p in ipairs(playersIn(foot, width / 2 + 1.5, e.ownerId)) do
 				if not hit[p.player] then
 					hit[p.player] = true
-					p.hum:TakeDamage(damage * EnemyService.defense(p.player, e.def.element))
+					p.hum:TakeDamage(damage * (e.strength or 1) * EnemyService.defense(p.player, e.def.element))
 					local side = flat(p.root.Position - root.Position)
 					local away = dir + (side.Magnitude > 0.1 and side.Unit or Vector3.zero) * 0.8
 					Fx:FireClient(p.player, "shove", { dir = away.Unit, distance = push })
@@ -1241,7 +1363,7 @@ end
 function ctx.blink(e, to)
 	local floor = groundAt(Vector3.new(to.X, feetOf(e), to.Z), 4, 10) or feetOf(e)
 	local target = Vector3.new(to.X, floor + e.def.size.Y / 2 + HIP, to.Z)
-	Fx:FireAllClients("enemyBlink", { from = e.root.Position, to = target, color = e.def.color })
+	send(e, "enemyBlink", { from = e.root.Position, to = target, color = e.def.color })
 	task.delay(0.35, function()
 		if not e.dead then
 			e.model:PivotTo(CFrame.new(target) * e.root.CFrame.Rotation)
@@ -1253,7 +1375,8 @@ end
 function ctx.wounded(e, range)
 	local best, bestDistance = nil, range
 	for _, other in ipairs(enemies) do
-		if other ~= e and not other.dead and not other.def.dummy and not other.def.boss and other.hp < other.def.hp * 0.7 then
+		if other ~= e and other.ownerId == e.ownerId and not other.dead and not other.def.dummy and not other.def.boss
+			and other.hp < other.maxHp * 0.7 then
 			local d = (other.root.Position - e.root.Position).Magnitude
 			if d < bestDistance then
 				best, bestDistance = other, d
@@ -1265,25 +1388,29 @@ end
 
 -- A beam of spores from e to the ally, and `share` of the ally's health back after `delay`.
 function ctx.heal(e, ally, share, delay)
-	Fx:FireAllClients("enemyHeal", { from = e.root.Position, model = ally.model, delay = delay })
+	send(e, "enemyHeal", { from = e.root.Position, model = ally.model, delay = delay })
 	task.delay(delay, function()
-		if e.dead or ally.dead or peaceful then
+		if e.dead or ally.dead or calm(e) then
 			return
 		end
-		ally.hp = math.min(ally.def.hp, ally.hp + ally.def.hp * share)
+		ally.hp = math.min(ally.maxHp, ally.hp + ally.maxHp * share)
 		showHealth(ally)
 	end)
 end
 
--- Calls `count` enemies of `kind` in a ring round e; they count as its minions (not in the mission's tally).
+-- Calls `count` enemies of `kind` in a ring round e; they count as its minions (not in the mission's tally). An owned
+-- enemy's minions are its owner's, as strong as it, and never take their owner past EnemyService.ownedCap.
 function ctx.summon(e, kind, count, ring)
 	for _ = 1, count do
+		if e.ownerId and EnemyService.ownedCount(e.ownerId) >= EnemyService.ownedCap then
+			break
+		end
 		local angle = math.random() * math.pi * 2
 		local pos = e.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * ring
-		local minion = EnemyService.spawn(kind, pos, { minion = true, summoner = e, aggro = 60 })
+		local minion = EnemyService.spawn(kind, pos, { minion = true, summoner = e, aggro = 60, ownerId = e.ownerId, strength = e.strength })
 		if minion then
 			e.minions += 1
-			Fx:FireAllClients("enemySummon", { pos = minion.root.Position, color = minion.def.color })
+			send(minion, "enemySummon", { pos = minion.root.Position, color = minion.def.color })
 		end
 	end
 end
@@ -1292,18 +1419,18 @@ end
 -- 0.5 s and slowing them for a second after each tick (Spore Stalker, Behemoth).
 function ctx.cloud(pos, radius, delay, seconds, tick, source)
 	local at = floorPoint(pos)
-	Fx:FireAllClients("telegraph", { pos = at, radius = radius, delay = delay, kind = "cloud" })
+	send(source, "telegraph", { pos = at, radius = radius, delay = delay, kind = "cloud" })
 	task.delay(delay, function()
-		if peaceful or (source and source.dead) then
+		if calm(source) or (source and source.dead) then
 			return
 		end
-		Fx:FireAllClients("hazard", { pos = at, radius = radius, seconds = seconds, kind = "spores" })
+		send(source, "hazard", { pos = at, radius = radius, seconds = seconds, kind = "spores" })
 		for _ = 1, math.floor(seconds / 0.5) do
 			task.wait(0.5)
-			if peaceful then
+			if calm(source) then
 				return
 			end
-			local list = playersIn(at, radius)
+			local list = playersIn(at, radius, source and source.ownerId)
 			hurt(list, tick, source)
 			EnemyService.slowPlayers(list, 1)
 		end
@@ -1337,7 +1464,7 @@ function EnemyService.wake(e, cinematic)
 		for _, beat in { { 0.8, "ignite" }, { 3.0, "roar" }, { 3.3, "spikes" }, { 5.8, "slam" } } do
 			task.delay(beat[1], function()
 				if not e.dead then
-					Fx:FireAllClients("awaken", { step = beat[2], pos = e.root.Position, model = e.model })
+					send(e, "awaken", { step = beat[2], pos = e.root.Position, model = e.model })
 				end
 			end)
 		end
@@ -1345,14 +1472,14 @@ function EnemyService.wake(e, cinematic)
 		action(e, "Roar", 1.4)
 		e.busyUntil = now + 1.6
 		e.nextAttack = now + 2.2
-		Fx:FireAllClients("awaken", { step = "roar", pos = here, model = e.model })
+		send(e, "awaken", { step = "roar", pos = here, model = e.model })
 	end
 end
 
--- Wakes every sleeping boss with its cinematic: MissionService calls it as the camera reaches the boss.
+-- Wakes every sleeping boss nobody owns with its cinematic: MissionService calls it as the camera reaches the boss.
 function EnemyService.awaken()
 	for _, e in ipairs(enemies) do
-		if e.dormant then
+		if e.dormant and not e.ownerId then
 			EnemyService.wake(e, true)
 		end
 	end
@@ -1379,9 +1506,14 @@ local function bossAttack(e, targets, now)
 	else
 		action(e, "Summon", 0)
 		for _ = 1, 2 do
+			if e.ownerId and EnemyService.ownedCount(e.ownerId) >= EnemyService.ownedCap then
+				break -- a tower boss's summons never take its owner past the cap
+			end
 			local angle = math.random() * math.pi * 2
-			EnemyService.spawn("GreenSlime", here + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 11, { minion = true, summoner = e, aggro = 60 })
-			e.minions += 1
+			if EnemyService.spawn("GreenSlime", here + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 11,
+				{ minion = true, summoner = e, aggro = 60, ownerId = e.ownerId, strength = e.strength }) then
+				e.minions += 1
+			end
 		end
 		e.busyUntil = now + 1
 	end
@@ -1418,10 +1550,10 @@ local function step()
 					dot.nextTick += 0.5
 					local pos = e.root.Position
 					local dmg = EnemyService.damage(e, dot.dps * 0.5, dot.elementId, dot.player)
-					local key = dot.elementId .. "|" .. (dot.player and dot.player.UserId or 0)
+					local key = dot.elementId .. "|" .. (dot.player and dot.player.UserId or 0) .. "|" .. tostring(e.ownerId)
 					local batch = dots[key]
 					if not batch then
-						batch = { element = dot.elementId, player = dot.player, hits = {} }
+						batch = { element = dot.elementId, player = dot.player, ownerId = e.ownerId, hits = {} }
 						dots[key] = batch
 					end
 					table.insert(batch.hits, { model = (not e.dead) and e.model or nil, pos = pos, dmg = dmg })
@@ -1457,7 +1589,7 @@ local function step()
 		end
 
 		local hum = e.hum
-		if peaceful or e.dormant then
+		if calm(e) or e.dormant then
 			hum:Move(Vector3.zero)
 			continue -- mission complete: enemies stand down and cannot hurt players; a sleeping boss waits
 		end
@@ -1477,6 +1609,9 @@ local function step()
 		local target, best = nil, math.huge
 		local inTerritory = {}
 		for _, p in ipairs(players) do
+			if not mine(e, p.player) then
+				continue -- an owned enemy sees its owner alone
+			end
 			local fromHome = flat(p.pos - e.home).Magnitude
 			local provoked = e.provoked == p.player and now < e.provokedUntil and fromHome <= e.aggro * 2.5
 			if fromHome <= e.aggro or provoked then
@@ -1516,7 +1651,7 @@ local function step()
 					e.busyUntil = now + def.slam.windup + 0.4
 				else
 					action(e, "Bump", 0)
-					target.hum:TakeDamage(def.damage * EnemyService.defense(target.player, def.element))
+					target.hum:TakeDamage(def.damage * e.strength * EnemyService.defense(target.player, def.element))
 				end
 			end
 		else
@@ -1527,14 +1662,14 @@ local function step()
 	for _, batch in pairs(dots) do
 		-- everyone sees the enemy flash; only the player who set the burn sees its numbers (the client checks `player`)
 		local who = batch.player and batch.player.Parent and batch.player or nil
-		Fx:FireAllClients("hits", { element = batch.element, dot = true, hits = batch.hits, player = who })
+		send({ ownerId = batch.ownerId }, "hits", { element = batch.element, dot = true, hits = batch.hits, player = who })
 	end
 
 	-- Frost Slime aura: slow players standing near one; spore clouds and roots slow the same way (Spored)
 	for _, p in ipairs(players) do
 		local chilled = false
 		for _, e in ipairs(enemies) do
-			if e.def.aura and flat(p.pos - e.root.Position).Magnitude <= e.def.aura then
+			if e.def.aura and mine(e, p.player) and flat(p.pos - e.root.Position).Magnitude <= e.def.aura then
 				chilled = true
 				break
 			end

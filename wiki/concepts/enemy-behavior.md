@@ -2,7 +2,7 @@
 type: concept
 tags: [enemies, combat]
 aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
-updated: 2026-12-14
+updated: 2026-12-15
 reviewed: true
 ---
 # Enemy behavior
@@ -102,6 +102,8 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 - A plate floats above each enemy: its name on a dark rounded pill, and under it a rounded bar (red; purple for the boss) with "hp / max", and under the bar what the enemy resists, in that element's colour ("Resists Frost"). It scales with the enemy's size and hides beyond 110 studs (`healthBar` in `EnemyService.luau`). Enemies have no levels, so the concept's "Lv. 1" is not shown ([[gui-concepts-2026-12-07]]).
 - **The first-run guide's hold** (2026-12-11 to 2026-12-12, history): enemies neither notice nor hurt a player whose `GuideHold` attribute is set, while Mission 1's first-run guide waits for them to press a button; the server sets it for at most 30 s at a time and never once the guide is done ([[onboarding]]). Removed on 2026-12-12 with the guide's cards: enemies notice every player again ([[onboarding]]).
 
+**Owned enemies** (since 2026-12-15, the [[endless-tower]]): an enemy spawned with an owner (`opts.ownerId`, a player's UserId; the model's `Owner` attribute) chases, hurts, slows, alarms and heals for its owner alone, is hit only by their spells and pays only them, and its summons are its owner's (`EnemyService.shared`, `owned[userId]`, `targets(userId)`, `mine`, `removeOwned`, `onOwnedDeath`, `ownedCap`). Its events go to its owner's client alone, and every other client removes it from its world. A mission's calls (`clear`, `banishMinions`, `healBosses`, `awaken`, the peace after a boss) leave owned enemies alone. **Strength** (`opts.strength`, `e.strength`): multiplies an enemy's health (`e.maxHp`), every hit it deals, and its coins and XP; its summons inherit it; a boss's half-health phase reads `e.maxHp`. Owned enemies' parts are in the collision group `TowerEnemy`, which collides with the map only.
+
 ## Decisions
 
 - **2026-12-07 — Humanoid-based enemies.** *Why:* smooth replicated movement and speed-based slow and stun for free. *Instead of:* moving anchored parts from the server, which looks choppy.
@@ -125,6 +127,7 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 
 - **2026-12-13 — Spore clouds slow players; a flyer is a model over a walking root; a boss can sleep.** For Mission 3's enemies ([[mission-3-enemies]]). *Why:* the owner's lineup asked for clouds that "damage and slow", a flyer that dive-bombs, and a boss that shows off in its cinematic; each is a small helper the brains share. *Instead of:* special cases inside one enemy.
 - **2026-12-13 — The alarm: enemies fight together.** An enemy that spots or is hit by a player calls the others within 48 studs and its chest's other guards, for 10 s, again every 3 s while it fights; Missions 2 and 3's enemies notice from 42 to 46 studs, chest guards from 40. *Why:* the owner: "when I come to take a key it feels like enemies fights me one at the time or they have small area where I have to go close to them in order them to notice me" ([[feedback-2026-12-13-mission-2-map-rebuild]]). A single call let the others wander home after 10 s while the first still fought; calling again while fighting keeps the group together. Mission 1 keeps its lone, short-sighted enemies for new players. *Instead of:* a much larger aggro radius, which would pull enemies across walls and terraces; and a call to the whole map.
+- **2026-12-15 — Enemies can have an owner, and a strength.** *Why:* the endless tower's private stages ("A: tag and hide", the owner's choice) and its stages that grow stronger; every type and boss keeps its behaviour, and missions use the same code ([[endless-tower]]). *Instead of:* numbers on the server and models on each device (approach B), kept as the fallback.
 
 ## Related
 

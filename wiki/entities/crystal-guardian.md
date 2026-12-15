@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Crystal Guardian, Boss, Mini boss]
-updated: 2026-12-08
+updated: 2026-12-15
 reviewed: true
 ---
 # Crystal Guardian
@@ -41,6 +41,8 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 - **The mission's goal.** Defeating the Guardian completes [[mission-1-forest-path]]: 2.5 s later the completion view opens, with a bonus of 150 coins the first time and 50 after, on top of the Guardian's own 100 coins and 200 XP ([[missions]], [[progression]]).
 - If a player on the run dies while it still stands, it is back at full health when they return.
 
+**In the endless tower** (since 2026-12-15): the boss of stage 10 of each lap, in the middle of its arena with three of its theme's first enemy, at the stage's strength (×1.27 at stage 10, ×1.57 at 20, ×1.87 at 30), owned by the player who entered; its summons are theirs and never take them past 8 enemies ([[endless-tower]]).
+
 ## Decisions
 
 - **2026-12-07 — A fixed, repeating cycle.** *Why:* the brief asks for predictable patterns players can dodge.
@@ -52,6 +54,7 @@ Between attacks it walks toward the nearest player and stops within 9 studs. A b
 - **2026-12-08 — Strengthen the shell crystals and give the eyes a gaze.** Build thicker blue spines and cut pink lenses with visible pupils. *Why:* The owner wanted stronger back spikes and nicer eyes. *Instead of:* Small cyan crests and plain pink stones. [[feedback-2026-12-08-slime-and-crab-models]]
 - **2026-12-08 — Health 1000.** *Why:* the owner asked whether the health suits a first mission, which "shouldn't be too hard to pass" ([[feedback-2026-12-08-enemy-health-and-resistances]]). Mana caps what a player deals at about 40 a second whatever they cast, so 1500 was 39 s of unbroken Fireballs, about a minute once the player dodges and clears the summoned slimes, and a death starts it again. 1000 is 26 s unbroken ([[enemy-behavior]]). *Instead of:* 1500, whose "half a minute" assumed more damage than mana allows.
 - **2026-12-08 — Resists Frost.** Half damage and no slow. *Why:* crystal is as cold and hard as ice already, and its three spines are ice blue. It leaves Fire, which every player has, and Lightning, unlocked just before the fight, at full damage. *Instead of:* resisting Lightning, its own colour, which would have left the newest rune useless in the fight it arrives for.
+- **2026-12-15 — It is the tower's boss of stage 10 of each lap.** *Why:* the three bosses the game has cover stages 10, 20 and 30 at launch ([[endless-tower]]). *Instead of:* seven new bosses first.
 
 ## Open questions
 

@@ -1,8 +1,9 @@
 -- Background music (wiki/concepts/audio.md): one looping track for the lobby and one for each mission (since 2026-12-13;
 -- until then every mission played Mission 1's), crossfaded when the player walks (or is moved by the portal) from one
--- to the other. On a run the player's Mission attribute picks the mission's track; without one, the track follows the
--- player's position: north of the lobby's gate wall is Mission 1. Once each mission is its own place, each place plays
--- its own track.
+-- to the other. On a run the player's Mission attribute picks the mission's track; without one it is the lobby's, the
+-- endless tower included, all the way north (since 2026-12-15, the owner's call: "the tower keeps the lobby's music";
+-- until then a position north of z -1500 played Mission 1's, for the first Mission 1 that stood north of the lobby and
+-- was deleted on 2026-12-11). Once each mission is its own place, each place plays its own track.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -13,8 +14,6 @@ local Music = {}
 
 local VOLUME = 0.3 -- each track is levelled to about -18 dBFS; this sits it under the spell sounds
 local FADE = 2.5 -- seconds for a crossfade
-local MISSION_Z = -1500 -- halfway between the lobby (z >= -41) and Mission 1 (z <= -3041, studio/build_map.luau)
-local MARGIN = 1 -- studs either side of the line before the track changes, so standing on it never flickers
 
 local tracks = {}
 local current
@@ -76,17 +75,7 @@ local function want()
 		local name = "mission" .. tostring(mission)
 		return if tracks[name] then name else "mission1"
 	end
-	local r = root()
-	if not r then
-		return current or "lobby"
-	end
-	local z = r.Position.Z
-	if z < MISSION_Z - MARGIN then
-		return "mission1"
-	elseif z > MISSION_Z + MARGIN then
-		return "lobby"
-	end
-	return current or "lobby"
+	return "lobby"
 end
 
 -- Every frame, from the client's frame loop.

@@ -2,12 +2,12 @@
 type: entity
 tags: [enemies, ui]
 aliases: [Training Dummy, Training dummies, Dummy, Test Spell target]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Training Dummy
 
-A target that cannot die, for measuring spells. Since 2026-12-12 there are four, one in the middle of each of the [[lobby]]'s four [[training-ground|training grounds]], at (−48.5, 64), (−127.5, 64), (−48.5, 128) and (−127.5, 128), each facing its yard's gate and the training lane; from 2026-12-11 there was one, at (−36.5, 64). Test Spell aims at the dummy nearest the player and reaches it from 80 studs, through the yards' fences. The forge opens anywhere, so further away Test Spell is dimmed.
+A target that cannot die, for measuring spells. Since 2026-12-12 there are four, one in the middle of each of the [[lobby]]'s four [[training-ground|training grounds]], at (−112, 64), (−191, 64), (−112, 128) and (−191, 128) since 2026-12-15 (64 studs further east before), each facing its yard's gate and the training lane; from 2026-12-11 there was one, at (−36.5, 64). Test Spell aims at the dummy nearest the player and reaches it from 80 studs, through the yards' fences. The forge opens anywhere, so further away Test Spell is dimmed.
 
 ## Current design
 
@@ -36,6 +36,7 @@ Code: `Types.Dummy`, `updateDummy` and `nearestDummy` in `EnemyService.luau`. `M
 - **2026-12-09 — Use the HUD parchment for training feedback.** The same sign switches from the idle instruction to last hit, DPS and total damage. *Why:* the owner’s gameplay reference uses a paper sign above the dummy. *Instead of:* the dark rounded plate.
 - **2026-12-10 — Test Spell button removed from Spellbook.** Players test spells by forging or buying them first and casting them at the dummy from the [[training-ground]]'s lawn ([[hud-and-spellbook]]). *Why:* owner asked to remove the Test Spell button so players do not preview-cast spells before forging or buying them. *Instead of:* keeping a free remote preview button in the Spellbook. *Superseded on 2026-12-12 by "A dummy in each of the four training grounds; Test Spell aims at the nearest" below.*
 - **2026-12-12 — A dummy in each of the four training grounds; Test Spell aims at the nearest.** The map script places a Dummy marker in each yard's middle, facing its gate; `EnemyService.dummy` became the list `EnemyService.dummies`, and `SpellService.test` picks the nearest within `Config.TestRange`. *Why:* the owner asked for four training grounds so more players can train at once ([[feedback-2026-12-12-training-wing]]), and each needs its own target. *Instead of:* Test Spell always aiming at the first yard's dummy, which would fly across the wing from the other yards.
+- **2026-12-15 — The dummies move with their yards.** *Why:* the new lobby ([[lobby]]). Since that day the tutorial no longer asks for hits on a dummy ([[onboarding]]).
 
 ## Related
 

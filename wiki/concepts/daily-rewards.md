@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, ui, balance]
 aliases: [Daily rewards, Daily login, Login streak, Playtime gifts, Gifts, Daily quests, Quests, Codes, Promo codes, Friend bonus, Invites, Referrals, RewardsService, DailyWindow, CodesWindow]
-updated: 2026-12-14
+updated: 2026-12-15
 reviewed: true
 ---
 # Daily rewards
@@ -19,7 +19,7 @@ Code: `Config.Daily`, `Config.Gifts`, `Config.Quests`, `Config.QuestsPerDay`, `C
 |---|---|---|---|---|---|---|---|
 | Reward | 250 coins | 400 coins | 2x XP, 20 min | 750 coins | 1,000 coins | 2x coins, 20 min | 2,500 coins |
 
-The Daily window opens by itself once a visit, after the loading screen, when today's reward waits (for a player past the tutorial's first steps, with no other window open). Its "Login" tab (since the evening of 2026-12-14) shows days 1 to 6 as square tiles, three across, and day 7 as one large tile beside them under a "BIG REWARD" ribbon, each with the day, the reward's picture (the Coin Shop's pouch, sack or chest by how many coins, or the potion) and the amount (doubled for VIP). Today's glows with a CLAIM chip, and the whole tile is the button; a claimed day is dimmed under a check with "Claimed"; the rest say "Tomorrow" or "In 3 days". Above them "Day 3 is ready! Log in every day: miss one and the streak starts over." or "Come back tomorrow for day 4! Next reward in 05:12:40", under them what VIP does. Until that evening the seven were tall cards in a row with the window's lower half empty.
+The Daily window opens by itself once a visit, after the loading screen, when today's reward waits (since 2026-12-15 only once the tutorial is done and the player is out of the [[endless-tower]], so no window opens by itself in a new player's first minutes or over a fight; with no other window open). Its "Login" tab (since the evening of 2026-12-14) shows days 1 to 6 as square tiles, three across, and day 7 as one large tile beside them under a "BIG REWARD" ribbon, each with the day, the reward's picture (the Coin Shop's pouch, sack or chest by how many coins, or the potion) and the amount (doubled for VIP). Today's glows with a CLAIM chip, and the whole tile is the button; a claimed day is dimmed under a check with "Claimed"; the rest say "Tomorrow" or "In 3 days". Above them "Day 3 is ready! Log in every day: miss one and the streak starts over." or "Come back tomorrow for day 4! Next reward in 05:12:40", under them what VIP does. Until that evening the seven were tall cards in a row with the window's lower half empty.
 
 **Playtime gifts**: seven gifts that open one after another as a visit's minutes pass, counted again from 0 on every visit (not saved).
 
@@ -75,6 +75,7 @@ The Daily window's "Quests" tab shows each on a plate with the quest's picture, 
 
 - **2026-12-14 — Days and gifts are tiles; day 7 is the large one.** *Why:* the owner: the new windows "are looking bad visually", with screenshots of seven tall cards over an empty half ([[feedback-2026-12-14-ui-consistency]]). Square tiles fill the window, and a day 7 four times the size of the others says where the streak leads. The reward's picture grows with it (a pouch, a sack, a chest) instead of one coin for every amount. Claude's layout ([[hud-and-spellbook]]). *Instead of:* seven cards in a row.
 - **2026-12-14 — A quest's count moves to its title's line.** The text column now ends 24 px short of the claim button (at 704 of the plate's 960, the button from 728), and the count sits right-aligned at that end, above the bar. *Why:* the owner, with a screenshot: "Fix these quests, you see text is hovered by the buttons": the count stood at 716 to 836 and the button covered it ([[feedback-2026-12-14-compact-hud-and-run-speed]]). *Instead of:* a shorter bar with the count beside it, or the count drawn on the bar.
+- **2026-12-15 — The daily window waits for the end of the tutorial and the tower.** *Why:* the new first minute's anti-goal: no window over the game in the first three minutes ([[onboarding]]). *Instead of:* opening for a player past the old tutorial's first steps.
 
 ## Open questions
 

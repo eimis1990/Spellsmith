@@ -91,6 +91,8 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 
 **Checked in Studio playtests on 2026-12-09** (one player, desktop, saving off, test saves): every button state for a rune and for a ready spell; buying a rune and a ready spell, Equip and the automatic equip, confirmed in the server's state; the reveal; the tutorial's opening at Frost with the glow; closing by every route, with the prompts given back. The Wands & Staffs shop was unchanged: every GUI object of both its tabs was listed before and after and the lists were identical. The progression section of `studio/check_casts.luau` (14 checks since the final review's fixes) covers the server's rules ([[progression]]); it passed again after those fixes, with the tutorial section's shop checks. Also seen after them, in a screenshot: "Walk back to the Spell Merchant" over the open shop after Buy was pressed from 30 studs (the purse stayed at 1,000), and the Spells tab's Damage row for Meteor Storm reading "24 x 24 drops + burn". Not checked: phones, a second player.
 
+**In the lobby since 2026-12-15**: the stall (`Map.Lobby.SpellForge`) stands at (88, 40) beside Wands & Staffs, its counter facing the plaza (south), a loam strip in front; the Spell Merchant moved with it ([[lobby]]). A new player owns Fireball's runes and gets a first rune free from the endless tower's Stage 1, so the market's first sale is no longer the tutorial's ([[onboarding]]).
+
 ## Decisions
 
 - **2026-12-08 — The Spells Market sells runes and ready spells.** *Why:* the owner: "We need spells shop to open and offer to buy spells not to open our forge view" ([[feedback-2026-12-08-spells-market]]). Coins get a second use, and spells become something to save for. *Instead of:* the market's counter opening the forge, as since 2026-12-07 ([[lobby]]).
@@ -109,6 +111,7 @@ All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modif
 - **2026-12-11 — The tabs hang from a leather band.** *Why:* the owner: the tabs looked "hanging in the air" and the unselected first tab still showed a selected tab's bottom (a piece of a gold tab baked into the rail's sprite); the owner's Wands & Staffs mock-up hangs them from a band ([[feedback-2026-12-11-book-tabs-wands-shop]]). *Instead of:* the rail.
 - **2026-12-12 — A ready spell's heading names its tier.** "READY SPELL · TIER IV" or "· TIER V" ([[spell-tiers]]). *Why:* the tiers are what sets the ultimates apart, and the buyer should see it before paying. *Instead of:* a fifth row in the box of numbers, which has four.
 - **2026-12-12 — Short of coins, the button opens the Coin Shop.** It still reads "Need N more coins" and looks shut. *Why:* that is when a player wants coins ([[coin-store]]). *Instead of:* a button that does nothing.
+- **2026-12-15 — The stall moves to the plaza's north-east, beside Wands & Staffs.** *Why:* the owner's drawing ([[feedback-2026-12-15-new-lobby-layout]]). *Instead of:* at the west end of the old court's crossroads.
 
 ## Open questions
 

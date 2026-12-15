@@ -7,7 +7,7 @@
 --      circle(pos, radius, delay, damage, source, kind, onHit), line(from, to, width, delay, damage, source, kind, onHit),
 --      shot(e, kind, to, windup, flight, radius, damage, onLand), hazard(pos, radius, seconds, tick, source, kind),
 --      charge(e, to, width, damage, push, actionName, lineKind), blink(e, to), heal(e, ally, share),
---      summon(e, kind, count, ring), wounded(e, range), groundAt(pos), fx(name, data), clear(e, to),
+--      summon(e, kind, count, ring), wounded(e, range), groundAt(pos), fx(e, name, data) (to its owner alone when it has one), clear(e, to),
 --      cloud(pos, radius, delay, seconds, tick, source), slow(players, seconds)
 return function(ctx)
 	local Brains = {}
@@ -174,11 +174,11 @@ return function(ctx)
 	function Brains.MyceliumOverlord(e, target, dist, targets, now, speed)
 		local def = e.def
 		local here = e.root.Position
-		if not e.enraged and e.hp <= def.hp * 0.5 then
+		if not e.enraged and e.hp <= e.maxHp * 0.5 then
 			e.enraged = true
 			ctx.stop(e)
 			ctx.action(e, "Roar", 1.6)
-			ctx.fx("enemyRoar", { pos = here, model = e.model })
+			ctx.fx(e, "enemyRoar", { pos = here, model = e.model })
 			ctx.summon(e, "SporeShaman", 2, 16)
 			e.busyUntil = now + 2
 			e.nextAttack = now + 2.6
@@ -245,7 +245,7 @@ return function(ctx)
 		local def = e.def
 		local here = e.root.Position
 		local dir = unit(target.pos - here)
-		if now >= (e.nextGuard or 0) and e.hp < def.hp * 0.8 and now - (e.lastHurt or 0) < 0.5 and now >= e.dazeUntil then
+		if now >= (e.nextGuard or 0) and e.hp < e.maxHp * 0.8 and now - (e.lastHurt or 0) < 0.5 and now >= e.dazeUntil then
 			e.nextGuard = now + 11
 			ctx.stop(e)
 			ctx.action(e, "Guard", 2.4)
@@ -395,11 +395,11 @@ return function(ctx)
 		local def = e.def
 		local here = e.root.Position
 		local dir = unit(target.pos - here)
-		if not e.enraged and e.hp <= def.hp * 0.5 then
+		if not e.enraged and e.hp <= e.maxHp * 0.5 then
 			e.enraged = true
 			ctx.stop(e)
 			ctx.action(e, "Roar", 1.6)
-			ctx.fx("awaken", { step = "roar", pos = here, model = e.model })
+			ctx.fx(e, "awaken", { step = "roar", pos = here, model = e.model })
 			ctx.summon(e, "CrystalWingBat", 2, 16)
 			e.busyUntil = now + 2
 			e.nextAttack = now + 2.6

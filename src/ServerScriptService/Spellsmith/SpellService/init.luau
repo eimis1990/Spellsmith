@@ -1,5 +1,6 @@
 -- Validates cast requests and executes spells. One executor per behavior (Behaviors.luau) and per modifier
 -- (Modifiers.luau); elements are pure data. No combination is implemented individually.
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -134,6 +135,18 @@ end
 
 local ModifierExec -- built below from Modifiers.luau, with the ctx that holds impact
 
+-- A spell's event goes to every client, or, for a private cast (one made in the endless tower, where each wizard fights
+-- their own enemies: wiki/concepts/endless-tower.md), to its caster's client alone.
+local function emit(cast, kind, data)
+	if cast.private then
+		if cast.player.Parent then
+			Fx:FireClient(cast.player, kind, data)
+		end
+	else
+		Fx:FireAllClients(kind, data)
+	end
+end
+
 -- Every spell event carries the element, the ready spell's id (nil for a forged spell), the caster and the spell's
 -- tier, which sets how heavy the client draws and plays it (wiki/concepts/spell-tiers.md).
 local function send(kind, cast, data)
@@ -141,7 +154,7 @@ local function send(kind, cast, data)
 	data.spell = cast.spell.SpellId
 	data.player = cast.player
 	data.tier = cast.spell.tier
-	Fx:FireAllClients(kind, data)
+	emit(cast, kind, data)
 end
 
 -- The one damage primitive every behavior funnels through.
@@ -162,16 +175,7 @@ local function impact(cast, pos, targets, power, secondary)
 		end
 		table.insert(hits, { model = (not e.dead) and e.model or nil, pos = at, dmg = dmg, resisted = resisted, knocked = knocked })
 	end
-	Fx:FireAllClients("hits", { element = spell.ElementId, hits = hits, player = cast.player, tier = spell.tier }) -- the caster, for a drain's wisp
-	if cast.trains then -- a real cast, not a Test Spell: its first hit on the training dummy counts for the tutorial
-		for _, e in ipairs(targets) do
-			if e.def.dummy then
-				cast.trains = false
-				Progression.trainingHit(cast.player, e.root.Position)
-				break
-			end
-		end
-	end
+	emit(cast, "hits", { element = spell.ElementId, hits = hits, player = cast.player, tier = spell.tier }) -- the caster, for a drain's wisp
 
 	if not secondary then
 		local exec = ModifierExec[spell.ModifierId]
@@ -200,7 +204,7 @@ local function spawnProjectile(cast, origin, dir, speed, range, hitRadius, seek)
 	local p = { id = nextId(), cast = cast, pos = origin, dir = dir, speed = speed, left = range, radius = hitRadius,
 		homing = seek and seek.homing, target = seek and seek.target }
 	table.insert(projectiles, p)
-	Fx:FireAllClients("projectile", { id = p.id, origin = origin, dir = dir, speed = speed, range = range, element = cast.spell.ElementId,
+	emit(cast, "projectile", { id = p.id, origin = origin, dir = dir, speed = speed, range = range, element = cast.spell.ElementId,
 		spell = cast.spell.SpellId, player = cast.player, tier = cast.spell.tier,
 		homing = p.target and p.homing or nil, target = p.target and p.homing and p.target.model or nil })
 end
@@ -342,24 +346,38 @@ local function validAim(aim)
 	return typeof(aim) == "Vector3" and aim.X == aim.X and aim.Y == aim.Y and aim.Z == aim.Z and aim.Magnitude < 1e5
 end
 
--- mult is the damage multiplier of the wand or staff in hand; trains marks a real cast, whose hit on the training
--- dummy counts for the tutorial.
+-- mult is the damage multiplier of the wand or staff in hand. (Until 2026-12-15 a real cast's hit on the training dummy
+-- counted for the tutorial.)
 -- A tier 5 spell (an ultimate) is invoked first: for Config.UltimateInvoke seconds the caster gathers it, takes no
 -- damage from enemies (the InvokeUntil attribute, read by Progression.defense) and their client stands still and plays
 -- the spell's cinematic; then it is cast from where they stand. A caster who dies or respawns meanwhile loses it.
 -- model (optional): the enemy's model or the wizard's character the caster's aim rested on (under their cursor, or
 -- locked): a bolt or a beam then goes to the middle of its body, wherever it stands or floats (aimDir). fixed: the
 -- cast keeps the aim it was given (a Test Spell at the dummy): its beam does not swing after the caster's cursor.
-local function execute(player, spell, char, root, aim, mult, trains, model, fixed)
+local function execute(player, spell, char, root, aim, mult, model, fixed)
 	local dir = flat(aim - root.Position)
 	dir = dir.Magnitude > 0.1 and dir.Unit or flat(root.CFrame.LookVector).Unit
 	local invoke = spell.tier >= 5 and Config.UltimateInvoke or nil
 
-	Fx:FireAllClients("cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId, spell = spell.SpellId, tier = spell.tier, invoke = invoke, aim = aim })
+	-- A cast in the endless tower is private (since 2026-12-15): its effects go to its caster alone, and every other
+	-- client gets only enough to play the wizard's casting pose (pose = true), not the spell.
+	local private = player:GetAttribute("TowerStage") ~= nil
+	local event = { player = player, element = spell.ElementId, behavior = spell.BehaviorId, spell = spell.SpellId, tier = spell.tier, invoke = invoke, aim = aim }
+	if private then
+		Fx:FireClient(player, "cast", event)
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				Fx:FireClient(other, "cast", { player = player, element = spell.ElementId, behavior = spell.BehaviorId, pose = true })
+			end
+		end
+	else
+		Fx:FireAllClients("cast", event)
+	end
 	-- budget caps the modifier impacts (chain jumps, echoes, shards, pools, explosions) this single cast may generate,
 	-- across all of its impacts; siphoned is the mana a Siphon has given back so far; root is the caster's, for the
 	-- behaviors centred on them or following them (Nova, Beam); target is the one the cast was aimed at, if any
-	local cast = { player = player, root = root, spell = spell, budget = Config.MaxModifierImpacts, siphoned = 0, mult = mult, trains = trains }
+	local cast = { player = player, root = root, spell = spell, budget = Config.MaxModifierImpacts, siphoned = 0, mult = mult,
+		private = private }
 	cast.target = Targets.find(cast, model)
 	cast.fixed = fixed == true
 	local function release()
@@ -415,7 +433,8 @@ function SpellService.cast(player, slot, aim, model)
 	cooldowns[slot] = now + Config.cooldown(spell, item)
 	Progression.syncMana(player, data, now)
 	-- the item's damage, the cape's and the rebirths' (wiki/concepts/player-stats.md)
-	execute(player, spell, char, root, aim, Progression.damageMult(data), true, model)
+	execute(player, spell, char, root, aim, Progression.damageMult(data), model)
+	Progression.funnel(player, "firstCast")
 	if Progression.onEvent then
 		Progression.onEvent(player, "cast", 1) -- the daily quests
 	end
@@ -453,7 +472,7 @@ function SpellService.test(player, config)
 		return
 	end
 	data.nextTest = now + 0.6
-	execute(player, Factory.build(config), char, root, dummy.root.Position, Progression.damageMult(data), nil, dummy.model, true)
+	execute(player, Factory.build(config), char, root, dummy.root.Position, Progression.damageMult(data), dummy.model, true)
 end
 
 -- A caster's vortexes, orbs, beams, rains and pools end when they leave.

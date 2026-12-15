@@ -1,5 +1,7 @@
 # The endless tower Implementation Plan
 
+> **Status, 2026-12-15 (Windows PC):** built. Tasks 1, 3 to 5 and 7 to 13 are done and checked in Studio playtests (`check_tower.luau` "ok: tower"; `check_casts.luau`'s "owner:", "first minute:", "tower:", "progression", "tutorial:" and "hud:" sections ALL PASS; `wiki/log.md`). Task 6 was built to the owner's new drawing of the lobby instead of the south plaza below (`wiki/entities/lobby.md`, `wiki/sources/feedback-2026-12-15-new-lobby-layout.md`). Changes from the plan: pitch 104 and necks 16 wide (`wiki/entities/tower-map.md`); `Mission.move` is not exported (TowerService moves players itself, newest move only); the tutorial's pointers also dim the screen (the owner's request mid-build). Left to the owner: Task 2 (the trial at full load on a phone), Task 6's player limit of 20 (the place's settings), Task 14's stopwatch run and two-wizard run.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Put a 30-arena endless tower with private enemies in front of the spawn, so a new player fights within seconds, and move the shops, the missions gate and the leaderboards to a plaza behind the spawn.

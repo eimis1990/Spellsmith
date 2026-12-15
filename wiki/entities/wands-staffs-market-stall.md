@@ -2,7 +2,7 @@
 type: entity
 tags: [map, workflow]
 aliases: [Wands & Staffs market stall mesh, AR_WandsStaffsStall, Wands & Staffs shop building]
-updated: 2026-12-10
+updated: 2026-12-15
 reviewed: true
 ---
 # Wands & Staffs market stall
@@ -81,11 +81,14 @@ No hand-authored LOD1/LOD2 meshes are exported; Roblox generates LODs via `Rende
 5. Skill `validate.py`, `export_delivery.py` (`--format GLB --collections LOW,SOCKETS --no-animation --engine roblox`), and `roundtrip.py`
 6. `build/10_present.py` then `python -I build/make_preview.py`
 
+**In the lobby since 2026-12-15**: the stall (`Map.Lobby.WandsMarket`) stands at (128, 40), beside the Spells Market, its counter facing the plaza (south); the Wand Merchant moved with it ([[lobby]]). A new player already holds Set Spark, so the first purchase here is an upgrade.
+
 ## Decisions
 
 - **2026-12-10 — Scale the turnaround to `5.04 m` (18.0 studs).** *Why:* matches the existing lobby `wand_market_stall` height (16.8 studs to post caps vs 16.0), lowest valance clearance (9.90 studs vs 9.87), counter ergonomics (3.36–3.9 studs), and 5.5-stud player scale. *Instead of:* arbitrary real-world sizing that would clash with the lobby's Wand Merchant and displayed staffs.
 - **2026-12-10 — Split into 11 logical MeshParts with separate `Shelves`, `SignText`, and `LanternGlass`.** *Why:* keeps every mesh well under Roblox's 20,000-triangle limit (largest is 6,580 tris), lets Studio hide `Shelves` if wall-mounted staffs are displayed inside ([[lobby]]), swap `SignText` for another shop, and toggle `LanternGlass` between Neon and matt SmoothPlastic per the lobby glow rule ([[art-style]]). *Instead of:* fusing the whole stall into one monolithic mesh.
 - **2026-12-10 — Generate deterministic tileable PBR textures in `build/05_materials.py` and pack into the GLB.** *Why:* procedural Blender shader nodes do not survive glTF/GLB export; synthesized tileable wood, woven fabric, antique gold, and royal purple enamel maps export cleanly to Roblox `SurfaceAppearance` while keeping the repo text-only (`textures/` is git-ignored and rebuilt by the script). *Instead of:* flat untextured shading or committing binary texture PNGs.
+- **2026-12-15 — The stall moves to the plaza's north-east, beside the Spells Market.** *Why:* the owner's drawing ([[feedback-2026-12-15-new-lobby-layout]]). *Instead of:* at the east end of the old court's crossroads.
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression]
 aliases: [Level structure, Missions, Mission flow, World layout, Gates]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Level structure
@@ -29,6 +29,8 @@ The world is a lobby with one portal into the missions, and each mission is a st
 
 - **Three missions** since 2026-12-13: Mission 1 (Forest Path), Mission 2 (Whispering Mire) and Mission 3 (Crystal Spore Grotto, [[mission-3-map]]), all chosen at the portal's Mission Select. Each ends at its boss; Mission 3's ends at its Reward Vault's exit portal, behind its boss ([[missions]]).
 
+**The endless tower** (since 2026-12-15): a fourth kind of destination, the single-player mode in front of the spawn on lobby servers: thirty octagonal arenas north of the lobby's stream, x 0 from z 16 to −3,152 ([[endless-tower]], [[tower-map]]). Missions (x 3,000, 6,000, 9,000) and the Battle Arena (x −3,000) are untouched.
+
 ## Decisions
 
 - **2026-12-07 — Lobby hub with straight missions and a gate at the end of each.** Owner's design. *Why:* simple to read and to extend one mission at a time.
@@ -48,6 +50,7 @@ The world is a lobby with one portal into the missions, and each mission is a st
 - **2026-12-08 — A mission ends at its boss.** Completion, not the end gate, takes the player back to the lobby. *Why:* there is no next mission for the gate to lead to. The "End gate sealed until Mission 2 exists" decision stands.
 - **2026-12-10 — Lobby and Mission 1 are spatially separated by 3,000 studs inside the shared place.** Mission 1 sits at `z = -3041..-3512` with its own bounds, ground slab and forest closing its south edge, and the lobby gets its own meadow and forest behind its north wall (`z = -41..-104`). *Why:* the owner asked that Mission 1 be a separate map where the lobby is never visible behind the player after teleporting. *Instead of:* leaving Mission 1 directly behind the lobby's north wall at `z = -41`. *The positions superseded on 2026-12-11 by "The first Mission 1 map is deleted" on [[mission-1-forest-path]]: Mission 1 is Option B's map at x 3,000; the separation stands.*
 - **2026-12-12 — The Battle Arena is a third kind of destination beside the lobby and the missions.** It lives in the lobby's place and server. *Why:* players fight the others in their server; the missions stay solo ([[battle-arena]]). *Instead of:* an arena place of its own.
+- **2026-12-15 — The tower runs north from the lobby, in the lobby's place and server.** *Why:* the owner: "this endless map would start where our gates are at the moment, in front of a player once he is spawn" ([[feedback-2026-12-15-endless-tower-coop-gear]]). *Instead of:* a place of its own, which would put a loading screen before the first fight.
 
 ## Open questions
 

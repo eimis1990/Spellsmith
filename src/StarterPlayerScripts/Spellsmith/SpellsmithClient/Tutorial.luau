@@ -27,6 +27,7 @@ local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
+local Guide = require(script.Parent.GuideArrows) -- the lobby's places (Guide.PLACES)
 
 local Tutorial = {}
 
@@ -44,6 +45,15 @@ local NEAR_CHEST = 40 -- studs: closer than this to a guarded chest, its arrow s
 -- seen(id), notify(entry), bossGate(missionId) -> Vector3, menuRow() (the HUD's Spellbook, Runes and Quests stand in a row)
 local ctx
 local ringGui, ring, arrow, chip
+-- The focus (since 2026-12-15, the owner: "a dark overlay during the tutorial so all screen apart the button and the
+-- arrow with shortcut would be kinda covered"): while a tutorial step's pointer shows, the rest of the screen dims, four
+-- dark panes round a clear box about the ring; the ring, the arrow and the key cap stand over it (their layer is above).
+-- Not in a fight (a tower stage not yet cleared, a mission run, the Battle Arena): there the player must see the world.
+local focusGui, panes
+local focusRect = nil -- { top left, bottom right } in screen pixels while the focus is wanted
+local focusLevel = 1 -- the panes' transparency now: eased towards FOCUS_DIM, or back to 1
+local FOCUS_DIM = 0.3 -- the panes' transparency: the rest of the screen at 70% dark
+local FOCUS_PAD = 10 -- pixels of clear space round the ring
 local pointing = nil -- { id, def, since, shownAt }
 local last = {} -- [kind] = os.clock() of the player's last "cast", "teleport", "shield", "swap", "pick", "hurt", ...
 local picked = {} -- the forge's rows clicked since the book opened: [row key] = true
@@ -68,6 +78,43 @@ local function build()
 	UI.new("UISizeConstraint", { MinSize = Vector2.new(52, 40) }, chip)
 	UI.label({ Name = "Text", Size = UDim2.new(0, 0, 1, -2), AutomaticSize = Enum.AutomaticSize.X, Text = "", FontFace = UI.Theme.Heavy,
 		TextSize = 20, TextColor3 = CHIP_TEXT }, chip, false)
+	-- the focus's panes, under the pointer's layer and over everything else (the Spellbook 35 and 36, the shops); they
+	-- take no input, so the world and the button in the clear box still answer
+	focusGui = UI.new("ScreenGui", { Name = "SpellsmithFocus", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 39 }, player.PlayerGui)
+	panes = {}
+	for _, name in { "Top", "Bottom", "Left", "Right" } do
+		panes[name] = UI.new("Frame", { Name = name, BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0,
+			Active = false, Visible = false }, focusGui)
+	end
+end
+
+-- Whether the player is fighting: then no focus darkens the screen.
+local function fighting()
+	local stage = player:GetAttribute("TowerStage")
+	return (stage ~= nil and player:GetAttribute("TowerCleared") ~= true) or player:GetAttribute("Mission") ~= nil
+		or player:GetAttribute("Arena") == true
+end
+
+-- Every frame: the panes ease towards the focus wanted (FOCUS_DIM round focusRect) or away (clear), and frame the box.
+local function updateFocus(dt)
+	local want = if focusRect and ringGui.Enabled then FOCUS_DIM else 1
+	focusLevel += (want - focusLevel) * math.min(1, dt * 9)
+	local shown = focusLevel < 0.985
+	for _, pane in panes do
+		pane.Visible = shown
+		pane.BackgroundTransparency = focusLevel
+	end
+	if not shown or not focusRect then
+		return
+	end
+	local view = workspace.CurrentCamera.ViewportSize
+	local a, b = focusRect[1], focusRect[2]
+	local x0, y0 = math.clamp(a.X, 0, view.X), math.clamp(a.Y, 0, view.Y)
+	local x1, y1 = math.clamp(b.X, x0, view.X), math.clamp(b.Y, y0, view.Y)
+	panes.Top.Position, panes.Top.Size = UDim2.fromOffset(0, 0), UDim2.fromOffset(view.X, y0)
+	panes.Bottom.Position, panes.Bottom.Size = UDim2.fromOffset(0, y1), UDim2.fromOffset(view.X, view.Y - y1)
+	panes.Left.Position, panes.Left.Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(x0, y1 - y0)
+	panes.Right.Position, panes.Right.Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(view.X - x1, y1 - y0)
 end
 
 -- The box on screen round a GUI object or a list of them, or nil when none is showing.
@@ -103,6 +150,7 @@ local function drawPointer(p)
 	local pos, size = box(p.def.target())
 	if not pos then
 		ringGui.Enabled = false
+		focusRect = nil
 		return
 	end
 	ringGui.Enabled = true
@@ -150,6 +198,13 @@ local function drawPointer(p)
 			chip.Position = if centre.Y < view.Y * 0.5 then UDim2.fromOffset(centre.X, centre.Y + ring.Size.Y.Offset / 2 + 28)
 				else UDim2.fromOffset(centre.X, top - 86)
 		end
+	end
+	-- a tutorial step's pointer dims the rest of the screen, out of a fight
+	if p.def.dim and not fighting() then
+		local half = Vector2.new(ring.Size.X.Offset, ring.Size.Y.Offset) / 2 + Vector2.new(FOCUS_PAD, FOCUS_PAD)
+		focusRect = { centre - half, centre + half }
+	else
+		focusRect = nil
 	end
 end
 
@@ -203,29 +258,25 @@ local function choosePointer()
 			done = function() return state.spells[4] ~= false and state.spells[4] ~= nil end }
 	end
 
-	-- the lobby tutorial's steps: inside the shops and the Spellbook, and on the training ground
+	-- the tutorial's steps (since 2026-12-15): casting in Stage 1, then the forge in the Spellbook
 	local step = state.tutorial
-	if step == "wand" and ctx.marketOpen() then
-		return { id = "wand:buy", target = ctx.marketBuy, delay = Config.HintDelay, round = false, after = "pick" }
-	elseif step == "rune" and ctx.spellMarketOpen() then
-		return { id = "rune:buy", target = ctx.spellMarketBuy, delay = Config.HintDelay, round = false, after = "pick" }
+	if step == "stage1" and player:GetAttribute("TowerStage") == 1 and state.item and ctx.canCast() and not covered then
+		return { id = "stage1:cast", target = function() return ctx.target("cast") end, key = CAST_KEY, delay = Config.HintDelay,
+			round = touch, after = "cast" }
 	elseif step == "forge" then
 		if not ctx.bookOpen() then
 			return { id = "forge:open", target = function() return ctx.target("spellbook") end, key = if touch then nil else "B",
-				delay = Config.HintDelay, round = false }
+				delay = Config.HintDelay, round = false, dim = true }
 		end
 		-- in the book: Element, Behavior, Modifier, then Forge & Equip, each only after a pause
 		for _, row in ipairs({ "Element", "Behavior", "Modifier" }) do
 			if not picked[row .. "Id"] then
 				return { id = "forge:" .. row, target = function() return ctx.bookTargets(row) end, key = string.upper(row),
-					delay = Config.HintDelay, round = false, after = "pick" }
+					delay = Config.HintDelay, round = false, after = "pick", dim = true }
 			end
 		end
 		return { id = "forge:create", target = function() return ctx.bookTargets("forge") end, key = "FORGE", delay = Config.HintDelay,
-			round = false, after = "pick" }
-	elseif step == "train" and state.item and ctx.canCast() and inLobby() and not covered then
-		return { id = "train:cast", target = function() return ctx.target("cast") end, key = CAST_KEY, delay = Config.HintDelay,
-			round = touch, after = "cast" }
+			round = false, after = "pick", dim = true }
 	end
 
 	-- the first casts of a mission run, until the player has cast once there
@@ -243,6 +294,7 @@ local function stopPointer()
 	end
 	pointing = nil
 	ringGui.Enabled = false
+	focusRect = nil
 end
 
 local function updatePointer()
@@ -348,7 +400,7 @@ local function choosePlace()
 		if i > best and state.coins >= item.price then
 			local id = "afford:" .. item.id
 			if not seenBefore(id) then
-				return { key = id, hint = id, noLine = true, route = { { 34, -8 } }, marker = Vector3.new(39.5, 8.4, -6.5), text = "New: " .. item.name,
+				return { key = id, hint = id, noLine = true, route = Guide.PLACES.wands.route, marker = Guide.PLACES.wands.marker, text = "New: " .. item.name,
 					news = { header = "UPGRADE READY", name = item.name, blurb = "You can afford it at Wands & Staffs", icon = "icon_wand" } }
 			end
 			break
@@ -360,7 +412,7 @@ local function choosePlace()
 			for _, def in Defs.byKind(kind) do
 				local owned = if kind == "Spell" then table.find(state.readySpells or {}, def.id) ~= nil else state.unlocked[def.id]
 				if not owned and def.level <= state.level and def.price <= state.coins then
-					return { key = "runes", hint = "runes", noLine = true, route = { { -34, -8 } }, marker = Vector3.new(-39.5, 8.4, -8),
+					return { key = "runes", hint = "runes", noLine = true, route = Guide.PLACES.spells.route, marker = Guide.PLACES.spells.marker,
 						text = "New: " .. def.name, news = { header = "NEW MAGIC IN REACH", name = def.name, blurb = "Learn it at the Spells Market",
 						icon = "icon_runes" } }
 				end
@@ -371,7 +423,7 @@ local function choosePlace()
 	local second = Config.Missions[2]
 	if second and (state.missions["1"] or 0) > 0 and (state.missions[tostring(second.id)] or 0) == 0 and not seenBefore("area:" .. second.id) then
 		local id = "area:" .. second.id
-		return { key = id, hint = id, noLine = true, route = { { 0, -18 } }, marker = Vector3.new(0, 15.5, -29), text = "New: " .. second.name,
+		return { key = id, hint = id, noLine = true, route = Guide.PLACES.portal.route, marker = Guide.PLACES.portal.marker, text = "New: " .. second.name,
 			news = { header = "NEW AREA", name = second.name, blurb = "Through the portal, in Mission Select", icon = "icon_quests" } }
 	end
 	return nil
@@ -407,6 +459,7 @@ function Tutorial.init(context)
 	local slow = 0
 	RunService.RenderStepped:Connect(function(dt)
 		updatePointer()
+		updateFocus(dt)
 		slow += dt
 		if slow >= 0.5 then
 			slow = 0

@@ -1,6 +1,6 @@
--- The lobby's leaderboards (wiki/concepts/player-stats.md, since 2026-12-14): "Most Powerful" (Power) and "Top
--- Rebirths" (rebirths, then level), the top Config.Boards.size of every player who has played, from two
--- OrderedDataStores. Each player's scores are written every two minutes while they play and when they leave; the boards
+-- The lobby's leaderboards (wiki/concepts/player-stats.md, since 2026-12-14): "Most Powerful" (Power), "Highest Stage"
+-- (the endless tower's, since 2026-12-15) and "Top Rebirths" (rebirths, then level), the top Config.Boards.size of
+-- every player who has played, from three OrderedDataStores. Each player's scores are written every two minutes while they play and when they leave; the boards
 -- (Map.Lobby.Leaderboards.<board>.Screen, placed by CapeHall.luau) are drawn again every Config.Boards.refresh
 -- seconds. The board's SurfaceGui is made here, so it needs nothing but a part named Screen.
 local Players = game:GetService("Players")
@@ -16,6 +16,10 @@ local BOARDS = {
 	{ id = "Power", title = "MOST POWERFUL", store = "SpellsmithPower_v1", unit = "Power",
 		score = function(data, player) return player:GetAttribute("Power") or 0 end,
 		show = function(v) return string.format("%s", Boards.number(v)) end },
+	-- since 2026-12-15: the endless tower's highest cleared stage (wiki/concepts/endless-tower.md), in the middle board
+	{ id = "Stage", title = "HIGHEST STAGE", store = "SpellsmithStage_v1", unit = "Stage",
+		score = function(data) return data.tower and data.tower.best or 0 end,
+		show = function(v) return string.format("Stage %d", v) end },
 	{ id = "Rebirths", title = "TOP REBIRTHS", store = "SpellsmithRebirths_v1", unit = "Rebirths",
 		score = function(data) return (data.rebirths or 0) * 1000 + math.min(999, data.level) end,
 		show = function(v) return string.format("Rebirth %d  ·  Lv %d", v // 1000, v % 1000) end },

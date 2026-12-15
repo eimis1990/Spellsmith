@@ -2,7 +2,7 @@
 type: entity
 tags: [map, open-question]
 aliases: [Lobby layout plan, Lobby plan, Lobby rebuild, Portal dais, Spells Market, Wands Market, Practice Ring, Spawn Circle]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Lobby layout plan
@@ -92,6 +92,8 @@ Coordinates are (x, z) in studs on the shared 8-stud tile grid ([[art-style]]); 
 
 Done out of order on 2026-12-07: steps 2 and 3 were built inside today's place, before step 1, because the owner asked to start building the lobby. The portal moves players to Mission 1 within the place until the split ([[lobby]]).
 
+**Since 2026-12-15** the lobby follows the owner's drawing of a new layout instead ([[feedback-2026-12-15-new-lobby-layout]], `raw/2026-12-15-art-new-lobby-layout.webp`): this plan is history ([[lobby]]).
+
 ## Decisions
 
 - **2026-12-07 — Layout drawn from the owner's lobby reference.** The reference is read as the view from the spawn: the portal dais to the north, the Spells Market to the west, the Wands Market to the east, the spawn circle in front. *Why:* the owner asked for a layout to follow when building the lobby, and the image already places each piece. The first draft put the dais on today's gateway line so that only Mission 1's first trail point would move; that reason was superseded on 2026-12-07 by "The portal teleports" below. *Instead of:* moving Mission 1, which would have changed every enemy home and trail.
@@ -109,6 +111,7 @@ Done out of order on 2026-12-07: steps 2 and 3 were built inside today's place, 
 - **2026-12-07 — Wands are presets of forged spells.** Two wands to start, four slots each ([[spell-system]]). The Wands Market is where more wands will come from. *Why:* the owner's design. Until then the stall is dressing.
 - **2026-12-07 — Phase 4's water is built from the map pack, across the lobby.** The stream runs east from a waterfall at the west wall to a pond in the east corner, crossed by the main path on a bridge; the spawn circle and the training ground moved south and the lobby grew to z 96 ([[lobby]]). The walks are the pack's path pieces, which settles the open question of the walk surface. *Why:* the owner asked for the pack's water corner, bridge and path ([[feedback-2026-12-07-map-pack-lobby]]); the planned course down the west side would have crossed the training ground. *Instead of:* the plan's west-side stream with a pond at (−46, 58); or brick tiles for the walks.
 - **2026-12-08 — The Spells Market sells runes and ready spells.** The owner settled this plan's open question: the market is a shop opened at its merchant, the forge opens from the HUD anywhere, and coins buy runes and ready spells for good, opened by level ([[spells-market]], [[lobby]]). *Instead of:* the plan's proposal of spell charges spent at a forge on the counter.
+- **2026-12-15 — The plan gives way to the owner's drawing.** *Why:* the owner: "we need new layout, more clear and better for players". *Instead of:* the plan's court and spawn circle, rebuilt piece by piece since 2026-12-07.
 
 ## Open questions
 

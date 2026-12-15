@@ -739,6 +739,12 @@ end
 
 handlers.cast = function(d)
 	local char = d.player and d.player.Character
+	if d.pose then -- another wizard casting in the endless tower: their spell is theirs alone, only the pose shows here
+		if char then
+			Gestures.play(char, d.behavior, d.element)
+		end
+		return
+	end
 	if d.player ~= player and char then
 		Effects.castFeedback(char, d.element, d.behavior, d.tier)
 	end

@@ -9,7 +9,12 @@
 --     2026-12-15 (the owner: "Green and red walls should be more green and red, not it's too much transparent") a gate
 --     is a strong colour, its field of light scrolls up it and its two posts glow with it; walking through a green one
 --     into the next stage plays a whoosh and a chime and the gate flashes; walking into a red one plays a thud, the
---     gate flashes and the toast says which stage to clear first
+--     gate flashes and the toast says which stage to clear first. Since the owner's next notes that evening: an open
+--     gate is fainter (0.55) and fades almost away, its field and its stage number with it, as the camera comes within
+--     22 studs of it (walking through, the view is not green); passing one flashes its posts, not the gate; and the red
+--     gate of a stage just unlocked breaks into square pieces that fall to the floor (`TowerDebris`), with a crash, as
+--     the green one fades in behind them (the owner: "red wall would like a crash into square pieces that would drop
+--     down revealing our green stage wall")
 --   * the bar under the minimap anywhere in the tower (since 2026-12-15; until then only in a stage): "Stage n  ·  k
 --     left", then "Stage n  ·  Clear", or "Endless Tower" between, and Lobby, which takes the player to the lobby's
 --     spawn (the owner: "We need a way to teleport back into lobby")
@@ -36,7 +41,10 @@ local TowerController = {}
 local player = Players.LocalPlayer
 local OPEN, SHUT = Color3.fromRGB(40, 255, 100), Color3.fromRGB(255, 36, 52)
 local OPEN_FIELD, SHUT_FIELD = Color3.fromRGB(150, 255, 180), Color3.fromRGB(255, 150, 160) -- the field's bands
-local OPEN_SEE, SHUT_SEE = 0.32, 0.16 -- how see-through each is (until 2026-12-15: 0.62 and 0.38)
+local OPEN_SEE, SHUT_SEE = 0.55, 0.16 -- how see-through each is (0.32 and 0.16 since 2026-12-15, 0.62 and 0.38 before)
+local OPEN_FIELD_SEE, SHUT_FIELD_SEE = 0.45, 0.05 -- and its field
+local NEAR_IN, NEAR_OUT = 5, 22 -- the camera this near an open gate sees through it almost wholly; from this far it fades
+local GONE = 0.94 -- an open gate's see-through with the camera at it
 local FADE = 0.5 -- how see-through another wizard in the tower is drawn
 local ctx
 local bar, title -- the stage bar (PlaceBar) and its label
@@ -44,6 +52,9 @@ local runes = nil -- { parts } while Stage 1's runes float
 local chooser = nil -- the jump stone's list, while open
 local fields = {} -- the gates' field textures, scrolled up every frame
 local inTowerNow = false -- the player stands in the tower (the bar shows)
+local animUntil = setmetatable({}, { __mode = "k" }) -- [gate] = until when an animation, not the camera, sets its look
+local seeNow = setmetatable({}, { __mode = "k" }) -- [gate] = the see-through last set by the camera's fade
+local lastBest = nil -- the best stage at the last repaint: a rise opens one gate, which breaks
 
 ---------------------------------------------------------------- other wizards' enemies
 
@@ -124,6 +135,7 @@ local function bump(gate)
 	bumpAt = os.clock() + BUMP_EVERY
 	local stage = lap() * t.arenas + i
 	ctx.sound("gate_bump", gate.Position, 1, 0.8)
+	animUntil[gate] = os.clock() + 0.5
 	flash(gate, 0, SHUT_SEE)
 	ctx.toast(string.format("Clear Stage %d first", stage - 1), Color3.fromRGB(255, 120, 120))
 end
@@ -140,17 +152,106 @@ hookBump = function(gate)
 	end)
 end
 
-local function paintGate(gate)
+-- A red gate breaks open: square pieces of it (2 studs a side) flash, then from its middle outward come loose and fall
+-- to the floor, tumbling, with a crash and a spray of sparks; they fade 2.2 s later. Behind them the gate, now green,
+-- fades in. The pieces are this client's own, in the collision group TowerDebris: they meet the map and nothing else.
+local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
+local function shatter(gate)
+	local cf, size = gate.CFrame, gate.Size
+	local cols, rows = math.max(1, math.round(size.X / 2)), math.max(1, math.round(size.Y / 2))
+	local w, h = size.X / cols, size.Y / rows
+	local folder = workspace:FindFirstChild("Effects") or workspace
+	local pieces = {}
+	for c = 0, cols - 1 do
+		for r = 0, rows - 1 do
+			local piece = Instance.new("Part")
+			piece.Name = "GateShard"
+			piece.Size = Vector3.new(w * 0.92, h * 0.92, size.Z + 0.3)
+			piece.CFrame = cf * CFrame.new(-size.X / 2 + w * (c + 0.5), -size.Y / 2 + h * (r + 0.5), 0)
+			piece.Color = Color3.fromRGB(255, 210, 210)
+			piece.Material = Enum.Material.Neon
+			piece.Transparency = 0.1
+			piece.Anchored, piece.CanCollide, piece.CanQuery, piece.CanTouch, piece.CastShadow = true, true, false, false, false
+			piece.CollisionGroup = "TowerDebris"
+			piece.Parent = folder
+			TweenService:Create(piece, TweenInfo.new(0.18), { Color = SHUT }):Play()
+			table.insert(pieces, piece)
+		end
+	end
+	ctx.sound("gate_break", cf.Position, 1, 1)
+	local burst = Instance.new("Part")
+	burst.Name = "GateBurst"
+	burst.Anchored, burst.CanCollide, burst.CanQuery, burst.CanTouch = true, false, false, false
+	burst.Transparency = 1
+	burst.Size = Vector3.new(size.X, size.Y, 1)
+	burst.CFrame = cf
+	burst.Parent = folder
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = SPARKLES
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 120, 120), Color3.fromRGB(255, 230, 150))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Lifetime = NumberRange.new(0.6, 1.2)
+	sparks.Speed = NumberRange.new(6, 16)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Acceleration = Vector3.new(0, -18, 0)
+	sparks.Rate = 0
+	sparks.Parent = burst
+	-- the gate, green now, comes in behind them
+	animUntil[gate] = os.clock() + 1.6
+	gate.Transparency = 1
+	for _, child in gate:GetChildren() do
+		if child.Name == "Field" and child:IsA("Texture") then
+			child.Transparency = 1
+			TweenService:Create(child, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.4), { Transparency = OPEN_FIELD_SEE }):Play()
+		end
+	end
+	TweenService:Create(gate, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.4), { Transparency = OPEN_SEE }):Play()
+	task.delay(0.15, function()
+		sparks:Emit(60)
+		local centre = cf.Position
+		for _, piece in pieces do
+			local off = piece.Position - centre
+			local away = Vector3.new(off.X, off.Y * 0.6, 0).Magnitude
+			task.delay(away * 0.012, function()
+				if not piece.Parent then
+					return
+				end
+				piece.Anchored = false
+				local side = if math.random() < 0.5 then 1 else -1 -- tumbling out to either side of where the gate stood
+				piece.AssemblyLinearVelocity = cf.LookVector * side * (1.5 + math.random() * 4)
+					+ Vector3.new((math.random() - 0.5) * 5 + off.X * 0.25, 1 + math.random() * 5, 0)
+				piece.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+			end)
+		end
+	end)
+	task.delay(2.4, function()
+		for _, piece in pieces do
+			if piece.Parent then
+				TweenService:Create(piece, TweenInfo.new(0.6), { Transparency = 1, Size = piece.Size * 0.4 }):Play()
+			end
+		end
+		task.wait(0.7)
+		for _, piece in pieces do
+			piece:Destroy()
+		end
+		burst:Destroy()
+	end)
+end
+
+local function paintGate(gate, unlocked)
 	local i = gate:GetAttribute("Arena")
 	if type(i) ~= "number" or not gate:IsA("BasePart") then
 		return
 	end
 	local stage = lap() * Config.Tower.arenas + i
 	local open = Stages.unlocked(best(), stage)
+	local breaks = open and stage == unlocked and gate:GetAttribute("Open") == false -- red a moment ago, unlocked now
 	gate.Color = if open then OPEN else SHUT
 	gate.CanCollide = not open
 	gate.CanTouch = not open -- walking into a red one is felt (bump)
 	gate.Transparency = if open then OPEN_SEE else SHUT_SEE -- a green wall of light to walk through, a red one
+	seeNow[gate] = nil
 	gate:SetAttribute("Open", open)
 	hookBump(gate)
 	for _, child in gate:GetChildren() do
@@ -158,6 +259,7 @@ local function paintGate(gate)
 			child.Color = gate.Color
 		elseif child.Name == "Field" and child:IsA("Texture") then
 			child.Color3 = if open then OPEN_FIELD else SHUT_FIELD
+			child.Transparency = if open then OPEN_FIELD_SEE else SHUT_FIELD_SEE
 			if not table.find(fields, child) then
 				table.insert(fields, child)
 			end
@@ -171,14 +273,60 @@ local function paintGate(gate)
 			gui.Boss.Visible = Stages.boss(stage) ~= nil
 		end
 	end
+	if breaks then
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position - gate.Position).Magnitude < 160 then
+			shatter(gate)
+		end
+	end
+end
+
+-- Each frame: an open gate the camera is near fades almost away, its field, posts and stage number with it, so walking
+-- through one the view stays clear; one the camera has left is as before. A gate an animation is drawing is left to it.
+local function gateLooks()
+	local cam = workspace.CurrentCamera
+	local map = workspace:FindFirstChild("Map")
+	local tower = map and map:FindFirstChild("Tower")
+	local gates = tower and tower:FindFirstChild("Gates")
+	if not (cam and gates) then
+		return
+	end
+	local cp, now = cam.CFrame.Position, os.clock()
+	for _, gate in gates:GetChildren() do
+		if gate:IsA("BasePart") and gate:GetAttribute("Open") == true and (animUntil[gate] or 0) < now then
+			local p = gate.Position
+			local near = 0
+			if math.abs(cp.X - p.X) < gate.Size.X / 2 + 8 and cp.Y < p.Y + gate.Size.Y / 2 + 10 then
+				near = math.clamp((NEAR_OUT - math.abs(cp.Z - p.Z)) / (NEAR_OUT - NEAR_IN), 0, 1)
+			end
+			local see = OPEN_SEE + (GONE - OPEN_SEE) * near
+			if seeNow[gate] == nil or math.abs(seeNow[gate] - see) > 0.01 then
+				seeNow[gate] = see
+				gate.Transparency = see
+				for _, child in gate:GetChildren() do
+					if child.Name == "Field" and child:IsA("Texture") then
+						child.Transparency = OPEN_FIELD_SEE + (0.98 - OPEN_FIELD_SEE) * near
+					elseif child.Name == "Post" and child:IsA("BasePart") then
+						child.Transparency = 0.8 * near -- they glow hard at the edges of a view from the neck
+					elseif child:IsA("SurfaceGui") then
+						child.Enabled = near < 0.5
+					end
+				end
+			end
+		end
+	end
 end
 
 function TowerController.refresh()
 	local map = workspace:FindFirstChild("Map")
 	local tower = map and map:FindFirstChild("Tower")
 	local gates = tower and tower:FindFirstChild("Gates")
+	local b = best()
+	local unlocked = if lastBest ~= nil and b > lastBest then b + 1 else nil -- the stage a clear has just opened
+	lastBest = b
 	for _, gate in ipairs(gates and gates:GetChildren() or {}) do
-		paintGate(gate)
+		paintGate(gate, unlocked)
 	end
 	TowerController.refreshRunes()
 	TowerController.refreshBar()
@@ -375,7 +523,13 @@ local function watchGates()
 		local open = Stages.unlocked(best(), stage)
 		if open and lastZ and lastZ > gz and pos.Z <= gz then
 			ctx.sound("gate_pass", Vector3.new(t.origin.X, pos.Y, gz), 1, 0.7)
-			flash(gateNamed(i), 0.05, OPEN_SEE)
+			local gate = gateNamed(i) -- its posts flash white; the gate itself stays clear to see through
+			for _, post in gate and gate:GetChildren() or {} do
+				if post.Name == "Post" and post:IsA("BasePart") then
+					post.Color = Color3.new(1, 1, 1)
+					TweenService:Create(post, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { Color = OPEN }):Play()
+				end
+			end
 		end
 	end
 	lastZ = pos.Z
@@ -435,6 +589,7 @@ function TowerController.start(context)
 			end
 		end
 		watchGates()
+		gateLooks()
 	end)
 	task.spawn(function()
 		while true do

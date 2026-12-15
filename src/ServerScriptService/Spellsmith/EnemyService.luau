@@ -102,8 +102,10 @@ local FIRE = "rbxasset://textures/particles/fire_main.dds"
 -- Collision groups (since 2026-12-15): an owned enemy's parts are TowerEnemy, which collides with the map but not with
 -- wizards (Main.server.luau puts every character in Wizards) or other owned enemies, so one player's fight never blocks
 -- another's. The groups are made here, on the server, and replicate. TowerDoor (the invisible wall in each tower cave's
--- mouth, studio/build_tower.luau) keeps wizards out of the caves and lets their enemies walk out.
-for _, name in { "TowerEnemy", "Wizards", "TowerDoor" } do
+-- mouth, and its black veil, studio/build_tower.luau) keeps wizards out of the caves and lets their enemies walk out.
+-- TowerDebris (a red gate's pieces as it breaks open, made on the client: TowerController.luau) falls onto the map and
+-- meets nothing else.
+for _, name in { "TowerEnemy", "Wizards", "TowerDoor", "TowerDebris" } do
 	if not PhysicsService:IsCollisionGroupRegistered(name) then
 		PhysicsService:RegisterCollisionGroup(name)
 	end
@@ -111,6 +113,9 @@ end
 PhysicsService:CollisionGroupSetCollidable("TowerEnemy", "Wizards", false)
 PhysicsService:CollisionGroupSetCollidable("TowerEnemy", "TowerEnemy", false)
 PhysicsService:CollisionGroupSetCollidable("TowerEnemy", "TowerDoor", false)
+for _, other in { "Wizards", "TowerEnemy", "TowerDoor", "TowerDebris" } do
+	PhysicsService:CollisionGroupSetCollidable("TowerDebris", other, false)
+end
 
 -- Sends an enemy's event: to its owner's client alone when it has an owner (to nobody once they have left), else to
 -- every client. e may be nil (an event with no enemy behind it), or { ownerId = ... }.

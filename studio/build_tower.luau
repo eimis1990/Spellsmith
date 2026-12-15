@@ -14,13 +14,23 @@
 -- high to see over or climb. Each rock cell is finished here (`skin`): its body the theme's brown, its top 4 studs (8 in
 -- places, where the grass hangs lower) the theme's grass, its lip 0.4 out over a floor, and over every face that shows
 -- the checks texture (tools/vfx/tower_textures.py), 4-stud checks laid by world position so they run on from block to
--- block. Heights are whole multiples of 4, so the rows of checks meet the grass.
+-- block. Heights are whole multiples of 4, so the rows of checks meet the grass. The grass's lower edge is uneven (the
+-- owner, 2026-12-15: "at the top of the wall they have that green pattern not equal line"): under the lip, column by
+-- 4-stud column, the grass hangs on 0, 4 or 8 studs further down the face (a plate of grass 0.4 thick, the lip's).
+--
+-- The stage ground (since 2026-12-15, the owner: "our green ground should be same as in our training grounds, green
+-- grid like, also make stud for this ground to be universal"): every floor tile of the tower in its theme's colour, no
+-- tile lighter or darker than the next, under 4-stud checks (the forest's the training lawn's two greens: the Battle
+-- Arena's checker over (128, 168, 36)), with the Universal studs of the Resurface plugin (by cxmeel), a MaterialVariant
+-- made here if the place has none.
 --
 -- The caves: two to four in each arena's side walls, by how many enemies its stage has (3: two, 4 or 5: three, 6:
 -- four); a boss arena has a lair, a cave big enough for its boss, on its west side and two caves on its east side. A
 -- cave is a black hole in the wall, a pixel arch (its top corners stepped) outlined by a frame of pale blocks, after the
 -- owner's reference; behind a black veil a stud inside its mouth it is hollow, and an invisible door in its mouth
--- (collision group TowerDoor: EnemyService.luau) keeps wizards out and lets their enemies walk out. Map.Tower.Caves
+-- (collision group TowerDoor: EnemyService.luau) keeps wizards out and lets their enemies walk out. The veil is solid in
+-- the same group (since 2026-12-15): the camera stops at it rather than sliding into the dark, and spells pass it
+-- (SpellsPass). Map.Tower.Caves
 -- holds a marker for each, where its enemies appear, facing out (attributes Arena, Lair, Mouth: a point 10 studs out in
 -- the arena): TowerService.luau sends each stage's enemies out of its arena's caves.
 --
@@ -44,6 +54,23 @@ local T = Config.Tower
 
 local CHECKS = "rbxassetid://98697947308276" -- tools/vfx/tower_textures.py: 2 x 2 checks, the dark ones black
 local FIELD = "rbxassetid://111431083977336" -- the gates' force field, white on nothing
+local LAWN_CHECKS = "rbxassetid://109564228413130" -- tools/vfx/arena_textures.py's checker: over (128, 168, 36) its dark
+-- checks come out at (100, 145, 30), the training lawn's two greens (assets/kit/kit.py's tg_grass_light and _dark)
+local LAWN = Color3.fromRGB(128, 168, 36)
+local UNIVERSAL = "Universal" -- the stage ground's studs: the Resurface plugin's Universal surface maps
+do
+	local variant = game:GetService("MaterialService"):FindFirstChild(UNIVERSAL)
+	if not variant then
+		variant = Instance.new("MaterialVariant")
+		variant.Name = UNIVERSAL
+		variant.Parent = game:GetService("MaterialService")
+	end
+	variant.BaseMaterial = Enum.Material.SmoothPlastic
+	variant.ColorMap = "rbxassetid://10509840768"
+	variant.NormalMap = "rbxassetid://10509840812"
+	variant.RoughnessMap = ""
+	variant.StudsPerTile = 2 -- each image holds a universal stud and its inlet, 2 studs a side
+end
 
 if not PhysicsService:IsCollisionGroupRegistered("TowerDoor") then
 	PhysicsService:RegisterCollisionGroup("TowerDoor")
@@ -75,10 +102,10 @@ local LAST = centreZ(T.arenas) - R - (PITCH - 2 * R) -- the end of neck 31
 local STRIP = 16 -- the strip behind gate 31 where the lap begins
 local END_Z = LAST - STRIP
 
--- Each ten arenas: { floor cap, floor side, path, the walls' brown and grass and how dark their dark checks are (a
--- Texture's Transparency: 1 = no checks), the caves' frame, props }
+-- Each ten arenas: { floor cap (lawn: the training lawn's checks over it), floor side, path, the walls' brown and grass
+-- and how dark their dark checks are (a Texture's Transparency: 1 = no checks), the caves' frame, props }
 local LOOKS = {
-	Forest = { cap = C.grass, side = C.dirtDark, path = C.dirt, wall = Color3.fromRGB(150, 94, 56), grass = Color3.fromRGB(96, 178, 60),
+	Forest = { cap = LAWN, lawn = true, side = C.dirtDark, path = C.dirt, wall = Color3.fromRGB(150, 94, 56), grass = Color3.fromRGB(96, 178, 60),
 		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(140, 200, 246),
 		props = { "Mossy Boulder", "Fern Cluster", "Mushroom Cluster", "Round Bush" } },
 	Mire = { cap = C.marsh, side = C.mud, path = shade(C.dirtDark, 0.9), wall = Color3.fromRGB(122, 84, 58), grass = Color3.fromRGB(84, 142, 72),
@@ -165,7 +192,9 @@ end
 local floors = 0
 local function floorCell(ix, iz, i, path)
 	local look = lookOf(i)
-	setCell(ix, iz, land(0, if path then look.path else look.cap, look.side, "tower"))
+	local c = land(0, if path then look.path else look.cap, look.side, "tower")
+	c.look, c.path = look, path
+	setCell(ix, iz, c)
 	floors += 1
 end
 -- the funnel from the bank to the first neck
@@ -229,10 +258,60 @@ local function checks(part, face, transparency, tile)
 	return t
 end
 
--- A rock cell's finish (MapBuilder's onCell): grass on top (4 studs, 8 in places), brown below, checks on what shows.
+-- A cell's finish (MapBuilder's onCell). A floor tile: its theme's colour, no lighter or darker than the next, checks
+-- over its top (8 studs a tile: a tile holds four checks, so the checks run on whatever corner the texture starts
+-- from), Universal studs. A rock cell: grass on top, brown below, checks on what shows, and under the grass's lip on a
+-- face over a floor, column by 4-stud column, the grass hanging on 0, 4 or 8 studs further.
 local FACES = { { 1, 0, Enum.NormalId.Right }, { -1, 0, Enum.NormalId.Left }, { 0, 1, Enum.NormalId.Back }, { 0, -1, Enum.NormalId.Front } }
 local skinRng = Random.new(77)
+local plates = 0
+local function hang(look, face, x0, z0, x1, z1, from, most) -- a plate of grass from `from` down, on a face over a floor
+	local r = skinRng:NextNumber()
+	local depth = math.min(if r < 0.4 then 0 elseif r < 0.82 then 4 else 8, most or 8)
+	if depth > 0 then
+		local p = span("Floors", x0, from - depth, z0, x1, from, z1, look.grass)
+		checks(p, face, look.grassChecks, 8)
+		plates += 1
+	end
+end
+-- the columns of a face over a floor, 4 studs each, along it: on side k (FACES) of the cell at (x0, z0) whose grass's
+-- lower edge is at `from`; d0, d1: how far the face runs (0 to 8: the cell's own side)
+local function hangAlong(look, k, x0, z0, from, d0, d1)
+	local d = FACES[k]
+	for a = d0, d1 - 4, 4 do
+		if d[1] ~= 0 then -- a face across x: the plate stands just outside it, its columns along z
+			local fx = if d[1] > 0 then x0 + 8 else x0
+			local px0, px1 = if d[1] > 0 then fx else fx - OVER, if d[1] > 0 then fx + OVER else fx
+			hang(look, d[3], px0, z0 + a, px1, z0 + a + 4, from)
+		else
+			local fz = if d[2] > 0 then z0 + 8 else z0
+			local pz0, pz1 = if d[2] > 0 then fz else fz - OVER, if d[2] > 0 then fz + OVER else fz
+			hang(look, d[3], x0 + a, pz0, x0 + a + 4, pz1, from)
+		end
+	end
+end
+local function floorSkin(c, cap)
+	local look = c.look
+	cap.Color = if c.path then look.path else look.cap
+	cap.MaterialVariant = UNIVERSAL
+	local t = Instance.new("Texture")
+	t.Name = "Checks"
+	t.Face = Enum.NormalId.Top
+	t.StudsPerTileU, t.StudsPerTileV = 8, 8
+	if look.lawn and not c.path then
+		t.Texture = LAWN_CHECKS
+	else
+		t.Texture = CHECKS
+		t.Transparency = if c.path then 0.9 else 0.84
+	end
+	t.Parent = cap
+	textures += 1
+end
 local function skin(c, cap, body, low)
+	if c.zone == "tower" and c.look then
+		floorSkin(c, cap)
+		return
+	end
 	if c.zone ~= "rock" then
 		return
 	end
@@ -249,7 +328,6 @@ local function skin(c, cap, body, low)
 			shows[k] = true
 		end
 	end
-	local g = if body and c.top - low >= 16 and skinRng:NextNumber() < 0.25 then 8 else 4
 	local gx0, gx1, gz0, gz1 = x0, x0 + 8, z0, z0 + 8
 	gx1 += if floorSide[1] then OVER else 0
 	gx0 -= if floorSide[2] then OVER else 0
@@ -263,13 +341,10 @@ local function skin(c, cap, body, low)
 		body.Size = Vector3.new(8, upper - bottom, 8)
 		body.CFrame = CFrame.new(x0 + 4, (bottom + upper) / 2, z0 + 4)
 		body.Color = look.wall
-		if g == 8 then -- the grass hangs a block lower here: a second layer of grass over the body's top
-			local drip = B.block("Floors", CFrame.new(x0 + 4, c.top - 6, z0 + 4), Vector3.new(8, 4, 8), look.grass)
-			body.Size -= Vector3.new(0, 4, 0)
-			body.CFrame -= Vector3.new(0, 2, 0)
-			for k, f in ipairs(FACES) do
-				if shows[k] then
-					checks(drip, f[3], look.grassChecks, 8)
+		if c.top - low >= 16 then -- a tall face: the grass's uneven edge on every side over a floor
+			for k in ipairs(FACES) do
+				if floorSide[k] then
+					hangAlong(look, k, x0, z0, c.top - 4, 0, 8)
 				end
 			end
 		end
@@ -317,16 +392,23 @@ local function buildCave(cave)
 	end
 	caveBox("Caves", s, 0, 2, h - 2, h, oz0, oz0 + 2, look.wall)
 	caveBox("Caves", s, 0, 2, h - 2, h, oz1 - 2, oz1, look.wall)
-	-- the grass over it, its lip over the arena
+	-- the grass over it, its lip over the arena, its lower edge uneven as the walls'
 	checks(caveBox("Caves", s, -OVER, D, top - 4, top, z0, z1, look.grass), face, look.grassChecks, 8)
+	for a = z0, z1 - 4, 4 do -- never down onto the frame round the arch (its top at h + 2)
+		local fx = s * FACE
+		hang(look, face, math.min(fx, fx - s * OVER), a, math.max(fx, fx - s * OVER), a + 4, top - 4, top - 4 - (h + 2))
+	end
 	-- the dark inside: the rock over it, its side and back walls, its floor; a black veil a stud inside the mouth
 	caveBox("Caves", s, 2, D, h, top - 4, z0, z1, DARK, dark())
 	caveBox("Caves", s, 2, D, -0.6, h, z0, oz0, DARK, dark())
 	caveBox("Caves", s, 2, D, -0.6, h, oz1, z1, DARK, dark())
 	caveBox("Caves", s, D - 2, D, -0.6, h, oz0, oz1, DARK, dark())
 	caveBox("Floors", s, 0, D, -4, 0, z0, z1, DARK, dark())
-	caveBox("Caves", s, 3, 3.2, 0, h, oz0, oz1, Color3.new(0, 0, 0),
-		dark({ Name = "Veil", CanCollide = false, CanQuery = false, CanTouch = false }))
+	-- solid in TowerDoor, so the camera (which stops only at solid parts) never slides into the dark, while the enemies
+	-- walk through it and spells pass it
+	local veil = caveBox("Caves", s, 3, 3.2, 0, h, oz0, oz1, Color3.new(0, 0, 0),
+		dark({ Name = "Veil", CanTouch = false, CollisionGroup = "TowerDoor" }))
+	veil:SetAttribute("SpellsPass", true)
 	-- the door: wizards meet it, their enemies walk through (collision group TowerDoor)
 	caveBox("Caves", s, 0.5, 1, 0, h, oz0, oz1, Color3.new(1, 1, 1),
 		dark({ Name = "Door", Transparency = 1, CanQuery = false, CanTouch = false, CollisionGroup = "TowerDoor" }))
@@ -465,5 +547,5 @@ local lairs = 0
 for _, cave in ipairs(caves) do
 	lairs += if cave.lair then 1 else 0
 end
-return string.format("tower built: %d arenas, %d gates, %d caves (%d lairs), %d floor cells, %d rock cells, %d parts (%d tiles, %d bodies), %d check textures; %d flickering faces drawn back; the end at z %d",
-	T.arenas, #gates:GetChildren() // 3, #caves, lairs, floors, rocks, count, tiles, bodies, textures, B.unflickered, END_Z)
+return string.format("tower built: %d arenas, %d gates, %d caves (%d lairs), %d floor cells, %d rock cells, %d parts (%d tiles, %d bodies, %d grass plates), %d check textures; %d flickering faces drawn back; the end at z %d",
+	T.arenas, #gates:GetChildren() // 3, #caves, lairs, floors, rocks, count, tiles, bodies, plates, textures, B.unflickered, END_Z)

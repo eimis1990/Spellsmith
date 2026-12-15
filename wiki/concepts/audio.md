@@ -111,7 +111,8 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`. All th
 | `sfx_sheet3_signatures.wav` (the seven elements' spell sounds, the behaviors' sounds, learned_rune, learned_spell and ten signature mixes; 2026-12-09) | `rbxassetid://85745761906180` | 90.0854 s |
 | `sfx_sheet4.wav` (the ten elements' heavier cast, impact and burst, five behaviors' heavier sounds, the tier layers; 2026-12-12) | `rbxassetid://114889941775157` | 70.6 s |
 | `sfx_sheet5.wav` (the ten mythic spells' signature cues and the stun, all mixes; 2026-12-14) | `rbxassetid://92442096908412` | 32.6 s |
-| `sfx_sheet6.wav` (coin, coin_burst, coin_jackpot, gate_pass, gate_bump; 2026-12-15) | `rbxassetid://108886985223254` | 6.8 s |
+| `sfx_sheet6.wav` (coin, coin_burst, coin_jackpot, gate_pass, gate_bump, gate_break; 2026-12-15, the second upload that night) | `rbxassetid://105579380283193` | 8.5 s |
+| `sfx_sheet6_v1.wav` (the first sheet 6, without gate_break; no longer used) | `rbxassetid://108886985223254` | 6.8 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
 
@@ -148,8 +149,11 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 | `coin_jackpot` | 2.04 s | where a stage's first clear's coins spill, 3D, volume 0.9 | −13 |
 | `gate_pass` | 0.94 s | at a tower gate a wizard walks north through, volume 0.7 | −15 |
 | `gate_bump` | 0.40 s | at a red tower gate a wizard walks into, volume 0.8 | −14 |
+| `gate_break` | 1.42 s | at a red tower gate breaking open as its stage unlocks, volume 1 (since that night) | −12 |
 
 The generated coins were nearly all sparkle (over 90 % of their energy above 6 kHz, as sheet 2's old coin, 99 %): under `coin` and `coin_burst` goes a coin made in numpy (a few inharmonic partials of a small metal disc at 2 to 4 kHz, a two-note pick-up for one coin, a scatter of 22 for the burst), struck with the take, at 0.7 and 0.6 of its level, so a coin has a body as well as a glint. `gate_bump`'s take is 95 % under 300 Hz, a dull thud. `make_sheet6.py sheet --synth` makes all five in numpy instead, if the generator cannot be reached. Nobody has listened to the sheet: it was judged by levels, onsets and spectra.
+
+**`gate_break`** (added the same night, [[feedback-2026-12-15-tower-polish]]): the generated take is a short crash (about 0.6 s heard, most of it at 2 to 6 kHz); under it, as under the coins, goes a clatter made in numpy (a crack of noise, 36 small knocks of blocks landing over 1.1 s, a rising four-note chime) at 0.55 of its level, so the sound lasts while the gate's pieces fall. It was appended to the sheet, so the five sounds before it kept their places, and the sheet uploaded again.
 
 ## Decisions
 
@@ -179,6 +183,7 @@ The generated coins were nearly all sparkle (over 90 % of their energy above 6 k
 - **2026-12-14 — A fifth sheet for the mythic spells, mixed from the clips we have.** Ten signature cues and the stun's sound, on a sheet of their own. *Why:* the owner asked for ten spells "with images and sound effects" and for a stun ([[feedback-2026-12-14-arena-combat-and-mythic-spells]]); fal.ai's balance had run out, so nothing could be generated, and a sheet of mixes ships sounds today that generated takes can replace without touching the game (the names stay). A new sheet, because the fourth's sources and takes are fixed and rebuilding it would be a new upload anyway. *Instead of:* the mythic spells borrowing the first ten's cues, or waiting for credit.
 - **2026-12-15 — The tower keeps the lobby's music.** *Why:* the tower's design (Claude's call, approved): its arenas run north past z −1,500, where the position rule would have played Mission 1's track. *Instead of:* a track of its own, or the old rule.
 - **2026-12-15 — A sixth sheet for coins and the tower's gates, generated, the coins with a made body under them.** *Why:* the owner asked for "nicer coins sound effects" and for sounds through a green gate and into a red one ([[feedback-2026-12-15-tower-changes]]); fal.ai had credit again; the generated coins were thin sparkle alone, like the old one. A new sheet, as the older ones are fixed uploads. *Instead of:* re-pitching sheet 2's coin, or coins made in numpy alone.
+- **2026-12-15 — The gate's break on the same sheet, uploaded again.** *Why:* one sheet keeps to Roblox's monthly limit on audio uploads; appended, the other five keep their regions. *Instead of:* a seventh sheet for one sound.
 
 ## Open questions
 

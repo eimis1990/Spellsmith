@@ -109,6 +109,8 @@ Everything raised but not decided, and everything built but not verified. When o
 | Stages 31 to 100 and seven more bosses | 2026-12-15 | The owner's aim for later updates: stage 31 on is arena 1 again, stronger; new bosses and arenas would give each ten its own ([[endless-tower]]) |
 | The sixth sound sheet, by ear | 2026-12-15 | Coins (a coin, a burst, a jackpot) and the tower's gates (through a green one, into a red one), generated and levelled by numbers; nobody has listened to them ([[audio]]) |
 | A boss's walk out of its lair | 2026-12-15 | At its speed (the Crystal Guardian 5) a boss takes four or five seconds to walk out of its lair, and stands back in it if no player is near: dramatic or slow? Seen once, in a recording ([[endless-tower]]) |
+| A gate's break on a phone | 2026-12-15 | A stage's unlock breaks its red gate into 96 falling pieces with physics for about three seconds, on the client. Seen on a desktop only; on a weak phone it may hitch ([[endless-tower]]) |
+| The Universal studs on the stage ground, by eye | 2026-12-15 | The Resurface plugin's Universal maps were put on the tower's floors from the plugin's own file; the owner should say whether they are the look meant ([[tower-map]]) |
 
 **Not verified**
 

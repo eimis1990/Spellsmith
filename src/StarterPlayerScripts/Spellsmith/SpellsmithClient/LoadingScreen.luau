@@ -130,8 +130,9 @@ end
 -- view was covered and until ready() is true (or MAX_WAIT more seconds have passed: the world round the player may
 -- never finish streaming on a weak device). Yields until the line is full; the caller then calls Loading.hide.
 -- minSeconds 0 (since 2026-12-15: joining a lobby server, and a move inside the tower) is no least time at all: the line
--- is full the moment ready() holds, waiting for no image (they go on loading behind the game).
-function Loading.fill(minSeconds, ready)
+-- is full the moment ready() holds, waiting for no image (they go on loading behind the game). stop (optional): when it
+-- returns true the fill gives up at once (a newer trip has taken the screen over: MissionController's travel).
+function Loading.fill(minSeconds, ready, stop)
 	local quick = minSeconds == 0
 	minSeconds = if quick then 0.05 else math.max(minSeconds or 0, Config.LoadingMinSeconds)
 	TweenService:Create(drift, TweenInfo.new(minSeconds + 1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Scale = DRIFT }):Play()
@@ -148,6 +149,9 @@ function Loading.fill(minSeconds, ready)
 	end)
 	local nextTip = os.clock() + 2.2
 	while true do
+		if stop and stop() then
+			return
+		end
 		local elapsed = os.clock() - shownAt
 		-- the line shows whichever is further behind: the images, or the least time the screen stays up
 		local fraction = if quick then 1 else math.min(loaded / #ids, elapsed / minSeconds)

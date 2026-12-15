@@ -158,13 +158,14 @@ return {
 		sig_HeavensVerdict = { 27.30712, 31.274512 },
 		stun = { 31.574512, 32.278141 },
 	},
-	sheet6 = "rbxassetid://108886985223254",
+	sheet6 = "rbxassetid://105579380283193",
 	regions6 = {
 		coin = { 0.3, 0.754603 },
 		coin_burst = { 1.054603, 2.237324 },
 		coin_jackpot = { 2.537324, 4.576825 },
 		gate_pass = { 4.876825, 5.816576 },
 		gate_bump = { 6.116576, 6.520249 },
+		gate_break = { 6.820249, 8.243832 },
 	},
 	music = {
 		lobby = "rbxassetid://140723515476775",

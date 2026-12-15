@@ -2282,6 +2282,48 @@ table.insert(checks, { "tower: through a green gate a whoosh, into a red one a t
 	assert(ok, err)
 end, alone = true })
 
+table.insert(checks, { "tower: a first clear breaks the next red gate into pieces, with a crash, and the green one comes in", function()
+	restored({ tower = { best = 2 }, level = 30 })
+	out()
+	local Audio = require(player.PlayerScripts:FindFirstChild("SpellsmithClient", true).AudioAssets)
+	local crash, shards = false, 0
+	local watch = workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("Sound") and d.SoundId == Audio.sheet6 and math.abs(d.PlaybackRegion.Min - Audio.regions6.gate_break[1]) < 0.01 then
+			crash = true
+		elseif d:IsA("BasePart") and d.Name == "GateShard" then
+			shards += 1
+		end
+	end)
+	local ok, err = pcall(function()
+		moveTo(arenaAt(3) + Vector3.new(0, 0, 30))
+		assert(waitFor(function()
+			return stage() == 3
+		end, 5), "not in stage 3")
+		local gate = gates():WaitForChild("Gate4", 5)
+		assert(gate and gate.CanCollide, "gate 4 is not red before the clear")
+		task.wait(1)
+		win()
+		assert(waitFor(function()
+			return crash and shards >= 48
+		end, 4), string.format("the break: crash %s, %d pieces", tostring(crash), shards))
+		assert(not gate.CanCollide and gate.Color.G > gate.Color.R, "gate 4 did not turn green and open")
+		assert(waitFor(function()
+			return gate.Transparency < 0.95
+		end, 3), "the green gate never came in: " .. gate.Transparency)
+		task.wait(3.5)
+		local left = 0
+		for _, d in workspace:GetDescendants() do
+			if d.Name == "GateShard" then
+				left += 1
+			end
+		end
+		assert(left == 0, left .. " pieces of the gate left 3.5 s later")
+	end)
+	watch:Disconnect()
+	out()
+	assert(ok, err)
+end, alone = true })
+
 table.insert(checks, { "tower: a locked stage gives nothing and puts me back", function()
 	restored({ tower = { best = 0 } })
 	out()

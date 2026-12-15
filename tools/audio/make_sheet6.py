@@ -9,6 +9,10 @@ passing green wall to next stage and for hitting red wall when it's not allow to
     gate_pass     walking through an open (green) gate into the next stage: a whoosh through a shimmering field and a
                   rising chime
     gate_bump     walking into a locked (red) gate: a dull thud in a force field and a short low buzz
+    gate_break    a locked gate breaking open as its stage unlocks: the wall of light shattering into square blocks
+                  that tumble and clatter to the floor, a bright chime over it (added later that evening, the owner:
+                  "red wall would like a crash into square pieces that would drop down ... (sound effect is also
+                  needed)"; appended, so the five before it keep their places on the sheet)
 
 `gen` asks ElevenLabs sound effects v3 on fal.ai for two takes of each (as the fourth and fifth sheets); `sheet` keeps
 the take whose sound starts soonest and is loudest, trims and levels it by kind, and packs the five into
@@ -51,12 +55,15 @@ SFX6 = {
     "coin_jackpot": (2.4, "a jackpot reward: a bright cash register cha-ching followed by a cascade of gold coins pouring into a pile, with a sparkling magical chime", "jackpot"),
     "gate_pass": (1.4, "walking through a shimmering magical energy barrier into a new level: a bright airy whoosh with a rising sparkling chime", "pass"),
     "gate_bump": (0.7, "bumping into a solid glowing force field wall: a dull electric thud with a short low buzzing hum of denial", "bump"),
+    "gate_break": (1.8, "a glowing magical force field wall shattering into many square crystal blocks that tumble and clatter onto a stone floor, with a bright rising magical chime of victory", "break"),
 }
 # loudest 100 ms RMS each kind is levelled to, in dBFS (peaks always under -1); a coin plays many times in a row
-LEVEL = {"coin": -19, "burst": -15, "jackpot": -13, "pass": -15, "bump": -14}
+LEVEL = {"coin": -19, "burst": -15, "jackpot": -13, "pass": -15, "bump": -14, "break": -12}
 # The generated coins are nearly all sparkle (over 90 % of their energy above 6 kHz, as sheet 2's coin was): under
 # them goes the coin made here (its notes at 2 to 4 kHz), so a coin has a body as well as a glint. name: its gain.
-LAYER = {"coin": 0.7, "coin_burst": 0.6}
+LAYER = {"coin": 0.7, "coin_burst": 0.6, "gate_break": 0.55}
+# gate_break's take is a short crash (about 0.6 s heard); the made-here clatter of blocks landing and a rising chime go
+# under it, so the sound lasts as long as the pieces take to fall.
 
 
 # ------------------------------------------------------------------ generation
@@ -209,6 +216,16 @@ def synth(name):
         buzz = np.sign(np.sin(2 * np.pi * 98 * t)) * (0.5 + 0.5 * np.sin(2 * np.pi * 18 * t)) * np.exp(-t * 7) * 0.25
         zap = band(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 40) * 0.4
         return thud + band(buzz, 80, 2500) + zap
+    if name == "gate_break":
+        x = np.zeros(int(1.9 * RATE))
+        t = t_axis(0.25)
+        place(x, band(rng.standard_normal(len(t)), 600, 9000) * np.exp(-t * 18), 0.0)  # the crack
+        for k in range(36):  # the blocks landing and clattering
+            at = 0.12 + (k / 36) ** 0.8 * 1.1 + rng.uniform(0, 0.05)
+            place(x, ding(rng.uniform(700, 2600), 0.25, rng.uniform(16, 26), 200 + k), at, rng.uniform(0.2, 0.5))
+        for k, f in enumerate((1047, 1319, 1568, 2093)):  # the chime: C major, up
+            place(x, ding(f, 0.9, 4, 300 + k) * 0.45, 0.2 + k * 0.08)
+        return x
     raise KeyError(name)
 
 

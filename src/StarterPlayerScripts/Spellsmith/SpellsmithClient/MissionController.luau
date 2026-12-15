@@ -848,11 +848,14 @@ function handlers.chooseMission()
 	showMissionSelect()
 end
 
--- The server is taking the player somewhere: into a mission, or back to the lobby.
+-- The server is taking the player somewhere: into a mission, or back to the lobby. A newer trip takes the screen over
+-- from one still loading (since 2026-12-15): the older one gives up, so a trip back to the lobby sent while a mission's
+-- arrival still loads is not dropped, and the mission's screen is not left waiting for ground the player has left.
+-- Until then a trip that came during another was ignored (the checks left a mission's screen up that way).
+local travelToken = 0
 function handlers.travel(d)
-	if traveling then
-		return
-	end
+	travelToken += 1
+	local token = travelToken
 	traveling = true
 	ctx.interrupt()
 	closeSelector()
@@ -865,19 +868,28 @@ function handlers.travel(d)
 		Loading.creep()
 		return
 	end
+	local function superseded()
+		return token ~= travelToken
+	end
 	Loading.fill(if d.quick then 0 else nil, function() -- quick: a move inside the tower (TowerService), no least time
 		return from == nil or groundReady(from)
-	end)
+	end, superseded)
+	if superseded() then
+		return -- a newer trip has the screen
+	end
 	if d.to == "mission" then
 		arrive(d.mission)
 	else -- the lobby, or the Battle Arena: no cinematic
 		Loading.hide()
 	end
-	setControls(true)
-	traveling = false
+	if not superseded() then
+		setControls(true)
+		traveling = false
+	end
 end
 
 function handlers.travelFailed(d)
+	travelToken += 1 -- any trip still loading gives up
 	Loading.hide()
 	setControls(true)
 	traveling = false

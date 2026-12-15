@@ -103,6 +103,7 @@ Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (th
 - Is a cap of 8 light enough for 20 players on a phone? The trial at full load (the plan's Task 2) is the owner's to run ([[open-questions]]).
 - Two wizards in the same arena have not been tried: the fade, each one's private fight, no damage numbers crossing.
 - The seven further bosses and stages 31 to 100 with their own arenas: later updates.
+- A way back to the furthest stage: since a fall ends the run in the lobby, a player who fell at stage 20 walks twenty arenas back (the jump stone by the bridge offers the next stage and the bosses beaten, but it is easy to miss). The owner asked whether to teleport to the last open stage, or to let players choose between it and farming the stages cleared ([[open-questions]]).
 
 ## Related
 

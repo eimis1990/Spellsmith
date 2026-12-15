@@ -1316,3 +1316,8 @@ Append-only, oldest first. One entry per change, decision or source. Heading for
 - Map: the caves' veils solid in `TowerDoor`, so the camera stops at them; the grass's lower edge uneven, 1,661 plates of grass hanging 0, 4 or 8 studs under the lip; every stage floor tile under 4-stud checks, the forest's the training lawn's two greens, with the Resurface plugin's Universal studs ([[tower-map]], [[art-style]], [[architecture]]).
 - Found on the way: a trip back to the lobby that came while a mission's arrival still loaded was dropped, leaving that loading screen up; a newer trip now takes the screen over ([[missions]]).
 - Checked in Studio playtests (saving off): `check_casts`' tower (14, one new: a first clear breaks the next gate), first minute (5), owner (4), tutorial (6), HUD (2) and progression (13) sections, ALL PASS, the tower's in groups; no errors. Looked at: arena 2's wall and floor, the camera at a cave's mouth stopping at its veil, the view back through an open gate, and a recording of gate 5 breaking open. Not heard: `gate_break` ([[open-questions]]).
+
+## [2026-12-15] decision | Stage colours to remember stages by; a way back to the furthest stage, asked
+
+- The owner likes the later stages' different ground and wants each band of stages to keep its own ground and a bit different walls, so players remember stages by colour ([[tower-map]]). How much more the walls should differ is open ([[open-questions]]).
+- The owner asked whether players should teleport to their furthest open stage (a fall at stage 20 means walking twenty arenas back) or choose between it and farming cleared stages; open until they answer ([[endless-tower]], [[open-questions]]).

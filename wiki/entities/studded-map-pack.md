@@ -2,7 +2,7 @@
 type: entity
 tags: [map, workflow]
 aliases: [Studded map pack, 1000+ Studded Map Pack, StuddedPack, Map pack, Bought assets, EmperorDrJack]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Studded map pack
@@ -16,6 +16,7 @@ The "1000+ Studded Map Pack" by drjackkykill aka @EmperorDrJack, which the owner
 - No piece, part list or generated import script may be committed. The pieces exist only in the place, which travels between machines through Roblox ([[architecture]]).
 - Every piece keeps the credit: the library folder has the attributes `Product`, `Credit` ("drjackkykill aka @EmperorDrJack"), `Seller` and `License`, and every model has `Credit` = "@EmperorDrJack".
 - The wiki may describe and name the pieces. It holds no screenshots of them.
+- Nor does `raw/` (since 2026-12-15): an owner's screenshot that shows the pieces in a map is described on its wiki source page and kept on the owner's PC only, listed in `.gitignore`. Three of Mission 1 are kept that way (`raw/2026-12-11-screenshot-boss-gate.webp`, `-gate-river-walls.webp`, `-level-up-panel.webp`), as later sessions already did with others.
 
 **Library**: `ServerStorage.Spellsmith.StuddedPack`, one Model per piece. Each keeps the pack's attributes (`PackId`, `Kind`, `Biome`, `PartCount`, `Grid`) and its PrimaryPart `Body`. `studio/build_map.luau` stops with an error naming the folder if it is missing.
 
@@ -65,6 +66,7 @@ The lobby holds 1,176 of the pack's parts.
 - **2026-12-07 — Only the pieces in use are copied.** 14 pieces: the six on the owner's screenshots and the ones they need (river straight and corner, waterfall, the other path shapes, a plain lamp post). *Why:* a small library is easy to keep track of and more can be copied at any time. *Instead of:* whole biomes, 50 pieces each.
 - **2026-12-07 — Changes are made when the map is built, not to the library.** Cutting, widening, recolouring and `SpellsPass` happen in `studio/build_map.luau`. *Why:* the library stays as bought, and every change is in the repo and reproducible. *Instead of:* editing the pieces in Studio, which would leave the changes only in the place.
 - **2026-12-07 — The trees at scale 2.6, their leaves walk-through.** The maples and the willow are placed at twice their first scale, and their leaves stop colliding when the map is built. *Why:* the owner asked for them about twice as large ([[feedback-2026-12-07-lobby-wall-and-casting]]); at that size their leaves hang over the lawn, the wall and the pond ([[lobby]]). *Instead of:* solid leaves, which would block players and spells under the low branches.
+- **2026-12-15 — Screenshots that show the pack stay off GitHub, in `raw/` too.** Three screenshots of Mission 1 that a commit of 2026-12-12 had added to `raw/` were taken out of the branch's commits before the branch was pushed for the first time, and are git-ignored; the files stay on the owner's PC. *Why:* the repo is public, a push cannot be taken back, and the rule above already kept such screenshots out of the wiki; the owner, asked before the push, chose to leave them out. Sessions since 2026-12-12 had been leaving such screenshots out already. *Instead of:* pushing the commits as they were.
 - **2026-12-12 — The arena's pieces were copied by a throwaway script, not kept.** A script read each piece's parts in the pack's place and rebuilt them in ours through the Studio MCP; it was not committed. *Why:* the licence forbids import scripts in the public repo. *Instead of:* a copy tool in `tools/`.
 
 ## Open questions

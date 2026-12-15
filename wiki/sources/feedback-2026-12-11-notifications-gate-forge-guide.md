@@ -2,12 +2,12 @@
 type: source
 tags: [ui, map, progression]
 aliases: [Compact notification feedback, Boss gate tidy feedback, Spellbook tutorial request, Guide card look feedback, Generated UI art request]
-updated: 2026-12-11
+updated: 2026-12-15
 reviewed: true
 ---
 # Feedback 2026-12-11: compact notifications, Mission 1's path and gate, a Spellbook tutorial, generated UI art
 
-Two owner messages, stored unchanged in `raw/2026-12-11-feedback-notification-gate-spellbook-tutorial.md` (with three screenshots) and `raw/2026-12-11-feedback-guide-card-generated-ui.md`.
+Two owner messages, stored unchanged in `raw/2026-12-11-feedback-notification-gate-spellbook-tutorial.md` (with three screenshots) and `raw/2026-12-11-feedback-guide-card-generated-ui.md`. The three screenshots (the level-up panel under the guide card; the path, river and low walls in front of the Boss Gate; the Boss Gate) show Mission 1's map, which is built with the licensed map pack, so since 2026-12-15 they are kept on the owner's PC only: they are git-ignored and are in none of the commits on GitHub ([[studded-map-pack]]).
 
 ## Current design
 

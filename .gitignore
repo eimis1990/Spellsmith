@@ -55,6 +55,12 @@ raw/2026-12-11-art-magic-circle-references.webp
 raw/2026-12-11-art-shield-reference.webp
 raw/2026-12-12-art-epic-staffs-reference.webp
 
+# Screenshots of Mission 1's map, which is built with the licensed map pack, kept on this PC only (the owner,
+# 2026-12-15): no screenshot of the pack's pieces goes into the public repo; their wiki source page describes them
+raw/2026-12-11-screenshot-boss-gate.webp
+raw/2026-12-11-screenshot-gate-river-walls.webp
+raw/2026-12-11-screenshot-level-up-panel.webp
+
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau
 assets/models/mission2_enemies/build/

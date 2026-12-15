@@ -137,7 +137,8 @@ def uv_of(c, x, y):
 
 def build_collar(c):
     """Astral: a stand-up collar along the top edge, rising behind the head, highest and flared at its ends."""
-    n, m = 40, 6
+    rays = c.get("collar_rays")
+    n, m = (117 if rays else 40), 6
     verts, groups, uvp = [], [], []
     lean = math.radians(20)
     for i in range(n + 1):
@@ -145,6 +146,9 @@ def build_collar(c):
         e = abs(2 * u - 1)
         base = specs.sheet_point(c, u, -specs.run_length(c, u) + 0.02)
         h = 0.36 + 0.28 * e ** 1.6
+        if rays:  # the Solar Eclipse: its top edge a crown of thirteen sharp sun rays
+            phase = (i / n * 13) % 1.0
+            h *= 0.82 + 0.5 * (1 - abs(2 * phase - 1)) ** 1.3
         side = (2 * u - 1)
         for j in range(m + 1):
             b = j / m
@@ -378,6 +382,197 @@ def build_clasps(c):
     return objs
 
 
+# ---------------------------------------------------------------- the pieces of the capes of 2026-12-14
+
+def _sheet_frame(c, u, d):
+    """Point, outward normal and across-direction of the hanging sheet at (u, d), cape space (d >= 0)."""
+    p, n, across = sheet_normal(c, min(1.0, max(0.0, u)), max(0.0, d))
+    return p, n, across
+
+
+def build_feathers(c):
+    """Phoenix: rows of feather cards over the lower back, layered like a bird's plumage: each row's tips lie over the
+    next row's quills, so the rows nearer the shoulders stand a little further off the cloth. The bottom row's tips
+    are the hem's feather points. Every vertex rides the sheet's weights where it lies, so the cards bend with it."""
+    rows = 2  # the tail: long feathers at the hem's points, a staggered row of shorter ones over their quills
+    verts, faces, uvs, groups = [], [], [], []
+    seg = 10
+    for r in range(rows):  # r = 0 is the bottom row
+        n = 9 if r == 0 else 8
+        lift = 0.034 + 0.016 * r
+        for i in range(n):
+            u = (i + 0.5) / 9 if r == 0 else (i + 1) / 9
+            tip_d = specs.hem_d(c, u) - (0.02 if r == 0 else 0.36)
+            length = 0.82 if r == 0 else 0.66
+            root_d = tip_d - length
+            w_here = specs.width(c, max(0.0, tip_d - length * 0.5))
+            fw = w_here / 9 * (0.98 if r == 0 else 1.06)
+            fan = (u - 0.5) * 0.12  # the outer feathers lean out a little
+            cell = (i + r) % 4
+            jitter = 0.003 * ((i % 2) * 2 - 1)
+            base = len(verts)
+            for j in range(seg + 1):
+                t = j / seg
+                d = root_d + length * t
+                uu = u + fan * t * length / max(0.5, w_here)
+                p, nrm, across = _sheet_frame(c, uu, d)
+                # slender: widest a third of the way down, a sharp point at the tip, narrow at the quill
+                width_t = fw * 0.5 * (math.sin(math.pi * min(1.0, 0.12 + 0.88 * t ** 0.8)) ** 0.7) * (1 - 0.55 * t ** 2.2)
+                if j == seg:
+                    width_t = 0.0
+                bulge = 0.012 * math.sin(math.pi * t)
+                for k, side in enumerate((-1, 0, 1)):
+                    q = (Vector(p) + nrm * (lift + jitter + bulge * (1 if side == 0 else 0.4))
+                         + across * (side * width_t))
+                    verts.append(tuple(q))
+                    groups.append(specs.weights(c, min(1.0, max(0.0, uu + side * width_t / max(0.5, w_here))), max(0.0, d)))
+                    uvs_k = specs.band_uv(specs.LEAVES, (cell + 0.5 + side * 0.42) / 4, t)
+                    uvs.append(uvs_k)
+            for j in range(seg):
+                for k in range(2):
+                    a_ = base + j * 3 + k
+                    b_ = base + j * 3 + k + 1
+                    c_ = base + (j + 1) * 3 + k + 1
+                    d_ = base + (j + 1) * 3 + k
+                    faces.append((a_, b_, c_, d_))
+    face_uvs = [[uvs[q] for q in f] for f in faces]
+    obj = make_object("Feathers", verts, faces, face_uvs, groups)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    for f in bm.faces:
+        f.normal_update()
+        if f.normal.y < 0:  # face out of the back (cape +Z is Blender +Y)
+            f.normal_flip()
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def _tube(name, path, radii, sides, band, groups_for):
+    """A tube along `path` (cape-space points), radius radii[i] at each, `sides` round; UVs: a round, b along (0 at the
+    base, 1 at the tip) in the band. The last radius may be 0: the tip closes to a point."""
+    verts, faces, uvs, groups = [], [], [], []
+    m = len(path)
+    for i in range(m):
+        p = Vector(path[i])
+        if i < m - 1:
+            tdir = (Vector(path[i + 1]) - p).normalized()
+        else:
+            tdir = (p - Vector(path[i - 1])).normalized()
+        ref = Vector((0, 0, 1)) if abs(tdir.z) < 0.9 else Vector((1, 0, 0))
+        side = tdir.cross(ref).normalized()
+        up = side.cross(tdir).normalized()
+        for k in range(sides + 1):
+            ang = 2 * math.pi * k / sides
+            q = p + (side * math.cos(ang) + up * math.sin(ang)) * radii[i]
+            verts.append(tuple(q))
+            groups.append(groups_for(i))
+            uvs.append(specs.band_uv(band, k / sides, i / (m - 1)))
+    per = sides + 1
+    for i in range(m - 1):
+        for k in range(sides):
+            a_, b_, c_, d_ = i * per + k, i * per + k + 1, (i + 1) * per + k + 1, (i + 1) * per + k
+            faces.append((a_, d_, c_, b_))
+    # a cap over the base
+    centre = len(verts)
+    verts.append(tuple(Vector(path[0])))
+    groups.append(groups_for(0))
+    uvs.append(specs.band_uv(band, 0.5, 0.0))
+    for k in range(sides):
+        faces.append((centre, k + 1, k))
+    face_uvs = [[uvs[q] for q in f] for f in faces]
+    obj = make_object(name, verts, faces, face_uvs, groups)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def build_spines(c):
+    """Dragon: three curved horns on each shoulder, rising from the run over the shoulders and sweeping back and out,
+    ivory darkening to black tips. They stand outside the head's width (|x| > 0.62 at their bases' inner edge) and ride
+    the static Collar bone."""
+    objs = []
+    for sx in (-1, 1):
+        for k, (u, length, r0, out, back) in enumerate(((0.03, 0.62, 0.095, 0.5, 0.75), (0.07, 0.5, 0.08, 0.35, 0.85),
+                                                         (0.11, 0.38, 0.065, 0.25, 0.9))):
+            uu = u if sx < 0 else 1 - u
+            run = specs.run_length(c, uu)
+            base = Vector(specs.sheet_point(c, uu, -run * 0.45))
+            base.y += 0.02
+            path, radii = [], []
+            steps = 9
+            for i in range(steps + 1):
+                t = i / steps
+                # up first, then curling back (+Z) and out (the shoulder's side)
+                y = length * (math.sin(t * math.pi * 0.5) ** 0.9)
+                z = length * back * t ** 1.8
+                x = (uu - 0.5) * 0 + sx * (-1) * 0 + (base.x / max(1e-6, abs(base.x))) * length * out * t ** 1.5
+                path.append((base.x + x, base.y + y, base.z + z))
+                radii.append(r0 * (1 - t) ** 0.9 + (0.004 if i < steps else 0.0))
+            objs.append(_tube(f"Horn{sx}{k}", path, radii, 8, specs.EXTRA, lambda i: {"Collar": 1.0}))
+    return objs
+
+
+def build_shards(c):
+    """Geode: a cluster of amethyst crystals on each shoulder, hexagonal prisms with pointed tips leaning outwards,
+    the tallest at the shoulder's end. On the static Collar bone, clear of the head."""
+    objs = []
+    crystals = ((0.035, 0.62, 0.09, 0.45, 0.2), (0.075, 0.46, 0.075, 0.25, 0.35), (0.11, 0.34, 0.06, 0.1, 0.3),
+                (0.06, 0.3, 0.055, 0.7, -0.15))
+    for sx in (-1, 1):
+        for k, (u, h, r, lean_out, lean_back) in enumerate(crystals):
+            uu = u if sx < 0 else 1 - u
+            run = specs.run_length(c, uu)
+            base = Vector(specs.sheet_point(c, uu, -run * (0.35 + 0.15 * (k % 2))))
+            outward = Vector((1 if base.x > 0 else -1, 0, 0))
+            axis = (Vector((0, 1, 0)) + outward * lean_out + Vector((0, 0, 1)) * lean_back).normalized()
+            path = [tuple(base - axis * 0.03), tuple(base + axis * h * 0.72), tuple(base + axis * h)]
+            radii = [r, r * 0.92, 0.0]
+            objs.append(_tube(f"Shard{sx}{k}", path, radii, 6, specs.EXTRA, lambda i: {"Collar": 1.0}))
+    return objs
+
+
+def capelet_hem(c, u):
+    """Where the capelet ends, studs down the back: the Nebula's dips gently in the middle, the Archmage's is level."""
+    e = abs(2 * u - 1)
+    if c.get("ermine"):
+        return 1.12 - 0.05 * e ** 2
+    return 1.26 - 0.16 * e ** 1.6
+
+
+def build_capelet(c):
+    """Nebula, Archmage: a short second cape over the top of the first, from the shoulders to just below the shoulder
+    blades, a little wider so it covers the first one's edges there, standing 0.065 off it (0.045 over the shoulders)
+    and riding its weights, so the two bend as one."""
+    cols, rows, top_rows = 64, 10, 4
+    verts, groups, uvp = [], [], []
+    for i in range(cols + 1):
+        u = i / cols
+        run = specs.run_length(c, u)
+        hem = capelet_hem(c, u)
+        ds = [-run + run * j / top_rows for j in range(top_rows)] + [hem * j / rows for j in range(rows + 1)]
+        total = run + hem
+        for j, d in enumerate(ds):
+            p = Vector(specs.sheet_point(c, u, d))
+            blend = min(1.0, max(0.0, (d + 0.12) / 0.24))
+            off = Vector((0, 0.045, 0)) * (1 - blend) + Vector((0, 0, 0.065)) * blend
+            p = p + off
+            p.x *= 1.035
+            verts.append(tuple(p))
+            groups.append(specs.weights(c, u, d))
+            uvp.append(specs.band_uv(specs.EXTRA, u, (d + run) / total))
+    per = top_rows + rows + 1
+    faces = grid_faces(cols, per - 1, lambda i, j: i * per + j)
+    uvs = [[uvp[k] for k in f] for f in faces]
+    obj = make_object("Capelet", verts, faces, uvs, groups)
+    return solidify(obj, 0.04, specs.EXTRA)
+
+
 def build_armature(c):
     data = bpy.data.armatures.new("Rig")
     arm = bpy.data.objects.new("Rig", data)
@@ -463,6 +658,12 @@ def build(name):
     pieces = [build_sheet(c)]
     if c.get("leaves"):
         pieces.append(build_leaves(c))
+    if c.get("feathers"):
+        pieces.append(build_feathers(c))
+    if c.get("spines"):
+        pieces += build_spines(c)
+    if c.get("shards"):
+        pieces += build_shards(c)
     if c["extra"] == "pauldrons":
         pieces += build_pauldrons(c)
     elif c["extra"] == "collar":
@@ -471,6 +672,8 @@ def build(name):
         pieces.append(build_hood(c))
     elif c["extra"] == "mantle":
         pieces.append(build_mantle(c))
+    elif c["extra"] == "capelet":
+        pieces.append(build_capelet(c))
     if c["clasps"]:
         pieces += build_clasps(c)
     bpy.ops.object.select_all(action="DESELECT")

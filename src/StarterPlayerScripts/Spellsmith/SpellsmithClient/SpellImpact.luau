@@ -46,7 +46,14 @@ Impact.TIERS = {
 		layers = { { "quake", 0.95 }, { "shock_wave", 0.5, 0.03 }, { "rock_rise", 0.5, 0.02 }, { "ground_crack", 0.55, 0.06 }, { "debris", 0.55, 0.4 } },
 		light = { "heavy_boom", 0.45 }, crater = true, ring = 0.2, screen = 1, blur = 12, punch = 6, duck = 0.3, frame = true,
 		flash = 0.5, muffle = true, castLayer = 0.6 },
+	-- tier 6, the mythic spells (since 2026-12-14): an ultimate's weight and more of it, felt and heard from farther;
+	-- their own look is Spectacle's (Spectacles.luau)
+	[6] = { shake = 1, reach = 180, own = 1, kick = 1.8, reachSound = 95,
+		layers = { { "quake", 1 }, { "shock_wave", 0.6, 0.03 }, { "rock_rise", 0.55, 0.02 }, { "ground_crack", 0.6, 0.06 }, { "debris", 0.6, 0.4 } },
+		light = { "heavy_boom", 0.5 }, crater = true, ring = 0.15, screen = 1, blur = 14, punch = 7.5, duck = 0.25, frame = true,
+		flash = 0.6, muffle = true, castLayer = 0.7 },
 }
+local TOP = #Impact.TIERS
 
 local ctx -- from SpellEffectsController: sfx, fit, elementOf, folder
 
@@ -55,7 +62,7 @@ function Impact.init(context)
 end
 
 local function tierOf(d)
-	return Impact.TIERS[math.clamp(d.tier or 1, 1, 5)], math.clamp(d.tier or 1, 1, 5)
+	return Impact.TIERS[math.clamp(d.tier or 1, 1, TOP)], math.clamp(d.tier or 1, 1, TOP)
 end
 
 -- each named layer at most once per `gap` seconds on this client: 24 meteors must not stack 24 quakes
@@ -122,7 +129,7 @@ end
 -- Every cast, for its caster and everyone who sees it: a heavier spell adds a deep launch under the element's cast,
 -- and the caster's own view kicks back with it.
 function Impact.cast(tier, at, own)
-	local T = Impact.TIERS[math.clamp(tier or 1, 1, 5)]
+	local T = Impact.TIERS[math.clamp(tier or 1, 1, TOP)]
 	if T.castLayer then
 		ctx.sfx("cast_heavy", at, 0.95 + math.random() * 0.1, T.castLayer, nil, 30)
 	end

@@ -27,6 +27,8 @@ The world is a lobby with one portal into the missions, and each mission is a st
   forest ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ boulder cliffs behind the wall
 ```
 
+- **Three missions** since 2026-12-13: Mission 1 (Forest Path), Mission 2 (Whispering Mire) and Mission 3 (Crystal Spore Grotto, [[mission-3-map]]), all chosen at the portal's Mission Select. Each ends at its boss; Mission 3's ends at its Reward Vault's exit portal, behind its boss ([[missions]]).
+
 ## Decisions
 
 - **2026-12-07 — Lobby hub with straight missions and a gate at the end of each.** Owner's design. *Why:* simple to read and to extend one mission at a time.

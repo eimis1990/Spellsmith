@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance]
 aliases: [Frost Slime]
-updated: 2026-12-08
+updated: 2026-12-14
 reviewed: true
 ---
 # Frost Slime
@@ -26,7 +26,7 @@ Three swept ice blades rise from a broad, translucent blue jelly body. Its mantl
 | Respawn | None: it spawns once for a mission run ([[missions]]) |
 | Body radius | 2.2 |
 | Frost damage taken | 25%, and it is never slowed ([[enemy-behavior]]) |
-| Aura | Players within 12 studs move at speed 9 instead of 16, and the HUD shows "Chilled" |
+| Aura | Players within 12 studs move at speed 13.5 instead of 24 (`Config.SlowedWalkSpeed` and `Config.WalkSpeed`, since 2026-12-14; 9 instead of 16 before), and the HUD shows "Chilled" |
 
 Four live in [[mission-1-forest-path]]: three in the frost glade, (-12, -206), (12, -210), (0, -226), and one in the ice hollow, (-46, -266). Its plate says "Resists Frost". Measured in playtest: Ice Bolt dealt 5, Fireball 22, a Lightning bolt 29.
 
@@ -39,6 +39,7 @@ Four live in [[mission-1-forest-path]]: three in the frost glade, (-12, -206), (
 
 - **2026-12-08 — Give the ice crest weight.** *Why:* the crystal should read as solid even as the jelly deforms. *Instead of:* three rectangular spikes welded to an oval. [[animated-forest-path-enemies-2026-12-08]]
 - **2026-12-08 — Health and resistance kept.** 90 health is four Fireballs; the quarter damage from Frost and no slow stay as they were. The slow immunity now follows from the rule that a resisted element's status does not apply ([[enemy-behavior]]).
+- **2026-12-14 — The chill keeps its share of the walk: 13.5 of 24.** Players walk at 24 since that day ([[combat-and-controls]]); the chill slows them to `Config.SlowedWalkSpeed`, the same 56% as 9 of 16. *Why:* the owner asked players to run half again as fast ([[feedback-2026-12-14-compact-hud-and-run-speed]]); a chill at the old 9 would have become a far harsher slow. *Instead of:* keeping 9.
 
 ## Related
 

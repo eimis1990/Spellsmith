@@ -1,5 +1,5 @@
 -- Generates Mission 3, the Crystal Spore Grotto (wiki/entities/mission-3-map.md), after the owner's top-down layout
--- (raw/2026-12-13-art-mission-3-map.jpg): at x 9000, z -3000, about 690 by 750 studs. From the south: the Wizard
+-- (raw/2026-12-13-art-mission-3-map.webp): at x 9000, z -3000, about 690 by 750 studs. From the south: the Wizard
 -- Outpost where a run starts, inside a log palisade; the Spore Marsh, with ponds, plank walks, giant glowing mushrooms
 -- and the first Golden Key on an island; the Crystal Crawler Quarry to the west, a sandy yard, a ramp, a terrace with
 -- mine rails and a ledge with the mine's headframe and the second key; the walled courtyard of the Ancient Runic Gate,
@@ -21,282 +21,22 @@
 -- ArenaMax); PrismPuzzle; Checkpoints; VoidCatches; Vault (MissionService.luau, PrismPuzzle.luau).
 local ServerStorage = game:GetService("ServerStorage")
 local Terrain = workspace.Terrain
-
-local PACK = ServerStorage.Spellsmith:FindFirstChild("StuddedPack")
-assert(PACK, "build_mission3: ServerStorage.Spellsmith.StuddedPack (the map pack pieces) is missing; it lives only in the place")
-local STUDS = "Studs" -- the stud MaterialVariant build_map.luau makes
+-- the shared builder (src/ServerStorage/Spellsmith/MapBuilder.luau); a clone, since Studio caches a module's first require
+local MapBuilder = require(ServerStorage.Spellsmith.MapBuilder:Clone())
 local M3 = Vector3.new(9000, 0, -3000)
-local rng = Random.new(33) -- fixed seed: the same grotto every run
-
-local map = workspace:FindFirstChild("Map")
-assert(map and map:FindFirstChild("Ground"), "build_mission3: workspace.Map.Ground is missing; run build_map.luau first")
-local m2 = map:FindFirstChild("Mission2")
-local keyTemplate = m2 and m2:FindFirstChild("KeyBoxes") and m2.KeyBoxes:FindFirstChildWhichIsA("Model")
-local barrierTemplate = m2 and m2:FindFirstChild("BossGate") and m2.BossGate:FindFirstChild("Barrier")
-assert(keyTemplate and barrierTemplate, "build_mission3: copies Mission 2's key chest and gate barrier; Map.Mission2 lacks them")
-
-for _, old in { map:FindFirstChild("Mission3"), map.Ground:FindFirstChild("Mission3") } do
-	if old then
-		old:Destroy()
-	end
-end
-local spawns = workspace:FindFirstChild("EnemySpawns")
-if not spawns then
-	spawns = Instance.new("Folder")
-	spawns.Name = "EnemySpawns"
-	spawns.Parent = workspace
-end
-for _, marker in spawns:GetChildren() do
-	if marker:GetAttribute("MissionId") == 3 then
-		marker:Destroy()
-	end
-end
-Terrain:FillBlock(CFrame.new(M3 + Vector3.new(0, -16, 40)), Vector3.new(760, 60, 840), Enum.Material.Air)
-
-local root = Instance.new("Folder")
-root.Name = "Mission3"
-root:SetAttribute("MissionId", 3)
-local floors = Instance.new("Folder") -- walkable surfaces: in Map.Ground, where spells look for the floor (SpellService)
-floors.Name = "Mission3"
-local groups = {}
-local function group(name)
-	if name == "Floors" then
-		return floors
-	end
-	if not groups[name] then
-		local f = Instance.new("Folder")
-		f.Name = name
-		f.Parent = root
-		groups[name] = f
-	end
-	return groups[name]
-end
-
----------------------------------------------------------------- helpers
-
-local function L(x, y, z) -- a point of the mission: x and z from its centre, y from the outpost's ground
-	return M3 + Vector3.new(x, y, z)
-end
-
-local C = {
-	grass = Color3.fromRGB(104, 172, 74), marsh = Color3.fromRGB(78, 146, 90), dirt = Color3.fromRGB(196, 156, 104),
-	dirtDark = Color3.fromRGB(150, 112, 76), mud = Color3.fromRGB(70, 92, 70),
-	sand = Color3.fromRGB(196, 158, 108), sandLight = Color3.fromRGB(214, 182, 132), rock = Color3.fromRGB(150, 124, 98),
-	rockDark = Color3.fromRGB(116, 96, 80), mossRock = Color3.fromRGB(112, 120, 96),
-	stone = Color3.fromRGB(156, 154, 168), stoneDark = Color3.fromRGB(120, 118, 136), stoneLight = Color3.fromRGB(182, 180, 194),
-	cave = Color3.fromRGB(84, 76, 112), caveLight = Color3.fromRGB(98, 92, 132), caveRock = Color3.fromRGB(66, 58, 92),
-	arena = Color3.fromRGB(140, 138, 156), rune = Color3.fromRGB(128, 82, 196), wood = Color3.fromRGB(132, 90, 56),
-	woodDark = Color3.fromRGB(98, 66, 42), gold = Color3.fromRGB(236, 182, 64),
-	crystal = Color3.fromRGB(110, 220, 255), violet = Color3.fromRGB(184, 120, 255), spore = Color3.fromRGB(160, 240, 110),
-}
-
-local function shade(c, k)
-	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
-end
-
-local function part(props, groupName)
-	local p = Instance.new(props.Class or "Part")
-	props.Class = nil
-	p.Anchored = true
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
-	local studs = props.Studs ~= false
-	props.Studs = nil
-	if props.Shape then
-		p.Shape = props.Shape
-		props.Shape = nil
-	end
-	for k, v in pairs(props) do
-		p[k] = v
-	end
-	if studs and p.Material == Enum.Material.SmoothPlastic then
-		p.MaterialVariant = STUDS
-	end
-	p.Parent = typeof(groupName) == "Instance" and groupName or group(groupName or "Decor")
-	return p
-end
-
--- A block from world CFrame cf, of size, in colour.
-local function block(groupName, cf, size, color, extra)
-	local props = { CFrame = cf, Size = size, Color = color }
-	for k, v in extra or {} do
-		props[k] = v
-	end
-	return part(props, groupName)
-end
-
--- A block spanning local x0..x1, y0..y1, z0..z1.
-local function span(groupName, x0, y0, z0, x1, y1, z1, color, extra)
-	return block(groupName, CFrame.new(L((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)),
-		Vector3.new(math.abs(x1 - x0), math.abs(y1 - y0), math.abs(z1 - z0)), color, extra)
-end
-
--- A flat disc lying on the floor at local (x, y, z).
-local function disc(groupName, x, y, z, radius, thick, color, extra)
-	return block(groupName, CFrame.new(L(x, y + thick / 2, z)) * CFrame.Angles(0, 0, math.pi / 2),
-		Vector3.new(thick, radius * 2, radius * 2), color, (function()
-			local e = { Shape = Enum.PartType.Cylinder }
-			for k, v in extra or {} do
-				e[k] = v
-			end
-			return e
-		end)())
-end
-
--- An invisible wall: keeps players (a levitating one included) inside.
-local function bound(x0, y0, z0, x1, y1, z1)
-	return span("Bounds", x0, y0, z0, x1, y1, z1, Color3.new(1, 1, 1), { Transparency = 1, CanQuery = false, CanTouch = false,
-		Studs = false, CastShadow = false })
-end
-
-local function light(p, color, range, brightness)
-	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Shadows = color, range, brightness or 1, false
-	l.Parent = p
-	return l
-end
-
-local SPARKLES = "rbxasset://textures/particles/sparkles_main.dds"
-local function motes(p, color, rate, size, rise)
-	local pe = Instance.new("ParticleEmitter")
-	pe.Texture = SPARKLES
-	pe.Color = ColorSequence.new(color)
-	pe.LightEmission = 1
-	pe.LightInfluence = 0
-	pe.Rate = rate or 4
-	pe.Lifetime = NumberRange.new(1.5, 3)
-	pe.Speed = NumberRange.new(0.3, 1.2)
-	pe.Acceleration = Vector3.new(0, rise or 0.8, 0)
-	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, size or 0.4), NumberSequenceKeypoint.new(1, 0) })
-	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	pe.Parent = p
-	return pe
-end
-
--- Recolours that fit a pack piece to the grotto, keeping its own light and dark.
-local function luma(c)
-	return 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
-end
-local function isLeaf(c)
-	return c.G > c.R and c.G > c.B * 0.9
-end
-local RECOLOR = {}
-function RECOLOR.crystal(p, tone)
-	local h, s = p.Color:ToHSV()
-	if p.Material == Enum.Material.Neon or (s > 0.3 and h > 0.45 and h < 0.95) then
-		local base = tone == "violet" and C.violet or C.crystal
-		p.Color = shade(base, 0.6 + luma(p.Color) * 0.7)
-	end
-end
-function RECOLOR.mushroom(p, tone) -- a red cap to violet (or blue), its white spots to glowing pale cyan
-	local h, s, v = p.Color:ToHSV()
-	if s > 0.45 and (h < 0.06 or h > 0.9) then
-		local base = tone == "blue" and Color3.fromRGB(96, 150, 255) or Color3.fromRGB(168, 96, 240)
-		p.Color = shade(base, 0.55 + luma(p.Color) * 0.8)
-	elseif s < 0.15 and v > 0.85 and p.Size.Magnitude < 4 then
-		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromRGB(170, 235, 255)
-	end
-end
-function RECOLOR.sandstone(p)
-	if not isLeaf(p.Color) then
-		local l = luma(p.Color)
-		p.Color = Color3.new(0.45 + l * 0.42, 0.37 + l * 0.38, 0.28 + l * 0.32)
-	end
-end
-function RECOLOR.caveRock(p)
-	if not isLeaf(p.Color) then
-		local l = luma(p.Color)
-		p.Color = Color3.new(0.25 + l * 0.3, 0.22 + l * 0.28, 0.34 + l * 0.36)
-	end
-end
-
--- A pack piece set with its bottom on the floor at local (x, y, z), turned yaw degrees.
--- opts: scale, recolor, tone, noCollide (the whole piece), plant (leaves walk-through), yaw.
-local function pack(name, x, y, z, opts, groupName)
-	opts = opts or {}
-	local template = PACK:FindFirstChild(name)
-	assert(template, "build_mission3: map pack piece missing: " .. name)
-	local m = template:Clone()
-	local pivot = m:GetPivot()
-	m.PrimaryPart = nil
-	m.WorldPivot = pivot
-	if opts.scale then
-		m:ScaleTo(opts.scale)
-	end
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored = true
-			if opts.recolor then
-				RECOLOR[opts.recolor](p, opts.tone)
-			end
-			if opts.noCollide or (m:GetAttribute("Kind") == "Plant" and isLeaf(p.Color)) then
-				p.CanCollide = false
-				p.CanQuery = false
-				p.CanTouch = false
-			end
-		end
-	end
-	m:PivotTo(CFrame.new(L(x, y, z)) * CFrame.Angles(0, math.rad(opts.yaw or rng:NextNumber(0, 360)), 0))
-	local cf, size = m:GetBoundingBox()
-	m:TranslateBy(Vector3.new(0, L(x, y, z).Y - (cf.Position.Y - size.Y / 2) - (opts.sink or 0), 0))
-	m.Parent = typeof(groupName) == "Instance" and groupName or group(groupName or "Decor")
-	return m
-end
-
--- The pack's Neon parts in a piece, each lit (the crystals and lamps).
-local function lightUp(m, color, range, brightness, every)
-	local n = 0
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") and p.Material == Enum.Material.Neon then
-			n += 1
-			if n % (every or 1) == 0 then
-				light(p, color or p.Color, range or 10, brightness or 0.9)
-			end
-		end
-	end
-end
+local B = MapBuilder.new({ origin = M3, name = "Mission3", missionId = 3, seed = 33, -- fixed seed: the same grotto every run
+	clear = { centre = Vector3.new(0, -16, 40), size = Vector3.new(760, 60, 840) } })
+local keyTemplate, barrierTemplate = MapBuilder.kit() -- the key chest and the gate barrier both missions use
+B.clear()
+local map, root, floors, spawns, rng = B.map, B.root, B.floors, B.spawns, B.rng
+local C, shade = MapBuilder.C, MapBuilder.shade
+local L, group, block, span, disc, bound, light, motes = B.L, B.group, B.block, B.span, B.disc, B.bound, B.light, B.motes
+local pack, lightUp = B.pack, B.lightUp
+local cellAt, setCell, region, inCircle, land, water = B.cellAt, B.setCell, B.region, B.inCircle, B.land, B.water
+local inEllipse, trail, outcrop = B.inEllipse, B.trail, B.outcrop
+local stairs, ramp, planks, wall, pillar = B.stairs, B.ramp, B.planks, B.wall, B.pillar
 
 ---------------------------------------------------------------- the ground: a grid of 8-stud tiles
-
-local cells = {} -- ["ix,iz"] = { ix, iz, top, cap, side, zone, water?, chasm? }
-local function key(ix, iz)
-	return ix .. "," .. iz
-end
-local function cellAt(ix, iz)
-	return cells[key(ix, iz)]
-end
-local function setCell(ix, iz, c)
-	if c then
-		c.ix, c.iz = ix, iz
-	end
-	cells[key(ix, iz)] = c
-end
--- Calls fn(ix, iz, cx, cz) for every tile whose centre lies inside local x0..x1, z0..z1.
-local function region(x0, z0, x1, z1, fn)
-	for ix = math.floor(x0 / 8), math.ceil(x1 / 8) - 1 do
-		for iz = math.floor(z0 / 8), math.ceil(z1 / 8) - 1 do
-			local cx, cz = ix * 8 + 4, iz * 8 + 4
-			if cx > x0 and cx < x1 and cz > z0 and cz < z1 then
-				fn(ix, iz, cx, cz)
-			end
-		end
-	end
-end
-local function inCircle(x, z, cx, cz, r)
-	return (x - cx) ^ 2 + (z - cz) ^ 2 <= r * r
-end
-local function inEllipse(x, z, cx, cz, rx, rz)
-	return ((x - cx) / rx) ^ 2 + ((z - cz) / rz) ^ 2 <= 1
-end
-local function land(top, cap, side, zone)
-	return { top = top, cap = cap, side = side, zone = zone }
-end
-local function water(zone)
-	return { top = -5, cap = C.mud, side = C.mud, zone = zone or "water", water = true }
-end
 
 -- Wizard Outpost: grass, the path down its middle
 region(-64, 296, 64, 408, function(ix, iz, cx)
@@ -391,26 +131,6 @@ region(264, 32, 328, 88, function(ix, iz, cx, cz)
 	end
 end)
 
--- Trails: dirt caps along a line of points (local x, z), `width` across.
-local function trail(points, width, color)
-	for i = 1, #points - 1 do
-		local a, b = Vector2.new(points[i][1], points[i][2]), Vector2.new(points[i + 1][1], points[i + 1][2])
-		local x0, x1 = math.min(a.X, b.X) - width, math.max(a.X, b.X) + width
-		local z0, z1 = math.min(a.Y, b.Y) - width, math.max(a.Y, b.Y) + width
-		region(x0, z0, x1, z1, function(ix, iz, cx, cz)
-			local c = cellAt(ix, iz)
-			if not c or c.water or c.chasm then
-				return
-			end
-			local p = Vector2.new(cx, cz)
-			local ab = b - a
-			local t = math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
-			if (p - (a + ab * t)).Magnitude <= width then
-				c.cap = color
-			end
-		end)
-	end
-end
 -- the quarry's trail: from the boardwalk's landing to the ramp, over the terrace to the bridge, and to the ledge's ramp
 trail({ { -200, 184 }, { -244, 176 }, { -300, 168 }, { -316, 160 } }, 7, C.dirt)
 trail({ { -316, 112 }, { -300, 84 }, { -262, 64 }, { -232, 40 }, { -200, 16 } }, 7, C.dirt)
@@ -421,18 +141,6 @@ trail({ { 254, 0 }, { 290, 12 }, { 296, 34 } }, 6, C.caveLight)
 trail({ { 152, -28 }, { 180, -90 }, { 206, -144 } }, 6, C.caveLight)
 trail({ { 254, -144 }, { 290, -100 }, { 300, -30 }, { 296, 20 } }, 6, C.caveLight)
 
--- Outcrops: crags raised out of the floor round local (x, z), the tops stepped, too high to climb: cover to fight round
--- and relief to walk past.
-local function outcrop(x, z, radius, height, cap, side)
-	region(x - radius, z - radius, x + radius, z + radius, function(ix, iz, cx, cz)
-		local c = cellAt(ix, iz)
-		local d = math.sqrt((cx - x) ^ 2 + (cz - z) ^ 2)
-		if c and not c.water and not c.chasm and d <= radius then
-			local rise = height * (0.55 + 0.45 * (1 - d / radius)) + rng:NextInteger(0, 2)
-			setCell(ix, iz, land(c.top + math.floor(rise), cap, side, c.zone))
-		end
-	end)
-end
 for _, o in { { -250, 250, 14, 9 }, { -300, 276, 10, 6 }, { -212, 280, 8, 5 }, { -272, 204, 7, 5 } } do
 	outcrop(o[1], o[2], o[3], o[4], C.rock, C.rockDark)
 end
@@ -452,120 +160,21 @@ local PASSAGES = {
 	{ -336, 112, -296, 160 }, -- the quarry's ramp
 	{ 128, -40, 152, -16 }, -- the ramp into the caverns
 }
-local function passage(ix, iz)
-	local cx, cz = ix * 8 + 4, iz * 8 + 4
-	for _, r in PASSAGES do
-		if cx > r[1] and cx < r[3] and cz > r[2] and cz < r[4] then
-			return true
-		end
-	end
-	return false
-end
-
 -- Zones that build their own walls, and how tall the rock columns round the others are.
 local OWN_WALLS = { court = true, arena = true, vault = true, chasm = true }
 local COLUMN = {
 	outpost = { 11, 15, C.mossRock, C.grass }, marsh = { 10, 16, C.mossRock, C.marsh }, water = { 9, 14, C.mossRock, C.marsh },
 	island = { 10, 14, C.mossRock, C.marsh }, quarry = { 12, 22, C.rock, C.sandLight }, mesa = { 4, 8, C.rock, C.rock },
 	ledge = { 10, 18, C.rock, C.sandLight }, cave = { 18, 30, C.caveRock, C.caveRock }, chamber = { 16, 26, C.caveRock, C.caveRock },
+	default = { 10, 16, C.mossRock, C.marsh },
 }
 
-local tiles, bodies = 0, 0
-local NEIGHBOURS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
-local columns = {} -- ["ix,iz"] = { top, zone }
-local ordered = {} -- the tiles in a fixed order, so the seeded colours and heights come out the same every run
-for _, c in cells do
-	table.insert(ordered, c)
-end
-table.sort(ordered, function(a, b)
-	return a.ix < b.ix or (a.ix == b.ix and a.iz < b.iz)
-end)
-for _, c in ordered do
-	if c.chasm then
-		continue
-	end
-	local x, z = c.ix * 8 + 4, c.iz * 8 + 4
-	local low = c.top
-	for _, d in NEIGHBOURS do
-		local n = cellAt(c.ix + d[1], c.iz + d[2])
-		local nt = if n == nil then c.top - (if OWN_WALLS[c.zone] then 26 else 10) elseif n.chasm then -44 else n.top
-		low = math.min(low, nt)
-	end
-	local jitter = 0.94 + rng:NextNumber() * 0.12
-	if low >= c.top - 0.1 then -- a tile among tiles as high: one slab
-		span("Floors", x - 4, c.top - 4, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
-		tiles += 1
-	else -- a cap over a body of earth or rock down to the lowest neighbour
-		span("Floors", x - 4, c.top - 1.2, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
-		span("Floors", x - 4, low - 0.6, z - 4, x + 4, c.top - 1.2, z + 4, shade(c.side, 0.92 + rng:NextNumber() * 0.12))
-		tiles += 1
-		bodies += 1
-	end
-	if c.water then
-		Terrain:FillBlock(CFrame.new(L(x, -2.9, z)), Vector3.new(8, 4.2, 8), Enum.Material.Water)
-	end
-	if not OWN_WALLS[c.zone] then
-		for dx = -1, 1 do
-			for dz = -1, 1 do
-				local nx, nz = c.ix + dx, c.iz + dz
-				if not cellAt(nx, nz) and not passage(nx, nz) then
-					local spec = COLUMN[c.zone] or COLUMN.marsh
-					local top = math.max(c.top, 0) + spec[1] + rng:NextNumber() * (spec[2] - spec[1])
-					local k = key(nx, nz)
-					if not columns[k] or columns[k].top < top then
-						columns[k] = { ix = nx, iz = nz, top = top, zone = c.zone, base = math.min(c.top, 0) - 8 }
-					end
-				end
-			end
-		end
-	end
-end
--- The rock columns round everything: stepped tops, a cap of the zone's ground on the low ones, an invisible wall over
--- each so a levitating player cannot walk out over them.
-local columnCount = 0
-local columnList = {}
-for _, col in columns do
-	table.insert(columnList, col)
-end
-table.sort(columnList, function(a, b)
-	return a.ix < b.ix or (a.ix == b.ix and a.iz < b.iz)
-end)
-columns = columnList
-for _, col in columns do
-	local spec = COLUMN[col.zone] or COLUMN.marsh
-	local x, z = col.ix * 8 + 4, col.iz * 8 + 4
-	local top = math.floor(col.top)
-	span("Cliffs", x - 4, col.base, z - 4, x + 4, top - 1.2, z + 4, shade(spec[3], 0.88 + rng:NextNumber() * 0.2))
-	span("Cliffs", x - 4, top - 1.2, z - 4, x + 4, top, z + 4, shade(spec[4], 0.9 + rng:NextNumber() * 0.15))
-	bound(x - 4, top, z - 4, x + 4, top + 40, z + 4)
-	columnCount += 1
-end
+local tiles, bodies, columnCount = B.buildGround({ ownWalls = OWN_WALLS, columns = COLUMN, passages = PASSAGES })
+local columns = B.columns
 
 ---------------------------------------------------------------- stairs and ramps
 
--- Steps from local (x0, z0) at height y0 to (x1, z1) at y1, along z, each `deep` studs.
-local function stairs(x0, x1, z0, z1, y0, y1, steps, color)
-	local deep = (z1 - z0) / steps
-	for i = 0, steps - 1 do
-		local top = y0 + (y1 - y0) * (i + 1) / steps
-		local za, zb = z0 + deep * i, z0 + deep * (i + 1)
-		span("Floors", x0, math.min(y0, y1) - 2, za, x1, top, zb, shade(color, i % 2 == 0 and 1 or 0.93))
-	end
-end
 
--- A smooth ramp between two flat ends (local, along x or z), studs on top: a sloped slab.
-local function ramp(ax, az, bx, bz, ya, yb, width, color)
-	local a, b = L(ax, ya, az), L(bx, yb, bz)
-	local length = (b - a).Magnitude
-	local cf = CFrame.lookAt(a:Lerp(b, 0.5), b) * CFrame.new(0, -1, 0)
-	block("Floors", cf, Vector3.new(width, 2, length + 1), color)
-	-- the earth under it, to the lower end's height
-	local low = math.min(ya, yb)
-	local mid = L((ax + bx) / 2, 0, (az + bz) / 2)
-	local horizontal = Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
-	block("Floors", CFrame.lookAt(Vector3.new(mid.X, low - 4, mid.Z), Vector3.new(b.X, low - 4, b.Z)),
-		Vector3.new(width, 6, horizontal), shade(color, 0.8))
-end
 
 -- the courtyard's stairs over the moat: 0 at z 80 up to 8 at z 56, with stone balustrades and lamp pillars
 stairs(-16, 16, 80, 56, 0, 8, 12, C.stone)
@@ -595,34 +204,6 @@ ramp(-222, -24, -258, -24, 8, 14, 16, C.sand)
 
 ---------------------------------------------------------------- bridges and boardwalks
 
--- Planks across from local (ax, az) to (bx, bz) at deck height y, width w, with posts and rope rails.
-local function planks(ax, az, bx, bz, y, w, rails)
-	local a, b = Vector3.new(ax, 0, az), Vector3.new(bx, 0, bz)
-	local dir = (b - a).Unit
-	local length = (b - a).Magnitude
-	local frame = CFrame.lookAt(L(ax, y, az), L(bx, y, bz))
-	-- one walkable deck under the planks, so nothing snags between them
-	block("Floors", frame * CFrame.new(0, -0.45, -length / 2), Vector3.new(w, 0.5, length), C.woodDark, { Transparency = 0 })
-	local n = math.floor(length / 1.8)
-	for i = 0, n - 1 do
-		block("Bridges", frame * CFrame.new((rng:NextNumber() - 0.5) * 0.3, -0.05, -(i + 0.5) * length / n),
-			Vector3.new(w + 0.4, 0.4, length / n - 0.25), shade(C.wood, 0.88 + rng:NextNumber() * 0.2))
-	end
-	for _, side in { -1, 1 } do
-		block("Bridges", frame * CFrame.new(side * (w / 2 - 0.3), -0.2, -length / 2), Vector3.new(0.6, 0.6, length), C.woodDark)
-		if rails then
-			for i = 0, math.floor(length / 8) do
-				local d = math.min(i * 8, length)
-				block("Bridges", frame * CFrame.new(side * (w / 2 + 0.2), 1.2, -d), Vector3.new(0.7, 3.6, 0.7), C.woodDark)
-			end
-			block("Bridges", frame * CFrame.new(side * (w / 2 + 0.2), 2.7, -length / 2), Vector3.new(0.25, 0.25, length),
-				Color3.fromRGB(196, 170, 120), { Studs = false })
-			block("Bounds", frame * CFrame.new(side * (w / 2 + 0.6), 6, -length / 2), Vector3.new(0.4, 12, length),
-				Color3.new(1, 1, 1), { Transparency = 1, CanQuery = false, CanTouch = false, Studs = false, CastShadow = false })
-		end
-	end
-	return dir
-end
 
 -- the marsh's boardwalk west over its big pond and the stream, to the quarry's yard
 planks(-36, 184, -200, 184, 0.6, 6, true)
@@ -646,37 +227,7 @@ end
 
 ---------------------------------------------------------------- walls of the courtyard, the arena and the vault
 
--- A ruined stone wall from local (ax, az) to (bx, bz) on floor y: segments of slightly different heights, merlons on
--- top, and an invisible wall over it.
-local function wall(ax, az, bx, bz, y, height, thick)
-	local a, b = Vector3.new(ax, 0, az), Vector3.new(bx, 0, bz)
-	local length = (b - a).Magnitude
-	if length < 0.5 then
-		return
-	end
-	local n = math.max(1, math.floor(length / 12))
-	local frame = CFrame.lookAt(L(ax, y, az), L(bx, y, bz))
-	for i = 0, n - 1 do
-		local seg = length / n
-		local h = height - (rng:NextNumber() < 0.25 and rng:NextInteger(2, 4) or 0)
-		block("Walls", frame * CFrame.new(0, h / 2 - 2, -(i + 0.5) * seg), Vector3.new(thick, h + 4, seg + 0.05),
-			shade(C.stone, 0.9 + rng:NextNumber() * 0.15))
-		block("Walls", frame * CFrame.new(0, 1, -(i + 0.5) * seg), Vector3.new(thick + 0.6, 2, seg + 0.05), C.stoneDark)
-		for k = 0, math.floor(seg / 4) - 1 do
-			if k % 2 == 0 then
-				block("Walls", frame * CFrame.new(0, h + 1, -(i * seg + k * 4 + 2)), Vector3.new(thick + 0.3, 2, 2.2), C.stoneLight)
-			end
-		end
-	end
-	local bb = block("Bounds", frame * CFrame.new(0, height + 20, -length / 2), Vector3.new(thick, 40, length), Color3.new(1, 1, 1),
-		{ Transparency = 1, CanQuery = false, CanTouch = false, Studs = false, CastShadow = false })
-	return bb
-end
 
-local function pillar(x, y, z, size, height, color)
-	span("Walls", x - size / 2, y - 2, z - size / 2, x + size / 2, y + height, z + size / 2, color or C.stoneDark)
-	span("Walls", x - size / 2 - 0.6, y + height, z - size / 2 - 0.6, x + size / 2 + 0.6, y + height + 1.4, z + size / 2 + 0.6, C.stoneLight)
-end
 
 -- courtyard: walls on its rectangle, 4 thick inside its edge; gaps for the stairs (south), the bridge (west), the
 -- caverns' door (east) and the Runic Gate (north)
@@ -945,6 +496,7 @@ local arch = pack("Crystal Zone Gate", 0, CY, -70, { yaw = 0, scale = 1.3, recol
 arch.Name = "GateArch"
 lightUp(arch, C.crystal, 18, 0.9, 8)
 local barrier = barrierTemplate:Clone()
+barrier.Name = "Barrier" -- MissionService opens and seals BossGate.Barrier
 barrier:ScaleTo(1.25)
 do
 	local cf, size = barrier:GetBoundingBox()
@@ -1393,9 +945,9 @@ end
 -- the Spore Marsh: stalkers and bats; three stalkers guard the island's chest
 marker("SporeStalker", -56, 0, 236, { yaw = 180 })
 marker("SporeStalker", 40, 0, 128)
-marker("SporeStalker", 92, 1, 156, { key = 1, yaw = -90, aggro = 30 })
-marker("SporeStalker", 114, 1, 164, { key = 1, yaw = -90, aggro = 30 })
-marker("SporeStalker", 96, 1, 184, { key = 1, yaw = -90, aggro = 30 })
+marker("SporeStalker", 92, 1, 156, { key = 1, yaw = -90, aggro = 40 })
+marker("SporeStalker", 114, 1, 164, { key = 1, yaw = -90, aggro = 40 })
+marker("SporeStalker", 96, 1, 184, { key = 1, yaw = -90, aggro = 40 })
 marker("CrystalWingBat", -24, 0, 152)
 marker("CrystalWingBat", 120, 0, 262)
 -- the quarry: crawlers in the yard and on the terrace, a stalker; three crawlers guard the headframe's chest
@@ -1404,9 +956,9 @@ marker("CrystalCrawler", -242, 1, 256, { yaw = 90 })
 marker("CrystalCrawler", -300, 8, 76, { yaw = 180 })
 marker("CrystalCrawler", -232, 8, 44, { yaw = 180 })
 marker("SporeStalker", -272, 8, 20, { yaw = 180 })
-marker("CrystalCrawler", -300, 14, -16, { key = 2, yaw = 90, aggro = 30 })
-marker("CrystalCrawler", -320, 14, -52, { key = 2, yaw = 90, aggro = 30 })
-marker("CrystalCrawler", -280, 14, -56, { key = 2, yaw = 90, aggro = 30 })
+marker("CrystalCrawler", -300, 14, -16, { key = 2, yaw = 90, aggro = 40 })
+marker("CrystalCrawler", -320, 14, -52, { key = 2, yaw = 90, aggro = 40 })
+marker("CrystalCrawler", -280, 14, -56, { key = 2, yaw = 90, aggro = 40 })
 -- the courtyard
 marker("CrystalCrawler", 56, CY, -44, { yaw = 180 })
 marker("SporeStalker", 16, CY, 28, { yaw = 180 })
@@ -1416,26 +968,12 @@ marker("CrystalWingBat", 184, 4, -150, { yaw = 90 })
 marker("CrystalCrawler", 176, 4, -104, { yaw = 90 })
 marker("SporeStalker", 288, 4, -40, { yaw = 90 })
 marker("CrystalWingBat", 304, 4, -120, { yaw = 90 })
-marker("CrystalWingBat", 282, 2, 50, { key = 3, yaw = 0, aggro = 30 })
-marker("CrystalWingBat", 310, 2, 66, { key = 3, yaw = 0, aggro = 30 })
-marker("CrystalCrawler", 296, 2, 44, { key = 3, yaw = 0, aggro = 30 })
+marker("CrystalWingBat", 282, 2, 50, { key = 3, yaw = 0, aggro = 40 })
+marker("CrystalWingBat", 310, 2, 66, { key = 3, yaw = 0, aggro = 40 })
+marker("CrystalCrawler", 296, 2, 44, { key = 3, yaw = 0, aggro = 40 })
 -- the arena: the Behemoth asleep in its circle, facing the stairs
 marker("SporeBehemoth", 0, AY, -196, { yaw = 180 })
 
-root:SetAttribute("Arrival", CFrame.lookAt(L(0, 3.5, 392), L(0, 3.5, 380)))
-root.Parent = map
-floors.Parent = map.Ground
-
-local count = 0
-for _, d in root:GetDescendants() do
-	if d:IsA("BasePart") then
-		count += 1
-	end
-end
-for _, d in floors:GetDescendants() do
-	if d:IsA("BasePart") then
-		count += 1
-	end
-end
+local count = B.finish(CFrame.lookAt(L(0, 3.5, 392), L(0, 3.5, 380)))
 game:GetService("ChangeHistoryService"):SetWaypoint("Build Mission 3")
-return string.format("Mission 3 built: %d parts (%d tiles, %d bodies, %d rock columns), %d markers", count, tiles, bodies, columnCount, 25)
+return string.format("Mission 3 built: %d parts (%d tiles, %d bodies, %d rock columns), %d markers; %d flickering faces drawn back", count, tiles, bodies, columnCount, 25, B.unflickered)

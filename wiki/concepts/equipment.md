@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, combat, balance, spells]
 aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
-updated: 2026-12-12
+updated: 2026-12-14
 reviewed: true
 ---
 # Equipment
@@ -51,7 +51,8 @@ Only the item in hand counts. A carried item that is not in hand gives nothing.
 **Owning, carrying and swapping**
 
 - A player owns every item they bought, for good. Owned items and their spells are saved ([[progression]]).
-- They carry one item. From level 8 they carry two (`Config.CarrySlots`).
+- They carry one item. From level 8 they carry two (`Config.CarrySlots`). Since 2026-12-14 a reborn player keeps carrying two whatever the level (a rebirth takes the level back to 1, [[rebirths]]), and the Arcane Holster pass adds one more place (two below level 8, three from it; [[shop]]); losing the pass sends the extra item back to the inventory (`Config.carryLimit`).
+- The item's spell damage multiplier is multiplied by the cape worn and the rebirths since 2026-12-14 ([[player-stats]]); its defense and mana count towards Power.
 - Buying puts the new item in hand and presents it with the [[item-reveal]]. Equip, in the shop, does the same for an owned one: an item already carried is switched to; a free carry place is filled; otherwise it takes the place of the item in hand.
 - Buying and equipping work only within 24 studs of the Wand Merchant (the shop's prompt reaches 13).
 - With two carried, R or the Swap button beside the hotbar takes the other one in hand, at most once a second. The hotbar, the bonuses and the model change with it. Swapping does not work while the forge or the shop is open.
@@ -91,11 +92,12 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 - **2026-12-10 — Carry staffs low and raise them where spells work.** Use the right palm as the grip and turn the shaft with the arm. *Why:* the owner’s [[feedback-2026-12-10-staff-holding-poses|references]] call for two silhouettes, and the long shaft crossed the body during the ordinary arm swing. *Instead of:* a fixed upright weld.
 - **2026-12-12 — The shop shows the items' particle effects.** *Why:* the owner: "Make sure wands and staffs shows their particle effects in store too, not just after buying" ([[feedback-2026-12-12-wand-staff-colours]]). The large model and the item reveal show them; the row thumbnails stay plain, small and many. *Instead of:* only on the rack and in the hand.
 - **2026-12-12 — Short of coins, the button opens the Coin Shop.** *Why:* that is when a player wants coins ([[coin-store]]). *Instead of:* a button that could not be pressed.
+- **2026-12-14 — A third carry place with the Arcane Holster; two kept after a rebirth.** *Why:* the owner asked for passes; a third item is a convenience that does not sell power ([[shop]]). A rebirth must not take away the second place the player had ([[rebirths]]). *Instead of:* a third place from a level.
 
 ## Open questions
 
 - Every price and bonus is a first guess. Mission 1 alone pays for the wands (about 11 runs for all five); the staffs are meant for later missions that pay more ([[open-questions]]).
-- A third carry place, and what else levels should give ([[progression]]).
+- A third carry place without the pass, and what else levels should give ([[progression]]); since 2026-12-14 levels give health and mana ([[player-stats]]).
 - Whether a carried item that is not in hand should show on the character, for example on the back.
 
 ## Related

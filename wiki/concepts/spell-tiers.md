@@ -1,19 +1,19 @@
 ---
 type: concept
 tags: [spells, effects, combat, ui]
-aliases: [Spell tiers, Tiers, Tier 5, Ultimate, Ultimates, Invoke, Spell weight, Impact effects, Camera shake, Ground destruction, Broken ground, Crater, Cinematic, CameraFX, GroundBreak, SpellImpact]
-updated: 2026-12-12
+aliases: [Spell tiers, Tiers, Tier 5, Tier 6, Mythic, Mythic tier, Ultimate, Ultimates, Invoke, Spell weight, Impact effects, Camera shake, Ground destruction, Broken ground, Crater, Cinematic, CameraFX, GroundBreak, SpellImpact]
+updated: 2026-12-15
 reviewed: true
 ---
 # Spell tiers
 
-Every spell has a tier from 1 to 5 that sets how heavy it looks, sounds and feels. The runes still draw a spell's shape ([[effects-and-audio]]); the tier adds the weight on top: physical sound layers under the element's sounds, a camera shake, the screen's reaction and what happens to the ground. Tier 4 adds camera and screen impact effects. Tier 5 is an ultimate: it is invoked with a short cinematic on its caster's camera, and where it lands the ground cracks open and heaves up. The owner asked for it on 2026-12-12 ([[feedback-2026-12-12-spell-impact-and-tiers]]).
+Every spell has a tier from 1 to 6 that sets how heavy it looks, sounds and feels. The runes still draw a spell's shape ([[effects-and-audio]]); the tier adds the weight on top: physical sound layers under the element's sounds, a camera shake, the screen's reaction and what happens to the ground. Tier 4 adds camera and screen impact effects. Tier 5 is an ultimate: it is invoked with a short cinematic on its caster's camera, and where it lands the ground cracks open and heaves up. The owner asked for it on 2026-12-12 ([[feedback-2026-12-12-spell-impact-and-tiers]]). Tier 6, the mythic spells, came on 2026-12-14: everything an ultimate has, heavier, and a show of its own ([[mythic-effects]]).
 
 ## Current design
 
 **A spell's tier** (`SpellFactory.build`, `spell.tier`)
 
-A forged spell takes its behavior's tier, one more with Overcharge, and 4 at most (`Factory.MAX_FORGED_TIER`). A ready spell names its own tier, 4 or 5. Data: `tier` in `SpellDefinitions/Behaviors.luau` and `Spells.luau`, `tierUp = 1` on Overcharge in `Modifiers.luau`.
+A forged spell takes its behavior's tier, one more with Overcharge, and 4 at most (`Factory.MAX_FORGED_TIER`). A ready spell names its own tier, 4 to 6 (`Factory.MAX_TIER`; 4 or 5 until 2026-12-14). Data: `tier` in `SpellDefinitions/Behaviors.luau` and `Spells.luau`, `tierUp = 1` on Overcharge in `Modifiers.luau`.
 
 | Tier | Forged spells | Ready spells |
 |---|---|---|
@@ -22,8 +22,9 @@ A forged spell takes its behavior's tier, one more with Overcharge, and 4 at mos
 | 3 | Vortex, Beam, Meteor, Rain; Burst, Nova, Wave or Orb overcharged | |
 | 4 | Vortex, Beam, Meteor or Rain overcharged | Boulder Crash, Tidal Barrage, Gale Sphere, Thornstorm, Void Lance |
 | 5 | none | Radiant Cannon, Absolute Zero, Meteor Storm, Thunder Judgement, Arcane Cataclysm |
+| 6 (since 2026-12-14) | none | the ten mythic spells: Dragon's Breath, Glacial Lance, Thunder Cage, Worldbreaker, Tempest Ascendant, Tsunami, Briarheart Eruption, Astral Barrage, Singularity, Heaven's Verdict ([[ready-spells]]) |
 
-The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "· TIER V ULTIMATE" for tier 5), and the Spells Market's heading over a ready spell "READY SPELL · TIER V" ([[hud-and-spellbook]], [[spells-market]]). The server sends the tier with every spell event (`SpellService.send`; `burst`, `vortex`, `chain` and an echo's `burst` go through it since 2026-12-12), so every client draws a spell at its tier.
+The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "· TIER V ULTIMATE" for tier 5), and the Spells Market's heading over a ready spell "READY SPELL · TIER V ULTIMATE" or "· TIER VI MYTHIC" (`Factory.TIER_NAMES`, `Factory.TIER_TITLES`; [[hud-and-spellbook]], [[spells-market]]). The server sends the tier with every spell event (`SpellService.send`; `burst`, `vortex`, `chain` and an echo's `burst` go through it since 2026-12-12), so every client draws a spell at its tier.
 
 **What each tier adds** (`SpellImpact.TIERS` in `SpellImpact.luau`; tier 1 is the spell's own look and sounds)
 
@@ -34,6 +35,7 @@ The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "·
 | 3 | + a sub drop | 0.5, 70, 0.6 | + dust, 6 thrown chips | |
 | 4 | + a heavy boom and a blast wave | 0.65, 90, 0.75 | + 9 chips | a dark vignette, a 6 px blur, harder colours, a field-of-view punch of 3.5°, the music ducked to 55% |
 | 5 | + a quake, a blast wave, slabs grinding up, the ground cracking, debris falling | 0.9, 130, 0.95 | the ground breaks (below) | the vignette at full strength, a 12 px blur, a 6° punch, one impact frame, a flash, the music to 30%, the caster's ears ring |
+| 6 | tier 5's layers, a little louder, heard from 95 studs (70 at tier 5) | 1, 180, 1 | the ground breaks | a 14 px blur, a 7.5° punch, the impact frame, a stronger flash, the music to 25%, the ears ring |
 
 - **Only the caster's camera.** Since 2026-12-12 every camera and screen effect of a spell (the shake, the kick, the screen's reaction, the music duck, the muffle, the invoke's rumble and dimming, the cinematic) plays only for the player who cast it. Everyone else in the server sees and hears the spell (its effects, sounds, broken ground, dust and chips) but their camera stays still. The shake still fades with the caster's distance from the landing, to `reach`, and never below the caster's least.
 - **Casting.** The caster's view kicks back with every cast, 0.55° at tier 1 up to 1.5° at tier 5. From tier 4 a deep launch (`cast_heavy`) plays under the element's cast. The element's cast plays at 0.42 + 0.04 × tier volume, its impact at 0.5 + 0.05 × tier and its burst at 0.62 + 0.04 × tier.
@@ -54,7 +56,7 @@ The forge's line over the spell's name reads "FORGED SPELL · TIER III" (and "·
 - **Damage numbers** of tier 4 and 5 come in 1.7 times their size and settle (a 0.16 s pop), and are 1.25 times larger.
 - **Hearing a landing.** Every spell sound now uses `InverseTapered` roll-off. Its minimum distance (`reachSound`) is 24 studs at tier 1 up to 70 at tier 5, and it fades out by 8 times that. A landing 30-60 studs ahead is no longer quieter than the cast ([[audio]]).
 
-**Tier 5: the ultimate**
+**Tier 5: the ultimate** (tier 6 too: wherever this page says "tier 5" of the invoke, the cinematic and the broken ground, it means tier 5 and up. The server invokes every spell of tier 5 or more, and `SpellImpact` clamps a tier to its last row. A mythic spell adds its own show on top, [[mythic-effects]], and its signature cue, on the fifth sound sheet, plays at half volume with tier 6's reach, [[audio]])
 
 Code: `execute` in `SpellService/init.luau`, `Config.UltimateInvoke`, `Progression.defense`; on the client `Impact.invoke` and `shotsFor` in `SpellImpact.luau`, and `CameraFX`.
 
@@ -154,6 +156,7 @@ A tier 5 landing at full scale, of radius R (the landing's × 0.85):
 - **2026-12-12 — Camera shake is trauma-squared rotation, added after the camera script and taken off before it.** *Why:* Eiserloh's model (and the research's other sources) makes small hits subtle and big ones violent, and rotation reads far stronger than the old random `CameraOffset` jitter; taking it off before the camera script keeps the classic camera from drifting. *Instead of:* `Humanoid.CameraOffset` jitter.
 - **2026-12-12 — Camera and screen effects are the caster's alone.** Superseding the first design of the same day, where a landing shook every player within its reach and pulsed the screen of anyone whose shake passed 0.45. *Why:* the owner, playing with a friend: "my spells was shaking and it was bad experience, only I should see my shakings, but everything else like ground effects etc of course should be visible for all players" ([[feedback-2026-12-12-multiplayer-fixes]]). *Instead of:* a shared shake fading with distance.
 - **2026-12-12 — One impact frame per cast at most, and a setting turns flashes into a darkening.** *Why:* the accessibility guidelines the research found ask for no more than three flashes a second and a way to remove them; the screen reacts at most once every 0.9 s. *Instead of:* a white or inverted flash at every heavy hit.
+- **2026-12-14 — A sixth tier for the mythic spells.** Its row in `SpellImpact.TIERS` is tier 5's turned up a little (shake 1, reach 180, a 14 px blur); everything else an ultimate has (the invoke, the cinematic, the broken ground) it has unchanged; the forge and the market read "TIER VI MYTHIC". *Why:* the owner asked for ten spells that are "most powerful ones and most epic looking" ([[feedback-2026-12-14-arena-combat-and-mythic-spells]]); they sit above the five ultimates in level, price and size, and the name on the shelf should say so. Their size comes from their shows, not from more shake: tier 5 already fills the screen. *Instead of:* making them tier 5 (ten more ultimates with nothing to tell them apart), or a longer invoke (0.75 s still, so they stay usable in a fight).
 
 ## Open questions
 

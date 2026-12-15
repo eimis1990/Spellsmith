@@ -19,6 +19,7 @@ local GroundSurface = require(script.Parent:WaitForChild("GroundSurface"))
 local GroundBreak = require(script.Parent:WaitForChild("GroundBreak"))
 local CameraFX = require(script.Parent:WaitForChild("CameraFX"))
 local Impact = require(script.Parent:WaitForChild("SpellImpact"))
+local Spectacle = require(script.Parent:WaitForChild("Spectacle")) -- the mythic spells' big effects
 local Factory = require(ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("SpellFactory"))
 local Effects = {}
 
@@ -118,10 +119,23 @@ local function vary() -- a slight random pitch, so repeated casts do not sound i
 	return 0.94 + math.random() * 0.12
 end
 
+-- `dir` turned towards `want` (both unit) by at most `most` radians, as SpellService's swing: a seeking bolt's and a
+-- swinging beam's turn, followed here as the server makes it.
+local function swing(dir, want, most)
+	local angle = math.acos(math.clamp(dir:Dot(want), -1, 1))
+	if angle < 1e-3 then
+		return want
+	end
+	local turned = dir:Lerp(want, math.min(1, most / angle))
+	return turned.Magnitude > 1e-3 and turned.Unit or dir
+end
+
 -- The sheets in the order a name is looked for: the fourth first (2026-12-12: the heavier spell sounds, which take the
 -- place of the same names on the others, and the tier layers), then the first (spells, the interface), the second
 -- (coins, swaps, levels, the item reveal), the third (the Spells Market's elements and behaviors, the learned reveals).
-local SHEETS = { { Audio.sheet4, Audio.regions4 }, { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 }, { Audio.sheet3, Audio.regions3 } }
+-- The fifth (2026-12-14) holds the ten mythic spells' signature cues and the stun's sound; its names are its own.
+local SHEETS = { { Audio.sheet4, Audio.regions4 }, { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 }, { Audio.sheet3, Audio.regions3 },
+	{ Audio.sheet5, Audio.regions5 } }
 
 local function find(name) -- a sound's stretch and its sheet, or nil
 	for _, s in SHEETS do
@@ -696,6 +710,17 @@ end
 ---------------------------------------------------------------- server-driven effects
 
 Impact.init({ sfx = sfx, fit = fit, elementOf = elementOf, folder = folder })
+-- The mythic spells' own shows (Spectacle.luau, Spectacles.luau) play on top of what the handlers below draw, at the
+-- moments those handlers mark. Their particles are the library's stages and their chips the ground's.
+Spectacle.init({
+	folder = folder,
+	stage = function(elementId, name, cf, k)
+		play(elementId, name, cf, k)
+	end,
+	chips = function(pos, radius, count)
+		GroundImpact.emit(folder, pos, radius, count)
+	end,
+})
 
 local handlers = {}
 
@@ -728,8 +753,31 @@ handlers.cast = function(d)
 	-- a Barrage's volley is heard as its bolts appear, when the server sends them: for the caster too
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if root and d.spell then
-		local cue = sfx("sig_" .. d.spell, root, 1, 0.65)
+		-- a mythic spell's cue (the fifth sheet) is mixed louder than the first ten's, so it plays lower; it is heard as far
+		-- as the spell's own landing is
+		local mythic = (d.tier or 1) >= 6
+		local cue = sfx("sig_" .. d.spell, root, 1, mythic and 0.5 or 0.65, nil, mythic and Impact.TIERS[6].reachSound or nil)
 		if cue then cue.Name = "Signature_" .. d.spell end
+	end
+	if root and d.spell then -- a mythic spell's show round its caster: as it is invoked, and as it is cast
+		local function here()
+			local feet = GroundSurface.at(root.Position, 3, 0.1)
+			local look = typeof(d.aim) == "Vector3" and Vector3.new(d.aim.X - feet.X, 0, d.aim.Z - feet.Z) or Vector3.zero
+			if look.Magnitude < 0.1 then
+				look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+			end
+			return CFrame.lookAt(feet, feet + (look.Magnitude > 0.05 and look.Unit or Vector3.new(0, 0, -1)))
+		end
+		if d.invoke then
+			Spectacle.play(d.spell, "invoke", { cf = here(), duration = d.invoke, element = d.element, player = d.player })
+			task.delay(d.invoke, function()
+				if root.Parent then
+					Spectacle.play(d.spell, "cast", { cf = here(), element = d.element, player = d.player })
+				end
+			end)
+		else
+			Spectacle.play(d.spell, "cast", { cf = here(), element = d.element, player = d.player })
+		end
 	end
 	if d.behavior == "Barrage" and root then -- without a root, nil would play it flat for everyone
 		sfx("barrage", root, vary(), 0.5)
@@ -738,6 +786,7 @@ end
 
 local function retireProjectile(p)
 	p.part.Transparency = 1
+	Spectacle.stop(p.show) -- a mythic bolt's own look goes with it
 	Debris:AddItem(p.part, math.max(stop(p.part), 0.6)) -- let the trail fade out
 	hush(p.loop) -- an orb's hum, however it ended: its orbEnd, or its range flown on this client
 end
@@ -784,7 +833,16 @@ handlers.projectile = function(d)
 	light.Range = 14
 	light.Brightness = 2.5
 	light.Parent = ball
-	projectiles[d.id] = { part = ball, pos = d.origin, offset = offset, flown = 0, dir = d.dir, speed = d.speed, left = d.range }
+	-- a seeking bolt (homing radians a second towards target, an enemy's model or a wizard's character) is steered here
+	-- as the server steers it (Effects.update)
+	projectiles[d.id] = { part = ball, pos = d.origin, offset = offset, flown = 0, dir = d.dir, speed = d.speed, left = d.range,
+		homing = type(d.homing) == "number" and d.homing or nil, target = typeof(d.target) == "Instance" and d.target or nil }
+	projectiles[d.id].show = Spectacle.play(d.spell, "bolt", { -- a mythic spell's comet rides the ball
+		place = function()
+			return CFrame.new(ball.Position)
+		end,
+		host = ball, holding = true, element = d.element, player = d.player,
+	})
 end
 
 handlers.projectileEnd = function(d)
@@ -796,6 +854,7 @@ handlers.projectileEnd = function(d)
 	end
 	if d.hit then
 		local host = play(d.element, "Impact", CFrame.new(d.pos), 1, d.spell)
+		Spectacle.play(d.spell, "impact", { cf = CFrame.new(d.pos), element = d.element, player = d.player })
 		Impact.land(d, d.pos, 3, 1)
 		if (d.tier or 1) >= 4 then
 			Impact.hitstop(host, 0.06)
@@ -818,6 +877,9 @@ handlers.burst = function(d)
 	-- the library's explosion and a rune flashing on the ground, both drawn for a radius of 10
 	local k = d.radius / 10 * scale
 	local gPos = GroundSurface.at(d.pos, d.radius * scale, 0.16)
+	-- a mythic spell's own blast: the landing itself, a storm's last blast (finale) or an Echo's repeat
+	Spectacle.play(d.spell, if d.finale then "finale" elseif d.echo then "echo" elseif d.volatile then "volatile" else "burst",
+		{ cf = CFrame.new(gPos), unit = d.radius * scale, element = d.element, player = d.player })
 	local drawn = play(d.element, "Burst", CFrame.new(gPos + UP * 0.85), k, d.spell)
 	play(d.element, "Ground", CFrame.new(gPos), k, d.spell)
 	-- the tier's weight: an echo or a volatile blast carries a little over half of it
@@ -849,6 +911,7 @@ local function endVortex(id)
 	end
 	vortexes[id] = nil
 	v.alive = false
+	Spectacle.stop(v.show)
 	tween(v.disc, 0.4, { Transparency = 1 })
 	for _, child in ipairs(v.hub:GetDescendants()) do
 		if child:IsA("ParticleEmitter") or child:IsA("Trail") or child:IsA("PointLight") then
@@ -923,6 +986,7 @@ handlers.vortex = function(d)
 	Impact.land(d, gPos, r, 0.45) -- the storm opening
 
 	local v = { hub = hub, disc = disc, host = host, base = hub.CFrame, angle = 0, speed = style.spin, alive = true }
+	v.show = Spectacle.play(d.spell, "vortex", { cf = CFrame.new(gPos), unit = r, duration = d.duration, holding = true, element = d.element, player = d.player })
 	vortexes[d.id] = v
 	task.spawn(function()
 		for _ = 1, math.floor(d.duration / d.tick) do
@@ -1592,6 +1656,7 @@ handlers.nova = function(d)
 	ripple(d.pos, element.color, 2, d.radius * 2, 0.3, 0.45, "Nova")
 	ripple(d.pos, element.color2, 1, d.radius * 1.7, 0.5, 0.35)
 	local host = play(d.element, "Burst", CFrame.new(d.pos + UP), d.radius / 10 * 0.8, d.spell)
+	Spectacle.play(d.spell, "nova", { cf = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.1)), unit = d.radius, element = d.element, player = d.player })
 	if not host then
 		for i = 1, 5 do
 			puff(d.element, d.pos + ring(i, 5, d.radius, 0.4, 0.9) + UP, 8)
@@ -1621,6 +1686,23 @@ handlers.wave = function(d)
 		emitter(wall, d.element, 40)
 	end
 	local time = d.length / d.speed
+	do -- a mythic spell's wave: its show stands where the wave starts, or rides its front (Spectacles' `rides`)
+		local level = Vector3.new(d.dir.X, 0, d.dir.Z)
+		level = level.Magnitude > 0.05 and level.Unit or Vector3.new(0, 0, -1)
+		local foot = GroundSurface.at(d.origin, 3, 0.1)
+		local o = { unit = d.width, length = d.length, speed = d.speed, duration = time, element = d.element, player = d.player }
+		if Spectacle.rides(d.spell, "wave") then
+			o.holding = true
+			o.place = function(age)
+				local at = foot + level * math.min(age * d.speed, d.length)
+				return CFrame.lookAt(at, at + level)
+			end
+			task.delay(time, Spectacle.stop, Spectacle.play(d.spell, "wave", o))
+		else
+			o.cf = CFrame.lookAt(foot, foot + level)
+			Spectacle.play(d.spell, "wave", o)
+		end
+	end
 	tween(wall, time, { CFrame = CFrame.lookAt(d.origin + d.dir * d.length, d.origin + d.dir * (d.length + 1)) }, Enum.EasingStyle.Linear)
 	task.delay(time, function()
 		tween(wall, 0.25, { Transparency = 1 })
@@ -1629,7 +1711,7 @@ handlers.wave = function(d)
 	if not sfx("wave", d.origin, vary(), 0.55, nil, Impact.TIERS[d.tier or 1].reachSound) then
 		sfx("vortex", d.origin, 1.2, 0.4, d.element) -- the element's, borrowed should the sheets lack the wave's own
 	end
-	Impact.land(d, d.origin + d.dir * 4, d.width * 0.4, 0.4) -- the wall heaving up
+	Impact.land(d, d.origin + d.dir * 4, math.min(d.width * 0.4, 7), 0.4) -- the wall heaving up (a mythic wall is far wider than what it breaks)
 end
 
 -- An orb flies like a projectile (the same update loop, keyed "o"..id), and pulses a ring of its radius.
@@ -1726,6 +1808,12 @@ local function place(b)
 	b.a.Position = from
 	b.b.CFrame = CFrame.lookAt(far, far + b.dir)
 	local visible = (far - from).Magnitude
+	if b.show then
+		b.show.reach = visible -- how far it gets this frame, for a mythic beam's show
+	end
+	if b.flare and b.ray then -- a cone: as wide at its end as the server's test is there
+		b.ray.Width1 = b.width1 + 2 * b.flare * visible * b.k
+	end
 	if b.line and visible > 0.1 then
 		b.line.Size = Vector3.new(b.across.X, b.across.Y, visible)
 		b.line.CFrame = CFrame.lookAt(from, far) * CFrame.new(0, 0, -visible / 2)
@@ -1746,6 +1834,13 @@ local function endBeam(id)
 	b.a:Destroy() -- the Beam goes with it
 	hush(b.charging) -- cut short in its charge
 	hush(b.loop)
+	if b.turned then -- the caster's own beam held their body to it: they turn with their walk again
+		local hum = b.char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.AutoRotate = true
+		end
+	end
+	Spectacle.stop(b.show)
 	tween(b.ball, 0.2, { Size = Vector3.one * 0.2, Transparency = 1 })
 	for _, part in { b.ball, b.b, b.line } do
 		Debris:AddItem(part, math.clamp(stop(part), 0.3, 0.8))
@@ -1793,7 +1888,18 @@ handlers.beam = function(d)
 	-- the library's Muzzle is the glow at the wand; the ball inside it shrinks to a small hot core, as a bolt's does
 	local muzzle = set and set:FindFirstChild("Muzzle")
 	local ball = newPart({ Name = "BeamBall", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.3, Color = element.color:Lerp(Color3.new(1, 1, 1), 0.15), Transparency = muzzle and 0.5 or 0.25 })
-	local beam = { owner = d.player, char = char, dir = d.dir, length = d.length, ball = ball, a = a, b = b }
+	-- since 2026-12-14 a beam swings after its caster's aim: the server sends its direction as it turns (beamDir), and
+	-- it is eased onto it here at the beam's own turn rate; flare (studs a stud, each side) makes it a cone
+	local beam = { owner = d.player, char = char, dir = d.dir, length = d.length, ball = ball, a = a, b = b,
+		turn = math.rad(type(d.turn) == "number" and d.turn or 70), flare = type(d.flare) == "number" and d.flare or nil,
+		ray = line, width1 = line.Width1, k = line.Width1 / math.max(d.width, 0.1) } -- k: how much wider it is drawn than it hits
+	if d.player == player then -- the caster's body keeps to their own beam while it fires (Effects.update)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.AutoRotate = false
+			beam.turned = true
+		end
+	end
 	place(beam) -- before anything is dressed, so nothing starts out at the world's centre
 	local grown = muzzle and math.max(d.width * 0.35, 0.5) or math.max(d.width * 1.1, 1)
 	tween(ball, d.charge, { Size = Vector3.one * grown }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -1803,6 +1909,12 @@ handlers.beam = function(d)
 		emitter(ball, d.element, 25)
 	end
 	beams[d.id] = beam
+	Spectacle.play(d.spell, "charge", { -- a mythic spell's gathering at the wand
+		place = function()
+			return CFrame.new(ball.Position)
+		end,
+		duration = d.charge, element = d.element, player = d.player,
+	})
 	-- the charge rises through the charge's time, and the beam hums from firing to its end (endBeam hushes both)
 	beam.charging = sfx("beam_charge", ball, fit("beam_charge", d.charge), 0.5)
 		or sfx("cast", ball, 0.7, 0.5, d.element) -- the element's, borrowed should the sheets lack the beam's own
@@ -1812,6 +1924,18 @@ handlers.beam = function(d)
 		end
 		line.Enabled = true
 		place(beam)
+		do -- a mythic spell's own look along the firing beam: its show looks down the beam and follows it
+			local root = char:FindFirstChild("HumanoidRootPart")
+			beam.show = Spectacle.play(d.spell, "beam", {
+				place = function()
+					local from, to = a.Position, b.Position
+					return if (to - from).Magnitude > 0.5 then CFrame.lookAt(from, to) else nil
+				end,
+				unit = d.width, length = d.length, flare = beam.flare, duration = d.duration, holding = true, element = d.element, player = d.player,
+				reach = (b.Position - a.Position).Magnitude, level = math.abs(beam.dir.Y) < 0.15,
+				drop = root and math.clamp(a.Position.Y - (root.Position.Y - 3), 0.5, 8) or 2.6,
+			})
+		end
 		Impact.land(d, b.Position, d.width * 1.6, 0.8)
 		if (d.tier or 1) >= 5 then -- an ultimate's beam tears the ground open down its line
 			local root = char:FindFirstChild("HumanoidRootPart")
@@ -1851,12 +1975,33 @@ handlers.beamEnd = function(d)
 	endBeam(d.id)
 end
 
+-- The server's word on where a beam points now, as it swings after its caster's aim.
+handlers.beamDir = function(d)
+	local b = beams[d.id]
+	if b and typeof(d.dir) == "Vector3" and d.dir.Magnitude > 0.5 then
+		b.want = d.dir.Unit
+	end
+end
+
+-- Whether a beam of this player's is charging or firing: their client then sends their aim to the server (the Aim
+-- remote), which swings the beam after it.
+function Effects.beaming()
+	for _, b in pairs(beams) do
+		if b.owner == player then
+			return true
+		end
+	end
+	return false
+end
+
 -- A circle marks the spot and a meteor falls onto it over `delay`: the element's Bolt, sized to the rock, round a hot
 -- core (else a plain rock with particles). Where it lands the element's Strike plays, and the server's meteor burst
 -- lands with it (handlers.burst).
 handlers.meteor = function(d)
 	local element = elementOf(d.element)
 	local gPos = GroundSurface.at(d.pos, d.radius, 0.2)
+	-- a mythic spell's warning: what gathers over the spot for the meteor's delay
+	Spectacle.play(d.spell, "omen", { cf = CFrame.new(gPos), unit = d.radius, duration = d.delay, element = d.element, player = d.player })
 	local base = CFrame.new(gPos) * FLAT
 	local diameter = d.radius * 2
 	local outer = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, diameter, diameter), CFrame = base, Color = element.color, Transparency = 0.8 })
@@ -2004,6 +2149,20 @@ handlers.siphon = function(d)
 	end
 end
 
+-- A stun landing on a wizard in the Battle Arena (their Stunned attribute, set by ArenaService): everyone near hears it.
+local function watchStun(who)
+	who:GetAttributeChangedSignal("Stunned"):Connect(function()
+		local root = who:GetAttribute("Stunned") and who.Character and who.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			sfx("stun", root.Position, vary(), 0.6, nil, 48)
+		end
+	end)
+end
+for _, who in Players:GetPlayers() do
+	watchStun(who)
+end
+Players.PlayerAdded:Connect(watchStun)
+
 function Effects.handle(kind, data)
 	local handler = handlers[kind]
 	if handler and type(data) == "table" then
@@ -2022,6 +2181,17 @@ function Effects.update(dt)
 			projectiles[id] = nil
 			retireProjectile(p)
 		else
+			if p.homing and p.target then -- a seeking bolt turns towards its target's middle, as the server turns it
+				local body = p.target.Parent and p.target.PrimaryPart
+				if body then
+					local want = body.Position + UP * (p.target:GetAttribute("AimLift") or 0) - p.pos
+					if want.Magnitude > 0.5 then
+						p.dir = swing(p.dir, want.Unit, p.homing * dt)
+					end
+				else
+					p.target = nil
+				end
+			end
 			-- along the server's line, plus what is left of the offset to the wand's tip
 			p.pos += p.dir * step
 			p.flown += step
@@ -2041,8 +2211,19 @@ function Effects.update(dt)
 			endBeam(id) -- the caster died or respawned: the server's beamEnd comes at its next tick, this is sooner
 			continue
 		end
+		if b.want then -- eased onto the server's direction, a little faster than the server turns it, so it catches up
+			b.dir = swing(b.dir, b.want, b.turn * 1.5 * dt)
+		end
+		if b.turned then -- the caster faces along their own beam, so the wand points down it while they walk
+			local root = b.char:FindFirstChild("HumanoidRootPart")
+			local level = Vector3.new(b.dir.X, 0, b.dir.Z)
+			if root and level.Magnitude > 0.05 then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + level)
+			end
+		end
 		place(b)
 	end
+	Spectacle.update(dt)
 
 	-- after the hosts have moved: the library's meshes ride them, and go at the end of their life or with the host
 	local now = os.clock()

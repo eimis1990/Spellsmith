@@ -290,7 +290,9 @@ table.insert(checks, { "behavior spam: 6 beams and 3 rains end cleanly", functio
 end })
 
 -- drawn effects section (Task 6): every event kind draws something (a part added to workspace.Effects), and 6 s after
--- the cast nothing is left but the two permanent children. Earth and Fire both draw with the library's stages (since
+-- the cast nothing is left but the permanent children: the effects' Anchor, PortalEffects, and since 2026-12-13 the
+-- capes' own folders (CapeTendrils, CapeFX_<cape>), which stay while a cape is worn (until 2026-12-14 this section
+-- counted two children, and so failed for any wearer). Earth and Fire both draw with the library's stages (since
 -- checkpoint 2); the plain looks of a place without the library are checked by "vfx: bare".
 local effects = workspace:WaitForChild("Effects")
 local drawn = {} -- [part name] = parts of that name added to Effects since the last reset
@@ -322,9 +324,13 @@ for _, element in { "Earth", "Fire" } do
 			assert((drawn[c[4]] or 0) > 0, "the " .. c[3] .. " event added no part named " .. c[4])
 			local left = {}
 			for _, e in effects:GetChildren() do
-				table.insert(left, e.Name)
+				-- not a spell's: the capes' and portals' own folders, and the aim's circle, which lies there for as long as
+				-- a spell that is aimed with one (a Meteor, a Burst) is the one in hand
+				if e.Name ~= "Anchor" and e.Name ~= "PortalEffects" and e.Name ~= "AimCircle" and string.sub(e.Name, 1, 4) ~= "Cape" then
+					table.insert(left, e.Name)
+				end
 			end
-			assert(#left == 2, #left .. " children left in Effects: " .. table.concat(left, ", "))
+			assert(#left == 0, #left .. " children left in Effects: " .. table.concat(left, ", "))
 		end })
 	end
 end
@@ -591,7 +597,7 @@ table.insert(checks, { "progression: DEV unlock all owns every rune and ready sp
 	for _ in s.unlocked do
 		runes += 1
 	end
-	assert(runes == 30 and s.spells and #s.spells == 10, runes .. " runes and " .. #(s.spells or {}) .. " ready spells, want 30 and 10")
+	assert(runes == 30 and s.spells and #s.spells == 20, runes .. " runes and " .. #(s.spells or {}) .. " ready spells, want 30 and 20")
 	s = market("devReset")
 	assert(sorted(s.unlocked) == "Fire None Projectile" and #s.spells == 0, "a new player owns " .. sorted(s.unlocked) .. " and " .. #s.spells .. " ready spells")
 	assert(s.coins == 250 and #s.carried == 0 and s.tutorial == "wand", "a new player has no 250 coins, a wand or the wand step")
@@ -890,8 +896,10 @@ local function forgeShows()
 end
 
 local function bookNudged() -- the HUD's Spellbook button glows, and bobs: its height on screen changes
-	local menu = pg.SpellsmithHUD.Menu
-	local glow, book = menu:FindFirstChild("SpellbookGlow", true), menu:FindFirstChild("Spellbook", true)
+	-- the menu's buttons are MetaHUD's since 2026-12-14: the copy on the screen is in its Grid, or on phones its Row
+	local hud = pg.SpellsmithMetaHUD
+	local holder = (if hud.Grid.Visible then hud.Grid else hud.Row):FindFirstChild("Spellbook")
+	local glow, book = holder and holder:FindFirstChild("SpellbookGlow"), holder and holder:FindFirstChild("Button")
 	if not (glow and glow.Visible) then
 		return false
 	end
@@ -1336,7 +1344,7 @@ end, alone = true })
 local Audio = require(player.PlayerScripts:WaitForChild("Spellsmith"):WaitForChild("SpellsmithClient"):WaitForChild("AudioAssets"))
 local heard = {} -- [sheet-3 or sheet-4 sound] = the Sounds started playing it since the last reset
 local listener -- what fills heard: connected by the sound checks that read it, disconnected after the checks (below)
-local listened = { [Audio.sheet3 or "-"] = Audio.regions3, [Audio.sheet4 or "-"] = Audio.regions4 }
+local listened = { [Audio.sheet3 or "-"] = Audio.regions3, [Audio.sheet4 or "-"] = Audio.regions4, [Audio.sheet5 or "-"] = Audio.regions5 }
 
 local function regionOf(sound)
 	local r = sound.PlaybackRegion
@@ -1362,7 +1370,7 @@ local function listen()
 	end)
 end
 
-table.insert(checks, { "sound: sheets: the third sheet has its 48 sounds and the fourth its 48, each preloaded, loaded and as long as its last sound's end", function()
+table.insert(checks, { "sound: sheets: the third sheet has its 48 sounds, the fourth its 48 and the fifth its 11, each preloaded, loaded and as long as its last sound's end", function()
 	assert(Audio.sheet3 and Audio.regions3, "AudioAssets has no third sheet")
 	assert(Audio.sheet4 and Audio.regions4, "AudioAssets has no fourth sheet")
 	-- the third: the seven elements' four spell sounds, the behaviors' own, the two learned reveals and, since
@@ -1373,8 +1381,11 @@ table.insert(checks, { "sound: sheets: the third sheet has its 48 sounds and the
 			table.insert(third, kind .. "_" .. element)
 		end
 	end
-	for id in Defs.Spells do
-		table.insert(third, "sig_" .. id)
+	-- the first ten ready spells' cues are on the third sheet; the ten mythic spells' (tier 6) and the stun's sound are on
+	-- the fifth (2026-12-14, tools/audio/make_sheet5.py)
+	local fifth = { "stun" }
+	for id, ready in Defs.Spells do
+		table.insert(ready.tier >= 6 and fifth or third, "sig_" .. id)
 	end
 	-- the fourth (2026-12-12, tools/audio/make_impact_audio.py): every element's heavier cast, impact and burst, five
 	-- behaviors' heavier sounds and the tier layers
@@ -1385,7 +1396,8 @@ table.insert(checks, { "sound: sheets: the third sheet has its 48 sounds and the
 			table.insert(fourth, kind .. "_" .. element)
 		end
 	end
-	for _, sheet in { { "third", Audio.sheet3, Audio.regions3, third }, { "fourth", Audio.sheet4, Audio.regions4, fourth } } do
+	for _, sheet in { { "third", Audio.sheet3, Audio.regions3, third }, { "fourth", Audio.sheet4, Audio.regions4, fourth },
+		{ "fifth", Audio.sheet5, Audio.regions5, fifth } } do
 		local label, id, regions, want = sheet[1], sheet[2], sheet[3], sheet[4]
 		for _, name in want do
 			assert(regions[name], "no " .. name .. " on the " .. label .. " sheet")
@@ -1690,7 +1702,7 @@ end, alone = true })
 local Config = require(RS.Spellsmith.Config)
 local Factory = require(RS.Spellsmith.SpellFactory)
 
-table.insert(checks, { "tier: data: forged spells take their behavior's tier (1-3, one more overcharged, 4 at most), ready spells 4 or 5", function()
+table.insert(checks, { "tier: data: forged spells take their behavior's tier (1-3, one more overcharged, 4 at most), ready spells 4 to 6", function()
 	for _, b in Defs.Behaviors do
 		assert(b.tier and b.tier >= 1 and b.tier <= 3, b.name .. " has tier " .. tostring(b.tier))
 		local plain = Factory.build({ ElementId = "Fire", BehaviorId = b.id, ModifierId = "None" })
@@ -1699,7 +1711,7 @@ table.insert(checks, { "tier: data: forged spells take their behavior's tier (1-
 	end
 	for id, r in Defs.Spells do
 		local spell = Factory.build({ SpellId = id })
-		assert(spell.tier == r.tier and (r.tier == 4 or r.tier == 5), id .. " has tier " .. tostring(spell.tier))
+		assert(spell.tier == r.tier and r.tier >= 4 and r.tier <= 6, id .. " has tier " .. tostring(spell.tier))
 	end
 end })
 

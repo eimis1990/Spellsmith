@@ -2,12 +2,12 @@
 type: concept
 tags: [spells, architecture]
 aliases: [Spell system, Modular spells, Spell = Element + Behavior + Modifier, Forging, Spell config]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Spell system
 
-A spell is three independent runes: one of the [[elements]], one of the [[behaviors]] and one of the [[modifiers]]. Ten of each give 1,000 spells, and none of them is coded individually. Ten [[ready-spells]] are recipes of the same runes with numbers of their own. This is the game's core idea. A new player owns three runes (Fire, Projectile and None); every other rune and every ready spell is bought once, for good, in the [[spells-market]]. Forging is free. Spells are stored in the player's wand or staff, which also makes them stronger ([[equipment]]).
+A spell is three independent runes: one of the [[elements]], one of the [[behaviors]] and one of the [[modifiers]]. Ten of each give 1,000 spells, and none of them is coded individually. Twenty [[ready-spells]] (ten more, the mythic spells, since 2026-12-14) are recipes of the same runes with numbers of their own. This is the game's core idea. A new player owns three runes (Fire, Projectile and None); every other rune and every ready spell is bought once, for good, in the [[spells-market]]. Forging is free. Spells are stored in the player's wand or staff, which also makes them stronger ([[equipment]]).
 
 ## Current design
 
@@ -20,14 +20,15 @@ A spell is stored as a config: a forged spell `{ ElementId, BehaviorId, Modifier
 | Stat | Formula |
 |---|---|
 | Damage (per hit, or per tick, bolt, drop or pulse) | behavior damage × element damage multiplier × modifier damage multiplier (Rapid 0.75, Overcharge 1.4, the others 1) × a ready spell's bonus, rounded. In a cast, × the damage multiplier of the item in hand ([[equipment]]) |
-| Cooldown | behavior cooldown × modifier cooldown multiplier × a ready spell's cooldown factor (none sets one), to 0.01 s. In a cast, × (1 − the cooldown reduction of the item in hand) |
-| Mana | behavior mana × element mana multiplier × modifier mana multiplier × a ready spell's mana factor (none sets one), rounded |
-| Tier (1-5) | a ready spell's own (4 or 5); otherwise the behavior's (1-3), one more with Overcharge, 4 at most. It sets how heavy the spell looks, sounds and feels, and a tier 5 spell is invoked before it is cast ([[spell-tiers]]) |
+| Cooldown | behavior cooldown × modifier cooldown multiplier × a ready spell's cooldown factor (only the mythic spells set one), to 0.01 s. In a cast, × (1 − the cooldown reduction of the item in hand) |
+| Mana | behavior mana × element mana multiplier × modifier mana multiplier × a ready spell's mana factor (only the mythic spells set one), rounded |
+| Tier (1-6) | a ready spell's own (4 to 6); otherwise the behavior's (1-3), one more with Overcharge, 4 at most. It sets how heavy the spell looks, sounds and feels, and a spell of tier 5 or 6 is invoked before it is cast ([[spell-tiers]]) |
+| Status | the element's; a ready spell may name its own in its place (`status`) and a second one beside it (`also`), since 2026-12-14 ([[status-effects]]) |
 | Name | a ready spell's own; otherwise the signature name if listed, otherwise modifier prefix + element adjective + behavior noun (for example "Echoing Thunder Nova") |
 | Description | a ready spell's own; otherwise behavior text + element text + modifier text |
 | Damage text | what the shop and the forge show: the damage, with the count of a multi-hit behavior's hits ("9 x 8 ticks", "11 x 5 bolts", "14 x 15 drops", "8 a pulse"), then the element's status ("+ burn"). `Factory.hits` writes the first part, for the shop's Behaviors tab too |
 
-For a ready spell the factory copies the behavior's and the modifier's numbers and lays the spell's signature numbers over the copies ([[ready-spells]]).
+For a ready spell the factory copies the behavior's and the modifier's numbers and lays the spell's signature numbers over the copies ([[ready-spells]]). Signature numbers may also switch on shapes no forged spell has (seeking bolts, a cone, a storm's last blast, a wave that carries: [[behaviors]]).
 
 **Signature names**
 
@@ -44,12 +45,12 @@ For a ready spell the factory copies the behavior's and the modifier's numbers a
 
 **Execution** (`SpellService/`, server only: `init.luau` validates casts and holds `impact`, the projectile simulation and the pieces the executors share; `Behaviors.luau` has one executor per behavior; `Modifiers.luau` one per modifier that acts after an impact):
 
-1. The client sends only "slot N, aimed here". The server takes the spell from that slot of the item in hand and checks ownership (a forged spell needs its three runes, a ready spell must be owned), cooldown and mana ([[mana-and-cooldowns]]). Without an item nothing is cast.
+1. The client sends only "slot N, aimed here", and since 2026-12-14 the enemy or wizard its aim rested on, which the server looks up among what the caster may hit (`Targets.find`) and aims bolts and beams at ([[combat-and-controls]]); while its beam fires it also sends its aim ten times a second (the `Aim` remote). The server takes the spell from that slot of the item in hand and checks ownership (a forged spell needs its three runes, a ready spell must be owned), cooldown and mana ([[mana-and-cooldowns]]). Without an item nothing is cast.
 2. The behavior's executor decides where and when impacts happen. It reads the built spell's numbers, so a ready spell's signature numbers apply.
-3. Every impact goes through one `impact()` function: damage each target (the spell's damage × the cast's power × the item's multiplier), apply the element's status ([[status-effects]]), send one batched hit event to clients. An impact that hits no enemy does nothing more.
+3. Every impact goes through one `impact()` function: damage each target (the spell's damage × the cast's power × the item's multiplier), apply the spell's status, and its second one if it has one ([[status-effects]]), send one batched hit event to clients. An impact that hits no enemy does nothing more.
 4. After a primary impact that hit something, the modifier's executor runs.
 
-**Targets** (since 2026-12-12): the executors ask `SpellService/Targets.luau` for what is in a circle or along a line. It answers with the enemies and, in the [[battle-arena]], the other players in its ring while the caster stands there too; a hit on a player goes to `ArenaService` (half damage, less their defense and shield), a hit on an enemy to `EnemyService`.
+**Targets** (since 2026-12-12): the executors ask `SpellService/Targets.luau` for what is in a circle or along a line. It answers with the enemies and, in the [[battle-arena]], the other players in its ring while the caster stands there too; a hit on a player goes to `ArenaService` (0.75 of the damage since 2026-12-14, less their defense, resistance and shield), a hit on an enemy to `EnemyService`. It also answers where a target's middle is and whether a line in three dimensions touches it (`Targets.centre`, `Targets.onLine`, since 2026-12-14).
 
 **Persistent spells.** Vortexes, orbs, beams, rains and Lingering's pools keep acting after the cast. One tracker starts and ends them: per player and kind at most a set number act at once, and a new one ends the oldest. Each ends exactly once, with its end event, whether it ran out, was cut short or its caster left. Each tick, pulse or drop, and each frame of a wave, runs guarded: an error in one is logged with its stack (`[Spellsmith] spell step failed`) and the spell still runs to its end. A delayed impact (a meteor landing, a bolt in flight) starts no persistent spell for a caster who has left.
 
@@ -73,7 +74,7 @@ Impacts created by a modifier are flagged secondary and never trigger a modifier
 - Modifier: data, and one executor in `SpellService/Modifiers.luau` if it acts after an impact (Rapid and Overcharge are data only).
 - Ready spell: data only, in `SpellDefinitions/Spells.luau`.
 
-`SpellFactory.selfCheck()` builds all 1,000 combinations and the ten ready spells when the server starts in Studio (1,010 spells) and fails loudly if any does not build. `studio/check_spells.luau` runs it and checks the data in Edit mode ([[architecture]]).
+`SpellFactory.selfCheck()` builds all 1,000 combinations and the twenty ready spells when the server starts in Studio (1,020 spells) and fails loudly if any does not build. `studio/check_spells.luau` runs it and checks the data in Edit mode ([[architecture]]).
 
 **Wands, staffs and forging** (the rules and numbers are on [[equipment]])
 
@@ -104,6 +105,8 @@ The runes give a spell's base damage and cooldown; the item in hand multiplies t
 - **2026-12-09 — One module per kind.** `SpellDefinitions` became a folder module with `Elements`, `Behaviors`, `Modifiers` and `Spells`, and `SpellService` one with `Behaviors` and `Modifiers` beside `init`, which builds the executors with a shared context. *Why:* 30 runes, ten ready spells and ten behavior executors no longer fit on a screen, the condition the 2026-12-07 decision set for a split; `require` paths did not change. *Instead of:* one file each.
 - **2026-12-09 — A persistent spell always reaches its end.** Each tick runs guarded, Rain's drops are timed from its start (a late wake-up does not delay the rest), and a delayed impact refuses a caster who has left. *Why:* a spell stopped by an error would leave its ground circle and its place under the per-player cap behind, and the pools that Lingering adds depend on all three. Claude's ruling during the build (ruling R15). *Instead of:* plain loops.
 - **2026-12-12 — The factory derives a tier.** `spell.tier`, from data (`tier` on behaviors and ready spells, `tierUp` on Overcharge), checked by `Factory.selfCheck` for all 1,010 spells; the server sends it with every spell event and casts a tier 5 spell after its invoke ([[spell-tiers]]). *Why:* the owner asked for tiers 1 to 5 ([[feedback-2026-12-12-spell-impact-and-tiers]]), and as a stat of the factory it is the same on server and client, like the rest of a spell. *Instead of:* the client working the tier out on its own.
+- **2026-12-14 — The server aims at what the caster aimed at.** A cast names the model its aim rested on; the server finds it among the caster's possible targets and aims the bolt or beam at its body, and a firing beam follows the aim its caster's client keeps sending. *Why:* level flight missed anything above or below the caster's line ([[combat-and-controls]]). The server still trusts nothing: a model it does not know as a target is ignored, an aim is only a direction, and every hit is its own test. *Instead of:* the client telling the server what it hit.
+- **2026-12-14 — A ready spell can carry its own status and a second one.** `status` and `also` in its data; `impact()` applies both. *Why:* the mythic spells' control (a deep freeze, a long stun, a root beside a poison) without touching the elements every forged spell uses ([[status-effects]], [[ready-spells]]). *Instead of:* new elements.
 
 ## Open questions
 
@@ -111,4 +114,4 @@ The runes give a spell's base damage and cooldown; the item in hand multiplies t
 
 ## Related
 
-[[elements]] · [[behaviors]] · [[modifiers]] · [[ready-spells]] · [[spell-tiers]] · [[spells-market]] · [[equipment]] · [[mana-and-cooldowns]] · [[status-effects]] · [[architecture]]
+[[elements]] · [[behaviors]] · [[modifiers]] · [[ready-spells]] · [[spell-tiers]] · [[spells-market]] · [[equipment]] · [[mana-and-cooldowns]] · [[status-effects]] · [[combat-and-controls]] · [[battle-arena]] · [[architecture]]

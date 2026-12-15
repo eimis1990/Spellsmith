@@ -1150,6 +1150,156 @@ def cape_podium():
     return out
 
 
+# ---------------------------------------------------------------- the Cape Hall (2026-12-14, wiki/entities/lobby.md)
+# The lobby's east wing: twenty capes in two rows of ten facing each other across a carpeted aisle, an arch at the
+# entrance, the Rebirth Altar at the far end, the leaderboards and the shop's displays. Warm concrete and gold like the
+# lobby wall and the old podium; only the crystals glow (the lobby's rule).
+
+def hall_stand(fancy=False):
+    """One cape's stand in the hall: a stepped plinth of warm concrete, a shaft with a gold band and a name plate on its
+    front (-Z), a cap and a purple top plate named Stand with a gold star (the game floats the cape 4.4 over it and puts
+    its prompt there); behind it (+Z) a tall purple banner between two gold posts, the cape's backdrop. Fancy (tiers XI
+    to XX): two glowing crystals at the front corners and gold caps on the posts. Top plate at 2.8."""
+    out = [B((4.4, 0.4, 4.4), (0, 0.2, 0), "wall_concrete_dark"),
+           B((3.8, 0.4, 3.8), (0, 0.6, 0), "wall_concrete"),
+           D((3.92, 0.12, 3.92), (0, 0.84, 0), "gate_gold"),
+           B((2.6, 1.5, 2.6), (0, 1.55, 0), "wall_concrete_light"),
+           D((2.72, 0.14, 2.72), (0, 2.12, 0), "gate_gold"),
+           B((3.4, 0.4, 3.4), (0, 2.5, 0), "wall_concrete"),
+           B((3.0, 0.1, 3.0), (0, 2.75, 0), "gate_purple", studs=False, name="Stand")]
+    out += move(star(0.9, 0.26, 0.05, "gate_gold", **DECO), (0, 2.83, 0), (-90, 0, 0))
+    pz = -1.31
+    out += [B((2.3, 0.6, 0.08), (0, 1.5, pz - 0.05), "gate_purple", studs=False, collide=False, name="Plate",
+              text={"v": "Cape", "c": "sign_text", "s": "sign_stroke", "w": 0.94, "h": 0.66}),
+            D((2.44, 0.08, 0.1), (0, 1.84, pz - 0.06), "gate_gold"),
+            D((2.44, 0.08, 0.1), (0, 1.16, pz - 0.06), "gate_gold")]
+    bz = 2.05
+    out += [B((0.3, 10.0, 0.3), (-1.6, 5.0, bz), "gate_gold", studs=False),
+            B((0.3, 10.0, 0.3), (1.6, 5.0, bz), "gate_gold", studs=False),
+            B((3.5, 0.26, 0.32), (0, 9.9, bz), "gate_gold", studs=False),
+            D((2.9, 6.6, 0.12), (0, 6.5, bz), "banner"),
+            D((0.12, 6.6, 0.18), (-1.45, 6.5, bz), "gold"),
+            D((0.12, 6.6, 0.18), (1.45, 6.5, bz), "gold"),
+            D((2.05, 2.05, 0.12), (0, 3.2, bz), "banner", (0, 0, 45))]
+    out += move(star(0.55, 0.16, 0.06, "gate_gold", **DECO), (0, 8.9, bz - 0.12))
+    if fancy:
+        for sx in (-1, 1):
+            out += move(crystal(0.42, 0.85, 0.4, **DECO), (sx * 1.85, 0.8, -1.85))
+            out += move(crystal(0.28, 0.55, 0.28, **DECO), (sx * 2.0, 0.8, -1.25))
+            out.append(B((0.55, 0.55, 0.55), (sx * 1.6, 10.3, bz), "gate_gold", shape="S", studs=False))
+    return out
+
+
+def hall_arch():
+    """The hall's entrance: two tall piers 32 apart (centre to centre) in the lobby wall's courses, banners on their
+    fronts, a beam between them and a purple sign "Hall of Capes" in gold under it. Origin on the ground in the middle;
+    it faces -Z (the lobby)."""
+    half = 16
+    out = []
+    for sx in (-1, 1):
+        x = sx * half
+        out.append(B((4.6, 1.4, 4.6), (x, 0.7, 0), "wall_concrete_dark"))
+        for i, (ya, yb) in enumerate(splits(1.4, 15.2, 2.2)):
+            w = 3.8 if i % 2 == 0 else 3.95
+            out.append(B((w, yb - ya, w), (x, (ya + yb) / 2, 0), CONCRETE[i % len(CONCRETE)]))
+        out += [D((4.2, 0.36, 4.2), (x, 13.9, 0), "gate_gold"),
+                B((4.8, 0.8, 4.8), (x, 15.6, 0), "wall_concrete_light")]
+        out += move(pyramid(1.9, 1.7, "wall_concrete", studs=False), (x, 16.0, 0))
+        out.append(B((1.1, 1.1, 1.1), (x, 18.25, 0), "gate_gold", shape="S", studs=False))
+        out += banner(x, 7.6, -2.06, face=-1, w=2.6, h=5.4)
+    out += [B((2 * half - 3.8, 1.6, 2.4), (0, 14.4, 0), "wall_concrete_light"),
+            D((2 * half - 3.8, 0.26, 2.5), (0, 13.48, 0), "gate_gold"),
+            B((19.0, 3.0, 0.4), (0, 11.4, -0.95), "gate_purple", studs=False, name="Sign",
+              text={"v": "Hall of Capes", "c": "sign_text", "s": "sign_stroke", "w": 0.82, "h": 0.72}),
+            B((19.6, 0.3, 0.5), (0, 12.95, -1.0), "gate_gold", studs=False),
+            B((19.6, 0.3, 0.5), (0, 9.85, -1.0), "gate_gold", studs=False)]
+    for sx in (-1, 1):
+        out += move(star(0.7, 0.2, 0.08, "gate_gold", **DECO), (sx * 10.9, 11.4, -1.25))
+        out.append(D((0.12, 1.3, 0.12), (sx * 8.5, 13.6, -0.95), "gate_gold"))  # the sign's hangers
+    return out
+
+
+def rebirth_altar():
+    """The Rebirth Altar, the hall's far end: a round dais of three steps with gold rims, four crystal clusters round it,
+    a pedestal with a gold bowl (AltarCore: its prompt, and the phoenix sigil floats over it, drawn by the client), and
+    behind it two tall piers with a purple sign "Rebirth Altar". Origin on the ground in the middle; it faces -Z."""
+    out = []
+    steps = ((7.2, "wall_concrete_dark"), (5.8, "wall_concrete"), (4.4, "wall_concrete_light"))
+    for i, (r, color) in enumerate(steps):
+        y = i * 0.6
+        out.append(B((0.6, 2 * r, 2 * r), (0, y + 0.3, 0), color, (0, 0, 90), shape="C", studs=False))
+        out.append(D((0.1, 2 * r + 0.12, 2 * r + 0.12), (0, y + 0.56, 0), "gate_gold", (0, 0, 90), shape="C"))
+    out += [B((2.6, 2.8, 2.6), (0, 1.8 + 1.4, 0), "wall_concrete", (0, 45, 0)),
+            D((2.75, 0.16, 2.75), (0, 3.9, 0), "gate_gold", (0, 45, 0)),
+            B((0.5, 3.4, 3.4), (0, 4.85, 0), "gate_gold", (0, 0, 90), shape="C", studs=False, name="AltarCore"),
+            B((0.12, 2.8, 2.8), (0, 5.12, 0), "gate_purple", (0, 0, 90), shape="C", studs=False)]
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        cx, cz = math.cos(a) * 5.4, math.sin(a) * 5.4
+        out += move(crystal(0.9, 2.6, 1.0, light=(10, 1.2) if k == 0 else None, **DECO), (cx, 0.6, cz))
+        out += move(crystal(0.55, 1.5, 0.6, **DECO), (cx + 0.9, 0.6, cz - 0.5))
+        out += move(crystal(0.45, 1.1, 0.45, **DECO), (cx - 0.8, 0.6, cz + 0.6))
+    bz = 8.5
+    for sx in (-1, 1):
+        x = sx * 6.5
+        out.append(B((3.0, 1.0, 3.0), (x, 0.5, bz), "wall_concrete_dark"))
+        for i, (ya, yb) in enumerate(splits(1.0, 13.0, 2.0)):
+            out.append(B((2.4, yb - ya, 2.4), (x, (ya + yb) / 2, bz), CONCRETE[i % len(CONCRETE)]))
+        out += [D((2.7, 0.3, 2.7), (x, 12.0, bz), "gate_gold"), B((3.0, 0.6, 3.0), (x, 13.3, bz), "wall_concrete_light")]
+        out += move(crystal(0.8, 1.6, 0.8, **DECO), (x, 13.6, bz))
+    out += [B((10.6, 2.6, 0.4), (0, 10.4, bz - 0.3), "gate_purple", studs=False, name="Sign",
+              text={"v": "Rebirth Altar", "c": "sign_text", "s": "sign_stroke", "w": 0.84, "h": 0.7}),
+            B((11.2, 0.28, 0.5), (0, 11.8, bz - 0.35), "gate_gold", studs=False),
+            B((11.2, 0.28, 0.5), (0, 9.0, bz - 0.35), "gate_gold", studs=False)]
+    out += banner(-6.5, 6.4, bz - 1.26, face=-1, w=2.0, h=4.2) + banner(6.5, 6.4, bz - 1.26, face=-1, w=2.0, h=4.2)
+    return out
+
+
+def leaderboard():
+    """A leaderboard: a dark screen 12 wide and 15.6 tall (the part Screen, its front -Z, where LeaderboardService draws
+    the board) inset in a frame of warm concrete and gold on a plinth, a gold star on top. Origin on the ground under
+    its middle; it faces -Z."""
+    out = [B((15.0, 1.2, 3.2), (0, 0.6, 0), "wall_concrete_dark"),
+           B((1.5, 17.6, 1.8), (-6.85, 1.2 + 8.8, 0), "wall_concrete"),
+           B((1.5, 17.6, 1.8), (6.85, 1.2 + 8.8, 0), "wall_concrete"),
+           B((15.6, 1.4, 2.0), (0, 19.5, 0), "wall_concrete_light"),
+           B((12.2, 1.2, 1.6), (0, 1.8, 0), "wall_concrete_light"),
+           B((12.2, 15.8, 0.4), (0, 10.3, 0.45), "gear_dark", studs=False, name="Screen"),
+           D((12.4, 0.2, 0.3), (0, 18.3, -0.25), "gate_gold"),
+           D((12.4, 0.2, 0.3), (0, 2.42, -0.25), "gate_gold"),
+           D((0.2, 15.9, 0.3), (-6.1, 10.35, -0.25), "gate_gold"),
+           D((0.2, 15.9, 0.3), (6.1, 10.35, -0.25), "gate_gold")]
+    out += move(star(1.2, 0.35, 0.1, "gate_gold", **DECO), (0, 21.6, 0))
+    out += [D((1.0, 1.0, 1.0), (sx * 6.85, 20.7, 0), "gate_gold", shape="S") for sx in (-1, 1)]
+    return out
+
+
+def shop_plinth():
+    """A plinth for one of the shop's floating displays: a stepped octagon of warm concrete with a gold band, a cap
+    and a purple top plate named Display (the client floats the item's picture over it), and a small glowing crystal
+    at its front. Top at 2.5; it faces -Z."""
+    out = [B((3.6, 0.5, 3.6), (0, 0.25, 0), "wall_concrete_dark"),
+           B((3.0, 0.5, 3.0), (0, 0.25, 0), "wall_concrete_dark", (0, 45, 0)),
+           B((2.4, 1.5, 2.4), (0, 1.25, 0), "wall_concrete"),
+           B((2.0, 1.5, 2.0), (0, 1.25, 0), "wall_concrete", (0, 45, 0)),
+           D((2.55, 0.14, 2.55), (0, 1.62, 0), "gate_gold"),
+           B((3.0, 0.35, 3.0), (0, 2.18, 0), "wall_concrete_light"),
+           B((2.6, 0.08, 2.6), (0, 2.4, 0), "gate_purple", studs=False, name="Display")]
+    out += move(crystal(0.34, 0.7, 0.32, **DECO), (0, 0.5, -1.55))
+    return out
+
+
+def hall_carpet(length=16):
+    """A stretch of the hall's carpet runner along x, `length` long and 7 wide: purple with a gold border, lying on the
+    floor (0.06 thick); it lets spells and walking through like any floor."""
+    w = 7.0
+    return [B((length, 0.06, w), (0, 0.03, 0), "gate_purple", studs=False),
+            D((length, 0.07, 0.35), (0, 0.035, -w / 2 + 0.3), "gate_gold"),
+            D((length, 0.07, 0.35), (0, 0.035, w / 2 - 0.3), "gate_gold"),
+            D((length, 0.068, 0.12), (0, 0.034, -w / 2 + 0.75), "gate_gold"),
+            D((length, 0.068, 0.12), (0, 0.034, w / 2 - 0.75), "gate_gold")]
+
+
 def define_lobby():
     asset("market_stall", "lobby", market_stall())
     asset("wand_market_stall", "lobby", market_stall(wands=True))
@@ -1163,6 +1313,14 @@ def define_lobby():
     asset("lobby_wall_high", "lobby", lobby_wall(16, 5, WALL_TOP_HIGH))  # behind the dais, hiding Mission 1
     asset("lobby_wall_pier_high", "lobby", lobby_wall_pier(WALL_TOP_HIGH))
     asset("cape_podium", "lobby", cape_podium())  # the wizard capes, east of the spawn (2026-12-13)
+    # the Cape Hall, the lobby's east wing (2026-12-14)
+    asset("hall_stand", "lobby", hall_stand())
+    asset("hall_stand_fancy", "lobby", hall_stand(fancy=True))
+    asset("hall_arch", "lobby", hall_arch())
+    asset("rebirth_altar", "lobby", rebirth_altar())
+    asset("leaderboard", "lobby", leaderboard())
+    asset("shop_plinth", "lobby", shop_plinth())
+    asset("hall_carpet", "lobby", hall_carpet())
 
 
 # ---------------------------------------------------------------- training ground

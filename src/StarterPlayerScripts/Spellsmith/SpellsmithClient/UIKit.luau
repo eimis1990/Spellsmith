@@ -118,11 +118,12 @@ function UIKit.imageButton(name, props, parent, corner)
 	return gui
 end
 
--- Plain text in the rounded body font, outlined so it reads over art.
+-- Plain text in the rounded body font, outlined so it reads over art. outline: the outline's thickness, false for none
+-- (nil or true: 1.5).
 function UIKit.label(props, parent, outline)
 	local label = UIKit.new("TextLabel", merged({ BackgroundTransparency = 1, FontFace = T.Bold, TextColor3 = T.Text, TextSize = 16, Text = "" }, props), parent)
 	if outline ~= false then
-		UIKit.stroke(label, T.Ink, outline or 1.5, 0.15, true)
+		UIKit.stroke(label, T.Ink, if type(outline) == "number" then outline else 1.5, 0.15, true)
 	end
 	return label
 end

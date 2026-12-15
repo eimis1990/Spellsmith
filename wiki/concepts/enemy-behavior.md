@@ -2,7 +2,7 @@
 type: concept
 tags: [enemies, combat]
 aliases: [Enemy behavior, Enemy AI, Aggro, Telegraphs, Safe lobby]
-updated: 2026-12-13
+updated: 2026-12-14
 reviewed: true
 ---
 # Enemy behavior
@@ -18,10 +18,13 @@ The server moves invisible collision bodies and timestamps melee, slam, rain and
 **Territory and targeting**
 
 - Every enemy has a home (its spawn marker) and an aggro radius around it.
+- Movement: most walk; slimes hop as they glide; the [[venom-spitter]] leaps (since 2026-12-13: it moves only in the air and stops dead where it lands, `leap` in `moveToward`).
 - It targets the nearest living player who is inside that territory. With no target it walks home.
 - An enemy hit by a player is provoked for 6 s and chases that player even outside its territory, up to 2.5 × its aggro radius from home.
+- **The alarm** (since 2026-12-13, `alarm` in `EnemyService.luau`): an enemy that spots a player, or is hit by one, calls every other enemy within 48 studs of it (and less than 20 above or below) and every guard of the same chest (`GuardKey`), whatever the distance. They are provoked by that player for 10 s and come to fight together. While it keeps fighting it calls again every 3 s, so they stay until the fight ends; each enemy calls at most once a second. Calls chain: a called enemy that reaches the player calls its own neighbours. A called enemy still gives up beyond 2.5 × its aggro radius from home. Mission 1's enemies (Green and Frost Slimes, the Armored Golem, the Crystal Guardian; `gentle` in their `Types`) neither call nor answer, so the first mission stays gentle, and that includes Mission 2's Green Slimes. A sleeping boss is never called.
 - The [[lobby]] has no enemies and is walled, so nothing can chase a player into it.
-- A spawn marker may carry an `Aggro` attribute that overrides the radius for its first spawn only. No marker uses it since the lobby replaced the POC arena.
+- A spawn marker may carry an `Aggro` attribute that overrides the radius for its first spawn only. Missions 2 and 3's chest guards use it: 40 studs (`build_mission2.luau`, `build_mission3.luau`); the Mycelium Overlord's marker gives its own 64.
+- Aggro radii of Missions 2 and 3 since 2026-12-13: Venom Spitter 42, Spore Shaman 44, Mire Brute 44, Crystal Crawler 44, Spore Stalker 44, Crystal Wing-Bat 46 (34 to 38 before).
 
 **Attacks**
 
@@ -29,7 +32,7 @@ The server moves invisible collision bodies and timestamps melee, slam, rain and
 - Area attacks are telegraphed: a red disc on the ground with an inner disc that fills during the windup. Players still inside when it fills take the damage. If the attacker dies first, no damage is dealt.
 - Since 2026-12-13 a telegraph is drawn and checked on the floor under its spot (a ray from just above it: Mission 2 has terraces from 0 to 16 studs), and it hurts only players within a band of height round that floor, from 4 studs below to 10 above. Until then every telegraph sat at y 0 and hit anyone above or below it. Its inner disc may be tinted by kind: a shot's landing (orange; its impact is the shot's own), a bloom (violet), falling spores (cyan, a pod drops onto it), a nova (pink, a ring sweeps out), roots and a charge on lines.
 
-**Brains** (Mission 2, since 2026-12-13; `EnemyBrains.luau`)
+**Brains** (Missions 2 and 3, since 2026-12-13; `EnemyBrains.luau`)
 
 An enemy type with a `brain` hands its whole turn to it while it has a target and is free to act; the server step still does territory, statuses, pushes and pulls, and walking home. The brains share helpers from `EnemyService.luau`:
 
@@ -40,7 +43,12 @@ An enemy type with a `brain` hands its whole turn to it while it has a target an
 | Hazard | A patch that hurts who stands in it every 0.5 s for its time (the venom puddle) |
 | Charge | A rush down a line, cut short before a drop or a wall; players hit are shoved aside on their own client (`shove`, as in the Battle Arena) |
 | Blink, heal, summon | A move to a clear spot on the same floor with no wall between; a share of an ally's health after a stream of motes; minions in a ring, counted as the summoner's |
-| Facing and safe moves | An enemy turns to its target as it attacks; a brain's enemy never walks off a ledge (the floor 2.5 studs past its body must be no more than 3.5 lower), so it cannot be drawn off its terrace |
+| Facing and safe moves | An enemy turns to its target as it attacks; a brain's enemy never walks off a ledge (the floor 2.5 studs past its body must be no more than 3.5 lower), so it cannot be drawn off its terrace; since 2026-12-13 that floor is found through water, so it never wades into a pond (Mission 3's marsh) |
+| Spore clouds and slows (since 2026-12-13) | `cloud`: a circle warns, then a cloud hangs for its time, hurting who stands in it every 0.5 s and slowing them for a second after each tick; `slow`: players slowed for a time. A slowed player walks at 13.5 instead of 24 (`Config.SlowedWalkSpeed`; 9 instead of 16 until 2026-12-14), like the Frost Slime's chill, and the HUD shows "Spored" ([[spore-stalker]]) |
+| Hits that act after (since 2026-12-13) | A circle or a line can hand the players it hit to the brain (the Spore Stalker's Root Snare holds them) |
+| Flyers (since 2026-12-13) | A type with `fly` hangs its model that many studs over its walking root; a collider marked as a ghost is there to be clicked and blocks nobody ([[crystal-wing-bat]]) |
+| A guard (since 2026-12-13) | While `guardUntil` lasts, every hit deals the type's `guard` share ([[crystal-crawler]]) |
+| A sleeping boss (since 2026-12-13) | A type with `awaken` spawns `Dormant` and does nothing until `EnemyService.awaken` wakes it with its cinematic (immune meanwhile), or a hit wakes it with a short roar; when a player on the run falls it is healed and sleeps again at home ([[crystalline-spore-behemoth]]) |
 
 **Spawning on the floor**: since 2026-12-13 an enemy stands on the floor found under its marker (or a summoner's ring), and its home keeps that height. Until then it was placed as if the ground were at y 0, which Mission 1's is.
 
@@ -60,8 +68,12 @@ Every enemy partly resists one element ([[elements]]), by what it is made of. A 
 | [[spore-shaman]] | Arcane | 50% | – | A mage: raw magic washes over it |
 | [[mire-brute]] | Earth | 50% | cracked | It is made of stone |
 | [[mycelium-overlord]] | Nature | 50% | poisoned | It is the mire's own growth |
+| [[crystal-crawler]] | Earth | 50% | cracked | Granite plates |
+| [[spore-stalker]] | Nature | 50% | poisoned | A walking spore garden |
+| [[crystal-wing-bat]] | Wind | 50% | pushed by it | It rides the wind |
+| [[crystalline-spore-behemoth]] | Earth and Nature | 50% each | cracked or poisoned | Crystal and stone, crowned in spores |
 
-- **Their attacks have elements** (since 2026-12-13, `element` in `Types`, `EnemyService.luau`): Green Slime Nature, Frost Slime Frost, Armored Golem Earth, Crystal Guardian Arcane, Venom Spitter Nature, Spore Shaman Nature, Mire Brute Earth, Mycelium Overlord Nature. Every hit on a player (a bite, a slam, a telegraphed circle or line, a lobbed shot, a puddle's tick, a charge) passes its enemy's element to `ProgressionService.defense`, where the player's [[wizard-capes|wizard cape]] takes its resistance to that element off ([[wizard-capes]]). Without a cape that resists it, nothing changes.
+- **Their attacks have elements** (since 2026-12-13, `element` in `Types`, `EnemyService.luau`): Green Slime Nature, Frost Slime Frost, Armored Golem Earth, Crystal Guardian Arcane, Venom Spitter Nature, Spore Shaman Nature, Mire Brute Earth, Mycelium Overlord Nature, Crystal Crawler Earth, Spore Stalker Nature, Crystal-Wing Bat Arcane, Crystalline Spore Behemoth Arcane. Every hit on a player (a bite, a slam, a telegraphed circle or line, a lobbed shot, a puddle's tick, a charge) passes its enemy's element to `ProgressionService.defense`, where the player's [[wizard-capes|wizard cape]] takes its resistance to that element off ([[wizard-capes]]). Without a cape that resists it, nothing changes.
 - The player is told three ways: the enemy's plate says "Resists Frost" under its health bar, in the element's colour; a resisted hit's number is grey and says "resist" ([[effects-and-audio]]); and the HUD's boss bar says it under the bar ([[hud-and-spellbook]]).
 - Each element has a place in Mission 1. Fire, the only element at the start, is right for both slimes and the Guardian. Frost, unlocked after one defeat, is wrong for the Frost Slimes and the Guardian and right for the golems. Lightning, unlocked after twelve, is right for the golems and the Guardian and wrong for the slimes the Guardian summons.
 - A wand stores three spells and there are three elements, so a player can carry one of each and pick by enemy.
@@ -110,6 +122,9 @@ Casts and seconds to kill with each element's Projectile and nothing else, cast 
 - **2026-12-13 — Mission 2's enemies never walk off a ledge.** *Why:* a toad backing away or a brute chasing would fall off its terrace and leave its wing. *Instead of:* Mission 1's free walking, on flat ground.
 
 - **2026-12-13 — Enemies' attacks have elements.** Each type's by what it is (slimes and the mire's creatures Nature, frost Frost, stone Earth, the crystal boss Arcane). *Why:* the [[wizard-capes]] resist elements ([[feedback-2026-12-13-ten-capes]]); without elemental attacks their resistances would only count in the Battle Arena. Mission 2's three Nature enemies make the Wildwood Mantle the cape for the mire. *Instead of:* resistances that count only against players' spells.
+
+- **2026-12-13 — Spore clouds slow players; a flyer is a model over a walking root; a boss can sleep.** For Mission 3's enemies ([[mission-3-enemies]]). *Why:* the owner's lineup asked for clouds that "damage and slow", a flyer that dive-bombs, and a boss that shows off in its cinematic; each is a small helper the brains share. *Instead of:* special cases inside one enemy.
+- **2026-12-13 — The alarm: enemies fight together.** An enemy that spots or is hit by a player calls the others within 48 studs and its chest's other guards, for 10 s, again every 3 s while it fights; Missions 2 and 3's enemies notice from 42 to 46 studs, chest guards from 40. *Why:* the owner: "when I come to take a key it feels like enemies fights me one at the time or they have small area where I have to go close to them in order them to notice me" ([[feedback-2026-12-13-mission-2-map-rebuild]]). A single call let the others wander home after 10 s while the first still fought; calling again while fighting keeps the group together. Mission 1 keeps its lone, short-sighted enemies for new players. *Instead of:* a much larger aggro radius, which would pull enemies across walls and terraces; and a call to the whole map.
 
 ## Related
 

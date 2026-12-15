@@ -5,8 +5,8 @@
 --   name and health under it; the most kills first, a crest over the leader, a gold glow round the player's own slot,
 --   and a fallen wizard's slot greyed until they are back;
 -- - under it, the kill feed: who defeated whom, and who came and went;
--- - under the minimap, the arena panel: whether the player stands in the ring (where they can be hurt) or the safe zone,
---   their kills and falls, and Leave (two clicks), which goes back to the lobby like the portal in the south.
+-- - under the minimap, the arena's bar (PlaceBar): its name and Leave (two clicks), which goes back to the lobby like
+--   the portal in the south.
 --
 -- It also moves the player's own character when a spell pushes or pulls them ("shove": their client owns its physics),
 -- and, whenever the arena is near, moves the ring wall's light and runes (Textures with a ScrollU or ScrollV attribute,
@@ -20,8 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Config = require(Shared.Config)
 local CastZones = require(Shared.CastZones)
-local HUDArt = require(Shared.HUDArt)
 local UI = require(script.Parent.UIKit)
+local PlaceBar = require(script.Parent.PlaceBar)
 local T = UI.Theme
 
 local Arena = {}
@@ -37,7 +37,7 @@ local CENTER = Vector2.new(0.5, 0.5)
 local FEED_SECONDS = 5
 
 local ctx
-local gui, top, bar, barScale, feed, panel, zoneLine, scoreLine
+local gui, top, bar, barScale, feed, panel
 local slots = {} -- [player] = the slot's parts
 local heads = {} -- [userId] = the avatar picture, once fetched
 local scrolling = {} -- [texture] = { u, v }
@@ -191,67 +191,15 @@ local function feedLine(text, color)
 	end)
 end
 
----------------------------------------------------------------- the arena panel (under the minimap)
+---------------------------------------------------------------- the arena's bar (under the minimap)
 
+-- The arena's name and Leave (PlaceBar.luau, since 2026-12-14). The arena panel before it also said whether the player
+-- stood in the ring or the safe zone, and their kills and falls.
 local function buildPanel(parent)
-	panel = UI.new("ImageLabel", { Name = "ArenaPanel", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(324, 150), Visible = false }, parent)
-	HUDArt.set(panel, "parchment")
-	local scale = UI.new("UIScale", {}, panel)
-	local LEFT = Enum.TextXAlignment.Left
-	UI.label({ Name = "Header", Position = UDim2.fromOffset(44, 20), Size = UDim2.fromOffset(236, 16), Text = "PLAYER VS PLAYER", FontFace = T.Heavy, TextSize = 12,
-		TextColor3 = INK, TextXAlignment = LEFT }, panel, false)
-	UI.label({ Name = "Title", Position = UDim2.fromOffset(44, 36), Size = UDim2.fromOffset(236, 26), Text = SETTINGS.name, TextSize = 21, TextColor3 = INK,
-		FontFace = T.Title, TextXAlignment = LEFT }, panel, false)
-	zoneLine = UI.label({ Name = "Zone", Position = UDim2.fromOffset(44, 66), Size = UDim2.fromOffset(240, 22), Text = "", FontFace = T.Heavy, TextSize = 14,
-		TextColor3 = INK, TextXAlignment = LEFT }, panel, false)
-	scoreLine = UI.label({ Name = "Score", Position = UDim2.fromOffset(44, 104), Size = UDim2.fromOffset(150, 22), Text = "", FontFace = T.Bold, TextSize = 14,
-		TextColor3 = INK, TextXAlignment = LEFT }, panel, false)
-	-- leaving takes two clicks, as on a mission's panel
-	local leave = UI.button({ Name = "Leave", Position = UDim2.fromOffset(196, 104), Size = UDim2.fromOffset(84, 24), BackgroundColor3 = Color3.fromRGB(168, 44, 52),
-		BackgroundTransparency = 0, Text = "Leave", FontFace = T.Heavy, TextSize = 13, TextColor3 = Color3.fromRGB(255, 246, 224) }, panel)
-	UI.corner(leave, 5)
-	UI.stroke(leave, Color3.fromRGB(212, 168, 86), 1.4, 0.1)
-	local armed = 0
-	leave.Activated:Connect(function()
-		if os.clock() < armed then
-			armed = 0
-			leave.Text = "Leave"
-			ctx.leaveArena()
-		else
-			armed = os.clock() + 3
-			leave.Text = "Confirm?"
-			leave.BackgroundColor3 = Color3.fromRGB(205, 36, 46)
-			task.delay(3, function()
-				if os.clock() >= armed then
-					leave.Text = "Leave"
-					leave.BackgroundColor3 = Color3.fromRGB(168, 44, 52)
-				end
-			end)
-		end
+	panel = PlaceBar.new(parent, SETTINGS.name, function()
+		ctx.leaveArena()
 	end)
-	local compass = player.PlayerGui:WaitForChild("SpellsmithHUD"):WaitForChild("Minimap")
-	local function place()
-		scale.Scale = compass.UIScale.Scale
-		panel.Position = UDim2.new(1, -12, 0, compass.Position.Y.Offset + compass.AbsoluteSize.Y + 10)
-	end
-	compass:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-	compass:GetPropertyChangedSignal("Position"):Connect(place)
-	place()
-end
-
-local lastZone = nil
-local function refreshPanel()
-	if not panel then
-		return
-	end
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local ring = root ~= nil and CastZones.inRing(root.Position)
-	if ring ~= lastZone then
-		lastZone = ring
-		zoneLine.Text = ring and "●  In the ring: you can be hurt" or "●  Safe zone: nobody can hurt you"
-		zoneLine.TextColor3 = ring and Color3.fromRGB(176, 36, 48) or Color3.fromRGB(46, 120, 60)
-	end
-	scoreLine.Text = string.format("Kills %d  ·  Falls %d", player:GetAttribute("ArenaKills") or 0, player:GetAttribute("ArenaDeaths") or 0)
+	panel.Visible = false
 end
 
 ---------------------------------------------------------------- showing and hiding
@@ -318,7 +266,7 @@ local function shove(d)
 		task.spawn(function()
 			while push.Parent and os.clock() < stop and root.Parent do
 				local away = Vector3.new(d.to.X - root.Position.X, 0, d.to.Z - root.Position.Z)
-				push.VectorVelocity = away.Magnitude > 1.5 and away.Unit * 15 or Vector3.zero
+				push.VectorVelocity = away.Magnitude > 1.5 and away.Unit * SETTINGS.pullSpeed or Vector3.zero
 				task.wait()
 			end
 			push:Destroy()
@@ -447,7 +395,6 @@ function Arena.update(dt)
 	if slow >= 0.2 and gui and gui.Enabled then
 		slow = 0
 		refreshHealth()
-		refreshPanel()
 	end
 	if not decorReady or not nearArena() then
 		return

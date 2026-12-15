@@ -1,4 +1,4 @@
--- Run in Studio Edit, after src/ is in the place: builds ServerStorage.Spellsmith.Capes, the ten wizard capes
+-- Run in Studio Edit, after src/ is in the place: builds ServerStorage.Spellsmith.Capes, the twenty wizard capes
 -- (wiki/entities/wizard-capes.md), from the skinned models uploaded by assets/models/capes/upload.py. Each becomes a
 -- Model named after its cape id holding one MeshPart "Cape" with its bones and a SurfaceAppearance: the colour map the
 -- importer made, and the uploaded normal, metalness, roughness and glow maps. The mesh's pivot is the cape's origin
@@ -34,6 +34,10 @@ local function build(id, d)
 	look.EmissiveMaskContent = Content.fromUri(d.emissive)
 	look.EmissiveStrength = d.glow
 	look.EmissiveTint = Color3.new(1, 1, 1)
+	if d.colorAlpha then -- the Phantom Veil fades out towards its hem: its own colour map, with the alpha
+		look.ColorMap = d.colorAlpha
+		look.AlphaMode = Enum.AlphaMode.Transparency
+	end
 	look.Parent = mesh
 	mesh.Transparency = d.transparency or 0 -- the Holo Mantle is see-through
 

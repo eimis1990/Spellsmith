@@ -1,13 +1,13 @@
 ---
 type: concept
 tags: [effects, workflow]
-aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, ElevenLabs]
-updated: 2026-12-12
+aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, Sheet 5, ElevenLabs]
+updated: 2026-12-15
 reviewed: true
 ---
 # Audio
 
-Every sound effect and both music tracks are generated on fal.ai (sonilo for the first three sheets and the music, ElevenLabs sound effects v3 for the fourth), cleaned up by scripts in `tools/audio/`, uploaded to Roblox and listed in the generated module `AudioAssets`. The sound effects travel as four uploaded sound sheets, each sound a stretch of one, so the game needs six audio uploads in all. Since 2026-12-12 the fourth sheet's heavier spell sounds, magic mixed with physical layers made in numpy, take the place of the older sheets' and add the tier layers of [[spell-tiers]].
+Every sound effect and every music track are generated on fal.ai (sonilo for the first three sheets and the music, ElevenLabs sound effects v3 for the fourth), cleaned up by scripts in `tools/audio/`, uploaded to Roblox and listed in the generated module `AudioAssets`. The sound effects travel as four uploaded sound sheets, each sound a stretch of one, so the game needs six audio uploads in all. Since 2026-12-12 the fourth sheet's heavier spell sounds, magic mixed with physical layers made in numpy, take the place of the older sheets' and add the tier layers of [[spell-tiers]].
 
 ## Current design
 
@@ -64,9 +64,10 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 | meteor_fall | A Meteor's fall, where it will land, pitched to last the delay (1.05× for 1.1 s, 0.72× for Arcane Cataclysm's 1.6 s); the element's burst follows as it lands | 1.15 s | 0.6 | A rising whistling whoosh that rushes in louder and lower, stopping before the impact |
 | rain | A Rain, on its circle: looped until it ends | 2.68 s loop | 0.35 | Steady magical rainfall: an even shower of pattering drops and soft sparkles |
 
-- 124 regions in all: 23 on the first sheet, 5 on the second, 48 on the third (its 38 sounds and the ten signature mixes) and 48 on the fourth (see "Uploaded audio"). Casts, impacts, bursts, chain zaps and the barrage, nova and wave get a slight random pitch (0.94–1.06) so repeats do not sound identical, and so do the tier layers (0.95-1.05).
+- 135 regions in all: 23 on the first sheet, 5 on the second, 48 on the third (its 38 sounds and the ten signature mixes), 48 on the fourth and 11 on the fifth (see "Uploaded audio"). Casts, impacts, bursts, chain zaps and the barrage, nova and wave get a slight random pitch (0.94–1.06) so repeats do not sound identical, and so do the tier layers (0.95-1.05).
 - **The seven elements' own sounds** (the third sheet), each as Fire, Frost and Lightning have theirs, in short: Earth a heavy stony whoosh, a dull stony thud, a rocky boom with gravel, a whirl of grinding stones; Wind an airy whoosh with a whistle, a puff of air, an outward gust, a howling tornado; Water a wet bubbly whoosh, a splash, a big splash with falling droplets, a churning whirlpool; Nature a leafy whoosh with a woody snap, a woody thwack, vines whipping up, a whirl of leaves and creaking vines; Light a shimmering whoosh with a chime, a sparkling ping, a radiant blast with a bell-like shimmer, a whirl of chimes; Shadow a low eerie whoosh, a muffled dark thump, a hollow boom, a ghostly drone; Arcane a sparkling whoosh with a zing, a magical zap, a shimmering boom with twinkles, a pulsing magical whirl.
 - **Looked up in order:** for an element's spell sound, `name_<element>` on the fourth sheet, then the first, the second and the third; then `name` on the fourth, first, second and third sheets; then Fire's, re-pitched by the element's style table entry, as before 2026-12-09, now only for a sound a sheet lacks. A behavior sound a sheet lacks falls back to the element's sound the behavior played before ([[effects-and-audio]]).
+- **The fifth sheet: the mythic spells' cues and the stun** (`make_sheet5.py`, since 2026-12-14). Ten signature cues, `sig_<spell id>`, 2 to 4 s each, and `stun`, 0.7 s. A mythic spell's cue starts at its caster when the cast is sent, 0.75 s before the spell itself (its invoke), so each is a wind-up and a payoff, the payoff placed where the spell's own is: at the invoke's end, or after the beam's charge or the meteor's delay that follows. It plays at 0.5 with tier 6's reach (95 studs; [[spell-tiers]]). `stun` plays at any wizard the moment their `Stunned` attribute is set ([[battle-arena]]). The tool can make each sound from generated takes (ElevenLabs v3, as the fourth sheet's) or, where it has none, as a mix: layers of the clips the older sheets were made from, re-pitched, reversed, swelled and echoed, with the fourth sheet's physics under the payoff. On 2026-12-14 fal.ai refused the first call ("Exhausted balance"), so all eleven on the uploaded sheet are mixes; nobody has listened to them, they were shaped from envelopes and spectrograms.
 - **The fourth sheet: magic mixed with physics** (`make_impact_audio.py`).
   - Each element's cast, impact and burst is generated (two takes, and the take that peaks soonest and stands out most from its own tail is kept: `pick`), then layered in numpy from its transient:
     - a cast gets a click and a small sub kick;
@@ -86,17 +87,20 @@ Code: `sfx()` and `sfxLoop()` in `SpellEffectsController.luau`; regions in `Audi
 
 **Music**
 
-Code: `MusicController.luau`, called every frame from `init.client.luau`. Both tracks play through the `SpellsmithMusic` SoundGroup, which a heavy spell ducks (`Music.duck`: to 55% under a tier 4 landing, 30% under a tier 5 one, 40% through an ultimate's invoke) without touching the crossfade.
+Code: `MusicController.luau`, called every frame from `init.client.luau`. All the tracks play through the `SpellsmithMusic` SoundGroup, which a heavy spell ducks (`Music.duck`: to 55% under a tier 4 landing, 30% under a tier 5 one, 40% through an ultimate's invoke) without touching the crossfade.
 
 | Track | Where | Loop | Prompt in short |
 |---|---|---|---|
 | lobby | The lobby (z ≥ −40) | 79.6 s | Cozy, whimsical fantasy village: plucked harp, pizzicato strings, flute, light percussion, glockenspiel |
-| mission1 | Mission 1 (z < −40, past the gate wall) | 85.0 s | Adventurous enchanted forest: bouncy percussion, plucked strings, woodwinds, a hopeful brass motif |
+| mission1 | Mission 1 (z < −40, past the gate wall), and a mission with no track of its own | 106.8 s | Bright woodland journey (since 2026-12-13): pizzicato and marimba, flute and recorder, acoustic guitar, hand drums, horn calls, chimes; major key, about 110 BPM |
+| mission2 | Mission 2, the Whispering Mire (since 2026-12-13) | 108.6 s | Mysterious twilight swamp: marimba and kalimba over a slow groove, bass clarinet and bassoon, muted trumpet, guiro and woodblock, celesta, airy pads; minor key, mischievous, about 90 BPM |
+| mission3 | Mission 3, the Crystal Spore Grotto (since 2026-12-13) | 110.9 s | Awe-filled crystal cavern: celesta and glass harmonica arpeggios, harp, warm synth pads and low cello, distant taiko and frame drums, a noble horn theme; minor key, about 100 BPM |
 
-- Both play looped at volume 0.3 and crossfade over 2.5 s when the player crosses z = −40 (`GATE_Z` in `studio/build_map.luau`), with 1 stud of margin each side so standing on the line never flickers. A track that fades out pauses, and resumes where it was.
+- On a run the player's `Mission` attribute picks the track (`mission` and its id; Mission 1's if a mission has none). Outside a run the lobby's and Mission 1's tracks follow the player's position, as before. Each plays looped at volume 0.3, and they crossfade over 2.5 s when the player crosses z = −40 (`GATE_Z` in `studio/build_map.luau`), with 1 stud of margin each side so standing on the line never flickers. A track that fades out pauses, and resumes where it was.
 - Once missions are their own places, each place plays its own track ([[level-structure]]).
 - `tools/audio/music_loop.py`, run in headless Blender (its `aud` module reads m4a and writes Ogg, so no ffmpeg is needed), cuts the track before its closing fade, crossfades its last 3 s into its start (equal power) so the loop wraps without a gap, levels it to about −18 dBFS RMS and writes Ogg Vorbis at 160 kbps.
-- fal.ai made two 90 s takes of each track. Take 2 of both is in the game: take 1 of the lobby track drops to near silence (−43 dB) for a few seconds, and take 2 of each holds a steadier level. The choice was made from level profiles, not by ear.
+- fal.ai made two takes of each track: 90 s for the lobby (take 2 in the game: take 1 drops to near silence, −43 dB, for a few seconds), 120 s for each mission (take 1 of each in the game since 2026-12-13, the steadier by level profile; the other takes are in the git-ignored `assets/audio/music/` as `<name>_2.ogg`, and Mission 1's first track in `music/raw/old/`). The choices were made from level profiles, not by ear.
+- Ids (`AudioAssets.music`, written by `tools/audio/build_audio_module.py` from `uploaded.json`): lobby `rbxassetid://140723515476775`, mission1 `rbxassetid://90540434538124` (`rbxassetid://95412653232070` until 2026-12-13), mission2 `rbxassetid://106191524329346`, mission3 `rbxassetid://90515650574967`.
 
 **Uploaded audio**
 
@@ -106,6 +110,7 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`. Both t
 | `sfx_sheet2.wav` (coin, swap, levelup, reveal, stash; second version, 2026-12-08) | `rbxassetid://82748829800357` | 6.9 s |
 | `sfx_sheet3_signatures.wav` (the seven elements' spell sounds, the behaviors' sounds, learned_rune, learned_spell and ten signature mixes; 2026-12-09) | `rbxassetid://85745761906180` | 90.0854 s |
 | `sfx_sheet4.wav` (the ten elements' heavier cast, impact and burst, five behaviors' heavier sounds, the tier layers; 2026-12-12) | `rbxassetid://114889941775157` | 70.6 s |
+| `sfx_sheet5.wav` (the ten mythic spells' signature cues and the stun, all mixes; 2026-12-14) | `rbxassetid://92442096908412` | 32.6 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
 
@@ -128,6 +133,8 @@ From the git-ignored working folder `assets/audio/`:
 A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop, with its name in `LOOPS`); a new element's spell sounds are four lines (`cast_`, `impact_`, `burst_`, `vortex_` plus the element's id).
 
 **Making the fourth sheet.** In `assets/audio/`: `python ../../tools/audio/make_impact_audio.py gen` generates every missing take into `sfx/raw4/` (`--redo name,name` again), `... sheet` picks the takes, mixes the physics, levels and packs `sfx_sheet4.wav` and `sheet4.json` (which also records the take picked for each sound), then upload it with `upload_audio.py` and run `build_audio_module.py`. A new heavier version of any sound is a line in `SFX4`: the game looks in the fourth sheet first. Uploaded on 2026-12-12 from the Windows PC, as "Spellsmith SFX sheet 4 (impacts and tiers)", owned by the owner's account.
+
+**Making the fifth sheet.** In `assets/audio/`: `python ../../tools/audio/make_sheet5.py sheet --mix` builds the eleven mixes into `sfx_sheet5.wav` and `sheet5.json` (the same file byte for byte on the same machine); with fal.ai in credit, `... gen` generates two takes of each into `sfx/raw5/` and `... sheet` uses a sound's takes where it has them. A sheet with other sounds in it is a new sheet: delete its entry in `uploaded.json`, upload it with `upload_audio.py` and run `build_audio_module.py`, which writes `sheet5` and `regions5` into `AudioAssets.luau`.
 
 **Rebuilding the third sheet.** In the local `assets/audio/` folder, run `python ../../tools/audio/build_signature_sheet.py` over the Mac raw WAVs, base sheet and region book. It writes `sfx_sheet3_signatures.wav` and `sheet3_signatures.json`. Upload that WAV with the audio uploader, then run `python ../../tools/audio/build_audio_module.py` to install its ID and all 48 regions. The module retains the first two sheets.
 
@@ -155,12 +162,15 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 - **2026-12-09 — `build_audio_module.py` copies the first two sheets from the module.** *Why:* their books are on two machines, and the module is the one record both share. *Instead of:* rebuilding `sheet.json` from the module when it is missing and reading `sheet2.json`, which this supersedes.
 - **2026-12-12 — Every button clicks, from one watcher.** `ButtonSounds` clicks any button pressed; game buttons opt out with `Silent`; a sound asked for twice in one instant plays once. *Why:* the owner heard the click only on the Spellbook's tabs ("make sure all our buttons has that nice button click sound", [[feedback-2026-12-12-coin-shop-and-sounds]]); one watcher covers the 20 or so files that make buttons, and the ones still to come. Claude's call. *Instead of:* a click call beside every `Activated`, which a new button would forget.
 - **2026-12-12 — The swap plays at 1.0.** About 7 dB over the 0.45 of the other interface sounds; its region is no quieter than equip's (−20 dB RMS on the sheet), so the level it played at was the reason. *Why:* the owner: "Wand to staff switch sound also feels very silent, could be a bit louder". *Instead of:* a new sound.
+- **2026-12-13 — Each mission its own track, matched to its map.** Three 120 s tracks from sonilo text-to-music, each prompt naming its mission's place and mood (a sunny forest path; a misty mire at sunset with glowing mushrooms and a crypt; crystal caves under a starry night with a giant asleep), a new one for Mission 1 too. *Why:* the owner: "generate nice background music for each mission different matching with the map and theme, cuz current one is pretty generic", with the sonilo link ([[feedback-2026-12-13-arena-trail-select-music]]). The earlier music already came from sonilo, not ElevenLabs (only the fourth effects sheet did). *Instead of:* Mission 1's track in every mission.
+- **2026-12-14 — A fifth sheet for the mythic spells, mixed from the clips we have.** Ten signature cues and the stun's sound, on a sheet of their own. *Why:* the owner asked for ten spells "with images and sound effects" and for a stun ([[feedback-2026-12-14-arena-combat-and-mythic-spells]]); fal.ai's balance had run out, so nothing could be generated, and a sheet of mixes ships sounds today that generated takes can replace without touching the game (the names stay). A new sheet, because the fourth's sources and takes are fixed and rebuilding it would be a new upload anyway. *Instead of:* the mythic spells borrowing the first ten's cues, or waiting for credit.
 
 ## Open questions
 
+- The fifth sheet's eleven mixes are untested by ear, and were made without the generator: once fal.ai has credit, `make_sheet5.py gen` and a listen should decide which to keep ([[open-questions]]).
 - Nobody has listened to the audio yet: the volumes (effects 0.18–0.9, music 0.3), how the effects fit the moments they play on, and the loop points are untested by ear. The third sheet's 38 sounds are untested by ear too: the behaviors' volumes (0.35–0.6) and how they layer with the element's own sounds are first guesses, to be set by ear in a playtest. So are the fourth sheet's 48 (its takes were picked from spectra), the tier layers' volumes, the muffle and the ring. See [[open-questions]].
 - No volume or mute setting exists for music or effects.
 
 ## Related
 
-[[effects-and-audio]] · [[spell-tiers]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[coin-store]] · [[open-questions]]
+[[effects-and-audio]] · [[spell-tiers]] · [[mythic-effects]] · [[ready-spells]] · [[combat-and-controls]] · [[architecture]] · [[gui-art]] · [[level-structure]] · [[coin-store]] · [[open-questions]]

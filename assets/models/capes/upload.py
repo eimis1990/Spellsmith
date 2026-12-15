@@ -6,7 +6,8 @@ The skinned GLB goes up through the Open Cloud Assets API as a Model (studio/bui
 InsertService); the SurfaceAppearance maps (emissive, normal, metalness, roughness) go up through the MCP's
 upload_image tool, served from build/ on localhost while it runs. Ids are kept in build/ids.json, which write_data.py
 copies into src/ServerStorage/Spellsmith/CapeData.luau; an entry already there is not uploaded again (delete it to
-upload a new version). Uploads are permanent assets on the creator's account: Open Cloud cannot delete them.
+upload a new version). A cape that fades out (specs' "fade", the Phantom Veil) also uploads color_alpha.png, its colour
+with the alpha that fades it, for the SurfaceAppearance's ColorMap. Uploads are permanent assets on the creator's account: Open Cloud cannot delete them.
 """
 import json
 import sys
@@ -16,6 +17,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "mission2_enemies"))
 import upload as enemies  # noqa: E402  the same Open Cloud and upload_image steps
+sys.path.insert(0, str(HERE))
+from specs import CAPES  # noqa: E402
 
 BUILD = HERE / "build"
 MAPS = ("emissive", "normal", "metalness", "roughness")
@@ -61,7 +64,8 @@ if __name__ == "__main__":
         if "model" not in entry:
             entry["model"] = upload_model(studio, creator, name)
             book.write_text(json.dumps(ids, indent=1), encoding="utf-8")
-        todo = {} if name == "Props" else {key: f"{name}/{key}.png" for key in MAPS if key not in entry}
+        maps = MAPS + (("color_alpha",) if name in CAPES and CAPES[name].get("fade") else ())
+        todo = {} if name == "Props" else {key: f"{name}/{key}.png" for key in maps if key not in entry}
         if todo:
             entry.update(enemies.upload_images(studio, todo))
             book.write_text(json.dumps(ids, indent=1), encoding="utf-8")

@@ -1,3 +1,7 @@
+-- Superseded on 2026-12-13: studio/build_mission2.luau now places Mission 2's markers with its map; this script refuses
+-- to run on that map (kept for the record of the Studio-made map's markers).
+assert(not (workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Mission2") and workspace.Map.Mission2:GetAttribute("Built")),
+	"Mission 2's markers are placed by studio/build_mission2.luau since 2026-12-13")
 -- Run in Studio Edit: puts Mission 2's enemy markers into workspace.EnemySpawns (wiki/entities/mission-2-map.md), replacing
 -- any it put there before (MissionId 2). Each stands on the floor found under it; a spot whose enemy would stand in a
 -- solid part is reported, not placed, so the list below can be fixed. MissionService spawns one enemy per marker when a

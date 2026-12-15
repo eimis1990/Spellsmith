@@ -8,7 +8,7 @@
 --   GOAL  the long run, turning every few seconds through what is still out of reach: the legendary staff, the
 --         strongest ready spell not owned yet, the next area, the whole rune collection.
 --
--- On its own generated parchment (since 2026-12-12 the same evening; the HUD sheet's parchment sprite before), 400 wide.
+-- On its own generated parchment (since 2026-12-12 the same evening; the HUD sheet's parchment sprite before), 330 wide.
 -- In a mission the mission's own panel has this place (MissionController), and in the Battle Arena its slots: the panel
 -- steps out there. The HUD builds it, places it and redraws it (HUDController); the Quests button folds it to its first
 -- row and back. Where the full panel would reach the ability buttons (phones), the HUD switches it to a compact style of
@@ -35,11 +35,14 @@ local RIGHT = Enum.TextXAlignment.Right
 -- The panel's own art since 2026-12-12 (tools/ui_art/gen_ui.py goals, Nano Banana 3 at 2K, 1024 x 654): cream
 -- parchment in a slim brass frame with a filigree bracket in each corner, nine-sliced so it fits one row or three. The
 -- brackets reach 155 px into the picture: the slice keeps 160 of each corner, drawn at SLICE (45 px at scale 1).
-local PANEL_ART = "rbxassetid://92902771586561"
-local SLICE_CENTER = Rect.new(160, 160, 864, 494)
-local SLICE = 0.28
-local W, ROW, TOP, BOTTOM = 400, 64, 30, 30 -- the panel's width, a row's height, the margins above and below the rows
-local TEXT_X, TEXT_R = 92, 360 -- the text column: right of the icon, and clear of the right-hand brackets
+local PANEL_ART = HUDArt.goalsPanel
+local SLICE_CENTER = HUDArt.goalsSlice
+local SLICE = 0.2 -- tighter since the evening of 2026-12-14 (the owner: "could be more compact"): 0.28, 400 wide, rows of 64 and margins of 30 before
+-- the panel's width, a row's height, the margins above and below the rows: tighter again late on 2026-12-14 (the owner:
+-- "should be smaller and more compact"; 360 wide, rows of 54, margins of 14 that evening)
+local W, ROW, TOP, BOTTOM = 330, 46, 11, 11
+local TILE_X, TILE = 44, 36 -- the icon's tile: its middle and its size
+local TEXT_X, TEXT_R = 72, 296 -- the text column: right of the icon, and clear of the right-hand brackets
 -- The compact style (since 2026-12-12, for phones: the HUD picks it when the full panel would reach the ability
 -- buttons): one line a row, the heading's first word as a tag ("NOW"), the title and the numbers, a slim bar under
 -- them; the same art with its corners drawn at a third of the size (16 px at scale 1).
@@ -238,7 +241,7 @@ local function buildRow(index)
 		ZIndex = 3 }, row, false)
 	local tag = UI.label({ Name = "Tag", FontFace = T.Heavy, TextSize = 12, TextColor3 = PLUM, TextXAlignment = LEFT, Visible = false, ZIndex = 3 }, row, false)
 	local title = UI.label({ Name = "Title", FontFace = T.Title, TextColor3 = INK, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3 }, row, false)
-	local gaugeFrame, fill = gauge(row, TEXT_X, 47, TEXT_R - TEXT_X, 12)
+	local gaugeFrame, fill = gauge(row, TEXT_X, 33, TEXT_R - TEXT_X, 9)
 	local slim, slimFill = slimBar(row)
 	local rule = UI.new("Frame", { Name = "Rule", BackgroundColor3 = INK, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 2 }, row)
 	rows[index] = { index = index, frame = row, rule = rule, flash = flash, tile = tile, pop = pop, icon = icon, picture = picture, head = head, tag = tag,
@@ -261,10 +264,10 @@ local function style(r)
 		r.value.Position, r.value.Size, r.value.TextSize = UDim2.fromOffset(C_TEXT_R, 1), UDim2.fromOffset(72, 15), 12
 		r.slim.Position, r.slim.Size = UDim2.fromOffset(C_TEXT_X, 18), UDim2.fromOffset(C_TEXT_R - C_TEXT_X, 5)
 	else
-		r.tile.Position, r.tile.Size = UDim2.fromOffset(56, h / 2), UDim2.fromOffset(50, 50)
-		r.head.Position, r.head.Size = UDim2.fromOffset(TEXT_X, 7), UDim2.fromOffset(TEXT_R - TEXT_X - 100, 14)
-		r.title.Position, r.title.Size, r.title.TextSize = UDim2.fromOffset(TEXT_X, 22), UDim2.fromOffset(TEXT_R - TEXT_X, 22), 17
-		r.value.Position, r.value.Size, r.value.TextSize = UDim2.fromOffset(TEXT_R, 6), UDim2.fromOffset(96, 16), 13
+		r.tile.Position, r.tile.Size = UDim2.fromOffset(TILE_X, h / 2), UDim2.fromOffset(TILE, TILE)
+		r.head.Position, r.head.Size, r.head.TextSize = UDim2.fromOffset(TEXT_X, 2), UDim2.fromOffset(TEXT_R - TEXT_X - 92, 13), 11
+		r.title.Position, r.title.Size, r.title.TextSize = UDim2.fromOffset(TEXT_X, 14), UDim2.fromOffset(TEXT_R - TEXT_X, 19), 15
+		r.value.Position, r.value.Size, r.value.TextSize = UDim2.fromOffset(TEXT_R, 1), UDim2.fromOffset(92, 15), 12
 	end
 end
 

@@ -12,6 +12,7 @@ local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
 local RuneArt = require(script.Parent.RuneArt)
 local Goals = require(script.Parent.Goals)
+local ShopArt = require(script.Parent.ShopArt)
 local T = UI.Theme
 
 local player = Players.LocalPlayer
@@ -30,21 +31,21 @@ local toastStamp = 0
 local slowTimer = 0
 local arenaBar = nil -- the Battle Arena's player slots at the top (ArenaController), while they show
 local touchPortrait = false -- set by the layout, read by placeAbilities
-local menuRow = false -- set by the layout: Spellbook, Runes and Quests side by side (phones) or one above the other
 local phoneLayout = false -- set by the layout: UI.phone(), for the shield bar
 local placeAbilities, placeGoals -- defined with the ability buttons' layout below
 local lastHealth, lastMaxHealth, lastMana = -1, -1, -1
 local notifyQueue, notifying, notifyEntry = {}, false, nil
 
--- the notification toast slides out beside the Spellbook button, in the menu's frame (since 2026-12-11; a big card in
--- the top middle before, which covered Mission 1's guide); where the buttons stand in a row (phones, since 2026-12-12)
--- it slides out under them instead, clear of the player in the middle of the screen
+-- the notification toast slides out from the left edge under the menu's buttons, in the menu's frame (since
+-- 2026-12-14, when the buttons became MetaHUD's rows; beside the Spellbook button from 2026-12-11, and a big card in
+-- the top middle before that, which covered Mission 1's guide), clear of the player in the middle of the screen
 local function notifyAt(shown)
-	if menuRow then
-		return UDim2.fromOffset(if shown then 0 else -520, 94)
-	end
-	return UDim2.fromOffset(if shown then 94 else -520, -8)
+	return UDim2.fromOffset(if shown then 0 else -520, 0)
 end
+-- On a computer the toast is drawn at this scale of its design size (380 x 111), whatever the header's scale, since
+-- 2026-12-14 (the owner: "make level up view more compact, maybe twice smaller (on pc)"); it followed the header's
+-- scale before, up to 1.7 on a big screen. Phones keep the header's scale.
+local NOTIFY_PC = 0.9
 local CENTER = Vector2.new(0.5, 0.5)
 local LEFT = Enum.TextXAlignment.Left
 
@@ -118,8 +119,24 @@ end
 local function buildPlayer(gui)
 	local panel = container({ Name = "Player", Size = UDim2.fromOffset(375, 158) }, gui)
 	refs.player = panel
-	local name = sprite("nameplate", { Name = "Nameplate", Position = UDim2.fromOffset(78, 4), Size = UDim2.fromOffset(166, 42) }, panel)
-	caption(name, "Name", player.DisplayName, 36, 7, 116, 27, 21, INK)
+	-- Power, where the player's name plaque was until 2026-12-14 (the owner: the name goes, the Power view takes its
+	-- place, small enough to sit over the HP and MP bars; it was a larger pill beside the panel, MetaHUD's). Its left end
+	-- tucks under the portrait's ring; the rebirth count stands at its right end once reborn; a tap opens Wizard Stats.
+	-- It starts under the portrait (62: the portrait's disc and the ring cover its rounded left end, so it reads as coming
+	-- out of the ring) and ends short of the bars' ends.
+	local power = UI.new("Frame", { Name = "Power", Position = UDim2.fromOffset(62, 9), Size = UDim2.fromOffset(214, 30), BackgroundColor3 = Color3.fromRGB(34, 20, 58),
+		BackgroundTransparency = 0.1, ZIndex = 2 }, panel)
+	UI.corner(power, UDim.new(0.5, 0))
+	UI.stroke(power, T.Gold, 1.5, 0.15)
+	UI.new("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = ShopArt.power, Position = UDim2.fromOffset(50, -3), Size = UDim2.fromOffset(36, 36), ZIndex = 3 }, power)
+	refs.power = UI.label({ Name = "Value", Position = UDim2.fromOffset(88, 0), Size = UDim2.fromOffset(70, 30), Text = "", FontFace = T.Heavy, TextSize = 20,
+		TextColor3 = T.GoldLight, TextXAlignment = LEFT, ZIndex = 3 }, power, 1.8)
+	refs.rebirths = UI.label({ Name = "Rebirths", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 0), Size = UDim2.fromOffset(70, 30), Text = "", FontFace = T.Heavy,
+		TextSize = 13, TextColor3 = Color3.fromRGB(255, 170, 120), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 }, power, 1.5)
+	local openStats = UI.button({ Name = "Open", Size = FULL, ZIndex = 4 }, power)
+	openStats.Activated:Connect(function()
+		ctx.openStats()
+	end)
 
 	local function stat(key, icon, y, w)
 		local bar, fill = gauge(panel, key, 86, y, w, 33)
@@ -156,6 +173,11 @@ local function buildPlayer(gui)
 	UI.image("rune_nature", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, spored)
 	autoText({ Text = "Spored", TextSize = 13, TextColor3 = Defs.Elements.Nature.color, LayoutOrder = 2 }, spored)
 	refs.spored = spored
+	-- stunned by another wizard's spell in the Battle Arena (since 2026-12-14): in the same place, before the others
+	local stunned = row({ Name = "Stunned", Position = UDim2.fromOffset(132, 130), Size = UDim2.fromOffset(100, 19), Visible = false }, panel, 3)
+	UI.image("rune_lightning", { Size = UDim2.fromOffset(18, 18), LayoutOrder = 1 }, stunned)
+	autoText({ Text = "Stunned", TextSize = 13, TextColor3 = Defs.Elements.Lightning.color2, LayoutOrder = 2 }, stunned)
+	refs.stunned = stunned
 end
 
 -- Rotating crisp minimap (wiki/concepts/hud-and-spellbook.md). Each separated map has its own native-resolution
@@ -164,7 +186,7 @@ end
 -- pixel instead of jumping a whole one (until 2026-12-11 it moved five times a second, rounded to whole pixels).
 local MINIMAP_PX_PER_STUD = 1.6
 local MINIMAPS = {
-	lobby = { image = HUDArt.minimapLobby, x0 = -208, x1 = 128, z0 = -100, z1 = 192 }, -- with the training wing since 2026-12-12
+	lobby = { image = HUDArt.minimapLobby, x0 = -208, x1 = 224, z0 = -100, z1 = 192 }, -- with the training wing since 2026-12-12, the Cape Hall since 2026-12-14
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
 	mission3 = { image = HUDArt.minimapMission3, x0 = 8640, x1 = 9360, z0 = -3336, z1 = -2584 },
@@ -263,55 +285,22 @@ end
 
 ---------------------------------------------------------------- menu (left)
 
+-- What hangs under the menu's buttons: the rune progress popover and the notification toast. The buttons themselves
+-- (Spellbook, Runes, Quests and the seven of 2026-12-14) are MetaHUD's since 2026-12-14, which also says where this
+-- frame goes (HUD.setMenuTop): under its two rows, or on phones under the player panel.
 local function buildMenu(gui)
-	local menu = container({ Name = "Menu", Size = UDim2.fromOffset(330, 290) }, gui)
+	local menu = container({ Name = "Menu", Size = UDim2.fromOffset(330, 120) }, gui)
 	refs.menu = menu
-	local function menuButton(name, y, onClick)
-		local button = sprite("menu", { Name = name, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(88, 88) }, menu, true)
-		sprite(name, { Position = UDim2.fromOffset(22, 9), Size = UDim2.fromOffset(44, 44) }, button)
-		caption(button, "Caption", name, 9, 55, 70, 22, 13, CREAM)
-		button.Activated:Connect(onClick)
-		return button
-	end
-	local book = menuButton("Spellbook", 0, function()
-		ctx.toggleSpellbook()
-	end)
-	refs.bookButton = book
-	-- during the tutorial's forge step the Spellbook glows and bobs (HUD.refresh): both ride in a frame of their own
-	refs.bob = UI.new("Frame", { Name = "SpellbookBob", BackgroundTransparency = 1, Size = book.Size }, menu)
-	book.Parent = refs.bob
-	refs.bookGlow = UI.glowBehind(book, T.Gold, 24, 0)
-	refs.bookGlow.Visible = false
-	local beat = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-	refs.nudge = { TweenService:Create(refs.bob, beat, { Position = UDim2.fromOffset(0, -9) }), TweenService:Create(refs.bookGlow, beat, { ImageTransparency = 0.6 }) }
-	refs.runesButton = menuButton("Runes", 94, function()
-		refs.runes.Visible = not refs.runes.Visible
-		ctx.click()
-	end)
-	refs.questsButton = menuButton("Quests", 188, function() -- folds the goals panel to its first row and back (Goals.luau)
-		ctx.click()
-		Goals.toggle()
-		refs.rescale()
-	end)
-
-	-- rune progress, opened from the Runes button
-	local runes = sprite("parchment", { Name = "RuneProgress", Position = UDim2.fromOffset(96, 94), Size = UDim2.fromOffset(214, 92), Visible = false }, menu)
+	-- rune progress, opened from the Runes button; a click puts it away
+	local runes = sprite("parchment", { Name = "RuneProgress", AutoButtonColor = false, Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(214, 92), Visible = false }, menu, true)
 	refs.runeCount = caption(runes, "Count", "", 14, 7, 186, 21, 16, INK)
 	local _, fill = gauge(runes, "XP", 12, 30, 190, 18)
 	refs.runeFill = fill
 	refs.runeNext = UI.label({ Position = UDim2.fromOffset(14, 50), Size = UDim2.fromOffset(190, 34), TextSize = 13, TextColor3 = INK, FontFace = T.Bold, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, runes, false)
+	runes.Activated:Connect(function()
+		runes.Visible = false
+	end)
 	refs.runes = runes
-end
-
--- Phones (since 2026-12-12): the three buttons side by side under the player panel, the Runes popover and the
--- notification under them; elsewhere one above the other, the popover beside Runes and the notification beside the
--- Spellbook.
-local function setMenuRow(on)
-	menuRow = on
-	refs.runesButton.Position = if on then UDim2.fromOffset(94, 0) else UDim2.fromOffset(0, 94)
-	refs.questsButton.Position = if on then UDim2.fromOffset(188, 0) else UDim2.fromOffset(0, 188)
-	refs.runes.Position = if on then UDim2.fromOffset(0, 94) else UDim2.fromOffset(96, 94)
-	refs.notify.Position = notifyAt(notifyEntry ~= nil)
 end
 
 ---------------------------------------------------------------- hotbar (bottom centre)
@@ -462,6 +451,7 @@ local function buildNotify()
 	-- a compact toast on the HUD's parchment nameplate (the player name's plaque), in ink like the objective banner:
 	-- icon, header, name and one line, the whole toast a button when it leads somewhere
 	local box = sprite("nameplate", { Name = "Notify", AutoButtonColor = false, Position = notifyAt(false), Size = UDim2.fromOffset(380, 111), ZIndex = 8 }, refs.menu, true)
+	refs.notifyScale = UI.new("UIScale", {}, box) -- smaller than the menu's frame on a computer (the layout sets it: NOTIFY_PC)
 	local tile = UI.image("frame_octagon", { Position = UDim2.fromOffset(34, 27), Size = UDim2.fromOffset(57, 57), ZIndex = 9 }, box)
 	refs.notifyIcon = UI.image("rune_fire", { AnchorPoint = CENTER, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.68, 0.68), ZIndex = 10 }, tile)
 	local plum, ink, muted = Color3.fromRGB(120, 58, 112), INK, Color3.fromRGB(104, 72, 46)
@@ -529,9 +519,10 @@ function HUD.init(context)
 		refs.player.UIScale.Scale = headerScale
 		refs.compass.UIScale.Scale = headerScale
 		refs.menu.UIScale.Scale = headerScale
-		local menuY = inset + 12 + 158*headerScale -- under the player panel (in portrait the banner sat between until 2026-12-12)
-		refs.menu.Position = UDim2.fromOffset(math.round(10 + 19.5 * headerScale), menuY)
-		setMenuRow(mobile)
+		-- the toast, on a computer, at NOTIFY_PC of its design size as drawn (about half of the header's scale on a big
+		-- screen), and never larger than the header's scale; on a phone at the header's scale
+		refs.notifyScale.Scale = if mobile then 1 else math.min(1, NOTIFY_PC / headerScale)
+		-- the menu's frame (the Runes popover, the notification) goes where MetaHUD's layout says (HUD.setMenuTop)
 		refs.hotbar.UIScale.Scale = math.min(scale, size.X / 570)
 		refs.hotbar.Position = UDim2.new(.5, 0, 1, portrait and -64 or -10)
 		local step = (refs.dashBox.Size.X.Offset + BUTTON_GAP) * scale -- one button and the gap, as drawn now
@@ -553,6 +544,9 @@ function HUD.init(context)
 		-- above the hotbar in play; at the bottom edge, under the window, while the forge is open
 		refs.toastBox.Position = UDim2.new(0.5, 0, 1, forgeOpen and -14 or -(10 + 140 * scale))
 		placeGoals()
+		if HUD.onLayout then
+			task.defer(HUD.onLayout) -- the menu's buttons follow the player panel (MetaHUD.luau), once the layout has settled
+		end
 	end
 	refs.rescale = rescale
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
@@ -564,6 +558,8 @@ end
 function HUD.refresh()
 	local levelText = "Lv. " .. state.level
 	refs.level.Text = tostring(state.level)
+	refs.power.Text = if state.stats then UI.number(state.stats.power) else ""
+	refs.rebirths.Text = if (state.rebirths or 0) > 0 then "Rebirth " .. state.rebirths else ""
 	refs.compactLevel.Text = levelText
 	local xp = math.clamp(state.xp / state.xpNeed, 0, 1)
 	refs.xpFill.Size = UDim2.fromScale(xp, 1)
@@ -586,20 +582,6 @@ function HUD.refresh()
 	refs.runeNext.Text = if nextRune then string.format("Next in the Spells Market: %s at level %d", nextRune.name, nextRune.level)
 		elseif have < total then "The rest are in the Spells Market now"
 		else "Every rune learned"
-
-	-- the tutorial's forge step: the Spellbook button glows and bobs until a spell is forged
-	local nudge = state.tutorial == "forge"
-	if nudge ~= refs.bookGlow.Visible then
-		refs.bookGlow.Visible = nudge
-		for _, tween in refs.nudge do
-			if nudge then
-				tween:Play()
-			else
-				tween:Cancel()
-			end
-		end
-		refs.bob.Position = UDim2.new()
-	end
 
 	local purse = state.coins - heldCoins
 	if shownCoins == nil or purse < shownCoins then
@@ -628,8 +610,9 @@ function HUD.refresh()
 end
 
 local function slowUpdate(char)
-	refs.chilled.Visible = player:GetAttribute("Chilled") == true
-	refs.spored.Visible = player:GetAttribute("Spored") == true and not refs.chilled.Visible
+	refs.stunned.Visible = player:GetAttribute("Stunned") == true
+	refs.chilled.Visible = player:GetAttribute("Chilled") == true and not refs.stunned.Visible
+	refs.spored.Visible = player:GetAttribute("Spored") == true and not refs.chilled.Visible and not refs.stunned.Visible
 
 	-- boss bar only while the player is near a boss (EnemyService marks one with Boss): the Crystal Guardian, the
 	-- Mycelium Overlord
@@ -731,6 +714,9 @@ function HUD.setForgeMode(open)
 	end
 	refs.hotbar.Visible = not open and state.item ~= nil
 	refs.compact.Visible = open
+	if HUD.onForge then
+		HUD.onForge(open) -- the menu's buttons step out too (MetaHUD.luau)
+	end
 	refs.rescale()
 end
 
@@ -738,6 +724,53 @@ end
 function HUD.setVisible(visible)
 	refs.gui.Enabled = visible
 	refs.toastBox.Parent.Enabled = visible
+	if HUD.onVisible then
+		HUD.onVisible(visible) -- the meta buttons too (MetaHUD.luau)
+	end
+end
+
+-- Where the player panel and the minimap are on the screen, in pixels, for the menu's buttons (MetaHUD.luau): the
+-- panel's left, top, right and bottom, the header's scale, whether this is a phone, and the minimap's left edge.
+function HUD.menuBox()
+	if not refs.menu then
+		return nil
+	end
+	local hs = refs.player.UIScale.Scale
+	local x, y = refs.player.Position.X.Offset, refs.player.Position.Y.Offset
+	return {
+		x = x,
+		y = y,
+		right = x + 375 * hs,
+		bottom = y + 158 * hs,
+		scale = hs,
+		phone = phoneLayout,
+		compassLeft = workspace.CurrentCamera.ViewportSize.X - 8 - 192 * refs.compass.UIScale.Scale,
+	}
+end
+
+-- MetaHUD's layout says where the menu's frame goes: the left edge and the top, in pixels, under its buttons.
+function HUD.setMenuTop(x, y)
+	refs.menu.Position = UDim2.fromOffset(math.round(x), math.round(y))
+end
+
+-- The Runes button: the rune progress popover, shown or put away (a notification takes its place).
+function HUD.toggleRunes()
+	refs.runes.Visible = not refs.runes.Visible and notifyEntry == nil
+	if refs.runes.Visible and phoneLayout then -- on a phone its button is in the Menu, out of sight: it leaves by itself
+		local stamp = os.clock()
+		refs.runesStamp = stamp
+		task.delay(6, function()
+			if refs.runesStamp == stamp then
+				refs.runes.Visible = false
+			end
+		end)
+	end
+end
+
+-- The Quests button: folds the goals panel to its first row and back (Goals.luau).
+function HUD.toggleGoals()
+	Goals.toggle()
+	refs.rescale()
 end
 
 function HUD.hurt()
@@ -775,8 +808,10 @@ end
 -- compact style, one line a row, shrunk to fit down to GOALS_MIN of its size; on a screen too short even for that, compact
 -- beside the minimap, level with its top. Every frame, after the ability buttons, which follow Roblox's jump button.
 -- Since 2026-12-12: until then it was the full panel at the header's scale everywhere, and on a phone it ran under the
--- Shield and Teleport buttons.
+-- Shield and Teleport buttons. On a computer the panel's scale stops at GOALS_PC (since 2026-12-14; the owner: "should be
+-- smaller and more compact"), where the header's goes up to 1.7 on a big screen.
 local GOALS_MIN = 0.5
+local GOALS_PC = 1.1
 local GOALS_GAP = 2 -- pixels left between the panel and the button under it
 placeGoals = function()
 	local goals = refs.goals
@@ -785,8 +820,8 @@ placeGoals = function()
 	end
 	local inset = GuiService:GetGuiInset().Y -- the HUD ignores the top bar's inset; AbsolutePosition does not
 	local area = refs.gui.AbsoluteSize
-	local hs = refs.compass.UIScale.Scale
-	local top = refs.compass.Position.Y.Offset + 272 * hs -- under the purse
+	local top = refs.compass.Position.Y.Offset + 272 * refs.compass.UIScale.Scale -- under the purse
+	local hs = if phoneLayout then refs.compass.UIScale.Scale else math.min(refs.compass.UIScale.Scale, GOALS_PC)
 	local function room(width) -- from `top` down to the first button under a column `width` wide at the right edge
 		local limit = area.Y
 		for _, key in { "shieldBox", "dashBox", "castBox", "hotbar" } do
@@ -810,17 +845,18 @@ placeGoals = function()
 	if goals.UIScale.Scale ~= scale then
 		goals.UIScale.Scale = scale
 	end
-	goals.Position = if beside then UDim2.new(1, -16 - 192 * hs, 0, refs.compass.Position.Y.Offset)
+	goals.Position = if beside then UDim2.new(1, -16 - 192 * refs.compass.UIScale.Scale, 0, refs.compass.Position.Y.Offset)
 		else UDim2.new(1, -10, 0, top)
 end
 
--- Whether Spellbook, Runes and Quests stand in a row (phones), for the tutorial's pointer at the Spellbook.
+-- Whether the menu's buttons stand in rows, for the tutorial's pointer at the Spellbook: always, since 2026-12-14
+-- (two rows of five, or the phone's short row), so the pointer comes at it from below.
 function HUD.menuRow()
-	return menuRow
+	return true
 end
 
 -- The HUD's element for a control, for the tutorial's pointers (Tutorial.luau): "cast" (the hotbar, or the Cast button
--- on touch), "teleport", "shield".
+-- on touch), "teleport", "shield". The Spellbook button is MetaHUD's (MetaHUD.target).
 function HUD.target(name)
 	if name == "cast" then
 		return touch and refs.castBox or refs.hotbar
@@ -828,8 +864,6 @@ function HUD.target(name)
 		return refs.dashBox
 	elseif name == "shield" then
 		return refs.shieldBox
-	elseif name == "spellbook" then
-		return refs.bookButton
 	elseif name == "swap" then
 		return refs.swap
 	elseif name == "slot4" then -- a staff's fourth slot (the first time one is held)
@@ -957,6 +991,7 @@ local function showNextNotify()
 	end
 	refs.notifyOpen.Visible = entry.rune ~= nil or #news > 0
 	refs.notifyOpenText.Text = if entry.rune then "OPEN ›" else "AT THE MARKET"
+	refs.runes.Visible = false -- the toast has the popover's place
 	TweenService:Create(refs.notify, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = notifyAt(true) }):Play()
 	task.delay(entry.rune and 8 or ((entry.header or entry.carry or #news > 0) and 6 or 3.5), function()
 		if notifyEntry == entry then

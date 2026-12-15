@@ -20,6 +20,17 @@ Sets:
          referenced on the HUD's purse and coin, the book shop's title and chosen card, and the gold button. Owner's
          request of 2026-12-12; the window at 2K.
 
+  shop   the Shop (Shop.luau) and the meta windows of 2026-12-14: the game passes', potions' and bundles' pictures
+         (also the products' icons), the HUD's new buttons (Shop, Daily, Rebirth, Stats, Codes, Invite, Gift), the
+         Power badge, the rebirth sigil and the windows' title lettering; referenced on the Coin Shop's board plus two
+         of its pack pictures. Owner's request of 2026-12-14.
+
+  meta   the pieces the HUD's menu and the meta windows lacked (owner's request of 2026-12-14, second round): round
+         buttons for Spellbook, Runes and Quests as siblings of the shop set's seven, and one for the phone's Menu; the
+         windows' tab (and its chosen twin), a square item tile (and its glowing twin), a list row plate and a green
+         check seal; referenced on the shop set's round buttons, the Coin Shop's cards, button and ribbon and the HUD
+         sheet's three menu icons.
+
 `--finish` trims each chosen take to its art (a 4 px margin) and scales it to the piece's longest side; round pieces
 are kept square. Upload the finals through Studio's upload_image (serve the folder on localhost) and put the ids in
 the modules named above.
@@ -109,7 +120,174 @@ def coins_refs(out):
 COIN = ("shiny gold coins exactly like the reference coin (round, polished gold, a raised four-point star stamped "
         "in the middle)")
 
+def shop_refs(out):
+    """The Coin Shop's board, with two of its pack pictures beside it: the shop's new pictures are their siblings."""
+    board = Image.open(coins_refs(out)[0]).convert("RGBA")
+    big = Image.new("RGBA", (board.width + 420, board.height), (70, 70, 70, 255))
+    big.alpha_composite(board, (0, 0))
+    for i, name in enumerate(("chest", "vault")):
+        pack = Image.open(f"gen/coins/final/{name}.png").convert("RGBA").resize((300, 300), Image.LANCZOS)
+        big.alpha_composite(pack, (board.width + 60, 10 + i * 305))
+    big.save(out / "refs.png")
+    return [out / "refs.png"]
+
+
+def meta_refs(out):
+    """Four of the shop set's round buttons, the HUD sheet's three menu icons, and the Coin Shop's cards, button and
+    ribbon: what the new pieces must sit beside."""
+    board = Image.new("RGBA", (1500, 640), (70, 70, 70, 255))
+    x = 20
+    for name in ("btnShop", "btnRebirth", "btnCodes", "btnStats"):
+        board.alpha_composite(Image.open(f"gen/shop/final/{name}.png").convert("RGBA").resize((200, 200), Image.LANCZOS), (x, 20))
+        x += 215
+    sheet = Image.open("hud/out/hud1.png").convert("RGBA")
+    icons = sheet.crop((625, 420, 950, 505))
+    board.alpha_composite(icons.resize((icons.width * 2, icons.height * 2), Image.LANCZOS), (890, 30))
+    x = 20
+    for name, w in (("card", 250), ("cardHot", 265), ("button", 420), ("ribbon", 420)):
+        im = Image.open(f"gen/coins/final/{name}.png").convert("RGBA")
+        im.thumbnail((w, 370))
+        board.alpha_composite(im, (x, 250))
+        x += im.width + 30
+    board.save(out / "refs.png")
+    return [out / "refs.png"]
+
+
+ICON = ("A round game menu button icon on its own, chunky and glossy, readable at a very small size, with a dark purple "
+        "outline, in the style of the reference's round buttons and coin: ")
+PICTURE = "A shop picture for one item for sale, chunky and cute, readable at a small size, seen from slightly above: "
+
+
+ROUND = (", on a round glossy violet button face in exactly the same frame as the reference's round buttons: a polished "
+         "gold ring with four small purple gems at top, bottom, left and right. The picture fills the face.")
+PLAIN = (" Perfectly rectangular with straight, even edges and four matching corners; the inside plain, dark and evenly "
+         "lit, so a picture and light text can be laid over every part of it.")
+
 SETS = {
+    "meta": {
+        "refs": meta_refs,
+        "final": {"btnSpellbook": 256, "btnRunes": 256, "btnQuests": 256, "btnMenu": 256, "tab": 512, "tabOn": 512,
+                  "tile": 512, "tileHot": 512, "row": 1024, "check": 192},
+        "round": {"btnSpellbook", "btnRunes", "btnQuests", "btnMenu", "check"},
+        "resolution": "1K",
+        "pieces": {
+            "btnSpellbook": ("1:1", ICON + "the spellbook: the closed purple leather spell tome from the reference, with "
+                             "gold corners, a violet diamond gem on its cover and a red ribbon bookmark, lit warmly so it "
+                             "stands out from the face" + ROUND),
+            "btnRunes": ("1:1", ICON + "runes: the golden rune emblem from the reference, an ornate eight-point gold badge "
+                         "with an amber diamond pattern, glowing" + ROUND),
+            "btnQuests": ("1:1", ICON + "quests: the cream parchment scroll from the reference, with a short checklist and "
+                          "one big dark check mark" + ROUND),
+            "btnMenu": ("1:1", ICON + "the main menu: four chunky rounded gold tiles in a two by two grid, each set with "
+                        "a tiny purple gem, with a small four-point star sparkle" + ROUND),
+            "tab": ("4:1", "A game window tab, not chosen, on its own: a wide plaque with gently rounded corners of dark "
+                    "plum-violet velvet with a faint diamond quilting, in a slim aged-gold rim with a tiny filigree curl "
+                    "at its left and right ends. Calm and dim." + PLAIN),
+            "tabOn": ("4:1", "A game window tab, chosen, on its own: a wide plaque with gently rounded corners, its face a "
+                      "bright royal-violet lit from within with a soft golden glow rising from its lower edge, in a "
+                      "thicker polished gold rim with a filigree curl at its left and right ends and one small amber gem "
+                      "at the middle of its top edge." + PLAIN),
+            "tile": ("1:1", "A square shop tile for one item for sale, the square sibling of the reference's tall violet "
+                     "card: deep plum-violet velvet with a faint diamond quilting, framed by a slim polished gold border "
+                     "with ornate filigree corners and a small purple gem at the middle of the top edge. Perfectly "
+                     "square." + PLAIN),
+            "tileHot": ("1:1", "A square shop tile for the chosen or best item, the square sibling of the reference's "
+                        "glowing card: rich royal-violet velvet with a warm golden radiance glowing up from its lower "
+                        "middle, a brighter, slightly thicker polished gold border with ornate filigree corners and an "
+                        "amber gem at the middle of the top edge, a few tiny golden sparkles along the border. Perfectly "
+                        "square." + PLAIN),
+            "row": ("4:1", "A wide horizontal list row plate for a game window, on its own: dark plum-violet velvet with "
+                    "a faint diamond quilting, in a slim polished gold border with a small filigree bracket in each "
+                    "corner. No gems." + PLAIN),
+            "check": ("1:1", "A small round seal on its own: a glossy emerald-green gem disc in a polished gold rim, "
+                      "with one bold white check mark across it. Readable at a very small size."),
+        },
+    },
+    "shop": {
+        "refs": shop_refs,
+        "final": {"vip": 512, "coins2x": 512, "xp2x": 512, "holster": 512, "skywalker": 512,
+                  "potionCoins": 512, "potionXp": 512, "potionMega": 512,
+                  "bundleStarter": 512, "bundleHero": 512, "bundleLegend": 512,
+                  "btnShop": 256, "btnDaily": 256, "btnRebirth": 256, "btnStats": 256, "btnCodes": 256, "btnInvite": 256,
+                  "btnGift": 256, "power": 256, "sigil": 512,
+                  "titleShop": 768, "titleRebirth": 768, "titleDaily": 768, "titleStats": 768, "titleCodes": 768},
+        "round": {"vip", "coins2x", "xp2x", "holster", "skywalker", "potionCoins", "potionXp", "potionMega",
+                  "bundleStarter", "bundleHero", "bundleLegend", "btnShop", "btnDaily", "btnRebirth", "btnStats",
+                  "btnCodes", "btnInvite", "btnGift", "power", "sigil"},
+        "resolution": "1K",
+        "pieces": {
+            "vip": ("1:1", PICTURE + "a VIP pass: a magnificent golden royal crown set with violet and amber gems, resting "
+                    "on a plump royal-purple velvet cushion with gold tassels, bright golden sparkles and a soft golden "
+                    "glow around it. Luxurious and exclusive."),
+            "coins2x": ("1:1", PICTURE + "a double coins pass: two giant " + COIN + " standing side by side, one slightly "
+                        "behind the other, wrapped by a swirling ribbon of golden magic light that seems to copy one into "
+                        "the other, small coins and sparkles around them."),
+            "xp2x": ("1:1", PICTURE + "a double experience pass: an open glowing spellbook with two bright violet-blue "
+                     "magic stars rising out of its pages, one twinning the other, swirls of arcane light and tiny stars."),
+            "holster": ("1:1", PICTURE + "an arcane holster pass: a rich brown leather wizard's belt holster with polished "
+                        "gold buckles holding three different magic wands (one with a purple crystal, one with a gold star, "
+                        "one of white wood), a faint violet glow."),
+            "skywalker": ("1:1", PICTURE + "a sky walker pass: a pair of elegant magical boots with small white feathered "
+                          "wings at the ankles, floating above a soft white cloud, a ring of pale blue magic under them "
+                          "and a few drifting feathers."),
+            "potionCoins": ("1:1", PICTURE + "a coin potion: a round glass flask with a cork stopper sealed in gold, full "
+                            "of shimmering liquid gold with tiny gold star coins floating inside, a soft golden glow."),
+            "potionXp": ("1:1", PICTURE + "an experience potion: a tall glass flask with a gold-capped stopper, full of "
+                         "glowing violet-blue liquid with tiny stars drifting in it, magic sparkles rising from it."),
+            "potionMega": ("1:1", PICTURE + "a mega potion: a large ornate crystal flask with a crown-shaped gold "
+                           "stopper and gold filigree, its liquid swirling half liquid gold and half glowing violet, "
+                           "radiant light and sparkles bursting around it. Grand and powerful."),
+            "bundleStarter": ("1:1", PICTURE + "a starter bundle: a small cute wooden treasure chest bound in gold, lid "
+                              "open, with a neatly folded pale ice-blue cape with a silver snowflake on top of it, a few "
+                              + COIN + " spilling out and a small glowing violet potion beside it, tied with a red ribbon."),
+            "bundleHero": ("1:1", PICTURE + "a hero bundle: a sturdy treasure chest bound in steel and gold, lid open, "
+                           "with a folded storm-grey cape with a glowing lightning bolt emblem draped over its edge, "
+                           "heaps of " + COIN + ", two glowing potions, crackling blue lightning sparks around it."),
+            "bundleLegend": ("1:1", PICTURE + "a legendary bundle: a magnificent ornate chest of dark violet lacquered "
+                             "wood with heavy gold filigree, lid wide open, a black-violet cape with glowing violet runes "
+                             "spilling out of it, mountains of " + COIN + " and violet gems, three glowing potions, "
+                             "dramatic golden light rays and magic sparkles bursting behind it. Epic and radiant."),
+            "btnShop": ("1:1", ICON + "a shop: a small striped purple and white market awning over a gold coin bag "
+                        "with a star, on a round gold-rimmed violet button face."),
+            "btnDaily": ("1:1", ICON + "daily rewards: a wrapped gift box with a purple ribbon and a gold calendar tag "
+                         "with a star, on a round gold-rimmed violet button face."),
+            "btnRebirth": ("1:1", ICON + "rebirth: a glowing golden phoenix rising inside a circular arrow of violet "
+                           "magic, on a round gold-rimmed violet button face."),
+            "btnStats": ("1:1", ICON + "player stats: a heater shield of gold and purple with a crossed wand and a "
+                         "heart gem, on a round gold-rimmed violet button face."),
+            "btnCodes": ("1:1", ICON + "redeem codes: a rolled parchment scroll with a red wax seal and a small gold key, "
+                         "on a round gold-rimmed violet button face."),
+            "btnInvite": ("1:1", ICON + "invite friends: two small wizard hats side by side, one purple and one blue, "
+                          "with a glowing green plus sign, on a round gold-rimmed violet button face."),
+            "btnGift": ("1:1", ICON + "a playtime gift: a gold-wrapped present box with a big violet bow, glowing, "
+                        "on a round gold-rimmed violet button face."),
+            "power": ("1:1", "A small glossy game icon on its own: a bright gold lightning bolt inside a four-point star "
+                      "of white-gold light, a dark purple outline, readable at a very small size."),
+            "sigil": ("1:1", "A large glowing magic emblem on its own: a golden phoenix with spread wings rising inside "
+                      "two concentric rings of violet runes and an inner ring of gold, radiant light at its heart, "
+                      "sparkles. Symmetrical, majestic."),
+            "titleShop": ("21:9", "TEXT: Title lettering, on its own: the word 'Shop' in ornate gold blackletter (gothic) "
+                          "calligraphy with a dark outline, exactly as spelled, between two small gold star coins, with a "
+                          "thin gold filigree flourish and a small star centred above the word and another flourish below "
+                          "it, in exactly the style of the 'Coin Shop' title in the reference."),
+            "titleRebirth": ("21:9", "TEXT: Title lettering, on its own: the word 'Rebirth' in ornate gold blackletter "
+                             "(gothic) calligraphy with a dark outline, exactly as spelled, between two small gold stars, "
+                             "with thin gold filigree flourishes above and below, in exactly the style of the 'Coin Shop' "
+                             "title in the reference."),
+            "titleDaily": ("21:9", "TEXT: Title lettering, on its own: the words 'Daily Rewards' in ornate gold "
+                           "blackletter (gothic) calligraphy with a dark outline, exactly as spelled, between two small "
+                           "gold stars, with thin gold filigree flourishes above and below, in exactly the style of the "
+                           "'Coin Shop' title in the reference."),
+            "titleStats": ("21:9", "TEXT: Title lettering, on its own: the words 'Wizard Stats' in ornate gold "
+                           "blackletter (gothic) calligraphy with a dark outline, exactly as spelled, between two small "
+                           "gold stars, with thin gold filigree flourishes above and below, in exactly the style of the "
+                           "'Coin Shop' title in the reference."),
+            "titleCodes": ("21:9", "TEXT: Title lettering, on its own: the word 'Codes' in ornate gold blackletter "
+                           "(gothic) calligraphy with a dark outline, exactly as spelled, between two small gold stars, "
+                           "with thin gold filigree flourishes above and below, in exactly the style of the 'Coin Shop' "
+                           "title in the reference."),
+        },
+    },
     "coins": {
         "refs": coins_refs,
         "final": {"pouch": 512, "sack": 512, "chest": 512, "hoard": 512, "vault": 512, "card": 768, "cardHot": 768,

@@ -5,7 +5,10 @@ local Defs = require(script.Parent.SpellDefinitions)
 local Factory = {}
 local cache = {}
 
-Factory.MAX_FORGED_TIER = 4 -- tier 5 is kept for ready spells
+Factory.MAX_FORGED_TIER = 4 -- tiers 5 and 6 are kept for ready spells
+Factory.MAX_TIER = 6 -- tier 5: the ultimates; tier 6: the mythic spells (since 2026-12-14)
+Factory.TIER_NAMES = { "I", "II", "III", "IV", "V", "VI" } -- as the forge and the Spells Market write a tier
+Factory.TIER_TITLES = { [5] = "ULTIMATE", [6] = "MYTHIC" } -- what they add after it
 
 -- A config is a forged { ElementId, BehaviorId, ModifierId } or a ready spell { SpellId }.
 function Factory.isValid(config)
@@ -28,7 +31,11 @@ end
 function Factory.hits(behavior, damage)
 	local ticks = behavior.duration and behavior.tick and math.floor(behavior.duration / behavior.tick + 1e-6)
 	if ticks and ticks > 1 then
-		return string.format("%d x %d ticks", damage, ticks)
+		local text = string.format("%d x %d ticks", damage, ticks)
+		if behavior.finale then -- a ready spell's storm ends in a blast of `power` ticks' damage
+			text ..= string.format(" + %d blast", damage * behavior.finale.power)
+		end
+		return text
 	elseif behavior.count then
 		return string.format("%d x %d bolts", damage, behavior.count)
 	elseif behavior.drops then
@@ -70,6 +77,9 @@ function Factory.build(config)
 		params.modifier = nil
 		behavior = withParams(behavior, params)
 		modifier = withParams(modifier, ready.params.modifier)
+		if ready.status then -- its own status in place of its element's (a longer stun, a deeper slow), for this spell alone
+			element = withParams(element, { status = ready.status, statusText = ready.statusText or element.statusText })
+		end
 	end
 	local bonus = ready and ready.damageMult or 1
 	local manaBonus = ready and ready.manaMult or 1
@@ -90,10 +100,13 @@ function Factory.build(config)
 		modifier = modifier,
 		name = ready and ready.name or Defs.Names[key] or (modifier.prefix .. element.adj .. " " .. behavior.noun),
 		damage = damage, -- per hit, or per tick for persistent behaviors
-		tier = tier, -- 1-5; a tier 5 spell is an ultimate (SpellService invokes it before casting it)
+		tier = tier, -- 1-6; a tier 5 spell is an ultimate and a tier 6 a mythic (SpellService invokes both before casting)
+		-- a ready spell's second status, applied after its element's (Spells.luau's `also`), as a stand-in element:
+		-- EnemyService and ArenaService read its id (for resistance) and its status
+		also = ready and ready.also and { id = elementId, status = ready.also } or nil,
 		cooldown = math.floor(behavior.cooldown * modifier.cooldownMult * cooldownBonus * 100 + 0.5) / 100,
 		mana = math.floor(behavior.mana * element.manaMult * modifier.manaMult * manaBonus + 0.5),
-		damageText = Factory.hits(behavior, damage) .. "  " .. element.statusText,
+		damageText = Factory.hits(behavior, damage) .. "  " .. element.statusText .. (ready and ready.alsoText and ("  " .. ready.alsoText) or ""),
 		description = ready and ready.blurb
 			or (behavior.blurb .. " " .. element.blurb .. (modifier.blurb ~= "" and (" " .. modifier.blurb) or "")),
 	}
@@ -120,7 +133,7 @@ function Factory.selfCheck()
 	for spellId in pairs(Defs.Spells) do
 		local spell = Factory.build({ SpellId = spellId })
 		assert(Factory.isValid({ SpellId = spellId }) and spell.damage > 0 and spell.cooldown > 0 and spell.mana > 0, "bad ready spell " .. spellId)
-		assert(spell.tier == 4 or spell.tier == 5, "ready spell " .. spellId .. " needs tier 4 or 5")
+		assert(spell.tier >= 4 and spell.tier <= Factory.MAX_TIER, "ready spell " .. spellId .. " needs tier 4 to " .. Factory.MAX_TIER)
 		count += 1
 	end
 	assert(Factory.build({ ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" }).name == "Fireball")

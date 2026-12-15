@@ -11,12 +11,15 @@ local Remotes = Shared:WaitForChild("Remotes")
 local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local Factory = require(Shared.SpellFactory)
+local Stats = require(Shared.Stats)
 
 local Progression = {}
 local store = {}
 
 Progression.onGear = nil -- set by Main: called with the player when the item in hand changes
 Progression.onCape = nil -- set by Main: called with the player when the cape worn may have changed (a reset)
+Progression.onEvent = nil -- set by Main (RewardsService.count): called with (player, what, amount) for the daily quests
+Progression.onRebirth = nil -- set by Main: called with (player, rebirths) after a rebirth (the announcement)
 
 -- ponytail: plain GetAsync/SetAsync with no session lock. Fine while the game is one place; add a lock (or
 -- UpdateAsync with a session id) when missions become places of their own and a teleport can race a save.
@@ -97,8 +100,17 @@ local function fresh()
 		guideM1 = nil, -- "done" once the player has cleared Mission 1, which ends its first-run guide (Tutorial.luau)
 		hints = {}, -- [hint id] = true: the contextual introductions this player has had (Progression.hintSeen)
 		receipts = {}, -- the Robux purchase ids already paid, newest last, at most Config.ReceiptsKept (Progression.grantPack)
-		capes = {}, -- [cape id] = true: the wizard capes this player has had (free for now, 2026-12-13)
+		capes = {}, -- [cape id] = true: the wizard capes this player has had (bought with coins, or in a bundle)
 		cape = nil, -- the cape id worn, or nil (CapeService puts it on the character)
+		-- since 2026-12-14 (wiki/concepts/player-stats.md, rebirths.md, shop.md, daily-rewards.md)
+		rebirths = 0, -- times reborn (Progression.rebirth)
+		boosts = { coins = 0, xp = 0 }, -- potion seconds left, counting down only while the player is in the game
+		bundles = {}, -- [bundle id] = true: the bundles bought (each once)
+		daily = { day = 0, streak = 0 }, -- the UTC day of the last daily reward claimed, and the streak it made
+		quests = { day = 0, list = {}, bonus = false }, -- today's quests: { id, goal, progress, claimed } and the bonus
+		codes = {}, -- [CODE] = true: the codes redeemed
+		referrals = {}, -- the user ids whose first visit this player's invite brought (paid once each)
+		invitedBy = nil, -- the user id whose invite brought this player, once paid
 	}
 end
 
@@ -150,12 +162,95 @@ end
 
 function Progression.maxMana(data)
 	local item = Progression.item(data)
-	return Config.MaxMana + (item and item.mana or 0)
+	local S = Config.Stats
+	return math.floor(Config.MaxMana + (item and item.mana or 0) + S.manaPerLevel * (data.level - 1) + S.manaPerRebirth * (data.rebirths or 0))
+end
+
+-- Mana a second (wiki/concepts/player-stats.md): more with every level.
+function Progression.regen(data)
+	return Config.ManaRegen + Config.Stats.regenPerLevel * (data.level - 1)
 end
 
 -- Mana regenerates lazily: computed from the last change instead of ticking every frame.
 function Progression.mana(data, now)
-	return math.min(Progression.maxMana(data), data.mana + Config.ManaRegen * (now - data.manaT))
+	return math.min(Progression.maxMana(data), data.mana + Progression.regen(data) * (now - data.manaT))
+end
+
+---------------------------------------------------------------- stats (Stats.luau), potions, passes
+
+-- Potion seconds left of a kind ("coins" or "xp"), counting down while the player is in the game.
+function Progression.boostLeft(data, kind)
+	local left = (data.boosts and data.boosts[kind]) or 0
+	if data.boostT then
+		left -= os.clock() - data.boostT
+	end
+	return math.max(0, left)
+end
+
+-- Brings the potion clocks up to now (before a save or a change).
+local function tickBoosts(data)
+	if data.boostT then
+		for _, kind in { "coins", "xp" } do
+			data.boosts[kind] = Progression.boostLeft(data, kind)
+		end
+	end
+	data.boostT = os.clock()
+end
+
+-- Adds a potion's seconds of a kind ("coins", "xp" or "both").
+function Progression.addBoost(data, kind, seconds)
+	tickBoosts(data)
+	for _, k in (if kind == "both" then { "coins", "xp" } else { kind }) do
+		data.boosts[k] = (data.boosts[k] or 0) + seconds
+	end
+end
+
+-- What Stats.compute needs to know about this player.
+function Progression.profile(player, data)
+	local item = Progression.item(data)
+	return {
+		level = data.level, rebirths = data.rebirths or 0, item = item, cape = Config.cape(data.cape),
+		passes = data.passes or {},
+		boosts = { coins = Progression.boostLeft(data, "coins") > 0, xp = Progression.boostLeft(data, "xp") > 0 },
+		friends = data.friends or 0, premium = data.premium == true, group = data.group == true,
+	}
+end
+
+function Progression.stats(player, data)
+	data = data or store[player]
+	return data and Stats.compute(Progression.profile(player, data)) or nil
+end
+
+-- The multiplier a cast's damage gets (SpellService): the item's, the cape's and the rebirths'.
+function Progression.damageMult(data)
+	local item = Progression.item(data)
+	local cape = Config.cape(data.cape)
+	return (item and item.damage or 1) * (1 + (cape and cape.damage or 0) / 100) * (1 + Config.Rebirth.damage * (data.rebirths or 0) / 100)
+end
+
+function Progression.carryLimit(data)
+	return Config.carryLimit(data.level, data.rebirths, data.passes and data.passes.Holster)
+end
+
+-- Sets the character's MaxHealth to the player's health stat. A spawn starts full; a higher maximum adds the difference
+-- to the current health, a lower one only caps it.
+function Progression.applyHealth(player, fresh)
+	local data = store[player]
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not (data and hum) or hum.Health <= 0 then
+		return
+	end
+	local stats = Progression.stats(player, data)
+	local old = hum.MaxHealth
+	if math.abs(old - stats.health) < 0.5 and not fresh then
+		return
+	end
+	hum.MaxHealth = stats.health
+	if fresh then
+		hum.Health = stats.health
+	elseif stats.health > old then
+		hum.Health = math.min(stats.health, hum.Health + (stats.health - old))
+	end
 end
 
 function Progression.syncMana(player, data, now)
@@ -201,6 +296,8 @@ function Progression.push(player)
 	if not data then
 		return
 	end
+	local profile = Progression.profile(player, data)
+	local stats = Stats.compute(profile)
 	Remotes.State:FireClient(player, {
 		unlocked = data.unlocked,
 		spells = list(data.spells), -- the ready spells owned
@@ -213,7 +310,7 @@ function Progression.push(player)
 		owned = data.owned,
 		carried = data.carried,
 		active = data.active,
-		carry = Config.carryLimit(data.level),
+		carry = Progression.carryLimit(data),
 		tutorial = data.tutorial,
 		trainHits = data.trainHits,
 		missions = data.missions,
@@ -221,7 +318,27 @@ function Progression.push(player)
 		hints = data.hints,
 		capes = list(data.capes),
 		cape = data.cape,
+		-- since 2026-12-14
+		rebirths = data.rebirths,
+		rebirthLevel = Config.rebirthLevel(data.rebirths),
+		stats = stats,
+		bonusLines = Stats.bonusLines(profile, stats),
+		passes = list(data.passes or {}),
+		boosts = { coins = Progression.boostLeft(data, "coins"), xp = Progression.boostLeft(data, "xp") },
+		bundles = list(data.bundles),
+		daily = Progression.dailyView and Progression.dailyView(data) or nil,
+		quests = data.quests,
+		gifts = Progression.giftView and Progression.giftView(data) or nil,
+		premium = data.premium == true,
+		inGroup = data.group == true,
 	})
+	-- what every client's name plate shows (NamePlates.luau) and the leaderboards read
+	player:SetAttribute("Level", data.level)
+	player:SetAttribute("Rebirths", data.rebirths)
+	player:SetAttribute("Power", stats.power)
+	player:SetAttribute("VIP", (data.passes and data.passes.VIP) == true)
+	player:SetAttribute("SkyWalker", (data.passes and data.passes.SkyWalker) == true)
+	Progression.applyHealth(player)
 end
 
 ---------------------------------------------------------------- saving
@@ -238,6 +355,9 @@ local function pack(data)
 		xp = data.xp, coins = data.coins, owned = data.owned, carried = data.carried, active = data.active,
 		tutorial = data.tutorial, trainHits = data.trainHits, missions = data.missions, guideM1 = data.guideM1,
 		hints = list(data.hints), receipts = data.receipts, capes = list(data.capes), cape = data.cape,
+		rebirths = data.rebirths, bundles = list(data.bundles), daily = data.daily, quests = data.quests,
+		codes = list(data.codes), referrals = data.referrals, invitedBy = data.invitedBy,
+		boosts = { coins = Progression.boostLeft(data, "coins"), xp = Progression.boostLeft(data, "xp") },
 	}
 end
 
@@ -295,8 +415,11 @@ local function restore(data, saved)
 			rememberForged(data, saved.forged[i])
 		end
 	end
+	data.rebirths = math.clamp(math.floor(tonumber(saved.rebirths) or 0), 0, Config.Rebirth.max)
 	for _, id in ipairs(type(saved.carried) == "table" and saved.carried or {}) do
-		if data.owned[id] and not table.find(data.carried, id) and #data.carried < Config.carryLimit(data.level) then
+		-- a Holster pass is not known yet while loading (StoreService checks it after): its third item comes back to hand
+		-- from the inventory when it is
+		if data.owned[id] and not table.find(data.carried, id) and #data.carried < Config.carryLimit(data.level, data.rebirths) then
 			table.insert(data.carried, id)
 		end
 	end
@@ -349,6 +472,41 @@ local function restore(data, saved)
 	if type(saved.cape) == "string" and data.capes[saved.cape] then
 		data.cape = saved.cape
 	end
+	-- since 2026-12-14
+	local boosts = type(saved.boosts) == "table" and saved.boosts or {}
+	data.boosts = { coins = math.clamp(tonumber(boosts.coins) or 0, 0, 86400 * 30), xp = math.clamp(tonumber(boosts.xp) or 0, 0, 86400 * 30) }
+	for _, id in ipairs(type(saved.bundles) == "table" and saved.bundles or {}) do
+		if Config.bundle(id) then
+			data.bundles[id] = true
+		end
+	end
+	if type(saved.daily) == "table" then
+		data.daily = { day = math.max(0, math.floor(tonumber(saved.daily.day) or 0)), streak = math.max(0, math.floor(tonumber(saved.daily.streak) or 0)) }
+	end
+	if type(saved.quests) == "table" and type(saved.quests.list) == "table" then
+		local list = {}
+		for _, q in ipairs(saved.quests.list) do
+			local def = type(q) == "table" and Progression.questDef and Progression.questDef(q.id)
+			if def and #list < Config.QuestsPerDay then
+				table.insert(list, { id = q.id, goal = math.max(1, math.floor(tonumber(q.goal) or 1)),
+					progress = math.max(0, math.floor(tonumber(q.progress) or 0)), claimed = q.claimed == true })
+			end
+		end
+		data.quests = { day = math.max(0, math.floor(tonumber(saved.quests.day) or 0)), list = list, bonus = saved.quests.bonus == true }
+	end
+	for _, code in ipairs(type(saved.codes) == "table" and saved.codes or {}) do
+		if type(code) == "string" and #code <= 30 then
+			data.codes[code] = true
+		end
+	end
+	for _, id in ipairs(type(saved.referrals) == "table" and saved.referrals or {}) do
+		if type(id) == "number" and #data.referrals < 200 then
+			table.insert(data.referrals, id)
+		end
+	end
+	if type(saved.invitedBy) == "number" then
+		data.invitedBy = saved.invitedBy
+	end
 end
 
 -- Writes the player's progress if it changed, or `snapshot` (a packed table: a Robux purchase's, Progression.grantPack)
@@ -361,6 +519,7 @@ local function save(player, snapshot)
 	end
 	if not snapshot then
 		data.dirty = false
+		tickBoosts(data)
 	end
 	local ok, err = pcall(saves.SetAsync, saves, key(player), snapshot or pack(data))
 	if not ok then
@@ -382,6 +541,10 @@ task.spawn(function()
 			table.insert(players, player)
 		end
 		for _, player in ipairs(players) do
+			local data = store[player]
+			if data and (Progression.boostLeft(data, "coins") > 0 or Progression.boostLeft(data, "xp") > 0) then
+				data.dirty = true -- a running potion's time left changes by itself
+			end
 			save(player)
 		end
 	end
@@ -407,6 +570,7 @@ local function changed(player, data)
 	data.dirty = true
 	Progression.push(player)
 end
+Progression.changed = changed
 
 -- Yields while the saved progress loads.
 function Progression.add(player)
@@ -417,6 +581,7 @@ function Progression.add(player)
 		if ok then
 			loaded = true
 			restore(data, saved)
+			data.isNew = saved == nil -- a first visit (an invite pays only this one)
 		else
 			warn("[Spellsmith] load failed for " .. player.Name .. ", playing without saving: " .. tostring(saved))
 		end
@@ -433,6 +598,11 @@ function Progression.add(player)
 	data.cooldowns = {}
 	data.swapT = 0
 	data.buyT = 0 -- when the last Spells Market purchase went through
+	data.boostT = now -- the potion clocks run from here
+	data.joinedT = now -- the playtime gifts count from here (RewardsService)
+	data.gifts = {} -- [gift index] = true: claimed this visit
+	data.passes = data.passes or {} -- [pass id] = true: the game passes owned (StoreService checks them with Roblox)
+	data.premium = player.MembershipType == Enum.MembershipType.Premium
 	data.mana = Progression.maxMana(data)
 	data.manaT = now
 	store[player] = data
@@ -447,7 +617,7 @@ end
 
 -- Adds XP, raises the level as often as it reaches, and tells the client about a level gained.
 local function gainXp(player, data, amount)
-	local carry = Config.carryLimit(data.level)
+	local carry = Progression.carryLimit(data)
 	local level = data.level
 	data.xp += amount
 	while data.xp >= Config.xpNeeded(data.level) do
@@ -455,10 +625,37 @@ local function gainXp(player, data, amount)
 		data.level += 1
 	end
 	if data.level > level then
-		local now = Config.carryLimit(data.level)
+		local now = Progression.carryLimit(data)
 		-- from: the level before, so the client can name everything the levels passed put on the Spells Market's shelves
-		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, from = level, carry = now > carry and now or nil })
+		Remotes.Fx:FireClient(player, "levelUp", { level = data.level, from = level, carry = now > carry and now or nil,
+			rebirth = Config.rebirthLevel(data.rebirths) == data.level or nil })
 	end
+end
+Progression.gainXp = gainXp
+
+-- Coins and XP earned in play, multiplied by the player's passes, potions, rebirths and friends (Stats.luau); they pop
+-- at pos and fly to the purse. Returns the coins and XP paid. The daily quests count the coins.
+function Progression.earn(player, coins, xp, pos, kind)
+	local data = store[player]
+	if not data then
+		return 0, 0
+	end
+	local stats = Progression.stats(player, data)
+	coins = math.floor((coins or 0) * stats.coinMult + 0.5)
+	xp = math.floor((xp or 0) * stats.xpMult + 0.5)
+	if coins > 0 then
+		data.coins += coins
+		if Progression.onEvent then
+			Progression.onEvent(player, "earn", coins)
+		end
+	end
+	if pos and (coins > 0 or xp > 0) then
+		Remotes.Fx:FireClient(player, kind or "coins", { amount = coins, xp = xp, pos = pos })
+	end
+	if xp > 0 then
+		gainXp(player, data, xp)
+	end
+	return coins, xp
 end
 
 -- A cast of this player's hit the training dummy at pos (SpellService). During the tutorial's training step each hit
@@ -487,15 +684,14 @@ function Progression.onDefeat(player, enemy)
 		return
 	end
 	data.defeats += 1
-	local coins = enemy.def.coins or 0
-	if coins > 0 then
-		data.coins += coins
+	-- the numbers pop where it fell, and the coins fly to the purse (multiplied: Progression.earn)
+	Progression.earn(player, enemy.def.coins or 0, enemy.def.xp or 0, enemy.root.Position)
+	if Progression.onEvent then
+		Progression.onEvent(player, "defeat", 1)
+		if enemy.def.boss then
+			Progression.onEvent(player, "boss", 1)
+		end
 	end
-	if coins > 0 or (enemy.def.xp or 0) > 0 then -- the numbers pop where it fell, and the coins fly to the purse
-		Remotes.Fx:FireClient(player, "coins", { amount = coins, xp = enemy.def.xp or 0, pos = enemy.root.Position })
-	end
-	gainXp(player, data, enemy.def.xp or 0)
-
 	changed(player, data)
 end
 
@@ -565,7 +761,7 @@ local function equip(data, id)
 	local index = table.find(data.carried, id)
 	if index then
 		data.active = index
-	elseif #data.carried < Config.carryLimit(data.level) then
+	elseif #data.carried < Progression.carryLimit(data) then
 		table.insert(data.carried, id)
 		data.active = #data.carried
 	else
@@ -684,8 +880,7 @@ function Progression.treasure(player, coins, pos)
 	if not data or coins <= 0 then
 		return
 	end
-	data.coins += coins
-	Remotes.Fx:FireClient(player, "coins", { amount = coins, xp = 0, pos = pos })
+	Progression.earn(player, coins, 0, pos)
 	changed(player, data)
 end
 
@@ -700,7 +895,10 @@ function Progression.completeMission(player, id)
 	local first = (data.missions[key] or 0) == 0
 	local bonus = first and mission.firstBonus or mission.bonus
 	data.missions[key] = (data.missions[key] or 0) + 1
-	data.coins += bonus
+	bonus = Progression.earn(player, bonus, 0) -- multiplied like every coin earned in play
+	if Progression.onEvent then
+		Progression.onEvent(player, "mission", 1)
+	end
 	if id == 1 then
 		data.guideM1 = "done" -- Mission 1 cleared: its first-run guide is over (Tutorial.luau)
 	end
@@ -748,6 +946,9 @@ function Progression.toggleCape(player, id)
 	end
 	local bought = false
 	if not data.capes[id] then
+		if (data.rebirths or 0) < (cape.rebirths or 0) then
+			return nil, string.format("The %s needs %d rebirth%s", cape.name, cape.rebirths, if cape.rebirths == 1 then "" else "s")
+		end
 		if data.level < cape.level then
 			return nil, string.format("Reach level %d for the %s", cape.level, cape.name)
 		end
@@ -763,6 +964,71 @@ function Progression.toggleCape(player, id)
 	return "on", bought
 end
 
+-- The cape viewer's buttons (CapeService checks the player stands in the hall): "buy" a cape not owned (and put it on),
+-- "wear" one owned, "off" the one worn. Same answers as toggleCape.
+function Progression.capeAction(player, action, id)
+	local data = store[player]
+	local cape = Config.cape(id)
+	if not data or not cape then
+		return nil
+	end
+	if action == "off" then
+		if data.cape ~= id then
+			return nil
+		end
+		return Progression.toggleCape(player, id)
+	elseif action == "wear" then
+		if not data.capes[id] or data.cape == id then
+			return nil
+		end
+		return Progression.toggleCape(player, id)
+	elseif action == "buy" then
+		if data.capes[id] then
+			return nil
+		end
+		return Progression.toggleCape(player, id)
+	end
+	return nil
+end
+
+---------------------------------------------------------------- rebirth (wiki/concepts/rebirths.md)
+
+-- Back to level 1 with XP 0, keeping everything else, for a rebirth's bonuses; only from Config.rebirthLevel. Returns
+-- the new count, or nil and why not.
+function Progression.rebirth(player)
+	local data = store[player]
+	if not data then
+		return nil, "Your progress is still loading."
+	end
+	local need = Config.rebirthLevel(data.rebirths or 0)
+	if not need then
+		return nil, "You have reached the highest rebirth."
+	end
+	if data.level < need then
+		return nil, string.format("Reach level %d to be reborn", need)
+	end
+	data.rebirths = (data.rebirths or 0) + 1
+	data.level = 1
+	data.xp = 0
+	-- the carry limit stays at two once reborn (Config.carryLimit); the item in hand stays in hand
+	local limit = Progression.carryLimit(data)
+	if #data.carried > limit then
+		local held = data.carried[data.active]
+		while #data.carried > limit do
+			table.remove(data.carried)
+		end
+		data.active = table.find(data.carried, held) or 1
+		data.carried[data.active] = held
+	end
+	gearChanged(player, data)
+	Progression.applyHealth(player, true)
+	print(string.format("[Spellsmith] %s (%d) reborn: rebirth %d", player.Name, player.UserId, data.rebirths))
+	if Progression.onRebirth then
+		Progression.onRebirth(player, data.rebirths)
+	end
+	return data.rebirths
+end
+
 function Progression.portalUsed(player)
 	local data = store[player]
 	if data and data.tutorial ~= "done" then
@@ -773,15 +1039,51 @@ end
 
 ---------------------------------------------------------------- the Coin Shop (StoreService asks)
 
--- Pays a coin pack bought with Robux (wiki/concepts/coin-store.md). Called from MarketplaceService.ProcessReceipt
--- (StoreService), which Roblox repeats until it hears true, on this server or a later one. So the coins are only
--- the player's once they are saved: the save with them and the purchase id is written first, and only then are they
--- added (a spend while that write was under way is kept). A purchase id already in the save was paid before: true at
--- once. False, and nothing paid, while the progress is still loading, when the write fails, or on a live server where
--- the progress did not load (nothing can be saved there; Roblox asks again on the next join). In Studio, whose
--- purchases are Roblox's free test purchases, an unsaved session (a failed load, a restored test save, an admin edit,
--- saving switched off for a test) is paid for the session only. Then the client hears "purchased".
-function Progression.grantPack(player, purchaseId, coinPack)
+-- What a Robux purchase gives (wiki/concepts/coin-store.md, shop.md): applied to a player's data (the live one, or a
+-- copy that is saved first). A coin pack's coins; a potion's minutes; a bundle's coins, cape and potion minutes, and
+-- the bundle marked bought. Returns what the client's "purchased" event says.
+local function purchaseOf(product)
+	if product.kind == "pack" then
+		return function(d)
+			d.coins += product.entry.coins
+		end, { pack = product.entry.id, coins = product.entry.coins }
+	elseif product.kind == "boost" then
+		return function(d)
+			Progression.addBoost(d, product.entry.kind, product.entry.minutes * 60)
+		end, { boost = product.entry.id }
+	else -- a bundle
+		local b = product.entry
+		return function(d)
+			d.coins += b.coins
+			if b.cape and Config.cape(b.cape) then
+				d.capes[b.cape] = true
+			end
+			if (b.boost or 0) > 0 then
+				Progression.addBoost(d, "both", b.boost * 60)
+			end
+			d.bundles[b.id] = true
+		end, { bundle = b.id, coins = b.coins }
+	end
+end
+
+local function copyData(data)
+	local out = {}
+	for k, v in pairs(data) do
+		out[k] = if type(v) == "table" then table.clone(v) else v
+	end
+	return out
+end
+
+-- Pays a Robux purchase (product: { kind = "pack" | "boost" | "bundle", entry = its Config entry }). Called from
+-- MarketplaceService.ProcessReceipt (StoreService), which Roblox repeats until it hears true, on this server or a later
+-- one. So what it gives is only the player's once it is saved: the save with it and the purchase id is written first,
+-- and only then is it added (a spend while that write was under way is kept). A purchase id already in the save was
+-- paid before: true at once. False, and nothing paid, while the progress is still loading, when the write fails, or on
+-- a live server where the progress did not load (nothing can be saved there; Roblox asks again on the next join). A
+-- bundle already bought is not sold twice (the shop hides it; a second purchase made anyway pays its coins only). In
+-- Studio, whose purchases are Roblox's free test purchases, an unsaved session (a failed load, a restored test save, an
+-- admin edit, saving switched off for a test) is paid for the session only. Then the client hears "purchased".
+function Progression.grantProduct(player, purchaseId, product)
 	local data = store[player]
 	for _ = 1, 40 do -- a purchase can arrive while the progress is still loading: wait up to 10 s
 		if data or not player.Parent then
@@ -799,10 +1101,15 @@ function Progression.grantPack(player, purchaseId, coinPack)
 	if table.find(data.receipts, purchaseId) then
 		return true
 	end
+	if product.kind == "bundle" and data.bundles[product.entry.id] then
+		product = { kind = "pack", entry = { id = product.entry.id, coins = product.entry.coins } } -- bought before: coins only
+	end
+	local apply, fx = purchaseOf(product)
 	local studio = RunService:IsStudio()
 	if data.loaded and saves then
-		local snapshot = pack(data)
-		snapshot.coins += coinPack.coins
+		local copy = copyData(data)
+		apply(copy)
+		local snapshot = pack(copy)
 		snapshot.receipts = table.clone(data.receipts)
 		table.insert(snapshot.receipts, purchaseId)
 		while #snapshot.receipts > Config.ReceiptsKept do
@@ -817,16 +1124,56 @@ function Progression.grantPack(player, purchaseId, coinPack)
 	elseif not studio then
 		return false
 	end
-	data.coins += coinPack.coins
+	apply(data)
 	table.insert(data.receipts, purchaseId)
 	while #data.receipts > Config.ReceiptsKept do
 		table.remove(data.receipts, 1)
 	end
 	changed(player, data)
-	print(string.format("[Spellsmith] coin pack %s (%d coins) paid to %s (%d), purchase %s%s", coinPack.id, coinPack.coins,
+	print(string.format("[Spellsmith] %s %s paid to %s (%d), purchase %s%s", product.kind, product.entry.id,
 		player.Name, player.UserId, purchaseId, if data.loaded then "" else ", for this session only"))
-	Remotes.Fx:FireClient(player, "purchased", { pack = coinPack.id, coins = coinPack.coins })
+	Remotes.Fx:FireClient(player, "purchased", fx)
 	return true
+end
+
+-- A coin pack (the Coin Shop): kept for StoreService's older callers.
+function Progression.grantPack(player, purchaseId, coinPack)
+	return Progression.grantProduct(player, purchaseId, { kind = "pack", entry = coinPack })
+end
+
+-- The game passes this player owns (StoreService asks Roblox on joining and hears of new ones): sets one, pushes the
+-- state, and brings a third carried item back with the Holster.
+function Progression.setPass(player, id, owned)
+	local data = store[player]
+	if not data or not Config.pass(id) then
+		return
+	end
+	if (data.passes[id] == true) == (owned == true) then
+		return
+	end
+	data.passes[id] = owned or nil
+	if id == "Holster" and owned then
+		-- the item last carried third may be waiting in the inventory: nothing to do, the player takes it at the merchant
+	elseif id == "Holster" and not owned then
+		local limit = Progression.carryLimit(data)
+		while #data.carried > limit do
+			table.remove(data.carried)
+		end
+		data.active = math.clamp(data.active, 1, math.max(1, #data.carried))
+	end
+	Progression.push(player)
+end
+
+-- Friends in the server, Premium and the group change the coins and XP bonuses (RewardsService counts them).
+function Progression.setSocial(player, friends, group)
+	local data = store[player]
+	if not data then
+		return
+	end
+	if data.friends ~= friends or data.group ~= group then
+		data.friends, data.group = friends, group
+		Progression.push(player)
+	end
 end
 
 ---------------------------------------------------------------- the admin menu (Main checks who may ask)
@@ -862,6 +1209,10 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		elseif (action == "give" or action == "take") and value < 1 then
 			return reply("Enter a number of coins from 1 up.")
 		end
+	elseif action == "rebirths" then
+		if type(value) ~= "number" or value % 1 ~= 0 or value < 0 then
+			return reply("Enter a whole number of rebirths from 0 up.")
+		end
 	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" and action ~= "guide" then
 		return reply("Unknown admin action.")
 	end
@@ -886,6 +1237,12 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		end
 		changed(target, data)
 		text = "coins " .. number(coins) .. " -> " .. number(data.coins)
+	elseif action == "rebirths" then
+		local before = data.rebirths
+		data.rebirths = math.clamp(value, 0, Config.Rebirth.max)
+		gearChanged(target, data)
+		text = "rebirths " .. before .. " -> " .. data.rebirths
+		told = "An admin set your rebirths to " .. data.rebirths .. "."
 	elseif action == "spells" then
 		Progression.unlockAll(target)
 		text, told = "every rune and ready spell owned", "An admin gave you every rune and ready spell."
@@ -921,7 +1278,7 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		end
 		if value ~= data.level then data.xp = 0 end
 		data.level = value
-		local limit = Config.carryLimit(value)
+		local limit = Config.carryLimit(value, data.rebirths, data.passes and data.passes.Holster)
 		if #data.carried > limit then
 			local held = data.carried[data.active]
 			while #data.carried > limit do table.remove(data.carried) end
@@ -957,11 +1314,15 @@ function Progression.devReset(player, saved)
 	local new = fresh()
 	restore(new, saved)
 	new.receipts = data.receipts -- the purchases already paid stay paid, whatever the progress becomes
+	new.bundles = data.bundles
+	new.invitedBy = data.invitedBy
+	new.referrals = data.referrals
 	for field, value in pairs(new) do
 		data[field] = value
 	end
 	data.guideM1 = new.guideM1 -- nil in a new player's progress, which pairs above never visits
 	data.cape = new.cape -- likewise
+	data.boostT = os.clock()
 	if Progression.onCape then
 		Progression.onCape(player)
 	end

@@ -39,6 +39,17 @@ local CoinStore = require(script:WaitForChild("CoinStore"))
 local Lock = require(script:WaitForChild("TargetLock"))
 local Capes = require(script:WaitForChild("Capes"))
 local Levitation = require(script:WaitForChild("Levitation"))
+-- the meta game of 2026-12-14: the Shop, the cape viewer, stats, rebirth, daily rewards, codes, the HUD's new buttons
+local WindowKit = require(script:WaitForChild("WindowKit"))
+local Shop = require(script:WaitForChild("Shop"))
+local CapeViewer = require(script:WaitForChild("CapeViewer"))
+local StatsWindow = require(script:WaitForChild("StatsWindow"))
+local RebirthWindow = require(script:WaitForChild("RebirthWindow"))
+local DailyWindow = require(script:WaitForChild("DailyWindow"))
+local CodesWindow = require(script:WaitForChild("CodesWindow"))
+local MetaHUD = require(script:WaitForChild("MetaHUD"))
+local NamePlates = require(script:WaitForChild("NamePlates"))
+local ShopDisplays = require(script:WaitForChild("ShopDisplays"))
 local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
@@ -70,7 +81,19 @@ local state = {
 	cooldownLen = {},
 	manaBase = Config.MaxMana,
 	manaT = os.clock(),
+	-- since 2026-12-14 (the server's snapshot): rebirths, stats (Stats.luau), passes, potions, bundles, the daily reward,
+	-- quests and gifts; snapT is when the snapshot came, for the clocks that run from it
+	rebirths = 0,
+	stats = nil,
+	passes = {},
+	boosts = { coins = 0, xp = 0 },
+	bundles = {},
+	snapT = os.clock(),
 }
+-- A potion's seconds left, counted down from the snapshot.
+function state.boostLeft(kind)
+	return math.max(0, (state.boosts[kind] or 0) - (os.clock() - state.snapT))
+end
 local timers = {} -- [item id] = { ends = {}, lens = {} }
 
 -- the cast input held, and where it aims: "cursor" (a click), "lock" (F, or a click on the locked target) or "assist"
@@ -80,16 +103,18 @@ local synced = false -- the server's first snapshot of this player's progress ha
 local lastWarn, dashReady, swapReady = 0, 0, 0
 local NO_WAND = "Buy your first wand at Wands & Staffs"
 
-local function shopOpen() -- Wands & Staffs, the Spells Market or the Coin Shop
-	return Market.isOpen() or SpellMarket.isOpen() or CoinStore.isOpen()
+local function shopOpen() -- Wands & Staffs, the Spells Market, the Coin Shop or a meta window (the Shop, a viewer...)
+	return Market.isOpen() or SpellMarket.isOpen() or CoinStore.isOpen() or WindowKit.anyOpen()
 end
 
+-- Mana from the server's stats (level, rebirths and the item in hand: Stats.luau), the item's alone until they come.
 local function maxMana()
-	return Config.MaxMana + (state.item and state.item.mana or 0)
+	return if state.stats then state.stats.mana else Config.MaxMana + (state.item and state.item.mana or 0)
 end
 
 local function mana()
-	return math.min(maxMana(), state.manaBase + Config.ManaRegen * (os.clock() - state.manaT))
+	local regen = if state.stats then state.stats.regen else Config.ManaRegen
+	return math.min(maxMana(), state.manaBase + regen * (os.clock() - state.manaT))
 end
 
 local function rebuild()
@@ -209,16 +234,17 @@ local function assistAim(root)
 end
 
 -- Where a cast goes: the locked target, unless the cast came from a click elsewhere; else touch's aim assist, or the
--- cursor.
+-- cursor. Also returns the enemy's model or the wizard's character the aim rests on, if any: the server sends a bolt
+-- or a beam to the middle of its body (since 2026-12-14), wherever it stands or floats.
 local function aimPoint(root)
-	local locked = aimMode ~= "cursor" and Lock.point()
-	if locked then
-		return locked
+	local locked = aimMode ~= "cursor" and Lock.get()
+	if locked and locked.PrimaryPart then
+		return locked.PrimaryPart.Position, locked
 	end
 	if aimMode == "assist" then
-		return (assistAim(root))
+		return assistAim(root)
 	end
-	return (mouseAim())
+	return mouseAim()
 end
 
 ---------------------------------------------------------------- actions
@@ -255,6 +281,14 @@ local function tryCast()
 		end
 		return
 	end
+	if player:GetAttribute("Stunned") then -- a stun in the Battle Arena: no casting, teleport or levitation while it lasts
+		if now - lastWarn > 1 then
+			lastWarn = now
+			HUD.toast("Stunned!", UI.Theme.Gold)
+			Effects.ui("deny")
+		end
+		return
+	end
 	local current = mana()
 	if current < spell.mana then
 		if now - lastWarn > 1 then
@@ -265,13 +299,13 @@ local function tryCast()
 		return
 	end
 
-	local aim = aimPoint(root)
+	local aim, model = aimPoint(root)
 	state.manaBase = current - spell.mana
 	state.manaT = now
 	local cooldown = Config.cooldown(spell, state.item)
 	state.cooldownEnd[slot] = now + cooldown
 	state.cooldownLen[slot] = cooldown
-	Remotes.Cast:FireServer(slot, aim)
+	Remotes.Cast:FireServer(slot, aim, model)
 	Tutorial.on("cast")
 
 	-- instant local feedback; the spell itself appears when the server confirms
@@ -319,10 +353,20 @@ local function dash()
 	if not root or now < dashReady or hum.Health <= 0 then
 		return
 	end
+	if player:GetAttribute("Stunned") then -- a stun in the Battle Arena holds the wizard where they are
+		if now - lastWarn > 1 then
+			lastWarn = now
+			HUD.toast("Stunned!", UI.Theme.Gold)
+			Effects.ui("deny")
+		end
+		return
+	end
 	Levitation.stop() -- a teleport ends a levitation: it moves the character its own way
 	if Teleport.go(char, hum, root, Gestures, Effects) then
-		dashReady = now + Config.TeleportCooldown
-		HUD.dashUsed(Config.TeleportCooldown)
+		-- in the Battle Arena the teleport recharges more slowly: there it is an escape from other wizards
+		local cooldown = Config.teleportCooldown(player:GetAttribute("Arena") == true)
+		dashReady = now + cooldown
+		HUD.dashUsed(cooldown)
 		Tutorial.on("teleport")
 	else
 		HUD.toast("No room to teleport", UI.Theme.Muted)
@@ -441,6 +485,52 @@ local ctx = {
 	openCoinStore = function() -- the "+" on a purse, or a shop's "Need N more coins" (CoinStore.luau)
 		CoinStore.open()
 	end,
+	-- the meta game (since 2026-12-14)
+	meta = function(action, a, b) -- the Meta remote: "rebirth", "daily", "gift", "quest", "code", "cape", "devBuy"
+		Remotes.Meta:FireServer(action, a, b)
+	end,
+	openShop = function(tab)
+		Shop.open(tab)
+	end,
+	openRebirth = function()
+		RebirthWindow.open()
+	end,
+	openStats = function()
+		StatsWindow.open()
+	end,
+	openDaily = function(tab)
+		DailyWindow.open(tab)
+	end,
+	openCodes = function()
+		CodesWindow.open()
+	end,
+	view = function(capeId) -- the cape viewer, from a stand in the Cape Hall
+		CapeViewer.open(capeId)
+	end,
+	displayModel = function(capeId)
+		return Capes.displayModel(capeId)
+	end,
+	questReady = function()
+		return DailyWindow.questReady()
+	end,
+	giftReady = function()
+		return DailyWindow.giftReady()
+	end,
+	menuBox = function()
+		return HUD.menuBox()
+	end,
+	setMenuTop = function(x, y) -- MetaHUD's layout: where the HUD's Runes popover and notification go
+		HUD.setMenuTop(x, y)
+	end,
+	toggleRunes = function()
+		HUD.toggleRunes()
+	end,
+	toggleGoals = function()
+		HUD.toggleGoals()
+	end,
+	reveal = function(entry)
+		Reveal.show(entry)
+	end,
 	-- the mission trip (MissionController)
 	enterMission = function(missionId)
 		Remotes.Mission:FireServer("enter", missionId)
@@ -500,7 +590,12 @@ Rewards.init({
 })
 Tutorial.init({
 	state = state,
-	target = HUD.target,
+	target = function(name) -- the menu's buttons are MetaHUD's
+		if name == "spellbook" then
+			return MetaHUD.target("Spellbook")
+		end
+		return HUD.target(name)
+	end,
 	bookOpen = Book.isOpen,
 	bookTargets = Book.guideTargets,
 	marketOpen = Market.isOpen,
@@ -531,16 +626,41 @@ CoinStore.init({
 	studioPack = function(id) -- Studio only, for a pack with no product yet (Main refuses it elsewhere)
 		Remotes.Gear:FireServer("devPack", id)
 	end,
+	shopPurse = function() -- bought coins fly to the Shop's purse while its window is open
+		return Shop.purse()
+	end,
 })
 task.spawn(Mission.arrive) -- the loading screen covers the game while it loads
 require(script:WaitForChild("MissionLook")).init()
 ShieldEffects.start(Effects.sound)
--- the wizard capes: their bones on every wearer and on the podium (Capes.luau), and levitation (Levitation.luau)
+-- the wizard capes: their bones on every wearer and in the Cape Hall (Capes.luau), and levitation (Levitation.luau)
 Capes.start({
 	state = function()
 		return state
 	end,
+	view = function(id) -- E at a stand opens the cape viewer
+		CapeViewer.open(id)
+	end,
 })
+-- the meta game's windows and buttons (since 2026-12-14)
+Shop.init(ctx)
+CapeViewer.init(ctx)
+StatsWindow.init(ctx)
+RebirthWindow.init(ctx)
+DailyWindow.init(ctx)
+CodesWindow.init(ctx)
+MetaHUD.build(ctx)
+HUD.onLayout = MetaHUD.layout
+HUD.onVisible = MetaHUD.setVisible
+HUD.onForge = MetaHUD.setForge
+NamePlates.start()
+ShopDisplays.start(ctx) -- the Cape Hall's floating shop displays and the Rebirth Altar's sigil
+task.spawn(function() -- every second: the potions' clocks and the next gift's countdown on the HUD
+	while true do
+		task.wait(1)
+		MetaHUD.tick()
+	end
+end)
 Levitation.start({
 	gestures = Gestures,
 	sound = Effects.sound,
@@ -586,9 +706,15 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
-	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions", "capes", "cape" }) do
+	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "trainHits", "forged", "guideM1", "hints", "missions", "capes", "cape",
+		"rebirths", "rebirthLevel", "stats", "bonusLines", "passes", "boosts", "bundles", "daily", "quests", "gifts", "premium", "inGroup" }) do
 		state[field] = snapshot[field]
 	end
+	state.snapT = os.clock()
+	state.passes = state.passes or {}
+	state.boosts = state.boosts or { coins = 0, xp = 0 }
+	state.bundles = state.bundles or {}
+	state.rebirths = state.rebirths or 0
 	state.forged = state.forged or {}
 	state.hints = state.hints or {}
 	state.missions = state.missions or {} -- [mission id as text] = times cleared (the goals panel, the tutorial)
@@ -603,8 +729,35 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	Market.refresh()
 	SpellMarket.refresh()
 	CoinStore.refresh()
-	Capes.refresh() -- the podium's prompts and cards: bought, affordable, in reach of the level
+	Capes.refresh() -- the hall's labels: bought, affordable, in reach of the level
 	Guide.set(state.tutorial)
+	-- the meta windows and buttons
+	Shop.refresh()
+	CapeViewer.refresh()
+	StatsWindow.refresh()
+	RebirthWindow.refresh()
+	DailyWindow.refresh()
+	MetaHUD.refresh()
+	MetaHUD.layout()
+	ShopDisplays.refresh()
+end)
+
+-- Once a visit, after the loading screen: today's daily reward when it waits (a player past the tutorial's first steps),
+-- and a minute later, for a wizard without the Starter Pack, a word about it.
+task.spawn(function()
+	repeat
+		task.wait(1)
+	until synced and not Mission.busy() and not Reveal.active()
+	task.wait(2.5)
+	local past = state.tutorial == "portal" or state.tutorial == "done"
+	if past and state.daily and not state.daily.claimed and not shopOpen() then
+		DailyWindow.open("Login")
+	end
+	task.wait(75)
+	if past and not table.find(state.bundles or {}, "Starter") then
+		HUD.notifyNews({ header = "STARTER PACK  ·  80% OFF", name = "3,000 coins, a cape & potions",
+			blurb = "Only once per wizard. Open the Shop to see it!" })
+	end
 end)
 
 Remotes.Fx.OnClientEvent:Connect(function(kind, data)
@@ -618,6 +771,9 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		HUD.notifyLevel(data.level, data.carry, data.from)
 		Effects.ui("levelup")
 		Rewards.levelUp(data.level)
+		if data.rebirth then -- the level the next rebirth needs
+			HUD.notifyNews({ header = "REBIRTH READY", name = "You can be reborn!", blurb = "Open Rebirth for permanent bonuses." })
+		end
 	elseif kind == "coins" then -- an enemy fell: its coins and XP pop there and the coins fly to the purse
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos })
 		Effects.ui("coin")
@@ -626,8 +782,46 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		Effects.ui("coin")
 	elseif kind == "cape" then -- a cape put on or taken off at the podium: { id, on, first } (Capes.luau)
 		Capes.onFx(data, { reveal = Reveal.show, toast = HUD.toast, sound = Effects.ui })
-	elseif kind == "purchased" then -- a Coin Shop pack bought with Robux and saved: { pack, coins }
-		CoinStore.purchased(data)
+	elseif kind == "purchased" then -- something bought with Robux and saved: a coin pack { pack, coins }, else a pass,
+		-- potion or bundle (Shop.luau)
+		if data.pack then
+			CoinStore.purchased(data)
+		else
+			Shop.purchased(data)
+			if data.coins and data.coins > 0 then
+				Rewards.fly(data.coins, { count = 20 })
+			end
+		end
+	elseif kind == "reborn" then -- a rebirth went through: { rebirths }
+		RebirthWindow.celebrate(data.rebirths)
+	elseif kind == "claimed" then -- a daily reward, gift, quest or the quests' bonus was paid: { what, coins, xp, boost }
+		if (data.coins or 0) > 0 then
+			Rewards.fly(data.coins, { count = math.clamp(math.floor(data.coins / 60), 8, 24) })
+		end
+		local what = if data.what == "daily" then "Daily reward" elseif data.what == "gift" then "Gift"
+			elseif data.what == "questBonus" then "Quest bonus" else "Quest reward"
+		local parts = {}
+		if (data.coins or 0) > 0 then table.insert(parts, "+" .. UI.number(data.coins) .. " coins") end
+		if (data.xp or 0) > 0 then table.insert(parts, "+" .. UI.number(data.xp) .. " XP") end
+		if data.boost then table.insert(parts, string.format("2x %s for %d min", if data.boost == "xp" then "XP" else "coins", data.minutes or 0)) end
+		HUD.toast(what .. ": " .. table.concat(parts, "  ·  "), UI.Theme.GoldLight)
+		Effects.ui("unlock")
+	elseif kind == "quest" then -- a daily quest moved: { index, progress, goal, done }
+		local q = state.quests and state.quests.list and state.quests.list[data.index]
+		if q then
+			local was = q.progress >= q.goal
+			q.progress = data.progress
+			if data.done and not was then
+				HUD.toast("Quest complete! Claim it in Daily › Quests", UI.Theme.GoldLight)
+				Effects.ui("unlock")
+			end
+			DailyWindow.refresh()
+			MetaHUD.refresh()
+		end
+	elseif kind == "codeResult" then
+		CodesWindow.result(data)
+	elseif kind == "announce" then -- a line for the whole server: a rebirth, a top cape bought
+		MetaHUD.announce(tostring(data.text))
 	elseif kind == "bought" then
 		local item = Config.item(data.id)
 		if item then
@@ -701,6 +895,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or shopOpen() or Mission.busy() or Reveal.active() then
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 and not ctx.canCast() then
+		-- in the lobby (no casting there): a click on a cape floating in the Cape Hall opens its viewer
+		local cape = Capes.pick(UserInputService:GetMouseLocation())
+		if cape then
+			CapeViewer.open(cape)
+			return
+		end
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		-- a click on an enemy locks onto it (TargetLock.luau) and casts at it; anywhere else it lets the lock go and casts at
 		-- the cursor. Held, either keeps casting.
@@ -740,6 +942,11 @@ UserInputService.InputEnded:Connect(function(input)
 		touches[input] = nil
 		if os.clock() - touch.t < 0.4 and (input.Position - touch.at).Magnitude < 12 then
 			local inset = GuiService:GetGuiInset() -- a touch's Position leaves out the top bar; the pick wants the screen's
+			local cape = not ctx.canCast() and Capes.pick(Vector2.new(input.Position.X, input.Position.Y) + inset)
+			if cape then -- a tap on a cape in the hall opens its viewer
+				CapeViewer.open(cape)
+				return
+			end
 			local picked = Lock.pick(Vector2.new(input.Position.X, input.Position.Y) + inset, 36)
 			if picked then -- locked onto, or still, and the first spell goes at it (since 2026-12-13)
 				Lock.set(picked)
@@ -752,11 +959,28 @@ end)
 
 Portal.start() -- the lobby portal turns, glows and sparkles (its own frame loop, only near the gate)
 
+-- While a beam of this player's fires, their aim goes to the server every Config.AimRate seconds (the Aim remote), and
+-- the beam swings after it (SpellService.aim).
+local aimSent = 0
+local function steerBeam()
+	local now = os.clock()
+	if now - aimSent < Config.AimRate or not Effects.beaming() then
+		return
+	end
+	aimSent = now
+	local _, _, root = parts()
+	local remote = Remotes:FindFirstChild("Aim")
+	if root and remote then
+		remote:FireServer(aimPoint(root))
+	end
+end
+
 -- One frame loop for everything visual; holding the cast input re-casts as soon as the cooldown ends.
 RunService.RenderStepped:Connect(function(dt)
 	if holding then
 		tryCast()
 	end
+	steerBeam()
 	Effects.update(dt)
 	HUD.update(dt)
 	Arena.update(dt)

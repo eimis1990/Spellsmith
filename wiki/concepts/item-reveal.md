@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, effects, progression]
 aliases: [Item reveal, Item acquired, Item acquisition animation, Acquired screen, ItemReveal]
-updated: 2026-12-13
+updated: 2026-12-14
 reviewed: true
 ---
 # Item reveal
@@ -33,7 +33,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - Its layer is 60: above the shop (35), below the cinematic (90) and the loading screen (100).
 - While it is up the game takes no input of its own (casts, slot keys, dash), and the screen itself takes every click, so nothing under it can be pressed.
 - Only the game's own screens are hidden (those named `Spellsmith…` and `WandMarket…`); Roblox's touch controls and chat are left alone.
-- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]), and since 2026-12-12 its `purchased` event, sent when a Coin Shop pack is paid: the name reads "+5,000 Coins" and the detail "Thank you for supporting Spellsmith!", and as it is put away the coins fly into the purse ([[coin-store]]). Since 2026-12-13 also the `cape` event, when a player buys one of the [[wizard-capes]] (or takes the free one): "CAPE ACQUIRED", its name and "Double-tap Jump to levitate · Ns afloat", the cape turning (a copy of the one on show at the podium; `Capes.displayModel`). Equipping something already owned does not, nor putting a cape on again. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
+- **Who shows it**: the server's `bought` event, sent when a wand or staff is bought ([[equipment]]), its `learned` event, sent when a rune or ready spell is bought ([[spells-market]]), and since 2026-12-12 its `purchased` event, sent when a Coin Shop pack is paid: the name reads "+5,000 Coins" and the detail "Thank you for supporting Spellsmith!", and as it is put away the coins fly into the purse ([[coin-store]]). Since 2026-12-13 also the `cape` event, when a player buys one of the [[wizard-capes]] (or takes the free one): "CAPE ACQUIRED", its name and "Double-tap Jump to levitate · Ns afloat", the cape turning (a copy of the one on show in the Cape Hall, at the podium until 2026-12-14; `Capes.displayModel`). Since 2026-12-14 the `purchased` event also brings a game pass ("GAME PASS", its first perk), a potion ("POTION", "2x coins for 30 minutes of play") or a bundle ("BUNDLE UNLOCKED", its coins and cape), each with its picture ([[shop]]). Equipping something already owned does not, nor putting a cape on again. After a rune's reveal the HUD's "NEW RUNE LEARNED" notification follows ([[hud-and-spellbook]]).
 - While a reveal is up, the Spell Merchant's prompt does not open the shop.
 - **For later**: `Reveal.show({ heading, name, detail, model, image, picture, after })`. `model` is a wand or staff on the market's rack; `image` is the name of a picture in `UIAssets`, for things without a model; `picture` an image's asset id (since 2026-12-12, the Coin Shop's packs); `after` runs once the item is put away. `Reveal.showImage({ title, name, line, rune or spell })` shows a rune or a built spell through `RuneArt`. Reveals asked for while one is up wait their turn.
 
@@ -56,6 +56,7 @@ Code: `ItemReveal.luau` (the screen), `Preview.new(host, model, "bare")` in `Wan
 - **2026-12-09 — A rune and a ready spell have their own sound as they appear.** `learned_rune` and `learned_spell`, on the third sound sheet; a wand or staff keeps `reveal`, and everything is put away with `stash`. Checked in a playtest by sending the `learned` and `bought` events from the server. From the plan of checkpoint 2 ([[audio]]). *Instead of:* `reveal` for everything.
 - **2026-12-12 — The revealed item shows its particles.** *Why:* the owner asked for the effects before buying as well as after; the reveal uses the shop's preview, so it draws them too. *Instead of:* a bare model.
 - **2026-12-12 — A Coin Shop pack gets the reveal, and its coins fly in after.** *Why:* buying with Robux is the biggest purchase a player makes, and the reveal is the game's moment for getting something; the coins flying into the purse show where they went. *Instead of:* a toast ([[coin-store]]).
+- **2026-12-14 — Passes, potions and bundles get the reveal too.** With their generated pictures ([[shop]]). *Why:* every Robux purchase should feel like one, as the coin packs' do. *Instead of:* a toast.
 
 ## Open questions
 

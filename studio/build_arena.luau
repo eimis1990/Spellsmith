@@ -2,9 +2,10 @@
 -- (raw/2026-12-12-battle-arena-concept.webp): a large round arena at x -3000, far west of the lobby. A holographic ring
 -- wall 130 studs from its centre divides the combat zone inside it, where players fight each other, from the safe zone
 -- round it, where nobody can be hurt or cast. A square stone tournament stage stands in the middle, with steps on all
--- four sides and a spire at each corner; ruins, crystals and two raised plateaus give cover across the ring. The safe
--- zone has six spawn pads, the portal back to the lobby, market stalls and tents, two towers, spectator stands with a
--- scoreboard, blocky trees and a cliff wall round the edge.
+-- four sides and a spire at each corner; two watchtowers with winding stairs, two raised terraces, four L walls and four
+-- rune obelisks give cover and high ground across the ring (since 2026-12-13). The safe zone has six spawn pads that
+-- heal, the portal back to the lobby, market stalls and tents, two towers, spectator stands with a scoreboard, blocky
+-- trees and a cliff wall round the edge.
 --
 -- The world is NOT stored as an asset; this script is the arena. Change it here, re-run it, and record the change in
 -- the wiki. Like build_map.luau it uses pieces of the owner's bought map pack, copied into
@@ -39,6 +40,7 @@ local CIRCLES = {
 	astral = { outer = "rbxassetid://97916477338005", inner = "rbxassetid://131979697181115" },
 	frost = { outer = "rbxassetid://72811441904323", inner = "rbxassetid://138021376499004" },
 	solar = { outer = "rbxassetid://120656868738154", inner = "rbxassetid://92554677935862" },
+	grove = { outer = "rbxassetid://125257812603099", inner = "rbxassetid://137001634528471" }, -- the healing pads
 }
 
 local rng = Random.new(31) -- fixed seed: the same arena every run
@@ -500,51 +502,213 @@ end
 
 ---------------------------------------------------------------- the combat zone: cover
 
--- Kept sparse (the owner, 2026-12-12: "make less random objects inside battle circle"), and the same all round: a raised
--- plateau with grass stairs west and east of the stage, a great glowing crystal north (cyan) and south (violet), ruins at
--- the four diagonals, and four stone columns between them.
-for _, a in ipairs({ 180, 0 }) do
-	local cf = facingCentre(polar(a, 92, 0))
-	packAt("Plateau Block 32", cf, { scale = 0.85 }, "Floors")
-	packAt("Grass Stairs 16", cf * CFrame.new(0, 0, -18.5), { scale = 1 }, "Floors")
+-- Since 2026-12-13 every piece in the ring is there to be used (the owner: "think of objects that would help to hide, to
+-- climb up, maybe a tower with stairs circling around to reach a top"), built in stud stone like the stage, the same
+-- all round: a watchtower east and west whose stairs wind round it to a crenellated top 24 up; a raised terrace north
+-- and south with stairs at both ends and a parapet facing the stage; an L of walls with a window at each diagonal, the
+-- corner towards the stage, with two stone blocks beside it; and four rune obelisks near the stage. Before, the ring
+-- held a sparse set of the map pack's ruins, crystals and plateaus.
+local TRIM = Color3.fromRGB(122, 96, 168) -- the lilac stone of trims and caps
+local RUNE_GLOW = Color3.fromRGB(110, 220, 255)
+
+-- A block in a piece's own frame (its -Z towards the centre), in the given group.
+local function blockIn(frame, name, size, offset, color, groupName, extra)
+	local props = { Name = name, Size = size, CFrame = frame * offset, Color = color }
+	for k, v in pairs(extra or {}) do
+		props[k] = v
+	end
+	return part(props, groupName)
 end
-local function crystal(name, p, scale, tone, yaw)
-	local m = packAt(name, CFrame.new(p) * CFrame.Angles(0, math.rad(yaw), 0), { scale = scale, recolor = "crystal", tone = tone }, "Cover")
-	local box = m:GetBoundingBox()
-	local core = part({ Name = "CrystalGlow", Size = Vector3.one * 0.2, CFrame = box, Transparency = 1, CanCollide = false, CanQuery = false, Studs = false }, "Cover")
-	glow(core, tone == "cyan" and Color3.fromRGB(100, 220, 255) or Color3.fromRGB(180, 110, 255), 28, 1.8)
-	return m
+local function runeStrip(frame, size, offset)
+	local strip = blockIn(frame, "RuneStrip", size, offset, RUNE_GLOW, "Cover",
+		{ Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CastShadow = false, Studs = false })
+	return strip
 end
-crystal("Mega Crystal", polar(270, 102, 0), 1.25, "cyan", 20)
-crystal("Mega Crystal", polar(90, 102, 0), 1.25, "violet", 200)
-packAt("Ruined Temple Hut", facingCentre(polar(225, 96, 0)), { scale = 1.6 }, "Cover")
-packAt("Rock Arch Gate", facingCentre(polar(315, 98, 0)) * CFrame.Angles(0, math.rad(90), 0), { scale = 1.3 }, "Cover")
-packAt("Broken Pillar Ruins", facingCentre(polar(135, 94, 0)), { scale = 1.9 }, "Cover")
-packAt("Broken Pillar Ruins", facingCentre(polar(45, 94, 0)), { scale = 1.9 }, "Cover")
+-- A tilted rail from a to b (in the frame), its top `high` over the line.
+local function rail(frame, a, b, high)
+	local mid = (a + b) / 2 + Vector3.new(0, high / 2, 0)
+	return blockIn(frame, "Rail", Vector3.new(0.6, high, (b - a).Magnitude + 0.6), CFrame.lookAt(mid, mid + (b - a)), TRIM, "Cover")
+end
+
+-- The watchtower: a square tower TOWER wide and TOWER_H tall, with four flights of stairs (twelve half-stud steps each)
+-- winding round it, landings on pillars at three corners, a rail on the outside all the way up, and a crenellated top
+-- reached from the last flight.
+local TOWER, TOWER_H, FLIGHT_W = 12, 24, 4
+local RAIL = 3.6 -- a rail's height: over a character's step (about its hip height, 2.3), so nobody walks over one
+local function watchtower(a, r)
+	local frame = facingCentre(polar(a, r, 0))
+	local h = TOWER / 2
+	blockIn(frame, "TowerCore", Vector3.new(TOWER, TOWER_H - 1, TOWER), CFrame.new(0, (TOWER_H - 1) / 2, 0), STONE, "Cover")
+	blockIn(frame, "TowerTop", Vector3.new(TOWER + 1, 1, TOWER + 1), CFrame.new(0, TOWER_H - 0.5, 0), STONE_DARK, "Floors")
+	for _, y in { 8, 16 } do
+		blockIn(frame, "TowerBand", Vector3.new(TOWER + 0.5, 0.8, TOWER + 0.5), CFrame.new(0, y, 0), TRIM, "Cover")
+	end
+	for side = 0, 3 do -- a glowing rune strip round each face, under the top
+		local yaw = CFrame.Angles(0, math.rad(90 * side), 0)
+		runeStrip(frame * yaw, Vector3.new(TOWER - 3, 0.7, 0.2), CFrame.new(0, TOWER_H - 3, h + 0.35))
+	end
+	-- the flights: along +X (from z +h to -h), -Z, -X, +Z, each rising a quarter of the height
+	local out = h + FLIGHT_W / 2
+	local runs = {
+		{ Vector3.new(out, 0, h), Vector3.new(out, 0, -h) },
+		{ Vector3.new(h, 0, -out), Vector3.new(-h, 0, -out) },
+		{ Vector3.new(-out, 0, -h), Vector3.new(-out, 0, h) },
+		{ Vector3.new(-h, 0, out), Vector3.new(h, 0, out) },
+	}
+	local rise = TOWER_H / 4
+	local steps = 12
+	for f, run in ipairs(runs) do
+		local y0 = (f - 1) * rise
+		local dir = (run[2] - run[1]).Unit
+		local across = Vector3.new(-dir.Z, 0, dir.X) -- the run's left; the tower is on the inner side
+		local outward = if (run[1] + across).Magnitude > run[1].Magnitude then across else -across
+		for i = 0, steps - 1 do
+			local top = y0 + rise * (i + 1) / steps
+			local foot = if f == 1 then 0 else top - 1.5
+			local c = run[1] + dir * (i + 0.5) * (TOWER / steps)
+			local size = Vector3.new(math.abs(dir.X) > 0.5 and TOWER / steps or FLIGHT_W, top - foot, math.abs(dir.Z) > 0.5 and TOWER / steps or FLIGHT_W)
+			blockIn(frame, "Step", size, CFrame.new(c.X, (top + foot) / 2, c.Z), i % 2 == 0 and STONE or Color3.fromRGB(184, 185, 196), "Floors")
+		end
+		-- the rail along its outer edge
+		local edge = outward * (FLIGHT_W / 2 - 0.3)
+		rail(frame, run[1] + edge + Vector3.new(0, y0, 0), run[2] + edge + Vector3.new(0, y0 + rise, 0), RAIL)
+		-- the landing at its end: a pillar from the ground (the last one is the top itself)
+		if f < 4 then
+			local corner = run[2] + dir * (FLIGHT_W / 2)
+			local top = y0 + rise
+			blockIn(frame, "Landing", Vector3.new(FLIGHT_W, top, FLIGHT_W), CFrame.new(corner.X, top / 2, corner.Z), STONE_DARK, "Floors")
+			for _, wall in { dir, outward } do -- its two open sides get a low wall
+				local w = corner + wall * (FLIGHT_W / 2 - 0.3)
+				local long = Vector3.new(math.abs(wall.X) > 0.5 and 0.6 or FLIGHT_W, RAIL, math.abs(wall.Z) > 0.5 and 0.6 or FLIGHT_W)
+				blockIn(frame, "LandingWall", long, CFrame.new(w.X, top + RAIL / 2, w.Z), TRIM, "Cover")
+			end
+		end
+	end
+	-- merlons round the top, but not where the last flight steps onto it (the +Z edge's east half)
+	for side = 0, 3 do
+		local yaw = CFrame.Angles(0, math.rad(90 * side), 0)
+		for i = 0, 3 do
+			local x = -h + 1.5 + i * 3
+			if not (side == 0 and x > -1) then
+				blockIn(frame, "Merlon", Vector3.new(2, 2.6, 1), yaw * CFrame.new(x, TOWER_H + 1.3, h + 0.2), STONE_DARK, "Cover")
+			end
+		end
+	end
+	-- a low wall across the end of the last flight, over the open corner where the first one starts
+	blockIn(frame, "FlightEnd", Vector3.new(0.6, RAIL, FLIGHT_W), CFrame.new(h + 0.3, TOWER_H + RAIL / 2, out), TRIM, "Cover")
+	-- a banner pole at the far corner
+	local pole = Vector3.new(-h + 0.8, 0, -h + 0.8)
+	blockIn(frame, "BannerPole", Vector3.new(0.6, 9, 0.6), CFrame.new(pole.X, TOWER_H + 4.5, pole.Z), Color3.fromRGB(96, 70, 48), "Cover")
+	blockIn(frame, "Banner", Vector3.new(0.2, 3.4, 4.4), CFrame.new(pole.X, TOWER_H + 7, pole.Z + 2.4), a < 90 and Color3.fromRGB(196, 56, 56) or Color3.fromRGB(56, 96, 210),
+		"Cover", { CanCollide = false })
+end
+
+-- The terrace: a block of stone TERRACE_L along the ring, TERRACE_D deep and `high` tall, its top walkable; stairs
+-- down from both ends, a parapet of merlons along the stage side with gaps between, a low wall at its back.
+local TERRACE_L, TERRACE_D = 32, 14
+local function terrace(a, r, high)
+	local frame = facingCentre(polar(a, r, 0))
+	local hl, hd = TERRACE_L / 2, TERRACE_D / 2
+	blockIn(frame, "TerraceBody", Vector3.new(TERRACE_L, high - 1, TERRACE_D), CFrame.new(0, (high - 1) / 2, 0), STONE_DARK, "Floors")
+	blockIn(frame, "TerraceTop", Vector3.new(TERRACE_L + 0.6, 1, TERRACE_D + 0.6), CFrame.new(0, high - 0.5, 0), STONE, "Floors")
+	runeStrip(frame, Vector3.new(TERRACE_L - 6, 0.7, 0.2), CFrame.new(0, high - 2.2, -hd - 0.35))
+	for i = 0, 7 do -- the parapet: merlons 2.4 wide with 1.6 gaps
+		blockIn(frame, "Merlon", Vector3.new(2.4, 3.2, 1.2), CFrame.new(-hl + 2 + i * 4, high + 1.6, -hd + 0.6), TRIM, "Cover")
+	end
+	blockIn(frame, "BackWall", Vector3.new(TERRACE_L, 3, 1), CFrame.new(0, high + 1.5, hd - 0.5), TRIM, "Cover")
+	local steps = math.floor(high / 0.5 + 0.5)
+	for _, side in { -1, 1 } do
+		for i = 0, steps - 1 do
+			local top = high - 0.5 * (i + 1) + 0.5
+			local x = side * (hl + i + 0.5)
+			blockIn(frame, "Step", Vector3.new(1, top, 8), CFrame.new(x, top / 2, 0), i % 2 == 0 and STONE or Color3.fromRGB(184, 185, 196), "Floors")
+		end
+		for _, z in { -4.3, 4.3 } do -- the stairs' rails
+			rail(frame, Vector3.new(side * hl, high, z), Vector3.new(side * (hl + steps), 0.5, z), 3)
+		end
+	end
+end
+
+-- The L of walls: two arms ARM long and 9 tall, the corner towards the stage, a window in each arm, merlons on top, a
+-- rune strip on the stage side; `turn` says which way its shelter opens. Two stone blocks stand in its shelter.
+local ARM = 14
+local function lwall(a, r, turn)
+	local frame = facingCentre(polar(a, r, 0)) * CFrame.Angles(0, turn > 0 and 0 or math.pi / 2, 0)
+	local function arm(offset)
+		local f = frame * offset -- the arm runs along this frame's X, from 0 to ARM
+		blockIn(f, "WallLow", Vector3.new(ARM, 4, 2), CFrame.new(ARM / 2, 2, 0), STONE, "Cover")
+		blockIn(f, "WallHigh", Vector3.new(ARM, 2.5, 2), CFrame.new(ARM / 2, 7.75, 0), STONE, "Cover")
+		blockIn(f, "WallPost", Vector3.new(4.5, 2.5, 2), CFrame.new(2.25, 5.25, 0), STONE, "Cover")
+		blockIn(f, "WallPost", Vector3.new(ARM - 7.5, 2.5, 2), CFrame.new(7.5 + (ARM - 7.5) / 2, 5.25, 0), STONE, "Cover")
+		for i = 0, 3 do
+			blockIn(f, "Merlon", Vector3.new(2, 1.4, 2.3), CFrame.new(1.5 + i * 3.6, 9.7, 0), TRIM, "Cover")
+		end
+		runeStrip(f, Vector3.new(ARM - 2, 0.6, 0.2), CFrame.new(ARM / 2, 1.2, -1.15))
+	end
+	arm(CFrame.new(-1, 0, 0) * CFrame.Angles(0, math.pi, 0)) -- along the ring
+	arm(CFrame.new(0, 0, 1) * CFrame.Angles(0, -math.pi / 2, 0)) -- outwards
+	blockIn(frame, "WallCorner", Vector3.new(2, 9, 2), CFrame.new(0, 4.5, 0), STONE_DARK, "Cover")
+	blockIn(frame, "Block", Vector3.new(4, 4, 4), CFrame.new(-6, 2, 7), STONE_DARK, "Cover")
+	blockIn(frame, "Block", Vector3.new(3, 3, 3), CFrame.new(-9.5, 1.5, 9.5) * CFrame.Angles(0, math.rad(20), 0), TRIM, "Cover")
+end
+
+watchtower(0, 96)
+watchtower(180, 96)
+terrace(270, 98, 8)
+terrace(90, 98, 6) -- lower in the south, where arriving players look into the ring
+for i, a in ipairs({ 45, 135, 225, 315 }) do
+	lwall(a, 84, i % 2 == 0 and 1 or -1)
+end
+-- rune obelisks near the stage: a square pillar with a glowing band and a crystal on top
 for _, a in ipairs({ 22.5, 157.5, 202.5, 337.5 }) do
-	local p = polar(a, 72, 0)
-	part({ Name = "ColumnBase", Size = Vector3.new(5, 1.6, 5), CFrame = CFrame.new(p + Vector3.new(0, 0.8, 0)), Color = STONE_DARK }, "Cover")
-	local h = 14
-	part({ Name = "Column", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 3.6, 3.6),
-		CFrame = CFrame.new(p + Vector3.new(0, 1.6 + h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = STONE }, "Cover")
-	part({ Name = "ColumnCap", Size = Vector3.new(4.6, 1.2, 4.6), CFrame = CFrame.new(p + Vector3.new(0, 1.6 + h + 0.6, 0)), Color = STONE_DARK }, "Cover")
+	local frame = facingCentre(polar(a, 72, 0))
+	blockIn(frame, "ObeliskBase", Vector3.new(5, 1.6, 5), CFrame.new(0, 0.8, 0), STONE_DARK, "Cover")
+	blockIn(frame, "Obelisk", Vector3.new(3.6, 13, 3.6), CFrame.new(0, 8.1, 0), STONE, "Cover")
+	for side = 0, 3 do
+		runeStrip(frame * CFrame.Angles(0, math.rad(90 * side), 0), Vector3.new(2.4, 0.6, 0.2), CFrame.new(0, 11.5, 1.9))
+	end
+	local gem = blockIn(frame, "ObeliskGem", Vector3.new(2, 2, 2), CFrame.new(0, 16, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), RUNE_GLOW,
+		"Cover", { Material = Enum.Material.Neon, Transparency = 0.15, Studs = false })
+	glow(gem, RUNE_GLOW, 16, 1.2)
 end
 
 ---------------------------------------------------------------- the safe zone
 
 -- Spawn pads: where a player arrives from the lobby and comes back after falling (ArenaService). Six, round the safe
--- zone, clear of the stands in the north.
+-- zone, clear of the stands in the north. Since 2026-12-13 they heal (the owner: "those glowing circles on ground in
+-- safe zone could be green and if player steps it starts healing player"): green, under the grove circle (leaves in a
+-- heptagram), with soft green motes rising from them; ArenaService heals whoever stands on one (Config.Arena.heal).
+local HEAL_GREEN = Color3.fromRGB(110, 240, 140)
 local spawns = group("Spawns")
 for i, a in ipairs({ 75, 105, 140, 180, 0, 40 }) do
 	local p = polar(a, RING + 34, 0)
 	part({ Name = "PadRim", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 15, 15),
 		CFrame = CFrame.new(p + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = STONE_DARK }, "Floors")
 	part({ Name = "PadTop", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.85, 12.5, 12.5),
-		CFrame = CFrame.new(p + Vector3.new(0, 0.43, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(40, 70, 110), Studs = false }, "Floors")
-	local pad = circle("Pad" .. i, facingCentre(p + Vector3.new(0, 0.9, 0)), 13, "frost", Color3.fromRGB(120, 220, 255), "Spawns")
+		CFrame = CFrame.new(p + Vector3.new(0, 0.43, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(34, 92, 58), Studs = false }, "Floors")
+	part({ Name = "PadGlow", Class = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 14.2, 14.2),
+		CFrame = CFrame.new(p + Vector3.new(0, 0.86, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = HEAL_GREEN, Material = Enum.Material.Neon,
+		Transparency = 0.55, CanCollide = false, CanQuery = false, CastShadow = false, Studs = false }, "Decor")
+	local pad = circle("Pad" .. i, facingCentre(p + Vector3.new(0, 0.9, 0)), 13, "grove", HEAL_GREEN, "Spawns")
 	pad.Parent = spawns
 	pad:SetAttribute("Spawn", true)
-	glow(pad, Color3.fromRGB(110, 210, 255), 14, 1.1)
+	pad:SetAttribute("Heal", true)
+	glow(pad, HEAL_GREEN, 16, 1.3)
+	local motes = Instance.new("ParticleEmitter")
+	motes.Name = "HealMotes"
+	motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	motes.Color = ColorSequence.new(Color3.fromRGB(200, 255, 200), HEAL_GREEN)
+	motes.LightEmission = 1
+	motes.LightInfluence = 0
+	motes.Rate = 6
+	motes.Lifetime = NumberRange.new(1.6, 2.6)
+	motes.Speed = NumberRange.new(1.5, 3)
+	motes.EmissionDirection = Enum.NormalId.Top
+	motes.Shape = Enum.ParticleEmitterShape.Box
+	motes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	motes.Transparency = NumberSequence.new(0.2, 1)
+	motes.Parent = pad
 end
 
 -- The portal back to the lobby, in the south: the pack's crystal portal arch on an orange circle, with a prompt.
@@ -751,6 +915,9 @@ end
 
 ---------------------------------------------------------------- marks for the game
 
+-- faces that would flicker (two in one plane, overlapping) are parted, as in the missions (MapBuilder.unflicker)
+local unflickered = require(ServerStorage.Spellsmith.MapBuilder:Clone()).unflicker({ root, floors })
+
 root:SetAttribute("ArenaCentre", CENTRE)
 root:SetAttribute("RingRadius", RING)
 root:SetAttribute("ArenaRadius", EDGE + 10)
@@ -769,4 +936,4 @@ for _, d in ipairs(floors:GetDescendants()) do
 		count += 1
 	end
 end
-return string.format("ok: arena built, %d parts", count)
+return string.format("ok: arena built, %d parts; %d flickering faces drawn back", count, unflickered)

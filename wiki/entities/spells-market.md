@@ -2,7 +2,7 @@
 type: entity
 tags: [ui, progression, spells, balance]
 aliases: [Spells Market, Spell shop, Rune shop, Browse spells, SpellMarketController, Spell Merchant's shop]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Spells Market
@@ -24,7 +24,7 @@ The owner’s reference sets the landscape composition. The tabs hang from a lea
 | Header | "Spells Market" (on phones in landscape, since 2026-12-12, on its side in the margin left of the book, clear of Roblox's buttons: [[hud-and-spellbook]]), the four tabs, the purse (a coin and the player's coins; its "+" opens the [[coin-store]] since 2026-12-12), the close button |
 | Tabs | Spells, Elements, Behaviors, Modifiers: ten entries each, in shop order |
 | Rows | Each of the 30 runes has a dedicated icon in the row and detail view. Ready spells use their paintings; the name; "Owned", the price ("150 coins"), or "Level N" with a lock on the picture while the player is below that level |
-| Detail | The large picture, the kind ("Element rune", "Ready spell · Tier V": a ready spell's heading names its tier, and its star moves to follow it; [[spell-tiers]]), the name, the description, a box of numbers, a note and one button |
+| Detail | The large picture, the kind ("Element rune", "Ready spell · Tier V Ultimate", "Ready spell · Tier VI Mythic": a ready spell's heading names its tier, and its star moves to follow it; [[spell-tiers]]), the name, the description, a box of numbers, a note and one button |
 
 Studio verification on 2026-12-09 covered all 40 entries across four tabs with no overflowing text labels in the desktop layout. A test profile with 1,650 coins bought Boulder Crash for 1,500, saw its reveal, and equipped it to slot 1. Selecting an owned rune opened the forge.
 
@@ -70,8 +70,9 @@ The note reads "Combine runes into spells in your Spellbook." for a rune, and fo
 | 15 | | | | Meteor Storm 4,500 |
 | 17 | | | | Thunder Judgement 5,500 |
 | 20 | | | | Arcane Cataclysm 7,000 |
+| 22 to 50 | | | | The ten mythic spells (since 2026-12-14), one every three levels or so: Dragon's Breath 8,000 at 22, Glacial Lance 9,500 at 25, Thunder Cage 11,000 at 28, Worldbreaker 13,000 at 31, Tempest Ascendant 15,000 at 34, Tsunami 17,500 at 37, Briarheart Eruption 20,000 at 40, Astral Barrage 23,000 at 43, Singularity 26,000 at 46, Heaven's Verdict 30,000 at 50 ([[ready-spells]]) |
 
-All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modifiers 4,900) and the ten ready spells 35,100. A first clear of Mission 1 pays 350 coins and a repeat 250, and level 20 takes about ten clears' XP ([[progression]]), so the shelves are meant to last into later missions.
+All the runes together cost 17,100 coins (elements 5,700, behaviors 6,500, modifiers 4,900) and the first ten ready spells 35,100; the ten mythic spells 173,000 more. A first clear of Mission 1 pays 350 coins and a repeat 250, and level 20 takes about ten clears' XP ([[progression]]), so the shelves are meant to last into later missions.
 
 **Buying** (`Market` remote: `buy`, a kind and an id)
 

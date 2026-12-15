@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, progression, workflow]
 aliases: [Admin menu, Admin, Admins, Admin tools, Playtest controls, Give coins, Set level]
-updated: 2026-12-12
+updated: 2026-12-14
 reviewed: true
 ---
 # Admin menu
@@ -22,10 +22,10 @@ To add an admin, add their Roblox user id to `Config.Admins`, get `src/` into th
 
 **The panel** (`AdminMenu.luau`)
 
-- The Admin button sits in the bottom-left safe area. The panel (300 × 382) opens above it, and the button then reads Close. The line under the title says "Studio: changes last for this play session." in Studio and "Changes save like normal progress." on a live server.
+- The Admin button sits in the bottom-left safe area. The panel (300 × 418; 382 before the Rebirths box of 2026-12-14) opens above it, and the button then reads Close. The line under the title says "Studio: changes last for this play session." in Studio and "Changes save like normal progress." on a live server.
 - A list of the players in the server, the admin first ("- you") and the rest by name, each shown as display name and @username. The picked row is gold, and every button acts on it. The admin is picked at the start and again when the picked player leaves.
 - Under the list, the picked player's coins and level ("3IMIS: 1,616 coins, level 16"). It is fetched when the panel opens, when a player is picked and after every edit, and follows the admin's own `State`.
-- **Coins**: a box with Give, Take and Set. **Level**: a box with Set. Enter in a box presses its first button. The boxes take whole numbers within the limits below, which only spares a round trip: the server checks and clamps again.
+- **Coins**: a box with Give, Take and Set. **Level**: a box with Set. **Rebirths** (since 2026-12-14): a box with Set. Enter in a box presses its first button. The boxes take whole numbers within the limits below, which only spares a round trip: the server checks and clamps again.
 - Three buttons: Unlock all level gates, Unlock all spells and runes, Unlock mission portal.
 - The server's answer shows at the bottom, such as "LokaraMB: coins 1,616 -> 2,116." In Studio it ends with "Not saved (Studio playtest).", and on a live server whose target's progress did not load, with "Not saved: their progress did not load this session."
 
@@ -37,6 +37,7 @@ To add an admin, add their Roblox user id to `Config.Admins`, get `src/` into th
 | Take | `take` | Takes coins | Never below 0 |
 | Set (coins) | `coins` | Sets the balance | 0 to 1,000,000 |
 | Set (level) | `level` | Sets the level; XP goes to 0 when it changes; a lower carry limit keeps the item in hand and returns the extra carried items to the inventory | 1 to 100 (`AdminMaxLevel`) |
+| Set (rebirths) | `rebirths` | Sets the rebirths ([[rebirths]]): the stats, the carry limit and the capes they open follow at once | 0 to 10 (`Config.Rebirth.max`); a fraction or a negative number is refused with "Enter a whole number of rebirths from 0 up." |
 | Unlock all level gates | `shelves` | Raises the level to the highest shelf or carry threshold (level 20 today), or keeps a higher one | |
 | Unlock all spells and runes | `spells` | All 30 runes and the 10 ready spells owned | |
 | Unlock mission portal | `portal` | The tutorial done, and Wand I in hand if nothing is carried | |
@@ -73,6 +74,7 @@ Not verified: the menu on a live server, a second real player as the target (the
 - **2026-12-12 — Admin coins and levels are clamped.** Coins 0 to 1,000,000, levels 1 to 100; a gift never lowers a balance already above 1,000,000. *Why:* the dearest item costs 9,000 coins and nothing opens after level 20, so the limits leave room for any test without numbers that break the HUD. *Instead of:* the Studio menu's ceiling of 2,147,483,647 for both.
 - **2026-12-12 — The admin menu has a remote of its own, and its edits are logged.** The `Admin` remote, with the sender checked in one place, replaces the `Market` remote's Studio-only `studioAdmin`. Each edit is printed to the server output, a refused sender is warned once, and a target other than the admin is told by a toast. *Why:* one handler to audit, and a record of who changed whom. *Instead of:* sharing the Market remote with the Studio-only DEV actions, or a silent change.
 - **2026-12-12 — Gifts give, take or set.** Coins have Give, Take and Set; the level has Set. *Why:* the owner asked to "give money"; Set stays for exact test balances. *Instead of:* Set alone, as in the Studio menu.
+- **2026-12-14 — The admin menu sets rebirths too.** A Rebirths box with Set, 0 to 10. *Why:* the top capes need rebirths, and testing them (or fixing a player's count) should not need climbing to level 70 ten times ([[rebirths]]). *Instead of:* rebirths only through play.
 
 ## Open questions
 

@@ -238,6 +238,9 @@ local function wireMissionInteractables()
 						return
 					end
 					setBoxOpen(box, true)
+					if Progression.onEvent then
+						Progression.onEvent(player, "chest", 1) -- the daily quests
+					end
 					run.keys += 1
 					workspace:SetAttribute("MissionKeys", run.keys)
 					local pos = box:GetPivot().Position

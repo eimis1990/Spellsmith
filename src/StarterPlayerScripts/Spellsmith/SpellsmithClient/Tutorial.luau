@@ -97,7 +97,8 @@ end
 
 -- Every frame while a pointer shows: the ring follows its target and breathes, the arrow bobs over it, the key cap
 -- sits above the arrow on the lower half of the screen and under the target on the upper half; a target at the left
--- edge is pointed at from its right instead, or from below where the HUD's menu buttons stand in a row (phones).
+-- edge is pointed at from its right instead, or from below where the HUD's menu buttons stand in rows (always, since
+-- 2026-12-14), and so is a target at the very top of the screen (the phone's Spellbook in Roblox's top bar).
 local function drawPointer(p)
 	local pos, size = box(p.def.target())
 	if not pos then
@@ -120,9 +121,9 @@ local function drawPointer(p)
 	local bob = 12 * math.abs(math.sin(t * 4))
 	chip.Visible = p.def.key ~= nil
 	chip.Text.Text = p.def.key or ""
-	if centre.X < view.X * 0.2 and ctx.menuRow and ctx.menuRow() then
-		-- the Spellbook with Runes and Quests in a row beside it: the arrow points up at it from below, the key cap under the
-		-- arrow, both over the world rather than the buttons
+	if centre.Y - ring.Size.Y.Offset / 2 < 90 or (centre.X < view.X * 0.2 and ctx.menuRow and ctx.menuRow()) then
+		-- the Spellbook in the menu's rows, or in the top bar where nothing fits above it: the arrow points up at it from
+		-- below, the key cap under the arrow
 		local bottom = centre.Y + ring.Size.Y.Offset / 2
 		arrow.Rotation, arrow.AnchorPoint = 180, Vector2.new(0.5, 0) -- the image points down; turned, it points up
 		arrow.Position = UDim2.fromOffset(centre.X, bottom + 4 + bob)

@@ -21,6 +21,9 @@ local Lighting = game:GetService("Lighting")
 -- require a fresh copy: Studio caches a module's first result for the whole edit session, so freshly
 -- imported code would otherwise be ignored
 local Kit = require(game:GetService("ServerStorage").Spellsmith.Kit:Clone())
+-- the Cape Hall's pieces and the capes' names (since 2026-12-14)
+local CapeHall = require(game:GetService("ServerStorage").Spellsmith.CapeHall:Clone())
+local Config = require(game:GetService("ReplicatedStorage").Spellsmith.Config:Clone())
 
 for _, name in ipairs({ "Baseplate", "Arena", "SpawnLocation" }) do
 	local old = workspace:FindFirstChild(name)
@@ -94,7 +97,10 @@ local SAND_X0, SAND_Z0, SAND_X1, SAND_Z1 = -8, 40, 56, 88 -- tile corners of loa
 -- walls and the stream, and a loam neck (x -8 to 8, z 32 to 40) up to the bridge
 local SAND_GRASS = { { 50, 47, 8 }, { 54, 84, 8 } } -- {x, z, r}: lawn kept round the willow's and the maple's trunks
 local SPAWN_X, SPAWN_Z = 24, 64 -- the spawn sigil, in the middle of the loam
-local CAPE_X, CAPE_Z = 46, 67 -- the wizard capes' podium: 23.6 across and 15 deep, its front 14.5 east of the spawn, facing it
+-- The Cape Hall (since 2026-12-14; the capes' podium stood at (46, 67) on the spawn ground before): the lobby's east
+-- wing, x 64 to 192 and z 32 to 96, reached through an arch in the east wall straight east of the spawn. Its pieces are
+-- CapeHall.luau's; its ground is paved (lobbyMaterial), walled, bounded and cleared of trees here.
+local EAST_X0, EAST_Z0, EAST_X1, EAST_Z1 = CapeHall.X0, CapeHall.Z0, CapeHall.X1, CapeHall.Z1
 local GATE_SCALE = 1.25 -- the mission gate's size: its landing is 8.1 up, level with the dais wings
 local GATE_CENTRE_Z = -32 -- the portal's surface; the gate fills z -40 to -20
 -- The training wing: x -176 to 0, z 32 to 160, walled. With the lobby's first box (x -64 to 64, z -40 to 96) it makes
@@ -152,8 +158,12 @@ local function inWing(x, z, pad)
 	pad = pad or 0
 	return x >= WING_X0 - pad and x <= WING_X1 + pad and z >= WING_Z0 - pad and z <= WING_Z1 + pad
 end
+local function inEast(x, z, pad) -- the Cape Hall's wing
+	pad = pad or 0
+	return x >= EAST_X0 - pad and x <= EAST_X1 + pad and z >= EAST_Z0 - pad and z <= EAST_Z1 + pad
+end
 local function inLobby(x, z, pad, z1)
-	return inMain(x, z, pad, z1) or inWing(x, z, pad)
+	return inMain(x, z, pad, z1) or inWing(x, z, pad) or inEast(x, z, pad)
 end
 local function inYard(x, z, pad) -- on a training ground's lawn, or within pad of it
 	pad = pad or 0
@@ -244,6 +254,9 @@ for base, suffix in pairs({ [1] = "corner", [3] = "edge", [5] = "diagonal", [14]
 end
 
 local function lobbyMaterial(x, z)
+	if x > EAST_X0 and inEast(x, z) then
+		return P -- the Cape Hall: paved from its arch to the altar (since 2026-12-14)
+	end
 	if math.abs(x) <= 8 and z >= 32 and z <= 40 then
 		return L -- the neck from the bridge to the spawn ground
 	end
@@ -268,10 +281,10 @@ local function cornerMaterial(x, z)
 	return M -- meadow round the lobby
 end
 
-local I0, I1, J0, J1 = -27, 16, -20, 25 -- corner index range: x = 8i from -216 to 128, z = 8j from -160 to 200
+local I0, I1, J0, J1 = -27, 30, -20, 25 -- corner index range: x = 8i from -216 to 240, z = 8j from -160 to 200
 local function tiled(x, z) -- tile centres that get a tile: the lobby, its forest belt and the backdrop behind its
 	-- back wall (x -128 to 128, z -160 to 136), and the training wing with a belt of 40 studs round it
-	return (math.abs(x) < 128 and z > -160 and z < 136) or inWing(x, z, 40)
+	return (math.abs(x) < 128 and z > -160 and z < 136) or inWing(x, z, 40) or inEast(x, z, 40)
 end
 local corner = {}
 for i = I0, I1 do
@@ -631,11 +644,13 @@ end
 kitAt("spawn_sigil", at(SPAWN_X, SPAWN_Z, 0))
 busy(SPAWN_X, SPAWN_Z, 6)
 
--- The wizard capes' podium (kit.py's cape_podium; wiki/entities/wizard-capes.md), since 2026-12-13: on the loam east of
--- the spawn, between the willow and the maple, its front turned to the spawn. CapeService floats a cape over each of its
--- ten stands (Stand_<cape id>: tiers I-V in front, VI-X on the raised back row) and gives each its prompt.
-kitAt("cape_podium", at(CAPE_X, CAPE_Z, 90)).Name = "CapePodium"
-busy(CAPE_X, CAPE_Z, 9)
+-- The Cape Hall (CapeHall.luau; wiki/entities/wizard-capes.md), since 2026-12-14: twenty stands in two rows, the arch,
+-- the carpet, the Rebirth Altar, the leaderboards and the shop's displays. CapeService floats a cape over each stand
+-- (Stand_<cape id>). Until then the capes' podium (kit.py's cape_podium) stood on the loam east of the spawn at (46, 67).
+CapeHall.build(Kit, Config.Capes, group("Lobby"))
+for _, b in CapeHall.BOARDS do
+	busy(b[2], b[3], 8)
+end
 
 -- The training grounds in the training wing, west of the spawn ground: kit.py's fenced, checkered long yard without
 -- its dummy, its gap (the gate) turned to the lane. The game's dummies (enemy records, EnemyService.luau) stand in the
@@ -660,11 +675,12 @@ end
 -- the stone is unbroken all round. Every other section is turned round, so the blocks' pattern does not repeat: which
 -- ones goes by where a section stands, so the sections that stood before the wing kept their turn.
 local WALL_N = -32 -- the side walls' last pier before the corner section
-local function wallRun(x1, z1, x2, z2, nx, nz, lastPier) -- (nx, nz): towards the lobby; a run places its first pier
+local function wallRun(x1, z1, x2, z2, nx, nz, lastPier, noFirstPier) -- (nx, nz): towards the lobby; a run places
+	-- its first pier unless noFirstPier (another run's, or the Cape Hall arch's, stands there)
 	local n = math.round(dist(x1, z1, x2, z2) / 16)
 	for i = 0, n do
 		local x, z = x1 + (x2 - x1) * i / n, z1 + (z2 - z1) * i / n
-		if i < n or lastPier then
+		if (i < n or lastPier) and not (i == 0 and noFirstPier) then
 			kitAt("lobby_wall_pier", at(x, z, 0))
 			edge(x, z, 2.4)
 		end
@@ -682,7 +698,13 @@ wallRun(WING_X0, WING_Z0, WING_X0, WING_Z1, 1, 0) -- its west side
 wallRun(WING_X0, WING_Z1, WING_X1, WING_Z1, 0, -1) -- its south side
 wallRun(WING_X1, WING_Z1, WING_X1, LOBBY_Z1, -1, 0) -- its east side, behind the training lane's south row
 wallRun(WING_X1, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1, 0, -1) -- the spawn ground's south edge
-wallRun(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, WALL_N, -1, 0, true) -- the east side
+-- the east side, opened between z 48 and 80 for the Cape Hall's arch (whose piers stand at both ends of the gap)
+wallRun(HALF_WIDTH, LOBBY_Z1, HALF_WIDTH, CapeHall.ENTRY_Z1, -1, 0) -- z 96 to 80
+wallRun(HALF_WIDTH, CapeHall.ENTRY_Z0, HALF_WIDTH, WALL_N, -1, 0, true, true) -- z 48 to -32, the gap's pier the arch's
+-- the Cape Hall's wing round to the lobby's south-east corner: its north side, east end and south side
+wallRun(EAST_X0, EAST_Z0, EAST_X1, EAST_Z0, 0, 1, true, true)
+wallRun(EAST_X1, EAST_Z0, EAST_X1, EAST_Z1, -1, 0, true, true)
+wallRun(EAST_X1, EAST_Z1, EAST_X0, EAST_Z1, 0, -1, false, true)
 for _, s in ipairs({ -1, 1 }) do
 	-- z -48 to -32: inside the high wall's end pier at -41, its last 5 studs stand in Mission 1's side forest
 	kitAt("lobby_wall", at(s * HALF_WIDTH, WALL_N - 8, -s * 90))
@@ -767,6 +789,27 @@ for i = #trees, 1, -1 do
 		table.remove(trees, i)
 		local cell = treeGrid[key(math.floor(t[1] / 16), math.floor(t[2] / 16))]
 		table.remove(cell, table.find(cell, t))
+	end
+end
+-- The Cape Hall's wing (2026-12-14) likewise: the trees standing in it go, and a close line stands round it.
+for i = #trees, 1, -1 do
+	local t = trees[i]
+	if inEast(t[1], t[2], t[4] + 2) then
+		t[5]:Destroy()
+		table.remove(trees, i)
+		local cell = treeGrid[key(math.floor(t[1] / 16), math.floor(t[2] / 16))]
+		table.remove(cell, table.find(cell, t))
+	end
+end
+local eastRng = Random.new(47)
+for _ = 1, 600 do
+	local x, z = eastRng:NextNumber(EAST_X0, EAST_X1 + 40), eastRng:NextNumber(EAST_Z0 - 40, EAST_Z1 + 40)
+	local roll = eastRng:NextNumber()
+	local kind = roll < 0.42 and "oak" or (roll < 0.82 and "tall_oak" or "spruce")
+	local scale = eastRng:NextNumber(1.4, 1.75)
+	local r = 2.8 * scale
+	if not inEast(x, z, r + 2) and clearOf(x, z, r, LOBBY_Z1, true) and not nearTree(x, z, 14) then
+		addTree(kind, x, z, scale, nil, eastRng)
 	end
 end
 local wingRng = Random.new(43)
@@ -885,10 +928,12 @@ local function wall(x1, z1, x2, z2)
 	w.CFrame = CFrame.lookAt(Vector3.new((x1 + x2) / 2, 30, (z1 + z2) / 2), Vector3.new(x2, 30, z2))
 	w.Parent = group("Bounds")
 end
--- Round the lobby and its training wing, in the walls' lines; the portal is the way out.
+-- Round the lobby, its training wing and the Cape Hall, in the walls' lines; the portal is the way out.
 wall(-HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, GATE_Z - 1)
-wall(HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, LOBBY_Z1)
-wall(WING_X1, LOBBY_Z1, HALF_WIDTH, LOBBY_Z1)
+wall(HALF_WIDTH, GATE_Z - 1, HALF_WIDTH, EAST_Z0)
+wall(EAST_X0, EAST_Z0, EAST_X1, EAST_Z0)
+wall(EAST_X1, EAST_Z0, EAST_X1, EAST_Z1)
+wall(WING_X1, LOBBY_Z1, EAST_X1, LOBBY_Z1)
 wall(WING_X1, LOBBY_Z1, WING_X1, WING_Z1)
 wall(WING_X0, WING_Z1, WING_X1, WING_Z1)
 wall(WING_X0, WING_Z0, WING_X0, WING_Z1)
@@ -899,7 +944,7 @@ wall(-HALF_WIDTH, GATE_Z - 1, -HALF_WIDTH, WING_Z0)
 -- lobby and its training wing, except on the training grounds' lawns: CastCentre and CastHalf for the first,
 -- CastCentre2 and CastHalf2 for the second, and so on. The box also holds forest beyond the walls, where no one goes.
 group("Lobby"):SetAttribute("NoCastMin", Vector3.new(WING_X0, -50, GATE_Z - 1))
-group("Lobby"):SetAttribute("NoCastMax", Vector3.new(HALF_WIDTH, 200, WING_Z1))
+group("Lobby"):SetAttribute("NoCastMax", Vector3.new(EAST_X1, 200, WING_Z1)) -- with the Cape Hall since 2026-12-14
 for i, y in ipairs(YARDS) do
 	local suffix = i > 1 and tostring(i) or ""
 	group("Lobby"):SetAttribute("CastCentre" .. suffix, Vector3.new(y[1], 0, y[2]))

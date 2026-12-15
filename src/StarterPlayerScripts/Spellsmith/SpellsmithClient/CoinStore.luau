@@ -169,6 +169,16 @@ local function buy(coinPack)
 	end
 end
 
+-- The Shop's Coins tab shows the packs as its own tiles (Shop.luau, since 2026-12-14) and buys through here.
+CoinStore.buy = buy
+CoinStore.buys = buys
+function CoinStore.pending()
+	return pending
+end
+function CoinStore.held()
+	return held
+end
+
 local function buildCard(parent, coinPack, index)
 	local hot = coinPack.tag ~= nil
 	local holder = UI.new("Frame", { Name = coinPack.id, BackgroundTransparency = 1, Position = UDim2.fromOffset(PAD_X + (index - 1) * (CARD_W + GAP), PAD_Y),
@@ -374,8 +384,11 @@ function CoinStore.purchased(data)
 		after = function()
 			held -= coins
 			ctx.holdCoins(-coins)
+			local shop = ctx.shopPurse and ctx.shopPurse() -- the Shop's own purse, while its window is open
 			if CoinStore.isOpen() then
 				ctx.fly(coins, { wallet = CoinStore.purse, layer = gui, bump = bump, count = 24 })
+			elseif shop then
+				ctx.fly(coins, { wallet = shop.wallet, layer = shop.layer, bump = shop.bump, count = 24 })
 			else
 				ctx.fly(coins, { count = 24 })
 			end

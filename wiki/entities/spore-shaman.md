@@ -17,7 +17,7 @@ Code: `Types.SporeShaman` in `EnemyService.luau`, `Brains.SporeShaman` in `Enemy
 |---|---|
 | Health | 140 |
 | Speed | 8 |
-| Aggro radius | 36 |
+| Aggro radius | 44 (40 for a chest's guards); the [[enemy-behavior|alarm]] calls it to others' fights |
 | Attack range | 32; it keeps 12 studs from a player (inside its territory, never off a ledge) |
 | Attack cooldown | 2.8 s |
 | XP / coins | 30 / 12 ([[progression]]) |
@@ -41,6 +41,7 @@ Five in Mission 2: on the hub, on the drowned temple's platform (key 1), two at 
 
 - **2026-12-13 — A support caster: mend and blink.** *Why:* the owner asked for interesting attacks with at least two patterns; a healer among brutes and toads changes which enemy to fight first. *Instead of:* a second plain ranged attacker.
 - **2026-12-13 — Resists Arcane.** *Why:* by what it is: a mage ([[enemy-behavior]]).
+- **2026-12-13 — Notices from further, and the alarm calls the others.** Territory 36 → 44 studs; a chest's guards' 40. *Why:* the owner: enemies "fights me one at the time or they have small area where I have to go close to them in order them to notice me" ([[feedback-2026-12-13-mission-2-map-rebuild]], [[enemy-behavior]]). *Instead of:* each enemy fighting alone from its old radius.
 
 ## Related
 

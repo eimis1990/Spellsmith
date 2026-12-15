@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, spells]
 aliases: [Effects, VFX, Audio, Sounds, Visual identity]
-updated: 2026-12-13
+updated: 2026-12-15
 reviewed: true
 ---
 # Effects and audio
@@ -11,7 +11,9 @@ Effects are composed the same way spells are, so a player can read a spell's run
 
 ## Current design
 
-For the ten [[ready-spells]], a confirmed cast plays one positional signature cue. Behavior stages select a spell-specific override where available. Since 2026-12-12 which spells throw local surface fragments is set by tier, not by spell: `GroundImpact.luau` (up to 80 noncolliding chips per client within 175 studs, each in the colour and material of the surface it came from, gone within 0.9 s) throws 6 at a tier 3 landing and 9 at a tier 4, and a tier 5 landing breaks the ground with `GroundBreak.luau` ([[spell-tiers]]).
+Since 2026-12-14 the ten mythic spells also play a show of their own on top of all this: sigils in the sky, pillars of light, hoops of wind, walls of water, eruptions of spires, from `Spectacle.luau` and the recipes in `Spectacles.luau` ([[mythic-effects]]). `SpellEffectsController` starts a show at the moment each spell event marks and stops a held one (a storm's, a beam's, a bolt's) when its spell ends. A beam's effect now turns with the server's `beamDir` events as the beam swings, widens to a cone with the spell's `flare`, and turns its caster's body with it ([[behaviors]]).
+
+For the twenty [[ready-spells]], a confirmed cast plays one positional signature cue. Behavior stages select a spell-specific override where available. Since 2026-12-12 which spells throw local surface fragments is set by tier, not by spell: `GroundImpact.luau` (up to 80 noncolliding chips per client within 175 studs, each in the colour and material of the surface it came from, gone within 0.9 s) throws 6 at a tier 3 landing and 9 at a tier 4, and a tier 5 landing breaks the ground with `GroundBreak.luau` ([[spell-tiers]]).
 
 Code: `SpellEffectsController.luau` (client only), one handler per `Fx` event. The server sends one `Fx` event per thing that happens ([[architecture]]). The library's stages per element (Cast, Bolt, Impact, Burst, Ground, Vortex, Strike, Beam, Wave), its Modifiers and Status sets, the stage format the client plays them by, and which pack effect each is made of, are on [[vfx-library]]. All ten elements have stages since 2026-12-09, Earth and Nature last ([[feedback-2026-12-08-spells-market]]). Every handler keeps its plain look where a stage is missing.
 
@@ -149,10 +151,11 @@ Every temporary object is removed automatically after its effect. A playtest con
 
 ## Open questions
 
+- The mythic shows have no lower setting either, and were not measured on a phone or with several casters ([[mythic-effects]]).
 - The portal effect has no lower setting for phones or low graphics quality yet ([[mission-gate]]); nor have the library's spell and item effects, which are heavier than the plain ones ([[vfx-library]]).
 - Nobody has listened to the generated audio yet; volumes are first guesses. See [[audio]] and [[open-questions]].
 - The new behaviors' plain looks, and the library looks of all ten elements, are checked to draw and to clean up after themselves (the drawn-effects and "vfx:" sections of `studio/check_casts.luau`).
 
 ## Related
 
-[[spell-system]] · [[spell-tiers]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]] · [[item-reveal]] · [[vfx-library]]
+[[spell-system]] · [[spell-tiers]] · [[elements]] · [[behaviors]] · [[modifiers]] · [[combat-and-controls]] · [[audio]] · [[item-reveal]] · [[vfx-library]] · [[mythic-effects]]

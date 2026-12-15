@@ -29,16 +29,20 @@ local sprites = {
 
 local Art = {
 	minimap = "rbxassetid://100954490597398",
-	minimapLobby = "rbxassetid://86438507111728", -- baked 2026-12-12 (with the training wing) by tools/ui_art/bake_hud_map.py --region -208 -100 128 192
+	minimapLobby = "rbxassetid://119714475360244", -- baked 2026-12-14 (with the training wing and the Cape Hall) by tools/ui_art/bake_hud_map.py --region -208 -100 224 192
 	minimapMission1 = "rbxassetid://106474689442330",
 	minimapMission1B = "rbxassetid://88874377712854",
-	minimapMission2 = "rbxassetid://136208897192007",
+	minimapMission2 = "rbxassetid://129380227845992", -- baked 2026-12-13 (the rebuilt map) by tools/ui_art/bake_hud_map.py --region 5680 -3440 6320 -2640, cut to 819 x 1024
 	minimapMission3 = "rbxassetid://140624127161566", -- baked 2026-12-13 by tools/ui_art/bake_hud_map.py --region 8640 -3336 9360 -2584, cut to 980 x 1024
-	minimapArena = "rbxassetid://86994982243149", -- baked 2026-12-12 by tools/ui_art/bake_hud_map.py --region -3256 -256 -2744 256, the ring wall drawn on in lilac
+	minimapArena = "rbxassetid://87096739898493", -- baked 2026-12-13 (the reworked cover) by tools/ui_art/bake_hud_map.py --region -3256 -256 -2744 256, the ring wall (radius 130) drawn on in lilac with Pillow
 	keyEngraved = "rbxassetid://131730554470722",
 	keyGolden = "rbxassetid://134119527423470",
 	missionCompletePanel = "rbxassetid://109152918947285",
 	missionCompleteButton = "rbxassetid://134940403967439",
+	-- the goals panel's parchment (tools/ui_art/gen_ui.py goals, 1024 x 654), nine-sliced at goalsSlice: also the
+	-- mission's and the Battle Arena's name bar (PlaceBar.luau)
+	goalsPanel = "rbxassetid://92902771586561",
+	goalsSlice = Rect.new(160, 160, 864, 494),
 }
 function Art.set(image, name)
 	local rect = sprites[name]

@@ -71,6 +71,20 @@ function Levitation.active()
 	return active ~= nil
 end
 
+-- Lands early (since 2026-12-14: a press of Jump while afloat, or a stun): the float starts sinking now, as it does when
+-- its time runs out, and the server is told, so the others stop drawing it.
+local hinted = false
+local function land()
+	local a = active
+	if not a or a.sinking then
+		return
+	end
+	a.sinking = os.clock()
+	Remotes.Levitate:FireServer("stop")
+	ctx.gestures.hold(a.char, nil)
+end
+Levitation.land = land
+
 local function lift()
 	local char, hum, root = parts()
 	if not root or not hum or hum.Health <= 0 or active then
@@ -80,8 +94,8 @@ local function lift()
 	if not cape or not char:FindFirstChild("WizardCape") then
 		return -- no cape, no levitation: a double jump is only a jump
 	end
-	if BLOCKED[hum:GetState()] or hum.Sit or ctx.busy() then
-		return
+	if BLOCKED[hum:GetState()] or hum.Sit or ctx.busy() or player:GetAttribute("Stunned") then
+		return -- a stun in the Battle Arena holds them on the ground
 	end
 	local now = os.clock()
 	if now < readyAt or not landed then
@@ -102,8 +116,10 @@ local function lift()
 	lv.VectorVelocity = Vector3.new(0, Config.LevitateRise, 0)
 	lv.MaxForce = root.AssemblyMass * workspace.Gravity * 6 -- strong enough to hold, weak enough for a ceiling to stop it
 	lv.Parent = root
-	active = { char = char, hum = hum, root = root, lv = lv, start = now, stop = now + cape.float, target = target, cape = cape }
-	readyAt = now + cape.cooldown
+	-- the cape's float and cooldown, with the Sky Walker pass's more (Config.levitation; the server checks the same)
+	local float, cooldown = Config.levitation(cape, player:GetAttribute("SkyWalker"))
+	active = { char = char, hum = hum, root = root, lv = lv, start = now, stop = now + float, target = target, cape = cape }
+	readyAt = now + cooldown
 	landed = false
 	Remotes.Levitate:FireServer()
 	ctx.gestures.hold(char, "Levitate", active.stop)
@@ -113,11 +129,23 @@ local function lift()
 	if cape then
 		MagicCircles.flash(cape.circle, root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2 - 0.1, 0), 7, cape.color)
 	end
+	if not hinted then -- once a visit: how to come down
+		hinted = true
+		ctx.toast("Press Jump again to land", Color3.fromRGB(200, 196, 214))
+	end
 end
 
--- One press of Jump: the second within the window lifts off.
+-- One press of Jump: the second within the window lifts off; while afloat, a press lands (not within
+-- Config.LevitateLandGuard of the lift-off, so the lifting double press's own bounce does not).
 local function press()
 	local now = os.clock()
+	if active then
+		if now - active.start >= Config.LevitateLandGuard then
+			land()
+		end
+		lastPress = -1
+		return
+	end
 	if now - lastPress <= Config.LevitateDoubleTap then
 		lastPress = -1
 		lift()
@@ -143,6 +171,9 @@ local function steer()
 	end
 	local now = os.clock()
 	local feet = feetOf(a.hum, a.root)
+	if not a.sinking and player:GetAttribute("Stunned") then
+		land() -- a stun in the Battle Arena brings them down
+	end
 	if not a.sinking and now >= a.stop then
 		a.sinking = now
 	end

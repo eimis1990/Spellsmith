@@ -1,5 +1,5 @@
 -- The client's side of a mission run (wiki/concepts/missions.md): the loading screen and cinematic of the trip,
--- the objective panel while the player is on a run, and the completion view. The server owns the run
+-- the mission's bar while the player is on a run, and the completion view. The server owns the run
 -- (MissionService); this draws what it reports and asks only to leave.
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
@@ -11,6 +11,7 @@ local HUDArt = require(game:GetService("ReplicatedStorage").Spellsmith.HUDArt)
 local UI = require(script.Parent.UIKit)
 local Loading = require(script.Parent.LoadingScreen)
 local Cutscene = require(script.Parent.Cutscene)
+local PlaceBar = require(script.Parent.PlaceBar)
 local T = UI.Theme
 
 local Mission = {}
@@ -35,7 +36,7 @@ local GATE_TOASTS = {
 }
 
 local ctx
-local panel, tally, leave, keyObjLabel, keyObjIcon, keySlots -- the objective panel & key extension
+local panel, missionName, keySlots -- the mission's bar (PlaceBar), its name label and the key slots under it
 local shownKeys = 0
 local pendingKeyAnim = {} -- [slotIndex] = true while a collected Golden Key is flying into its slot
 local complete -- the completion view's ScreenGui while it is up
@@ -82,42 +83,22 @@ local function rootPosition()
 	return root and root.Position
 end
 
----------------------------------------------------------------- objective panel
+---------------------------------------------------------------- the mission's bar
 
 local INK = Color3.fromRGB(66, 39, 20)
-local INK_DONE = Color3.fromRGB(58, 118, 56)
+
+-- The bar under the minimap (PlaceBar.luau, since 2026-12-14): the mission's name and Leave, and under it, while the
+-- mission has keys to find, a slot for each Golden Key, which fills as one is found (animateKeyToSlot). The objective
+-- panel before it also said the mission's number, the key and boss objectives and "Enemies defeated N / M".
+local SLOT, KEY = 40, 30 -- a key slot and the key in it, at the bar's scale (56 and 42 before 2026-12-14)
 
 local function refreshPanel()
 	local mission = Config.Missions[player:GetAttribute("Mission")]
 	panel.Parent.Enabled = mission ~= nil and not Cutscene.active()
 	if mission then
-		panel.Header.Text = "MISSION " .. mission.id
-		panel.Title.Text = mission.name
+		missionName.Text = mission.name
 		local keysHave = workspace:GetAttribute("MissionKeys") or 0
 		local keysNeed = workspace:GetAttribute("MissionKeysTotal") or (mission.keys or 0)
-		local gateState = workspace:GetAttribute("BossGateState") or "locked"
-		local keysDone = keysNeed > 0 and keysHave >= keysNeed
-		local gateUnlocked = gateState == "opening" or gateState == "open" or gateState == "sealed" or gateState == "sealing"
-		if keysNeed > 0 then
-			keyObjLabel.Visible = true
-			keyObjIcon.Visible = true
-			if gateUnlocked then
-				keyObjLabel.Text = "✓ Boss Gate Unlocked"
-				keyObjLabel.TextColor3 = INK_DONE
-			elseif keysDone then
-				keyObjLabel.Text = "Unlock the Boss Gate (E)"
-				keyObjLabel.TextColor3 = Color3.fromRGB(146, 86, 12)
-			else
-				keyObjLabel.Text = string.format("%s (%d / %d)", mission.keyObjective or ("Collect " .. keysNeed .. " Golden Keys"), math.min(keysHave, keysNeed), keysNeed)
-				keyObjLabel.TextColor3 = INK
-			end
-		else
-			keyObjLabel.Visible = false
-			keyObjIcon.Visible = false
-		end
-		panel.Objective.Text = mission.objective
-		tally.Text = string.format("Enemies defeated  %d / %d", workspace:GetAttribute("MissionDefeated") or 0, workspace:GetAttribute("MissionTotal") or 0)
-
 		if keySlots then
 			keySlots.Holder.Visible = keysNeed > 0
 			for i, slot in ipairs(keySlots.Slots) do
@@ -125,9 +106,9 @@ local function refreshPanel()
 				local hasKey = i <= keysHave
 				if hasKey and not slot.Key.Visible and not pendingKeyAnim[i] then
 					slot.Key.Visible = true
-					slot.Key.Size = UDim2.fromOffset(10, 10)
+					slot.Key.Size = UDim2.fromOffset(KEY / 4, KEY / 4)
 					TweenService:Create(slot.Key, TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-						Size = UDim2.fromOffset(42, 42),
+						Size = UDim2.fromOffset(KEY, KEY),
 					}):Play()
 				elseif not hasKey then
 					pendingKeyAnim[i] = nil
@@ -144,85 +125,24 @@ end
 
 local function buildPanel()
 	local gui = UI.new("ScreenGui", { Name = "SpellsmithMission", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
-	panel = UI.new("ImageLabel", { Name = "Objective", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(324, 176) }, gui)
-	HUDArt.set(panel, "parchment")
-	local ink = INK
-	local scale = UI.new("UIScale", {}, panel)
-	UI.label({ Name = "Header", Position = UDim2.fromOffset(44, 20), Size = UDim2.fromOffset(236, 16), FontFace = T.Heavy, TextSize = 12, TextColor3 = ink, TextXAlignment = LEFT }, panel, false)
-	UI.label({ Name = "Title", Position = UDim2.fromOffset(44, 36), Size = UDim2.fromOffset(236, 26), TextSize = 21, TextColor3 = ink, FontFace = T.Title, TextXAlignment = LEFT }, panel, false)
-
-	-- Objective 1: Collect 2 Golden Keys
-	keyObjIcon = UI.new("ImageLabel", { Name = "KeyIcon", BackgroundTransparency = 1, Position = UDim2.fromOffset(44, 68), Size = UDim2.fromOffset(20, 20), Image = HUDArt.keyGolden }, panel)
-	keyObjLabel = UI.label({ Name = "KeyObjective", Position = UDim2.fromOffset(70, 66), Size = UDim2.fromOffset(212, 24), FontFace = T.Heavy, TextSize = 14, TextColor3 = ink, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, panel, false)
-
-	-- Objective 2: Defeat the Crystal Guardian
-	UI.image("orn_gem", { Position = UDim2.fromOffset(44, 96), Size = UDim2.fromOffset(20, 20) }, panel)
-	UI.label({ Name = "Objective", Position = UDim2.fromOffset(70, 94), Size = UDim2.fromOffset(212, 24), FontFace = T.Heavy, TextSize = 14, TextColor3 = ink, TextXAlignment = LEFT, TextTruncate = Enum.TextTruncate.AtEnd }, panel, false)
-
-	tally = UI.label({ Name = "Tally", Position = UDim2.fromOffset(44, 130), Size = UDim2.fromOffset(154, 22), FontFace = T.Bold, TextSize = 13, TextColor3 = ink, TextXAlignment = LEFT }, panel, false)
-	-- leaving takes two clicks, so a stray one does not end a run
-	local LEAVE_IDLE = Color3.fromRGB(168, 44, 52)
-	local LEAVE_HOVER = Color3.fromRGB(194, 54, 64)
-	local LEAVE_ARMED = Color3.fromRGB(205, 36, 46)
-	local LEAVE_ARMED_HOVER = Color3.fromRGB(224, 48, 58)
-	leave = UI.button({
-		Name = "Leave",
-		Position = UDim2.fromOffset(206, 130),
-		Size = UDim2.fromOffset(74, 22),
-		BackgroundColor3 = LEAVE_IDLE,
-		BackgroundTransparency = 0,
-		Text = "Leave",
-		FontFace = T.Heavy,
-		TextSize = 12,
-		TextColor3 = Color3.fromRGB(255, 246, 224),
-		TextXAlignment = Enum.TextXAlignment.Center,
-	}, panel)
-	UI.corner(leave, 5)
-	local leaveStroke = UI.stroke(leave, Color3.fromRGB(212, 168, 86), 1.4, 0.1)
-	local armed, hovered = 0, false
-	local function paintLeave()
-		local isArmed = os.clock() < armed
-		leave.BackgroundColor3 = if isArmed then (hovered and LEAVE_ARMED_HOVER or LEAVE_ARMED) else (hovered and LEAVE_HOVER or LEAVE_IDLE)
-		leaveStroke.Color = isArmed and Color3.fromRGB(248, 206, 110) or Color3.fromRGB(212, 168, 86)
-	end
-	leave.MouseEnter:Connect(function()
-		hovered = true
-		paintLeave()
-	end)
-	leave.MouseLeave:Connect(function()
-		hovered = false
-		paintLeave()
-	end)
-	leave.Activated:Connect(function()
-		if os.clock() < armed then
-			ctx.leaveMission()
-		else
-			armed = os.clock() + 3
-			leave.Text = "Confirm?"
-			paintLeave()
-			task.delay(3, function()
-				if os.clock() >= armed then
-					leave.Text = "Leave"
-					paintLeave()
-				end
-			end)
-		end
+	panel, missionName = PlaceBar.new(gui, "", function()
+		ctx.leaveMission()
 	end)
 
-	-- Extension below the parchment card: right-aligned engraved square key slots (2 in Mission 1, 3 in Mission 2).
+	-- the key slots, right-aligned under the bar (2 in Mission 1, 3 in Missions 2 and 3)
 	local holder = UI.new("Frame", {
 		Name = "KeySlots",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -18, 1, 6),
-		Size = UDim2.fromOffset(254, 56),
+		Position = UDim2.new(1, -4, 0, PlaceBar.HEIGHT + 5),
+		Size = UDim2.fromOffset(4 * SLOT + 3 * 8, SLOT),
 	}, panel)
 	local slotLayout = Instance.new("UIListLayout")
 	slotLayout.FillDirection = Enum.FillDirection.Horizontal
 	slotLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 	slotLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	slotLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	slotLayout.Padding = UDim.new(0, 10)
+	slotLayout.Padding = UDim.new(0, 8)
 	slotLayout.Parent = holder
 	local slots = {}
 	for i = 1, 4 do
@@ -230,7 +150,7 @@ local function buildPanel()
 			Name = "KeySlot" .. i,
 			BackgroundTransparency = 1,
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(56, 56),
+			Size = UDim2.fromOffset(SLOT, SLOT),
 		}, holder)
 		HUDArt.set(box, "menu")
 		UI.new("ImageLabel", {
@@ -238,7 +158,7 @@ local function buildPanel()
 			BackgroundTransparency = 1,
 			AnchorPoint = CENTER,
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(42, 42),
+			Size = UDim2.fromOffset(KEY, KEY),
 			Image = HUDArt.keyEngraved,
 			ZIndex = 2,
 		}, box)
@@ -247,7 +167,7 @@ local function buildPanel()
 			BackgroundTransparency = 1,
 			AnchorPoint = CENTER,
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(42, 42),
+			Size = UDim2.fromOffset(KEY, KEY),
 			Image = HUDArt.keyGolden,
 			Visible = false,
 			ZIndex = 3,
@@ -256,32 +176,20 @@ local function buildPanel()
 			Name = "SlotGlow",
 			AnchorPoint = CENTER,
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(48, 48),
+			Size = UDim2.fromOffset(SLOT - 6, SLOT - 6),
 			BackgroundColor3 = Color3.fromRGB(255, 224, 96),
 			BackgroundTransparency = 1,
 			ZIndex = 4,
 		}, box)
-		UI.corner(glow, 8)
-		local glowStroke = UI.stroke(glow, Color3.fromRGB(255, 232, 128), 2.6, 1)
+		UI.corner(glow, 6)
+		local glowStroke = UI.stroke(glow, Color3.fromRGB(255, 232, 128), 2.2, 1)
 		slots[i] = { Box = box, Key = keyImg, Glow = glow, GlowStroke = glowStroke }
 	end
 	keySlots = { Holder = holder, Slots = slots }
 
-	local compass = player.PlayerGui:WaitForChild("SpellsmithHUD"):WaitForChild("Minimap")
-	local function place()
-		scale.Scale = compass.UIScale.Scale
-		panel.Position = UDim2.new(1, -12, 0, compass.Position.Y.Offset + compass.AbsoluteSize.Y + 10)
-	end
-	compass:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-	compass:GetPropertyChangedSignal("Position"):Connect(place)
-	place()
-
 	player:GetAttributeChangedSignal("Mission"):Connect(refreshPanel)
-	workspace:GetAttributeChangedSignal("MissionDefeated"):Connect(refreshPanel)
-	workspace:GetAttributeChangedSignal("MissionTotal"):Connect(refreshPanel)
 	workspace:GetAttributeChangedSignal("MissionKeys"):Connect(refreshPanel)
 	workspace:GetAttributeChangedSignal("MissionKeysTotal"):Connect(refreshPanel)
-	workspace:GetAttributeChangedSignal("BossGateState"):Connect(refreshPanel)
 	refreshPanel()
 end
 
@@ -469,7 +377,7 @@ end
 
 ---------------------------------------------------------------- the trip
 
-local function setMissionHud(visible) -- the objective panel steps out with the HUD during cinematics
+local function setMissionHud(visible) -- the mission's bar steps out with the HUD during cinematics
 	ctx.setHud(visible)
 	panel.Parent.Enabled = visible and Config.Missions[player:GetAttribute("Mission")] ~= nil
 end
@@ -522,7 +430,7 @@ local function burst3D(pos, color, sizeStart, sizeEnd, duration)
 end
 
 -- Non-fullscreen Golden Key pickup celebration: pops the golden key right out of the chest in screen space,
--- arcs smoothly straight into its engraved square slot below the Mission parchment, and locks in with a glow + chime!
+-- arcs smoothly straight into its engraved square slot below the mission's bar, and locks in with a glow + chime!
 local function animateKeyToSlot(slotIdx, worldPos)
 	local slot = keySlots and keySlots.Slots[slotIdx]
 	local gui = panel and panel.Parent
@@ -594,7 +502,7 @@ local function animateKeyToSlot(slotIdx, worldPos)
 	}):Play()
 	task.wait(0.22)
 
-	-- Phase 3: fly straight into the exact center of the engraved square slot below the Mission panel
+	-- Phase 3: fly straight into the exact center of the engraved square slot below the mission's bar
 	local targetPos = slot.Box.AbsolutePosition + slot.Box.AbsoluteSize * 0.5 - gui.AbsolutePosition
 	local endSize = math.max(30, math.floor(slot.Box.AbsoluteSize.X * 0.76 + 0.5))
 	TweenService:Create(fly, TweenInfo.new(0.52, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut), {
@@ -616,9 +524,9 @@ local function animateKeyToSlot(slotIdx, worldPos)
 	if (workspace:GetAttribute("MissionKeys") or 0) >= slotIdx then
 		ctx.sound("coin")
 		slot.Key.Visible = true
-		slot.Key.Size = UDim2.fromOffset(58, 58)
+		slot.Key.Size = UDim2.fromOffset(KEY * 1.4, KEY * 1.4)
 		TweenService:Create(slot.Key, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Size = UDim2.fromOffset(42, 42),
+			Size = UDim2.fromOffset(KEY, KEY),
 		}):Play()
 		if slot.Glow and slot.GlowStroke then
 			slot.Glow.BackgroundTransparency = 0.25
@@ -635,14 +543,14 @@ local function animateKeyToSlot(slotIdx, worldPos)
 			Name = "KeySlotRing",
 			AnchorPoint = CENTER,
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(54, 54),
+			Size = UDim2.fromOffset(SLOT - 2, SLOT - 2),
 			BackgroundTransparency = 1,
 			ZIndex = 10,
 		}, slot.Box)
 		UI.corner(ring, 12)
 		local rStroke = UI.stroke(ring, Color3.fromRGB(255, 224, 96), 3.2, 0.05)
 		TweenService:Create(ring, TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.fromOffset(96, 96),
+			Size = UDim2.fromOffset(SLOT * 1.7, SLOT * 1.7),
 		}):Play()
 		TweenService:Create(rStroke, TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Transparency = 1,
@@ -666,6 +574,114 @@ local function closeSelector()
 		selector:Destroy()
 		selector = nil
 	end
+end
+
+-- Mission Select (since 2026-12-13, at the owner's word: "should be nicer ... make it larger and do proper scroll for
+-- mission and battle arena put at the top of the list"): the scroll card, 760 wide, as tall as the screen allows
+-- (SEL_H); its frame is 9-sliced, so only its plain middle stretches. Under the title a scrolling list: the Battle
+-- Arena first, in lilac, then each mission, each row with its place's loading picture. On a short screen (a phone) the
+-- card is shorter and the list scrolls further, so the text keeps its size.
+local SEL_W, SEL_H = 760, { 560, 720 } -- the card's width, and its least and most height, before its UIScale
+local SEL_ART, SEL_SLICE = Vector2.new(828, 739), Rect.new(100, 222, 728, 532) -- the frame image and its plain middle
+local ROW_H, ROW_GAP = 104, 10
+local LIST_TOP = 206 -- under the title, which sits under the frame's crest
+
+local function selectRow(list, entry, order)
+	local row = UI.button({
+		Name = entry.name,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -6, 0, ROW_H),
+		BackgroundColor3 = entry.arena and Color3.fromRGB(234, 216, 252) or Color3.fromRGB(246, 232, 198),
+		BackgroundTransparency = 0.02,
+		ZIndex = 3,
+	}, list)
+	UI.corner(row, 14)
+	UI.gradient(row, Color3.new(1, 1, 1), Color3.fromRGB(226, 214, 196))
+	local edge = UI.stroke(row, entry.arena and Color3.fromRGB(140, 92, 200) or Color3.fromRGB(162, 120, 62), 2.2, 0.1)
+
+	local picture = UI.image(entry.picture, {
+		Name = "Picture",
+		Position = UDim2.fromOffset(8, 8),
+		Size = UDim2.fromOffset(160, ROW_H - 16),
+		ZIndex = 4,
+	}, row)
+	picture.ScaleType = Enum.ScaleType.Crop
+	UI.corner(picture, 10)
+	UI.stroke(picture, entry.arena and Color3.fromRGB(120, 70, 180) or Color3.fromRGB(120, 84, 44), 2, 0.05)
+
+	UI.label({
+		Name = "Badge",
+		Position = UDim2.fromOffset(184, 12),
+		Size = UDim2.new(1, -330, 0, 18),
+		Text = entry.badge,
+		FontFace = T.Heavy,
+		TextSize = 13,
+		TextColor3 = entry.arena and Color3.fromRGB(110, 52, 160) or Color3.fromRGB(122, 62, 138),
+		TextXAlignment = LEFT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
+	}, row, false)
+	UI.label({
+		Name = "Name",
+		Position = UDim2.fromOffset(184, 31),
+		Size = UDim2.new(1, -330, 0, 32),
+		Text = entry.title,
+		FontFace = T.Title,
+		TextSize = 27,
+		TextColor3 = INK,
+		TextXAlignment = LEFT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
+	}, row, false)
+	UI.label({
+		Name = "Goal",
+		Position = UDim2.fromOffset(184, 66),
+		Size = UDim2.new(1, -330, 0, 20),
+		Text = entry.line,
+		FontFace = T.Bold,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(106, 74, 48),
+		TextXAlignment = LEFT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 4,
+	}, row, false)
+
+	local pill = UI.new("ImageLabel", {
+		Name = "EnterBtn",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(132, 58),
+		Image = HUDArt.missionCompleteButton,
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 4,
+	}, row)
+	UI.label({
+		Name = "EnterText",
+		Size = UDim2.fromScale(1, 1),
+		Text = entry.button,
+		FontFace = T.Title,
+		TextSize = 21,
+		TextColor3 = T.ButtonInk,
+		ZIndex = 5,
+	}, pill, false)
+
+	-- a row under the pointer lights up and its button grows a little
+	local function hover(on)
+		TweenService:Create(edge, TweenInfo.new(0.12), { Thickness = on and 3.4 or 2.2, Transparency = on and 0 or 0.1 }):Play()
+		TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = on and 0 or 0.02 }):Play()
+		TweenService:Create(pill, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(on and 140 or 132, on and 62 or 58) }):Play()
+	end
+	row.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	row.MouseLeave:Connect(function()
+		hover(false)
+	end)
+	row.Activated:Connect(function()
+		closeSelector()
+		entry.go()
+	end)
 end
 
 local function showMissionSelect()
@@ -695,158 +711,135 @@ local function showMissionSelect()
 		BackgroundTransparency = 1,
 		AnchorPoint = CENTER,
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(560, 496),
+		Size = UDim2.fromOffset(SEL_W, SEL_H[2]),
 		Image = HUDArt.missionCompletePanel,
-		ScaleType = Enum.ScaleType.Fit,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = SEL_SLICE,
+		SliceScale = SEL_W / SEL_ART.X,
 		Active = true,
 		ZIndex = 2,
 	}, gui)
 	local sc = UI.new("UIScale", {}, card)
-	local function fitCard()
-		local vp = workspace.CurrentCamera.ViewportSize
-		sc.Scale = math.clamp(math.min((vp.X - 32) / 560, (vp.Y - 32) / 496), 0.58, 1.12)
-	end
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitCard)
-	fitCard()
 
 	UI.label({
 		Name = "Heading",
-		Position = UDim2.fromOffset(60, 92),
-		Size = UDim2.fromOffset(440, 40),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 128),
+		Size = UDim2.fromOffset(560, 48),
 		Text = "Choose Your Path",
 		FontFace = T.Title,
-		TextSize = 32,
+		TextSize = 40,
 		TextColor3 = INK,
 		ZIndex = 3,
 	}, card, false)
 	UI.label({
 		Name = "Sub",
-		Position = UDim2.fromOffset(60, 128),
-		Size = UDim2.fromOffset(440, 24),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 174),
+		Size = UDim2.fromOffset(560, 24),
 		Text = "Set out on a mission, or test your spells on other wizards",
 		FontFace = T.Bold,
-		TextSize = 15,
+		TextSize = 17,
 		TextColor3 = Color3.fromRGB(112, 78, 52),
 		ZIndex = 3,
 	}, card, false)
 
-	-- one row a mission, and the Battle Arena last (since 2026-12-12), set apart in lilac
-	local entries = {}
-	for _, m in ipairs(Config.Missions) do
-		table.insert(entries, {
-			name = "Mission" .. m.id, badge = string.format("MISSION %d  ·  %d KEYS", m.id, m.keys or 0), title = m.name,
-			line = m.objective, button = "Enter", go = function()
-				ctx.enterMission(m.id)
-			end,
-		})
-	end
+	local list = UI.new("ScrollingFrame", {
+		Name = "List",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(66, LIST_TOP),
+		Size = UDim2.fromOffset(SEL_W - 120, 400),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Color3.fromRGB(150, 104, 56),
+		ScrollBarImageTransparency = 0.05,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
+		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+		ZIndex = 3,
+	}, card)
+	UI.new("UIListLayout", { Padding = UDim.new(0, ROW_GAP), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	UI.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 3) }, list)
+
+	-- the Battle Arena first (since 2026-12-13), then each mission
 	local fighting = 0
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Arena") then
 			fighting += 1
 		end
 	end
-	table.insert(entries, {
-		name = "Arena", arena = true, title = Config.Arena.name, button = "Fight",
+	selectRow(list, {
+		name = "Arena", arena = true, title = Config.Arena.name, button = "Fight", picture = "wallpaper_arena",
 		badge = string.format("PLAYER VS PLAYER  ·  %d / %d IN THE ARENA", fighting, Config.Arena.maxPlayers),
 		line = "Defeat other wizards inside the glowing ring", go = function()
 			ctx.enterArena()
 		end,
-	})
-	-- rows 80 tall, 88 apart; with more than three (since Mission 3, 2026-12-13) 62 tall and 66 apart, so all of them
-	-- fit above Close
-	local compact = #entries > 3
-	local rowH, step = if compact then 62 else 80, if compact then 66 else 88
-	local lift = if compact then 5 else 0 -- the row's lines move up this much
-	for idx, entry in ipairs(entries) do
-		local y = 158 + (idx - 1) * step
-		local row = UI.button({
-			Name = entry.name,
-			Position = UDim2.fromOffset(78, y),
-			Size = UDim2.fromOffset(404, rowH),
-			BackgroundColor3 = entry.arena and Color3.fromRGB(234, 216, 252) or Color3.fromRGB(244, 228, 192),
-			BackgroundTransparency = 0.05,
-			ZIndex = 3,
-		}, card)
-		UI.corner(row, 12)
-		UI.stroke(row, entry.arena and Color3.fromRGB(140, 92, 200) or Color3.fromRGB(162, 120, 62), 2.2, 0.08)
-
-		UI.label({
-			Name = "Badge",
-			Position = UDim2.fromOffset(18, 10 - lift),
-			Size = UDim2.fromOffset(250, 18),
-			Text = entry.badge,
-			FontFace = T.Heavy,
-			TextSize = 12,
-			TextColor3 = Color3.fromRGB(122, 62, 138),
-			TextXAlignment = LEFT,
-			ZIndex = 4,
-		}, row, false)
-		UI.label({
-			Name = "Name",
-			Position = UDim2.fromOffset(18, 27 - lift - (compact and 2 or 0)),
-			Size = UDim2.fromOffset(250, 26),
-			Text = entry.title,
-			FontFace = T.Title,
-			TextSize = if compact then 20 else 22,
-			TextColor3 = INK,
-			TextXAlignment = LEFT,
-			ZIndex = 4,
-		}, row, false)
-		UI.label({
-			Name = "Goal",
-			Position = UDim2.fromOffset(18, 53 - lift - (compact and 9 or 0)),
-			Size = UDim2.fromOffset(254, 20),
-			Text = entry.line,
-			FontFace = T.Bold,
-			TextSize = 13,
-			TextColor3 = Color3.fromRGB(106, 74, 48),
-			TextXAlignment = LEFT,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 4,
-		}, row, false)
-
-		local enterPill = UI.new("ImageLabel", {
-			Name = "EnterBtn",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(274, (rowH - 52) / 2),
-			Size = UDim2.fromOffset(116, 52),
-			Image = HUDArt.missionCompleteButton,
-			ScaleType = Enum.ScaleType.Fit,
-			ZIndex = 4,
-		}, row)
-		UI.label({
-			Name = "EnterText",
-			Size = UDim2.fromScale(1, 1),
-			Text = entry.button,
-			FontFace = T.Title,
-			TextSize = 18,
-			TextColor3 = T.ButtonInk,
-			ZIndex = 5,
-		}, enterPill, false)
-
-		row.Activated:Connect(function()
-			closeSelector()
-			entry.go()
-		end)
+	}, 0)
+	for _, m in ipairs(Config.Missions) do
+		local picture = "wallpaper_mission" .. m.id
+		selectRow(list, {
+			name = "Mission" .. m.id, badge = string.format("MISSION %d  ·  %d KEYS", m.id, m.keys or 0), title = m.name,
+			line = m.objective, button = "Enter", picture = if UI.Images[picture] then picture else "wallpaper_lobby",
+			go = function()
+				ctx.enterMission(m.id)
+			end,
+		}, m.id)
 	end
+
+	-- a soft fade at the list's foot while there is more below, so it reads as a list that goes on
+	local fade = UI.new("Frame", {
+		Name = "MoreBelow",
+		BackgroundColor3 = Color3.fromRGB(243, 228, 193),
+		BorderSizePixel = 0,
+		ZIndex = 6,
+		Active = false,
+	}, card)
+	UI.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.05) }, fade)
+	local function moreBelow()
+		local room = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y
+		fade.Visible = room > 2 and list.CanvasPosition.Y < room - 2
+	end
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(moreBelow)
+	list:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(moreBelow)
 
 	local cancel = UI.button({
 		Name = "Cancel",
 		AnchorPoint = CENTER,
-		Position = UDim2.fromOffset(280, 436),
-		Size = UDim2.fromOffset(132, 32),
+		Size = UDim2.fromOffset(150, 38),
 		BackgroundColor3 = Color3.fromRGB(142, 106, 66),
 		BackgroundTransparency = 0.1,
 		Text = "Close",
 		FontFace = T.Heavy,
-		TextSize = 15,
+		TextSize = 18,
 		TextColor3 = Color3.fromRGB(255, 244, 218),
-		ZIndex = 4,
+		ZIndex = 7,
 	}, card)
-	UI.corner(cancel, 8)
+	UI.corner(cancel, 9)
 	UI.stroke(cancel, Color3.fromRGB(218, 178, 102), 1.5, 0.15)
 	cancel.Activated:Connect(closeSelector)
+
+	-- sized to the screen: the scale from the width and a least height, then as tall as the screen leaves room for
+	local function fit()
+		local vp = workspace.CurrentCamera.ViewportSize
+		local scale = math.clamp(math.min((vp.X - 24) / SEL_W, (vp.Y - 16) / SEL_H[1]), 0.5, 1.05)
+		local h = math.clamp(math.floor((vp.Y - 16) / scale), SEL_H[1], SEL_H[2])
+		sc.Scale = scale
+		card.Size = UDim2.fromOffset(SEL_W, h)
+		local bottom = h - 118 -- the list ends above the frame's foot and Close
+		list.Size = UDim2.fromOffset(SEL_W - 120, bottom - LIST_TOP)
+		fade.Position = UDim2.fromOffset(66, bottom - 34)
+		fade.Size = UDim2.fromOffset(SEL_W - 140, 34)
+		cancel.Position = UDim2.new(0.5, 0, 0, h - 76)
+		moreBelow()
+	end
+	local resized = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	gui.Destroying:Connect(function()
+		resized:Disconnect()
+	end)
+	fit()
+	task.defer(moreBelow)
 end
 
 local handlers = {}

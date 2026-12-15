@@ -15,7 +15,10 @@ local Arena = require(script.Parent.ArenaService)
 local Spell = require(script.Parent.SpellService)
 local Store = require(script.Parent.StoreService)
 local Capes = require(script.Parent.CapeService)
-Store.start() -- the Coin Shop's Robux purchases: first, so a purchase waiting since a last visit is paid on joining
+local Rewards = require(script.Parent.RewardsService)
+local Boards = require(script.Parent.LeaderboardService)
+Store.start() -- the Robux purchases: first, so a purchase waiting since a last visit is paid on joining
+Rewards.start() -- daily rewards, gifts, quests, codes, friends and invites: before any progress loads (it restores quests)
 
 if RunService:IsStudio() then
 	print(string.format("[Spellsmith] spell self-check passed: %d spells", Factory.selfCheck()))
@@ -156,15 +159,27 @@ local function hold(player, char)
 	if isStaff then held:AddTag("SpellsmithHeldStaff") end
 end
 
+-- A new character walks at Config.WalkSpeed (24 since 2026-12-14; Roblox's default 16 before).
+local function setWalk(char)
+	local hum = char and char:WaitForChild("Humanoid", 5)
+	if hum then
+		hum.WalkSpeed = Config.WalkSpeed
+	end
+end
+
 local function onPlayer(player)
 	player.CharacterAdded:Connect(function(char)
 		task.spawn(Capes.characterAdded, player, char) -- the cape worn, once the avatar has loaded
+		setWalk(char)
+		Progression.applyHealth(player, true) -- health from level, rebirths and cape (wiki/concepts/player-stats.md)
 		char:WaitForChild("RightHand", 5)
 		hold(player, char)
 	end)
 	Progression.add(player) -- yields while the saved progress loads
+	setWalk(player.Character) -- the character may have come before the hook above
 	hold(player, player.Character)
 	Capes.dress(player) -- the character may have come before the saved cape did
+	Progression.applyHealth(player, true)
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -179,8 +194,20 @@ end)
 Remotes.Ready.OnServerEvent:Connect(function(player)
 	Progression.push(player)
 end)
-Remotes.Cast.OnServerEvent:Connect(function(player, slot, aim)
-	Spell.cast(player, slot, aim)
+Remotes.Cast.OnServerEvent:Connect(function(player, slot, aim, model)
+	Spell.cast(player, slot, aim, model) -- model: the enemy or wizard the aim rested on, if any
+end)
+-- Where a caster aims while a beam of theirs fires (since 2026-12-14): the beam swings after it. The remote is waited
+-- for, so a copy of the place that has not been given it yet still starts (its beams then keep to their target).
+task.spawn(function()
+	local aim = Remotes:WaitForChild("Aim", 30)
+	if not aim then
+		warn("[Spellsmith] no Remotes.Aim: beams will not follow their caster's aim (add the RemoteEvent, default.project.json)")
+		return
+	end
+	aim.OnServerEvent:Connect(function(player, point, model)
+		Spell.aim(player, point, model)
+	end)
 end)
 Remotes.SaveSpell.OnServerEvent:Connect(function(player, slot, config)
 	Progression.saveSpell(player, slot, config)
@@ -203,7 +230,7 @@ Remotes.Gear.OnServerEvent:Connect(function(player, action, id, purchaseId)
 		end
 	elseif action == "devPack" then
 		if RunService:IsStudio() then
-			Store.studioTest(player, id, purchaseId)
+			Store.studioTest(player, "pack", id, purchaseId)
 		end
 	else
 		Progression.gear(player, action, id)
@@ -265,7 +292,8 @@ Remotes.Teleport.OnServerEvent:Connect(function(player, from, to)
 		return
 	end
 	local now = os.clock()
-	if now - (lastTeleport[player] or 0) < Config.TeleportCooldown * 0.75 then
+	-- the Battle Arena's longer cooldown for a wizard there (Config.teleportCooldown)
+	if now - (lastTeleport[player] or 0) < Config.teleportCooldown(player:GetAttribute("Arena") == true) * 0.75 then
 		return
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -301,6 +329,41 @@ Players.PlayerRemoving:Connect(function(player)
 	lastShield[player] = nil
 	refusedAdmin[player] = nil
 end)
+
+-- A line every player in this server reads in their chat and as a toast (Announce, ui): a rebirth, a top cape bought.
+local function announce(text)
+	Remotes.Fx:FireAllClients("announce", { text = text })
+end
+
+-- The rest of the game's meta (since 2026-12-14): rebirths (wiki/concepts/rebirths.md); the daily reward, playtime gifts,
+-- daily quests and codes (RewardsService); the cape viewer's buttons (CapeService.request); and in Studio the test
+-- purchase of a pass, potion or bundle whose Roblox id is still 0 (StoreService.studioTest).
+Remotes.Meta.OnServerEvent:Connect(function(player, action, a, b)
+	if action == "rebirth" then
+		local count, why = Progression.rebirth(player)
+		if count then
+			Remotes.Fx:FireClient(player, "reborn", { rebirths = count })
+		elseif why then
+			Remotes.Fx:FireClient(player, "notice", { text = why })
+		end
+	elseif action == "daily" or action == "gift" or action == "quest" or action == "code" then
+		Rewards.request(player, action, a)
+	elseif action == "cape" then
+		Capes.request(player, a, b) -- "buy" | "wear" | "off", cape id
+	elseif action == "devBuy" then
+		if RunService:IsStudio() then
+			Store.studioTest(player, a, b) -- "pass" | "boost" | "bundle" | "pack", id
+		end
+	end
+end)
+Progression.onRebirth = function(player, count)
+	announce(string.format("%s has been reborn! Rebirth %d", player.DisplayName, count))
+end
+Capes.onBought = function(player, cape)
+	if cape.n >= 11 then
+		announce(string.format("%s unlocked the %s!", player.DisplayName, cape.name))
+	end
+end
 
 -- Mission entry (from the Mission Select prompt at the lobby portal) and early leaving; the Battle Arena's entry (the same
 -- Mission Select) and leaving (Leave at the top of the screen; its portal is wired in ArenaService). Nobody is in a run
@@ -354,6 +417,7 @@ Enemy.start()
 Portal.start()
 Mission.start()
 Arena.start()
+Boards.start() -- the lobby's leaderboards
 
 -- The shop's rack and wall show each wand and staff with its effects too.
 local goods = workspace:FindFirstChild("Map")

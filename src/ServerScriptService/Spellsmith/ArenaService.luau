@@ -11,7 +11,8 @@
 -- stops their casting (the Dazed attribute), and a knockback or a pull moves them on their own client ("shove"). The
 -- last player to hit someone within Config.Arena.killCredit seconds of their fall gets the kill. A fallen player comes
 -- back on one of the safe zone's spawn pads. The portal in the south, or Leave at the top of the screen, goes back to the
--- lobby.
+-- lobby. The pads heal (since 2026-12-13): a player standing on one gets back Config.Arena.heal's share of their health
+-- a second, under green plus signs and sparkles that every client sees while it lasts.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -38,7 +39,7 @@ local function moveFar(player, char, cf)
 	end
 end
 local STEP = 0.15 -- the status loop
-local WALK = 16 -- a player's own walk speed (the Humanoid's default)
+local WALK = Config.WalkSpeed -- a player's own walk speed
 local RADIUS = 1.6 -- a player's body for the spells' hit tests (an enemy's def.radius)
 local DEF = { radius = RADIUS, name = "Wizard" } -- shared by every record: spells read def.radius, def.dummy, def.boss
 local EMPTY = table.freeze({})
@@ -85,10 +86,68 @@ end
 
 ---------------------------------------------------------------- statuses
 
+-- The healing's look: plus signs (tools/vfx/heal_textures.py) and sparkles rising round the body, and a green light.
+local PLUS = "rbxassetid://110879215577107"
+local function healEffects(root)
+	local list = {}
+	local green = ColorSequence.new(Color3.fromRGB(170, 255, 170), Color3.fromRGB(60, 220, 120))
+	local plus = Instance.new("ParticleEmitter")
+	plus.Name = "HealPlus"
+	plus.Texture = PLUS
+	plus.Color = green
+	plus.LightEmission = 0.7
+	plus.LightInfluence = 0
+	plus.Rate = 10
+	plus.Lifetime = NumberRange.new(1.2, 1.8)
+	plus.Speed = NumberRange.new(3, 5)
+	plus.Drag = 1.2
+	plus.Acceleration = Vector3.new(0, 2, 0)
+	plus.SpreadAngle = Vector2.new(55, 55) -- up and out round the body, so they show past it
+	plus.EmissionDirection = Enum.NormalId.Top
+	plus.Shape = Enum.ParticleEmitterShape.Box
+	plus.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	plus.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.18, 1.4), NumberSequenceKeypoint.new(1, 0.8) })
+	plus.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.05),
+		NumberSequenceKeypoint.new(0.75, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Name = "HealSparkle"
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(220, 255, 210), Color3.fromRGB(90, 240, 140))
+	sparkle.LightEmission = 1
+	sparkle.LightInfluence = 0
+	sparkle.Rate = 16
+	sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkle.Speed = NumberRange.new(3, 6)
+	sparkle.Drag = 1.5
+	sparkle.SpreadAngle = Vector2.new(35, 35)
+	sparkle.EmissionDirection = Enum.NormalId.Top
+	sparkle.Shape = Enum.ParticleEmitterShape.Box
+	sparkle.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	sparkle.Transparency = NumberSequence.new(0.1, 1)
+	local light = Instance.new("PointLight")
+	light.Name = "HealGlow"
+	light.Color = Color3.fromRGB(110, 255, 150)
+	light.Range = 8
+	light.Brightness = 0.7
+	light.Shadows = false
+	for _, item in { plus, sparkle, light } do
+		item.Enabled = false
+		item.Parent = root
+		table.insert(list, item)
+	end
+	return list
+end
+
 local function emitters(rec, kind)
 	rec.emitters = rec.emitters or {}
 	local list = rec.emitters[kind]
 	if list then
+		return list
+	end
+	if kind == "heal" then
+		list = rec.root and healEffects(rec.root) or {}
+		rec.emitters[kind] = list
 		return list
 	end
 	list = {}
@@ -110,6 +169,7 @@ local function clearStatuses(rec)
 	rec.burn, rec.poison = nil, nil
 	rec.slowUntil, rec.chillUntil, rec.slowFactor = 0, 0, 1
 	rec.stunUntil, rec.crackUntil, rec.crackFactor = 0, 0, 1
+	rec.stunFreeAt = 0 -- when they can be stunned again (a stun's end plus Config.Arena.stunImmunity)
 	rec.soakUntil, rec.soakMult, rec.dazeUntil = 0, 1, 0
 	for _, list in pairs(rec.emitters or {}) do
 		for _, pe in list do
@@ -118,6 +178,23 @@ local function clearStatuses(rec)
 	end
 	if rec.player.Parent then
 		rec.player:SetAttribute("Dazed", nil)
+		rec.player:SetAttribute("Stunned", nil)
+	end
+end
+
+-- Holds a stunned player still, or lets them go: walk and jump at nothing, and the Stunned attribute, which their own
+-- client reads to refuse casting, the teleport and levitation (SpellService refuses a stunned cast too).
+local function freeze(rec, stunned, speed)
+	rec.frozen = stunned
+	if rec.hum and rec.hum.Parent then
+		if rec.jump then
+			rec.hum.JumpHeight = stunned and 0 or rec.jump.height
+			rec.hum.JumpPower = stunned and 0 or rec.jump.power
+		end
+		rec.hum.WalkSpeed = speed
+	end
+	if rec.player.Parent and (rec.player:GetAttribute("Stunned") == true) ~= stunned then
+		rec.player:SetAttribute("Stunned", stunned or nil)
 	end
 end
 
@@ -147,6 +224,9 @@ local function onDied(rec, hum)
 	if krec and killer ~= victim and os.clock() - rec.lastHitT <= SETTINGS.killCredit then
 		krec.kills += 1
 		killer:SetAttribute("ArenaKills", krec.kills)
+		if Progression.onEvent then
+			Progression.onEvent(killer, "arena", 1) -- the daily quests
+		end
 	else
 		killer = nil
 	end
@@ -249,7 +329,16 @@ function Arena.damage(rec, amount, elementId, attacker, raw)
 		return 0, false
 	end
 	local now = os.clock()
-	local mult = raw and 1 or SETTINGS.damage * Progression.defense(rec.player, elementId) -- a cape resists its elements
+	local mult = 1
+	if not raw then
+		-- their item's defense, their cape's resistance to the element and their shield, which together take at most
+		-- Config.Arena.maxReduction off; 0 is an ultimate's invoke, which nothing gets through
+		local share = Progression.defense(rec.player, elementId)
+		if share > 0 then
+			share = math.max(share, 1 - SETTINGS.maxReduction)
+		end
+		mult = SETTINGS.damage * share
+	end
 	if now < rec.crackUntil then
 		mult *= rec.crackFactor
 	end
@@ -263,7 +352,12 @@ function Arena.damage(rec, amount, elementId, attacker, raw)
 	if attacker and attacker ~= rec.player then
 		rec.lastHit = attacker
 		rec.lastHitT = now
+		local arec = records[attacker]
+		if arec then
+			arec.combatT = now -- they are fighting: the pads do not heal them for a while (healOnPad)
+		end
 	end
+	rec.combatT = now
 	rec.hum:TakeDamage(dmg)
 	if rec.hum.Health <= 0 then
 		rec.dead = true
@@ -293,8 +387,17 @@ function Arena.applyStatus(rec, element, hitDamage, attacker)
 		rec.slowFactor = status.factor
 		rec.slowUntil = now + ccTime
 		rec.chillUntil = rec.slowUntil
+	elseif kind == "root" then -- held nearly still, with none of a chill's frost (a ready spell's thorns)
+		rec.slowFactor = now < rec.slowUntil and math.min(rec.slowFactor, status.factor) or status.factor
+		rec.slowUntil = math.max(rec.slowUntil, now + ccTime)
 	elseif kind == "stun" then
-		rec.stunUntil = math.max(rec.stunUntil, now + ccTime)
+		-- its spell's full time (cc does not shorten it), at most stunMax; a wizard who has just been stunned cannot be
+		-- stunned again until stunImmunity seconds after it ended, so stuns cannot be chained
+		if now >= rec.stunFreeAt then
+			rec.stunUntil = now + math.min(status.duration, SETTINGS.stunMax)
+			rec.stunFreeAt = rec.stunUntil + SETTINGS.stunImmunity
+			freeze(rec, true, 0) -- at once, not at the loop's next step
+		end
 	elseif kind == "crack" then
 		rec.crackFactor = status.factor
 		rec.crackUntil = now + ccTime
@@ -344,6 +447,12 @@ end
 function Arena.dazed(player)
 	local rec = records[player]
 	return rec ~= nil and os.clock() < rec.dazeUntil
+end
+
+-- Whether this player is stunned now: no casting, and a beam of theirs ends (SpellService).
+function Arena.stunned(player)
+	local rec = records[player]
+	return rec ~= nil and os.clock() < rec.stunUntil
 end
 
 function Arena.has(player)
@@ -405,6 +514,22 @@ end
 
 ---------------------------------------------------------------- the loop
 
+-- Whether a player stands on a healing pad and is hurt: then it heals them by a step's share.
+local HEAL = SETTINGS.heal
+local function healOnPad(rec)
+	local hum, pos = rec.hum, rec.root.Position
+	if hum.Health >= hum.MaxHealth or os.clock() - (rec.combatT or -math.huge) < HEAL.after then
+		return false -- whole, or fresh from a fight: a pad heals only once a spell's hit is HEAL.after seconds old
+	end
+	for _, pad in spawns do
+		if flat(pos - pad).Magnitude <= HEAL.radius and pos.Y - pad.Y > -2 and pos.Y - pad.Y < 8 then
+			hum.Health = math.min(hum.MaxHealth, hum.Health + hum.MaxHealth * HEAL.rate * STEP)
+			return true
+		end
+	end
+	return false
+end
+
 local function step()
 	local now = os.clock()
 	local dots = {} -- burn and poison ticks this step, one "hits" event per element and attacker
@@ -412,6 +537,7 @@ local function step()
 		if rec.dead or not alive(rec) then
 			continue
 		end
+		local healing = healOnPad(rec)
 		for _, kind in { "burn", "poison" } do
 			local dot = rec[kind]
 			if dot then
@@ -443,12 +569,7 @@ local function step()
 			rec.hum.WalkSpeed = speed
 		end
 		if stunned ~= (rec.frozen == true) then
-			rec.frozen = stunned
-			if rec.jump then
-				rec.hum.JumpHeight = stunned and 0 or rec.jump.height
-				rec.hum.JumpPower = stunned and 0 or rec.jump.power
-			end
-			rec.hum.WalkSpeed = speed
+			freeze(rec, stunned, speed)
 		end
 		local dazed = now < rec.dazeUntil
 		if (player:GetAttribute("Dazed") == true) ~= dazed then
@@ -456,7 +577,7 @@ local function step()
 		end
 		local active = {
 			burn = rec.burn ~= nil, poison = rec.poison ~= nil, slow = now < rec.chillUntil, stun = stunned,
-			crack = now < rec.crackUntil, soak = now < rec.soakUntil, daze = dazed,
+			crack = now < rec.crackUntil, soak = now < rec.soakUntil, daze = dazed, heal = healing,
 		}
 		for kind, on in pairs(active) do
 			local list = (on or (rec.emitters and rec.emitters[kind])) and emitters(rec, kind)

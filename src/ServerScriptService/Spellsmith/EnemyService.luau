@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Fx = ReplicatedStorage:WaitForChild("Spellsmith"):WaitForChild("Remotes"):WaitForChild("Fx")
 local HUDArt = require(ReplicatedStorage.Spellsmith:WaitForChild("HUDArt"))
 local Defs = require(ReplicatedStorage.Spellsmith:WaitForChild("SpellDefinitions"))
+local Config = require(ReplicatedStorage.Spellsmith:WaitForChild("Config"))
 local storage = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
 local Kit = require(storage:WaitForChild("Kit"))
 local Brains = require(script.Parent:WaitForChild("EnemyBrains"))
@@ -104,6 +105,9 @@ local function buildEnemy(model, root, def, kind)
 	rig.Parent = model
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("EnemyKind", kind)
+	if def.fly then
+		model:SetAttribute("AimLift", def.fly + 1.5) -- the target lock's reticle sits on the flying body (TargetLock.luau)
+	end
 	model:SetAttribute("ArtTop", floor + rig:GetAttribute("MeshBottom") + rig:GetAttribute("MeshHeight"))
 	if def.colliders then -- { offset from the root's centre, size[, ghost] }
 		for _, c in def.colliders do
@@ -179,6 +183,7 @@ end
 -- element of its attacks (since 2026-12-13), which a player's wizard cape can resist (wiki/entities/wizard-capes.md).
 local Types = {
 	GreenSlime = {
+		gentle = true, -- Mission 1: no alarm, its enemies fight alone
 		element = "Nature",
 		-- gentle on purpose: a brand-new player standing still should survive well past the first kills
 		name = "Green Slime", hp = 35, speed = 7, damage = 3, attackRange = 5.5, attackCd = 1.5,
@@ -187,6 +192,7 @@ local Types = {
 		size = Vector3.new(3.2, 2.4, 3.2), color = Color3.fromRGB(95, 210, 90), build = buildEnemy,
 	},
 	FrostSlime = {
+		gentle = true, -- Mission 1: no alarm, its enemies fight alone
 		element = "Frost",
 		name = "Frost Slime", hp = 90, speed = 9, damage = 8, attackRange = 6, attackCd = 1.2,
 		aggro = 30, xp = 20, coins = 8, radius = 2.2, hop = true,
@@ -195,6 +201,7 @@ local Types = {
 		size = Vector3.new(4, 3, 4), color = Color3.fromRGB(120, 200, 255), build = buildEnemy,
 	},
 	Golem = {
+		gentle = true, -- Mission 1: no alarm, its enemies fight alone
 		element = "Earth",
 		name = "Armored Golem", hp = 200, speed = 6.5, attackRange = 8, attackCd = 2.8,
 		aggro = 32, xp = 45, coins = 20, radius = 3.2,
@@ -204,6 +211,7 @@ local Types = {
 		size = Vector3.new(5, 8, 3.5), color = Color3.fromRGB(125, 128, 140), build = buildEnemy,
 	},
 	Guardian = {
+		gentle = true, -- Mission 1: no alarm, its enemies fight alone
 		element = "Arcane",
 		name = "Crystal Guardian", boss = true, hp = 1000, speed = 5, attackRange = 9, attackCd = 3.2,
 		aggro = 44, xp = 200, coins = 100, radius = 5,
@@ -216,7 +224,8 @@ local Types = {
 	VenomSpitter = {
 		element = "Nature",
 		name = "Venom Spitter", hp = 110, speed = 10, attackRange = 30, attackCd = 2.4, keepAway = 10,
-		aggro = 34, xp = 22, coins = 9, radius = 2.3, hop = true, jump = 30,
+		aggro = 42, xp = 22, coins = 9, radius = 2.3, hop = true, jump = 30,
+		leap = true, -- a toad leaps from rest to rest and never glides along the ground (moveToward)
 		resist = { Water = 0.5 }, -- a toad: soaking water runs off it
 		glob = 12, spray = 9, puddle = 3, -- Venom Glob on landing, each Toxic Spray glob, the puddle every 0.5 s for 4 s
 		size = Vector3.new(4.2, 3.6, 4.4), color = Color3.fromRGB(140, 225, 70), build = buildEnemy, brain = "VenomSpitter",
@@ -225,7 +234,7 @@ local Types = {
 	SporeShaman = {
 		element = "Nature",
 		name = "Spore Shaman", hp = 140, speed = 8, attackRange = 32, attackCd = 2.8, keepAway = 12,
-		aggro = 36, xp = 30, coins = 12, radius = 1.9,
+		aggro = 44, xp = 30, coins = 12, radius = 1.9,
 		resist = { Arcane = 0.5 }, -- a mage: raw magic washes over it
 		burst = 14, bloom = 22, mend = 0.33, -- each Spore Burst orb, Fungal Bloom, Mend's share of an ally's health
 		size = Vector3.new(3, 6.4, 3), color = Color3.fromRGB(160, 110, 240), build = buildEnemy, brain = "SporeShaman",
@@ -234,7 +243,7 @@ local Types = {
 	MireBrute = {
 		element = "Earth",
 		name = "Mire Brute", hp = 320, speed = 7, attackRange = 9, attackCd = 2.6,
-		aggro = 38, xp = 60, coins = 26, radius = 3.4, pullable = false, ccMult = 0.5,
+		aggro = 44, xp = 60, coins = 26, radius = 3.4, pullable = false, ccMult = 0.5,
 		resist = { Earth = 0.5 }, -- it is made of stone
 		smash = 30, rush = 26, boulder = 24, -- Ground Slam, Mire Charge, Boulder Toss
 		size = Vector3.new(6, 10.6, 4.4), color = Color3.fromRGB(125, 135, 105), build = buildEnemy, brain = "MireBrute",
@@ -264,7 +273,7 @@ local Types = {
 	CrystalCrawler = {
 		element = "Earth",
 		name = "Crystal Crawler", hp = 300, speed = 8, attackRange = 30, attackCd = 2.6,
-		aggro = 36, xp = 55, coins = 24, radius = 3.4, pullable = false, ccMult = 0.5,
+		aggro = 44, xp = 55, coins = 24, radius = 3.4, pullable = false, ccMult = 0.5,
 		resist = { Earth = 0.5 }, -- granite plates
 		-- Crystal Charge, each shard of the Shard Volley, the Spine Burst after its Crystal Guard, the Crushing Bite;
 		-- guard: the share of a hit it takes while curled behind its spines
@@ -275,7 +284,7 @@ local Types = {
 	SporeStalker = {
 		element = "Nature",
 		name = "Spore Stalker", hp = 200, speed = 9, attackRange = 30, attackCd = 2.4, keepAway = 9,
-		aggro = 36, xp = 40, coins = 17, radius = 2.4,
+		aggro = 44, xp = 40, coins = 17, radius = 2.4,
 		resist = { Nature = 0.5 }, -- a walking spore garden
 		-- Spore Spit, each tick of a spore cloud (every 0.5 s, and it slows), each swipe of Root Claw, Root Snare
 		spit = 14, cloud = 3, claw = 16, snare = 16,
@@ -285,7 +294,7 @@ local Types = {
 	CrystalWingBat = {
 		element = "Arcane",
 		name = "Crystal-Wing Bat", hp = 100, speed = 15, attackRange = 26, attackCd = 2.2,
-		aggro = 38, xp = 30, coins = 13, radius = 2.6, fly = 6.5,
+		aggro = 46, xp = 30, coins = 13, radius = 2.6, fly = 6.5,
 		resist = { Wind = 0.5 }, -- it rides the wind
 		screech = 15, dive = 20, pod = 12, -- Sonic Screech, Dive Bomb, each Spore Pod
 		size = Vector3.new(3, 3, 3), color = Color3.fromRGB(190, 150, 255), build = buildEnemy, brain = "CrystalWingBat",
@@ -515,6 +524,14 @@ function EnemyService.spawn(typeId, position, opts)
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		hum.Parent = model
+		if def.leap then
+			-- it stops dead where it lands, on the frame it lands: the AI step comes only every 0.15 s
+			hum.StateChanged:Connect(function(_, new)
+				if new == Enum.HumanoidStateType.Landed then
+					hum:Move(Vector3.zero)
+				end
+			end)
+		end
 	end
 
 	local e = {
@@ -717,6 +734,7 @@ function EnemyService.damage(e, amount, elementId, player)
 		-- being hit provokes the enemy, so sniping from outside its territory still starts a fight
 		e.provoked = player
 		e.provokedUntil = os.clock() + 6
+		EnemyService.alarm(e, player, now) -- defined below, with the AI
 	end
 	if e.dormant then
 		EnemyService.wake(e, false) -- hit in its sleep: it wakes at once, with a roar but no cinematic
@@ -756,6 +774,9 @@ function EnemyService.applyStatus(e, element, hitDamage, player)
 		e.slowFactor = status.factor
 		e.slowUntil = now + ccTime
 		e.chillUntil = e.slowUntil
+	elseif kind == "root" then -- held nearly still, with none of a chill's frost (a ready spell's thorns, since 2026-12-14)
+		e.slowFactor = now < e.slowUntil and math.min(e.slowFactor, status.factor) or status.factor
+		e.slowUntil = math.max(e.slowUntil, now + ccTime)
 	elseif kind == "stun" then
 		e.stunUntil = math.max(e.stunUntil, now + ccTime)
 	elseif kind == "crack" then
@@ -943,10 +964,57 @@ local function livePlayers()
 	return list
 end
 
+-- The alarm (since 2026-12-13, at the owner's word: enemies "fight me one at the time"): an enemy that spots a player
+-- or is hit by one calls the others within ALARM studs of it, and every guard of the same chest, to that player: they
+-- are provoked for ALARM_TIME s and come to fight together. A sleeping boss is never called, nor Mission 1's enemies
+-- (the first mission stays gentle). An enemy that keeps fighting calls again every ALARM_EVERY s, so the others stay
+-- with it until the fight ends (a single call let them wander home after ALARM_TIME). At most once a second per enemy.
+local ALARM, ALARM_TIME, ALARM_EVERY = 48, 10, 3 -- studs, s called, s between calls while it fights
+local function alarm(e, player, now)
+	if now < (e.alarmedAt or 0) + 1 or e.def.gentle then
+		return
+	end
+	e.alarmedAt = now
+	local here = e.root.Position
+	for _, other in ipairs(enemies) do
+		if other ~= e and not other.dead and not other.dormant and not other.def.dummy and not other.def.gentle then
+			local there = other.root.Position
+			local near = flat(there - here).Magnitude <= ALARM and math.abs(there.Y - here.Y) < 20
+			if near or (e.guardKey and other.guardKey == e.guardKey) then
+				if other.provoked ~= player or now > (other.provokedUntil or 0) - 2 then
+					other.provoked = player
+					other.provokedUntil = now + ALARM_TIME
+				end
+			end
+		end
+	end
+end
+EnemyService.alarm = alarm
+
+-- A leaper (def.leap: the Venom Spitter, since 2026-12-13, at the owner's word: "frog enemies kinda slides after
+-- jumps") moves only in the air: from rest it jumps and leaps LEAP_BOOST times its speed, stops where it lands, rests,
+-- and leaps again; over a leap and a rest it covers about its walking speed. Slimes still hop as they glide.
+local LEAP_BOOST, LEAP_REST = 2.2, { 0.25, 0.45 } -- s resting between leaps
+
 local function moveToward(e, target, speed, now)
 	local offset = flat(target - e.root.Position)
 	if offset.Magnitude < 1.5 then
 		e.hum:Move(Vector3.zero)
+		return
+	end
+	if e.def.leap then
+		local airborne = e.hum.FloorMaterial == Enum.Material.Air
+		if not airborne and now < e.nextHop then
+			e.hum:Move(Vector3.zero) -- resting
+			return
+		end
+		e.hum.WalkSpeed = speed * LEAP_BOOST
+		e.hum:Move(offset.Unit)
+		if not airborne then
+			e.hum.Jump = true
+			local air = 2 * e.hum.JumpPower / workspace.Gravity
+			e.nextHop = now + air + LEAP_REST[1] + math.random() * (LEAP_REST[2] - LEAP_REST[1])
+		end
 		return
 	end
 	e.hum.WalkSpeed = speed
@@ -1421,6 +1489,10 @@ local function step()
 		end
 
 		local speed = def.speed * (now < e.slowUntil and e.slowFactor or 1)
+		if target and (e.spotted ~= target.player or now >= (e.alarmedAt or 0) + ALARM_EVERY) then
+			alarm(e, target.player, now) -- it has just spotted this player, or still fights them: it calls the others
+		end
+		e.spotted = target and target.player
 		if not target then
 			(def.brain and safeMove or moveToward)(e, e.home, def.speed, now)
 		elseif def.brain then
@@ -1471,7 +1543,7 @@ local function step()
 		if p.player:GetAttribute("Chilled") ~= chilled or (p.player:GetAttribute("Spored") == true) ~= spored then
 			p.player:SetAttribute("Chilled", chilled)
 			p.player:SetAttribute("Spored", spored or nil)
-			p.hum.WalkSpeed = (chilled or spored) and 9 or 16
+			p.hum.WalkSpeed = (chilled or spored) and Config.SlowedWalkSpeed or Config.WalkSpeed
 		end
 	end
 end

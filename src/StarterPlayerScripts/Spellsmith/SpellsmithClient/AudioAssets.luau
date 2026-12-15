@@ -3,6 +3,7 @@
 -- plays, through Sound.PlaybackRegion. Names ending in an element's id (_Fire, _Earth) are picked by element.
 -- regions belong to sheet, regions2 to sheet2, regions3 to sheet3, regions4 to sheet4. The client looks in sheet4
 -- first: its heavier spell sounds (2026-12-12) take the place of the same names on the older sheets.
+-- regions5 belong to sheet5 (2026-12-14): the mythic spells' signature sounds and the stun, names no other sheet has.
 return {
 	sheet = "rbxassetid://120619419469021",
 	sheetLength = 37.1603,
@@ -141,8 +142,24 @@ return {
 		sub_thump = { 67.935805, 68.435805 },
 		sub_drop = { 68.735805, 70.335805 },
 	},
+	sheet5 = "rbxassetid://92442096908412",
+	regions5 = {
+		sig_DragonsBreath = { 0.3, 3.589002 },
+		sig_GlacialLance = { 3.889002, 6.131723 },
+		sig_ThunderCage = { 6.431723, 9.181859 },
+		sig_Worldbreaker = { 9.481859, 12.190113 },
+		sig_TempestAscendant = { 12.490113, 14.85932 },
+		sig_Tsunami = { 15.15932, 18.25619 },
+		sig_BriarheartEruption = { 18.55619, 21.454671 },
+		sig_AstralBarrage = { 21.754671, 23.744739 },
+		sig_Singularity = { 24.044739, 27.00712 },
+		sig_HeavensVerdict = { 27.30712, 31.274512 },
+		stun = { 31.574512, 32.278141 },
+	},
 	music = {
 		lobby = "rbxassetid://140723515476775",
-		mission1 = "rbxassetid://95412653232070",
+		mission1 = "rbxassetid://90540434538124",
+		mission2 = "rbxassetid://106191524329346",
+		mission3 = "rbxassetid://90515650574967",
 	},
 }

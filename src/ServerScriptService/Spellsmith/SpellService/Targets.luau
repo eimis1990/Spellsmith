@@ -51,6 +51,57 @@ return function(Enemy, Arena)
 		return out
 	end
 
+	-- The middle of a target's body, where a bolt or a beam cast at it goes: its root, raised for a flyer, whose body
+	-- hangs over the root that walks the ground (EnemyService's AimLift).
+	function Targets.centre(e)
+		local fly = e.def.fly
+		return if fly then e.root.Position + Vector3.new(0, fly + 1.5, 0) else e.root.Position
+	end
+
+	-- Half the height of a target's body for the bolts' and beams' tests: a wizard's, or an enemy's root (sized to its
+	-- body) and a little more, so a level bolt still meets a low slime and a tall golem as it always did.
+	function Targets.halfHeight(e)
+		if e.fighter then
+			return 2.6
+		end
+		local size = e.def.size
+		return math.max(size and size.Y / 2 or 0, e.def.radius) + 1.5
+	end
+
+	-- The target a cast was aimed at: the enemy or wizard whose model the caster's client named (the one under their
+	-- cursor, or locked), if this caster's spells can hit it now.
+	function Targets.find(cast, model)
+		if typeof(model) ~= "Instance" then
+			return nil
+		end
+		for _, e in ipairs(Targets.list(cast)) do
+			if e.model == model and not e.dead then
+				return e
+			end
+		end
+		return nil
+	end
+
+	-- How far along a straight flight (from `from` along the unit `dir`, `length` studs) a bolt or ray of half-width
+	-- `radius`, growing by `flare` a stud (a cone), meets the target's body, or nil. The body is an upright cylinder:
+	-- def.radius round its middle, halfHeight up and down. Since 2026-12-14 in three dimensions: a bolt that flies under
+	-- a floating wizard, or over a ducking slime's head, misses.
+	function Targets.onLine(e, from, dir, length, radius, flare)
+		local c = Targets.centre(e)
+		local rel = c - from
+		local t = math.clamp(rel:Dot(dir), 0, length)
+		local reach = radius + (flare or 0) * t
+		local dx, dz = rel.X - dir.X * t, rel.Z - dir.Z * t
+		local side = e.def.radius + reach
+		if dx * dx + dz * dz > side * side then
+			return nil
+		end
+		if math.abs(rel.Y - dir.Y * t) > Targets.halfHeight(e) + reach then
+			return nil
+		end
+		return t
+	end
+
 	function Targets.damage(e, amount, elementId, player)
 		if e.fighter then
 			return Arena.damage(e, amount, elementId, player)

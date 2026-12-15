@@ -59,6 +59,8 @@ then `tools/push_src.py` and `studio/build_mission2_enemies.luau` in Edit mode. 
 - **2026-12-13 — The Overlord's heart light at range 12 and brightness 1.1.** *Why:* at 18 and 2.0 it dyed the whole body pink in a playtest. *Instead of:* a light that outshone the texture.
 - **2026-12-13 — Weld the seams before anything else.** *Why:* the first frog's test pose tore at every UV seam. *Instead of:* decimating and weighting the mesh as glTF delivers it, split along its UV islands.
 
+- **2026-12-13 — The pipeline serves Mission 3 too.** `build.py`'s `main` takes the specs and folder, `upload.py` its folder and label, `write_data.py`'s `write` its specs, folder and module, and `studio/build_mission2_enemies.luau` its `MISSION`; Mission 2's data came out the same byte for byte ([[mission-3-enemies]]). *Why:* Mission 3's four enemies are built the same way. *Instead of:* a copy of each script.
+
 ## Related
 
-[[enemy-behavior]] · [[mission-2-map]] · [[venom-spitter]] · [[spore-shaman]] · [[mire-brute]] · [[mycelium-overlord]] · [[asset-kit]] · [[feedback-2026-12-13-mission-2-enemies-and-map]]
+[[enemy-behavior]] · [[mission-2-map]] · [[mission-3-enemies]] · [[venom-spitter]] · [[spore-shaman]] · [[mire-brute]] · [[mycelium-overlord]] · [[asset-kit]] · [[feedback-2026-12-13-mission-2-enemies-and-map]]

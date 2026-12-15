@@ -49,6 +49,12 @@
           },
           "Admin": {
             "$className": "RemoteEvent"
+          },
+          "Meta": {
+            "$className": "RemoteEvent"
+          },
+          "Aim": {
+            "$className": "RemoteEvent"
           }
         }
       }

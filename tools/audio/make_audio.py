@@ -121,9 +121,24 @@ MUSIC = {
     "lobby": (90, "Cozy whimsical fantasy village theme for the hub of a cartoon magic adventure game: warm plucked harp "
                   "and pizzicato strings, soft flute melody, light hand percussion and glockenspiel sparkles, playful and "
                   "magical, relaxed medium-slow tempo, steady and loopable, instrumental, no vocals"),
-    "mission1": (90, "Adventurous enchanted forest exploration music for a cartoon magic action game: bouncy light "
-                     "percussion, plucked strings, woodwinds and a hopeful brass motif, mysterious but upbeat, a sense of "
-                     "discovery with gentle tension, medium tempo, steady and loopable, instrumental, no vocals"),
+    # each mission its own, matched to its map and look (since 2026-12-13, wiki/concepts/audio.md); Mission 1's first
+    # track (90 s, "Adventurous enchanted forest exploration music ...") was played in every mission until then
+    "mission1": (120, "Bright adventurous woodland journey music for a cartoon magic action game, a sunny forest path "
+                      "with blossom trees, a frozen brook and snowy pines: lively pizzicato strings and marimba, a soaring "
+                      "flute and recorder melody, warm acoustic guitar strums, playful hand drums, hopeful horn calls, "
+                      "sparkling chimes, bright major key, medium-fast tempo around 110 BPM, steady and loopable, "
+                      "instrumental, no vocals"),
+    "mission2": (120, "Mysterious twilight swamp adventure music for a cartoon magic action game, a misty mire at sunset "
+                      "with glowing giant mushrooms, fireflies, a lily pond, a drowned temple and an old crypt: plucky "
+                      "marimba and kalimba over a slow swampy groove, bass clarinet and bassoon, soft muted trumpet, "
+                      "wooden percussion like guiro and woodblock, shimmering celesta, airy pads, minor key with a "
+                      "mischievous whimsical lilt, medium-slow tempo around 90 BPM, steady and loopable, instrumental, "
+                      "no vocals"),
+    "mission3": (120, "Awe-filled crystal cavern expedition music for a cartoon magic action game, glowing crystal caves "
+                      "and spore marshes under a purple starry night, an ancient giant asleep in the deep: glassy celesta "
+                      "and glass harmonica arpeggios, glittering harp, deep warm synth pads and low cello drones, echoing "
+                      "taiko and frame drums in the distance, a noble horn theme, dreamy and majestic, minor key, medium "
+                      "tempo around 100 BPM, steady and loopable, instrumental, no vocals"),
 }
 MUSIC_SAMPLES = 2  # two takes of each track, so the owner can pick by ear
 

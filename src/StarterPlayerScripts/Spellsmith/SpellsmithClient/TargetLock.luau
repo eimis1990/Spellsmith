@@ -16,14 +16,14 @@ local player = Players.LocalPlayer
 local RETICLE = "rbxassetid://128487731868407" -- the aim crosshair's ring (AimIndicator.luau)
 local RED = Color3.fromRGB(255, 70, 70)
 local SPIN = 70 -- degrees a second
--- The reticle is the body's size (its root part's, which EnemyService sizes to the body; a wizard's 5 studs) times
--- RETICLE_BODY, in studs, plus RETICLE_PAD pixels so a far one stays easy to see. Since 2026-12-13: until then it was
--- sized from the whole model, whose aura disc (a slowing enemy's, up to 24 studs across) blew it up to 48 studs, and a
--- gold Highlight outlined the model, aura disc included.
-local RETICLE_BODY, RETICLE_PAD, WIZARD = 1.3, 20, 5
+-- The reticle is a small ring of RETICLE_PX pixels at the body's middle, the same size near or far and on any enemy
+-- (since 2026-12-13, at the owner's word: "it should always be small"). Until then it was the body's size in studs
+-- (1.3 times, plus 20 pixels), which on a Mire Brute or the Overlord covered the whole creature; and before that it was
+-- sized from the whole model, whose aura disc blew it up to 48 studs.
+local RETICLE_PX, WIZARD = 58, 5
 
 local ctx -- { enemies = Folder, rivals() -> { character models }, root() -> BasePart? }
-local target, reticle, anchor, span = nil, nil, nil, 0
+local target, reticle, anchor = nil, nil, nil
 local pickParams = RaycastParams.new()
 pickParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -122,7 +122,6 @@ function Lock.set(model)
 		return
 	end
 	target = model
-	span = bodySize(model) * RETICLE_BODY
 	-- the reticle hangs on an invisible part of its own, moved every frame (placeReticle): an offset from the enemy's
 	-- own part went astray on a turned enemy and the reticle never showed
 	anchor = Instance.new("Part") -- made here, so only this player has it
@@ -134,7 +133,7 @@ function Lock.set(model)
 	reticle = Instance.new("BillboardGui")
 	reticle.Name = "SpellsmithLockReticle"
 	reticle.Adornee = anchor
-	reticle.Size = UDim2.new(span, RETICLE_PAD, span, RETICLE_PAD)
+	reticle.Size = UDim2.fromOffset(RETICLE_PX, RETICLE_PX)
 	reticle.AlwaysOnTop = true
 	reticle.LightInfluence = 0
 	local ring = Instance.new("ImageLabel")
@@ -166,7 +165,8 @@ local function placeReticle()
 	local camera = workspace.CurrentCamera
 	local char = player.Character
 	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
-	local point = target.PrimaryPart.Position
+	-- the body's middle: a flyer's model hangs AimLift studs over its root (EnemyService)
+	local point = target.PrimaryPart.Position + Vector3.new(0, target:GetAttribute("AimLift") or 0, 0)
 	local depth = (point - eye):Dot(look)
 	local k = 1
 	if char then
@@ -179,7 +179,6 @@ local function placeReticle()
 	end
 	reticle.AlwaysOnTop = k == 1
 	anchor.CFrame = CFrame.new(eye + (point - eye) * k) -- on the body's middle, or along the line of sight to it
-	reticle.Size = UDim2.new(span * k, RETICLE_PAD, span * k, RETICLE_PAD)
 end
 
 -- Every frame: the reticle turns and keeps behind the player, and the lock lets go once its target has fallen, gone, or

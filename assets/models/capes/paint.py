@@ -836,15 +836,775 @@ def paint_chrono(cv, rng):
     trims(cv, col["trim"], col["trim_dark"], width=0.1, metal=1.0)
 
 
+# ---------------------------------------------------------------- the ten capes of 2026-12-14 (tiers XI to XX)
+# Their glow is the cloth's own: soft gradients that rise from the hem, emblems that shine from their middle, lights
+# along the tentacles or between the scales; never stripes of neon (the owner, 2026-12-14).
+
+def fade_mask(cv, d0, d1):
+    """0 above d0 (studs down the back), 1 below d1, smooth between: a gradient towards the hem."""
+    t = np.clip((cv.D - d0) / max(1e-6, d1 - d0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def radial(cv, x, d, r, squash=1.0):
+    """exp falloff round (x, d): 1 at the centre, about 0.37 at r."""
+    return np.exp(-(((cv.X - x) ** 2 + ((cv.D - d) * squash) ** 2) / (r * r)))
+
+
+def blossom(draw, cx, cy, r, rot, fill=255):
+    """A cherry blossom: five round petals round a small centre."""
+    for i in range(5):
+        a = rot + 2 * math.pi * i / 5
+        px, py = cx + math.cos(a) * r * 0.55, cy + math.sin(a) * r * 0.55
+        pr = r * 0.48
+        draw.ellipse((px - pr, py - pr, px + pr, py + pr), fill=fill)
+    return (cx, cy)
+
+
+def paint_sakura(cv, rng):
+    """Silk crepe from blossom white to deep plum at the hem; two cherry branches climbing from the lower corners,
+    clusters of blossoms on them and petals drifting down; a round gold crest with a blossom high on the back. The
+    lower blossoms and petals glow softly, more the nearer the hem."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.45, col["mid"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(111)
+    cv.color *= (1 + 0.05 * noise(cv.X.shape, nrng, 40))[..., None]
+    blobs(cv, rng, 10, 0.3, 0.7, (255, 214, 232), 0.25)
+    branches = []
+    for side in (-1, 1):
+        pts = []
+        x, d = side * 1.25, L - 0.45
+        a = -math.pi / 2 - side * 0.75
+        for _ in range(12):
+            pts.append((x, d))
+            a += rng.uniform(-0.25, 0.25)
+            x += math.cos(a) * 0.17
+            d += math.sin(a) * 0.17
+        branches.append(pts)
+        for k in range(2, 10, 2):
+            bx, bd = pts[k]
+            ta = a + side * rng.choice((-1, 1)) * rng.uniform(0.5, 1.1)
+            twig = [(bx, bd)]
+            for _ in range(3):
+                bx += math.cos(ta) * 0.12
+                bd += math.sin(ta) * 0.12
+                twig.append((bx, bd))
+            branches.append(twig)
+    lines(cv, branches[:2], 0.05, col["branch"], height=0.5)
+    lines(cv, branches[2:], 0.025, col["branch"], height=0.4)
+    img, draw = cv.shapes()
+    centres = []
+    for pts in branches:
+        for (x, d) in pts[1:]:
+            if rng.random() < 0.75:
+                bx, bd = x + rng.uniform(-0.08, 0.08), d + rng.uniform(-0.08, 0.08)
+                r = rng.uniform(0.05, 0.1)
+                cx, cy = cv.sp(bx, bd)
+                blossom(draw, cx, cy, r * s, rng.uniform(0, 1.3))
+                centres.append((bx, bd, r))
+    flowers = cv.layer_mask(img) * cv.inside
+    img, draw = cv.shapes()
+    for _ in range(70):
+        pt = cv.where(rng, 0.15, dmin=0.5)
+        if not pt:
+            continue
+        cx, cy = cv.sp(*pt)
+        r = rng.uniform(0.02, 0.035) * s
+        a = rng.uniform(0, math.pi)
+        draw.polygon([(cx + math.cos(a + t) * r * (1.6 if k % 2 == 0 else 0.7), cy + math.sin(a + t) * r * (1.6 if k % 2 == 0 else 0.7))
+                      for k, t in enumerate(np.linspace(0, 2 * math.pi, 9)[:-1])], fill=255)
+    petals = cv.layer_mask(img) * cv.inside
+    cv.blend(flowers, col["petal"])
+    cv.blend(petals, col["petal"], 0.9)
+    img, draw = cv.shapes()
+    for bx, bd, r in centres:
+        cx, cy = cv.sp(bx, bd)
+        q = r * 0.22 * s
+        draw.ellipse((cx - q, cy - q, cx + q, cy + q), fill=255)
+    hearts = cv.layer_mask(img) * cv.inside
+    cv.blend(hearts, col["gold"])
+    low = fade_mask(cv, 0.35 * L, L)
+    cv.glow = np.maximum(cv.glow, np.maximum(flowers, petals * 0.8) * (0.25 + 0.75 * low))
+    cv.glow = np.maximum(cv.glow, hearts * 0.8)
+    cv.height = np.maximum(cv.height, flowers * 0.5 + petals * 0.3)
+    cx, cy = cv.sp(0.0, 0.78)
+    img, draw = cv.shapes()
+    draw.ellipse((cx - 0.3 * s, cy - 0.3 * s, cx + 0.3 * s, cy + 0.3 * s), outline=255, width=int(0.035 * s))
+    blossom(draw, cx, cy, 0.2 * s, -math.pi / 2)
+    crest = cv.layer_mask(img)
+    cv.blend(crest, col["gold"])
+    cv.metal = np.maximum(cv.metal, crest * 0.9)
+    cv.glow = np.maximum(cv.glow, crest * 0.45)
+    cv.height = np.maximum(cv.height, crest * 0.8)
+    trims(cv, col["trim"], col["trim_dark"], width=0.09)
+
+
+def paint_phoenix(cv, rng):
+    """A firebird's plumage: crimson at the shoulders burning down through flame orange to gold at the feather tips;
+    rows of painted feathers under the 3D feather cards, and a gold phoenix with spread wings high on the back. The
+    lower feathers glow, from nothing at mid-back to bright gold at the tips."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.35, col["mid"]), (0.75, col["low"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(122)
+    cv.color *= (1 + 0.06 * noise(cv.X.shape, nrng, 20))[..., None]
+    img, draw = cv.shapes()
+    simg, sdraw = cv.shapes()
+    d = 1.2
+    row = 0
+    while d < L - 0.1:
+        n = 9 + row % 2
+        for i in range(n):
+            u = (i + 0.5 * (row % 2) + 0.25) / n
+            w = specs.width(cv.c, d)
+            x = (u - 0.5) * w
+            fl, fw = 0.42, 0.13
+            cx, cy = cv.sp(x, d)
+            pts = []
+            for k in range(20):
+                t = k / 20 * 2 * math.pi
+                lx, ly = math.cos(t), math.sin(t)
+                pts.append((cx + ly * fw / 2 * (1 - 0.3 * lx) * s, cy + (lx * fl / 2 + fl / 2) * s))
+            draw.polygon(pts, outline=255, fill=0, width=int(0.01 * s))
+            sdraw.line((cx, cy, cx, cy + fl * 0.95 * s), fill=255, width=int(0.008 * s))
+        d += 0.32
+        row += 1
+    outline = cv.layer_mask(img) * cv.inside
+    shaft = cv.layer_mask(simg) * cv.inside
+    cv.blend(outline, col["gold"], 0.55)
+    cv.blend(shaft, col["gold"], 0.6)
+    cv.height = np.maximum(cv.height, outline * 0.5 + shaft * 0.4)
+    cx, cy = cv.sp(0.0, 0.85)
+    img, draw = cv.shapes()
+    draw.ellipse((cx - 0.06 * s, cy - 0.1 * s, cx + 0.06 * s, cy + 0.14 * s), fill=255)
+    draw.ellipse((cx - 0.045 * s, cy - 0.2 * s, cx + 0.045 * s, cy - 0.1 * s), fill=255)
+    for side in (-1, 1):
+        for k in range(5):
+            a = math.radians(-35 + k * 14)
+            length = (0.5 - 0.05 * k) * s
+            bx, by = cx + side * 0.04 * s, cy - 0.02 * s
+            ex, ey = bx + side * math.cos(a) * length, by + math.sin(a) * length
+            draw.polygon([(bx, by - 0.02 * s), (ex, ey), (bx, by + 0.04 * s)], fill=255)
+    for k in range(3):
+        a = math.radians(90 + (k - 1) * 18)
+        ex, ey = cx + math.cos(a) * 0.45 * s, cy + 0.12 * s + math.sin(a) * 0.45 * s
+        draw.polygon([(cx - 0.04 * s, cy + 0.1 * s), (ex, ey), (cx + 0.04 * s, cy + 0.1 * s)], fill=255)
+    bird = cv.layer_mask(img)
+    cv.blend(cv.layer_mask(img, blur=8), col["low"], 0.5)
+    cv.blend(bird, col["gold"])
+    cv.metal = np.maximum(cv.metal, bird * 0.85)
+    cv.glow = np.maximum(cv.glow, bird * 0.75)
+    cv.height = np.maximum(cv.height, bird * 0.8)
+    low = fade_mask(cv, 0.45 * L, L)
+    cv.glow = np.maximum(cv.glow, low * 0.6 * cv.inside)
+    trims(cv, col["trim"], col["trim_dark"], width=0.09)
+
+
+def paint_aurora(cv, rng):
+    """Night-blue silk under the northern lights: three curtains of light made of fine vertical rays, teal and green
+    fading to violet and pink, brightest along their lower edge; a sprinkle of stars. The curtains are the glow."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    gradient(cv, [(0, col["top"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(133)
+    cv.color *= (1 + 0.04 * noise(cv.X.shape, nrng, 30))[..., None]
+    rays = 0.65 + 0.35 * np.clip(noise(cv.X.shape, nrng, 4) * 0.5 + noise(cv.X.shape, nrng, 2) * 0.5, -1, 1)
+    curtains = [(-0.55, 0.7, 2.1, 0.32, 0.9, "teal", "violet"), (0.45, 1.3, 2.9, 0.36, 1.4, "green", "pink"),
+                (-0.1, 2.0, L - 0.1, 0.3, 2.2, "teal", "green")]
+    glow = np.zeros_like(cv.glow)
+    for x0, d0, d1, amp, phase, ca, cb in curtains:
+        xc = x0 + amp * np.sin(cv.D * 2.2 + phase)
+        width = 0.22 + 0.08 * np.sin(cv.D * 1.3 + phase * 2)
+        across = np.exp(-((cv.X - xc) / width) ** 2)
+        along = np.clip((cv.D - d0) / 0.25, 0, 1) * np.clip((d1 - cv.D) / 0.6, 0, 1)
+        lower = 0.5 + 0.5 * np.clip((cv.D - (d0 + d1) / 2) / ((d1 - d0) / 2), -1, 1)
+        inten = across * along * rays * (0.45 + 0.55 * lower)
+        t = np.clip((cv.D - d0) / max(0.01, d1 - d0), 0, 1)[..., None]
+        tint = rgb(col[ca]) * (1 - t) + rgb(col[cb]) * t
+        a = np.clip(inten * 0.95, 0, 1)[..., None]
+        cv.color = cv.color * (1 - a) + tint * a
+        glow = np.maximum(glow, inten)
+    cv.glow = np.maximum(cv.glow, np.clip(glow * 1.1, 0, 1) * cv.inside)
+    img, draw = cv.shapes()
+    for _ in range(140):
+        pt = cv.where(rng, 0.12)
+        if not pt:
+            continue
+        cx, cy = cv.sp(*pt)
+        r = rng.uniform(0.006, 0.016) * PPU * SS
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    stars = cv.layer_mask(img) * cv.inside
+    cv.blend(stars, col["star"])
+    cv.glow = np.maximum(cv.glow, stars * 0.7)
+    trims(cv, col["trim"], col["trim_dark"], width=0.08, metal=0.8)
+
+
+def paint_abyss(cv, rng):
+    """The deep sea: black-navy at the shoulders, deep blue, then teal at the tentacles' tips. A great glowing
+    jellyfish high on the back trails its tendrils down the cape's seven tentacles, each lit by a line of
+    bioluminescent spots that grow brighter and larger towards its tip."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.5, col["mid"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(144)
+    cv.color *= (1 + 0.06 * noise(cv.X.shape, nrng, 26))[..., None]
+    ex, ed = 0.0, 0.95
+    cx, cy = cv.sp(ex, ed)
+    img, draw = cv.shapes()
+    draw.chord((cx - 0.45 * s, cy - 0.32 * s, cx + 0.45 * s, cy + 0.32 * s), 180, 360, outline=255, width=int(0.03 * s))
+    draw.arc((cx - 0.3 * s, cy - 0.2 * s, cx + 0.3 * s, cy + 0.2 * s), 180, 360, fill=255, width=int(0.018 * s))
+    for k in range(9):
+        fx = cx + (k - 4) / 4 * 0.42 * s
+        draw.arc((fx - 0.055 * s, cy - 0.04 * s, fx + 0.055 * s, cy + 0.07 * s), 0, 180, fill=255, width=int(0.016 * s))
+    bell = cv.layer_mask(img)
+    glowbell = cv.layer_mask(img, blur=10)
+    inside_bell = radial(cv, ex, ed - 0.1, 0.32, 1.4) * (cv.D < ed)
+    cv.blend(inside_bell, col["bell"], 0.35)
+    cv.blend(glowbell, col["bio"], 0.5)
+    cv.blend(bell, col["bell"])
+    cv.glow = np.maximum(cv.glow, np.maximum(bell, np.maximum(glowbell * 0.8, inside_bell * 0.6)))
+    n = 7
+    paths = []
+    spots = []
+    for k in range(n):
+        u = (k + 0.5) / n
+        hem = specs.hem_d(cv.c, u)
+        pts = []
+        d = ed + 0.12
+        while d < hem - 0.08:
+            w = specs.width(cv.c, d)
+            target = (u - 0.5) * w
+            start = (k - 3) / 3 * 0.35
+            f = min(1.0, (d - ed) / 1.2)
+            x = start + (target - start) * f + 0.05 * math.sin(d * 5 + k)
+            pts.append((x, d))
+            d += 0.06
+        paths.append(pts)
+        for j, (x, d) in enumerate(pts[::4]):
+            if d > 1.5:
+                spots.append((x, d, 0.018 + 0.03 * (d - 1.5) / (L - 1.5), j % 3 == 2))
+    lines(cv, paths, 0.03, col["bio"], glow=0.4, blur=3, alpha=0.45)
+    lines(cv, paths, 0.009, col["bell"], glow=0.7)
+    img, draw = cv.shapes()
+    img2, draw2 = cv.shapes()
+    for x, d, r, alt in spots:
+        cx, cy = cv.sp(x, d)
+        q = r * s
+        (draw2 if alt else draw).ellipse((cx - q, cy - q, cx + q, cy + q), fill=255)
+    a_spots = cv.layer_mask(img) * cv.inside
+    b_spots = cv.layer_mask(img2) * cv.inside
+    halo = cv.layer_mask(img, blur=6) * cv.inside
+    low = fade_mask(cv, 1.2, L)
+    cv.blend(halo, col["bio"], 0.4)
+    cv.blend(a_spots, col["bio"])
+    cv.blend(b_spots, col["bio2"])
+    cv.glow = np.maximum(cv.glow, np.maximum(a_spots, b_spots) * (0.5 + 0.5 * low))
+    cv.glow = np.maximum(cv.glow, halo * 0.5 * low)
+    trims(cv, col["trim"], col["trim_dark"], width=0.07, metal=0.6, glow=0.2)
+
+
+def paint_dragon(cv, rng):
+    """Dragon hide: overlapping emerald scales over the whole cape, charring to obsidian towards the hem, where molten
+    fire glows in the seams between the scales (from nothing at mid-back to bright at the wing's edge); veins in the
+    wing's membranes; a gold dragon's eye with a burning slit pupil high on the back."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.55, col["mid"]), (1, col["bottom"])])
+    seam = np.zeros_like(cv.glow)
+    dome = np.zeros_like(cv.glow)
+    d = -0.3
+    row = 0
+    while d < L + 0.2:
+        size = 0.15 + 0.06 * max(0.0, d) / L
+        n = int(cv.W / size) + 2
+        for i in range(n):
+            x = -cv.W / 2 + (i + 0.5 * (row % 2)) * size
+            dist = np.sqrt((cv.X - x) ** 2 + (np.maximum(0, cv.D - d) * 1.15) ** 2)
+            under = (cv.D >= d - size * 0.1) & (dist < size * 0.62)
+            t = np.clip(1 - dist / (size * 0.62), 0, 1)
+            dome = np.where(under, t, dome)
+            seam = np.where(under, (t < 0.16).astype(np.float32), seam)
+        d += size * 0.55
+        row += 1
+    shade = 0.75 + 0.35 * dome
+    cv.color *= shade[..., None]
+    cv.blend(seam * 0.6, col["scale_edge"], 0.5)
+    low = fade_mask(cv, 0.5 * L, L)
+    molten = seam * low
+    cv.blend(molten, col["molten"])
+    cv.blend(molten * fade_mask(cv, 0.8 * L, L), col["molten_core"], 0.6)
+    cv.glow = np.maximum(cv.glow, molten * 0.95)
+    cv.height = np.maximum(cv.height, dome * 0.6)
+    veins = []
+    for k in range(5):
+        u = k / 4
+        tip_d = specs.hem_d(cv.c, min(0.999, max(0.001, u)))
+        tx = (u - 0.5) * specs.width(cv.c, tip_d)
+        for a in (-0.55, -0.2, 0.2, 0.55):
+            if (k == 0 and a < 0) or (k == 4 and a > 0):
+                continue
+            veins.append([(tx, tip_d - 0.02), (tx + a * 0.35, tip_d - 0.45), (tx + a * 0.55, tip_d - 0.85)])
+    lines(cv, veins, 0.018, col["molten"], glow=0.6, height=0.5)
+    ex, ed = 0.0, 0.92
+    cx, cy = cv.sp(ex, ed)
+    img, draw = cv.shapes()
+    eye = []
+    for k in range(48):
+        t = k / 48 * 2 * math.pi
+        eye.append((cx + math.cos(t) * 0.38 * s, cy + math.sin(t) * 0.16 * s * (1 - 0.2 * math.cos(t) ** 2)))
+    draw.polygon(eye, fill=255)
+    iris = cv.layer_mask(img)
+    cv.blend(iris, col["gold"])
+    img, draw = cv.shapes()
+    draw.line(eye + [eye[0]], fill=255, width=int(0.028 * s))
+    rim = cv.layer_mask(img)
+    cv.blend(rim, col["trim_dark"])
+    img, draw = cv.shapes()
+    draw.ellipse((cx - 0.035 * s, cy - 0.14 * s, cx + 0.035 * s, cy + 0.14 * s), fill=255)
+    pupil = cv.layer_mask(img)
+    cv.blend(pupil, col["molten"])
+    cv.metal = np.maximum(cv.metal, (iris - pupil).clip(0, 1) * 0.8)
+    cv.glow = np.maximum(cv.glow, np.maximum(iris * 0.5, pupil))
+    cv.height = np.maximum(cv.height, rim * 0.8)
+    trims(cv, col["trim"], col["trim_dark"], width=0.09)
+
+
+def paint_geode(cv, rng):
+    """Cut stone split open: slate-grey rock, crazed with fine purple crystal veins, and in the middle of the back a
+    great geode: a rough rim, bands of white quartz, lilac and amethyst, crystal teeth pointing in to a core that glows
+    the brightest of all. Towards the hem the stone turns to amethyst crystal, its points faintly alight."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    gradient(cv, [(0, col["top"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(155)
+    mott = noise(cv.X.shape, nrng, 18) * 0.6 + noise(cv.X.shape, nrng, 6) * 0.4
+    cv.color *= (0.85 + 0.25 * mott)[..., None]
+    cv.height = np.maximum(cv.height, 0.4 + 0.3 * mott)
+    ex, ed = 0.0, 1.55
+    ang = np.arctan2(cv.D - ed, cv.X - ex)
+    wob = 1 + 0.08 * np.sin(ang * 5 + 1) + 0.05 * np.sin(ang * 11 + 2)
+    rr = np.sqrt(((cv.X - ex) / 0.78) ** 2 + ((cv.D - ed) / 0.98) ** 2) / wob
+    bands = [(1.0, 0.9, "stone_dark"), (0.9, 0.78, "quartz"), (0.78, 0.66, "lilac"), (0.66, 0.5, "amethyst")]
+    for r0, r1, name in bands:
+        m = ((rr <= r0) & (rr > r1)).astype(np.float32)
+        cv.blend(m, col[name])
+    inner = (rr <= 0.5).astype(np.float32)
+    core_t = np.clip(1 - rr / 0.5, 0, 1)
+    tint = rgb(col["amethyst"]) * (1 - core_t[..., None]) + rgb(col["core"]) * core_t[..., None]
+    cv.color = cv.color * (1 - inner[..., None]) + tint * inner[..., None]
+    img, draw = cv.shapes()
+    for k in range(22):
+        a = 2 * math.pi * k / 22 + rng.uniform(-0.05, 0.05)
+        r_out = 0.5 * (1 + 0.08 * math.sin(a * 5 + 1))
+        r_in = r_out * rng.uniform(0.45, 0.7)
+        bx, bd = ex + math.cos(a) * 0.78 * r_out, ed + math.sin(a) * 0.98 * r_out
+        tx, td = ex + math.cos(a) * 0.78 * r_in, ed + math.sin(a) * 0.98 * r_in
+        w = 0.07
+        px, pd = -math.sin(a) * w, math.cos(a) * w
+        draw.polygon([cv.sp(bx + px, bd + pd), cv.sp(tx, td), cv.sp(bx - px, bd - pd)], fill=255)
+    teeth = cv.layer_mask(img)
+    cv.blend(teeth, col["lilac"], 0.7)
+    geode_glow = np.clip(np.maximum(core_t * 1.0, ((rr <= 0.66) & (rr > 0.5)) * 0.55), 0, 1)
+    cv.glow = np.maximum(cv.glow, np.maximum(geode_glow, teeth * 0.65))
+    cv.height = np.maximum(cv.height, ((rr <= 1) & (rr > 0.9)) * 0.9 + teeth * 0.7)
+    veins = []
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + rng.uniform(-0.2, 0.2)
+        x, d = ex + math.cos(a) * 0.8, ed + math.sin(a) * 1.0
+        pts = [(x, d)]
+        for _ in range(7):
+            a += rng.uniform(-0.6, 0.6)
+            x += math.cos(a) * 0.13
+            d += math.sin(a) * 0.13
+            pts.append((x, d))
+        veins.append(pts)
+    lines(cv, veins, 0.03, col["amethyst"], glow=0.3, blur=3, alpha=0.5)
+    lines(cv, veins, 0.01, col["core"], glow=0.55)
+    low = fade_mask(cv, L - 0.75, L)
+    cv.blend(low * 0.85, col["crystal"])
+    cv.glow = np.maximum(cv.glow, low * 0.55 * cv.inside)
+    trims(cv, col["trim"], col["trim_dark"], width=0.08, metal=0.7)
+
+
+def paint_phantom(cv, rng):
+    """Ghost silk: dusky blue at the shoulders, paling to spectral cyan where it fades away to nothing at the hem;
+    curls of glowing mist drifting down it, a soul flame high on the back, faint runes down the sides. The wisps and
+    the flame glow, brighter as the cloth fades."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.55, col["mid"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(166)
+    cv.color *= (1 + 0.06 * noise(cv.X.shape, nrng, 28))[..., None]
+    curls = []
+    for k in range(14):
+        pt = cv.where(rng, 0.2, dmin=0.6)
+        if not pt:
+            continue
+        x, d = pt
+        a = rng.uniform(0, 2 * math.pi)
+        pts = []
+        r = rng.uniform(0.1, 0.22)
+        for j in range(26):
+            t = j / 25 * 1.7 * math.pi
+            rr = r * (1 - j / 34)
+            pts.append((x + math.cos(a + t) * rr, d + math.sin(a + t) * rr + j * 0.012))
+        curls.append(pts)
+    m = lines(cv, curls, 0.022, col["ghost"], glow=0.0, blur=2, alpha=0.65)
+    low = fade_mask(cv, 0.8, L)
+    cv.glow = np.maximum(cv.glow, m * (0.3 + 0.6 * low))
+    fx, fd = 0.0, 1.1
+    cx, cy = cv.sp(fx, fd)
+    outer, inner = [], []
+    for k in range(40):
+        t = k / 40 * 2 * math.pi
+        rx, ry = 0.24, 0.42
+        y = math.sin(t)
+        xx = math.cos(t) * (1 - 0.7 * max(0.0, -y)) ** 1.2
+        outer.append((cx + xx * rx * s, cy + (y * ry + 0.08) * s))
+        inner.append((cx + xx * rx * 0.5 * s, cy + (y * ry * 0.55 + 0.16) * s))
+    img, draw = cv.shapes()
+    draw.polygon(outer, fill=255)
+    flame_m = cv.layer_mask(img)
+    img, draw = cv.shapes()
+    draw.polygon(inner, fill=255)
+    core = cv.layer_mask(img)
+    cv.blend(cv.layer_mask(img, blur=12), col["ghost"], 0.4)
+    cv.blend(flame_m, col["ghost"], 0.8)
+    cv.blend(core, (240, 255, 255))
+    cv.glow = np.maximum(cv.glow, np.maximum(flame_m * 0.85, core))
+    img, draw = cv.shapes()
+    for side in (-1, 1):
+        d = 0.5
+        while d < L * 0.7:
+            x = side * 0.8 * specs.width(cv.c, d) / 2
+            glyph(draw, *cv.sp(x, d), 0.11 * s, rng, int(0.012 * s))
+            d += 0.3
+    runes = cv.layer_mask(img) * cv.inside
+    cv.blend(runes, col["violet"], 0.8)
+    cv.glow = np.maximum(cv.glow, runes * 0.6)
+    trims(cv, col["trim"], col["trim_dark"], width=0.06, metal=0.4, glow=0.3)
+
+
+def paint_eclipse(cv, rng):
+    """Black velvet warming to deep ember red at the hem; high on the back a total eclipse: a black disc in a blazing
+    gold corona with flares, and fine gold rays running from it down to every point of the sun-ray hem. The corona is
+    the glow, brightest at the disc's edge and fading outwards."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (0.6, col["mid"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(177)
+    cv.color *= (1 + 0.05 * noise(cv.X.shape, nrng, 22))[..., None]
+    ex, ed, R = 0.0, 1.15, 0.4
+    dist = np.sqrt((cv.X - ex) ** 2 + (cv.D - ed) ** 2)
+    ang = np.arctan2(cv.D - ed, cv.X - ex)
+    flare = 1 + 0.35 * np.clip(np.sin(ang * 7 + 0.4) * np.sin(ang * 3 + 1.1), 0, 1) + 0.2 * np.clip(noise(cv.X.shape, nrng, 8), 0, 1)
+    corona = np.exp(-np.clip(dist - R, 0, None) / (0.13 * flare)) * (dist >= R)
+    t = np.clip((dist - R) / 0.35, 0, 1)[..., None]
+    tint = rgb(col["corona"]) * (1 - t) + rgb(col["flare"]) * t
+    a = np.clip(corona, 0, 1)[..., None]
+    cv.color = cv.color * (1 - a) + tint * a
+    disc = (dist < R).astype(np.float32)
+    cv.blend(disc, col["disc"])
+    cv.glow = np.maximum(cv.glow, np.clip(corona * 1.2, 0, 1))
+    rays = []
+    n = 11
+    for k in range(n):
+        u = (k + 0.5) / n
+        hd = specs.hem_d(cv.c, u) - 0.12
+        hx = (u - 0.5) * specs.width(cv.c, hd)
+        a0 = math.atan2(hd - ed, hx - ex)
+        rays.append([(ex + math.cos(a0) * (R + 0.45), ed + math.sin(a0) * (R + 0.45)), (hx, hd)])
+    for k in range(10):
+        a0 = math.pi + (k + 0.5) / 10 * math.pi
+        rays.append([(ex + math.cos(a0) * (R + 0.4), ed + math.sin(a0) * (R + 0.4)),
+                     (ex + math.cos(a0) * (R + 0.85), ed + math.sin(a0) * (R + 0.75))])
+    m = lines(cv, rays, 0.014, col["gold"], glow=0.35, height=0.5)
+    cv.metal = np.maximum(cv.metal, m * 0.9)
+    img, draw = cv.shapes()
+    for _ in range(40):
+        pt = cv.where(rng, 0.15)
+        if not pt or (abs(pt[1] - ed) < 0.8 and abs(pt[0]) < 0.8):
+            continue
+        cx, cy = cv.sp(*pt)
+        r = rng.uniform(0.02, 0.04) * s
+        draw.polygon(star_points(cx, cy, r, r * 0.3, 4), fill=255)
+    stars = cv.layer_mask(img) * cv.inside
+    cv.blend(stars, col["star"])
+    cv.glow = np.maximum(cv.glow, stars * 0.7)
+    trims(cv, col["trim"], col["trim_dark"], width=0.1)
+
+
+def paint_nebula(cv, rng):
+    """Deep space: clouds of magenta, teal and violet nebula, a spiral galaxy in the middle of the back with a white-
+    gold core and two arms, and countless stars. The galaxy glows from its core outwards; the nebulae glow softly."""
+    col = cv.c["colors"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(188)
+    neb = np.zeros_like(cv.glow)
+    for k in range(12):
+        p_ = cv.where(rng, 0.1)
+        if not p_:
+            continue
+        x, d = p_
+        r = rng.uniform(0.4, 0.9)
+        m = radial(cv, x, d, r, 0.8) * (0.5 + 0.5 * np.clip(noise(cv.X.shape, nrng, 40) + 0.3, 0, 1))
+        tone = col[("magenta", "teal", "violet")[k % 3]]
+        cv.blend(m, tone, 0.45)
+        neb = np.maximum(neb, m)
+    cv.glow = np.maximum(cv.glow, neb * 0.3 * cv.inside)
+    gx, gd = 0.0, 1.75
+    dx, dd = cv.X - gx, (cv.D - gd) * 1.25
+    r = np.sqrt(dx * dx + dd * dd)
+    th = np.arctan2(dd, dx)
+    arm = np.zeros_like(r)
+    for k in range(2):
+        phase = th - 2.6 * np.log(r + 0.05) + k * math.pi
+        arm = np.maximum(arm, (0.5 + 0.5 * np.cos(phase)) ** 6)
+    galaxy = np.clip(arm * np.exp(-r / 0.55) * 1.2 + np.exp(-(r / 0.12) ** 2), 0, 1)
+    t = np.clip(r / 0.6, 0, 1)[..., None]
+    tint = rgb(col["core"]) * (1 - t) + rgb(col["violet"]) * t
+    a = galaxy[..., None]
+    cv.color = cv.color * (1 - a) + tint * a
+    cv.glow = np.maximum(cv.glow, galaxy)
+    layers = {}
+    for _ in range(220):
+        pt = cv.where(rng, 0.1)
+        if not pt:
+            continue
+        big = rng.random() < 0.15
+        if big not in layers:
+            layers[big] = cv.shapes()
+        cx, cy = cv.sp(*pt)
+        rr = (rng.uniform(0.03, 0.05) if big else rng.uniform(0.006, 0.016)) * s
+        if big:
+            layers[big][1].polygon(star_points(cx, cy, rr, rr * 0.25, 4), fill=255)
+        else:
+            layers[big][1].ellipse((cx - rr, cy - rr, cx + rr, cy + rr), fill=255)
+    for big, (img, _) in layers.items():
+        m = cv.layer_mask(img) * cv.inside
+        cv.blend(m, col["star"])
+        cv.glow = np.maximum(cv.glow, m * (1.0 if big else 0.75))
+    trims(cv, col["trim"], col["trim_dark"], width=0.08, metal=0.8, glow=0.25)
+
+
+ELEMENT_COLOURS = [(255, 110, 40), (120, 210, 255), (255, 236, 90), (190, 140, 80), (170, 240, 220),
+                   (60, 150, 255), (110, 220, 90), (255, 250, 210), (140, 80, 200), (220, 120, 255)]
+
+
+def paint_archmage(cv, rng):
+    """Royal purple velvet with a damask of darker diamonds, a gold filigree border of scrolls set with gems inside the
+    trim, and in the middle of the back a great arcane circle: two gold rings with runes between them, a hexagram, a
+    star at its heart, and the ten elements' sigils round it, each in its colour. The circle and the gems glow."""
+    col = cv.c["colors"]
+    L = cv.c["L"]
+    s = PPU * SS
+    gradient(cv, [(0, col["top"]), (1, col["bottom"])])
+    nrng = np.random.default_rng(199)
+    cv.color *= (1 + 0.06 * noise(cv.X.shape, nrng, 10))[..., None]
+    lat = (np.abs(((cv.X * 4.2) % 1) - 0.5) + np.abs((((cv.D + 0.1) * 3.4) % 1) - 0.5)) < 0.18
+    cv.blend(lat.astype(np.float32) * 0.5, (30, 8, 54), 0.5)
+    cv.height = np.maximum(cv.height, lat * 0.35)
+    scrolls = []
+    for side in (-1, 1):
+        d = 0.3
+        while d < L - 0.4:
+            x = side * (specs.width(cv.c, d) / 2 - 0.24)
+            pts = []
+            for j in range(18):
+                t = j / 17 * 1.6 * math.pi
+                rr = 0.07 * (1 - j / 24)
+                pts.append((x + side * math.cos(t) * rr, d + math.sin(t) * rr))
+            scrolls.append(pts)
+            d += 0.22
+    m = lines(cv, scrolls, 0.012, col["gold"], height=0.6)
+    cv.metal = np.maximum(cv.metal, m)
+    img, draw = cv.shapes()
+    for side in (-1, 1):
+        d = 0.41
+        while d < L - 0.4:
+            x = side * (specs.width(cv.c, d) / 2 - 0.24)
+            cx, cy = cv.sp(x, d)
+            q = 0.028 * s
+            draw.polygon([(cx, cy - q), (cx + q * 0.7, cy), (cx, cy + q), (cx - q * 0.7, cy)], fill=255)
+            d += 0.44
+    gems = cv.layer_mask(img)
+    cv.blend(gems, col["gem"])
+    cv.glow = np.maximum(cv.glow, gems)
+    ex, ed = 0.0, 1.75
+    cx, cy = cv.sp(ex, ed)
+    img, draw = cv.shapes()
+    for rr, w in ((0.82, 0.03), (0.66, 0.02), (0.36, 0.016)):
+        draw.ellipse((cx - rr * s, cy - rr * s, cx + rr * s, cy + rr * s), outline=255, width=int(w * s))
+    for k in range(2):
+        pts = [(cx + math.cos(math.pi / 2 + k * math.pi + i * 2 * math.pi / 3) * 0.66 * s,
+                cy - math.sin(math.pi / 2 + k * math.pi + i * 2 * math.pi / 3) * 0.66 * s) for i in range(3)]
+        draw.line(pts + [pts[0]], fill=255, width=int(0.016 * s))
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        glyph(draw, cx + math.cos(a) * 0.74 * s, cy + math.sin(a) * 0.74 * s, 0.06 * s, rng, int(0.008 * s))
+    draw.polygon(star_points(cx, cy, 0.2 * s, 0.07 * s, 8, math.pi / 8), fill=255)
+    circle = cv.layer_mask(img)
+    cv.blend(cv.layer_mask(img, blur=8), col["arcane"], 0.45)
+    cv.blend(circle, col["rune"])
+    cv.metal = np.maximum(cv.metal, circle * 0.6)
+    cv.glow = np.maximum(cv.glow, circle)
+    cv.height = np.maximum(cv.height, circle * 0.7)
+    for k, tone in enumerate(ELEMENT_COLOURS):
+        a = -math.pi / 2 + 2 * math.pi * k / 10
+        sx, sd = ex + math.cos(a) * 1.0, ed + math.sin(a) * 1.0
+        img, draw = cv.shapes()
+        scx, scy = cv.sp(sx, sd)
+        q = 0.085 * s
+        draw.ellipse((scx - q, scy - q, scx + q, scy + q), outline=255, width=int(0.014 * s))
+        draw.polygon(star_points(scx, scy, q * 0.6, q * 0.22, 3 + k % 4), fill=255)
+        m = cv.layer_mask(img) * cv.inside
+        cv.blend(m, tone)
+        cv.glow = np.maximum(cv.glow, m * 0.9)
+    trims(cv, col["trim"], col["trim_dark"], width=0.11)
+
+
 PAINTERS = {"Astral": paint_astral, "Ember": paint_ember, "Frost": paint_frost, "Wanderer": paint_wanderer,
             "Wildwood": paint_wildwood, "Storm": paint_storm, "Tide": paint_tide, "Holo": paint_holo,
-            "Void": paint_void, "Chrono": paint_chrono}
+            "Void": paint_void, "Chrono": paint_chrono, "Sakura": paint_sakura, "Phoenix": paint_phoenix,
+            "Aurora": paint_aurora, "Abyss": paint_abyss, "Dragon": paint_dragon, "Geode": paint_geode,
+            "Phantom": paint_phantom, "Eclipse": paint_eclipse, "Nebula": paint_nebula, "Archmage": paint_archmage}
 
 
 # ---------------------------------------------------------------- the bands below the outside
 
 def band_rows(band):
     return int(round(band[0] * TEX)), int(round(band[1] * TEX))
+
+
+def _mix(c0, c1, t):
+    t = np.clip(t, 0, 1)[..., None]
+    return rgb(c0) * (1 - t) + rgb(c1) * t
+
+
+def extra_sakura(c, col, a, b, h, stamp, nrng, rng):
+    """The plum silk collar: gold along its top and ends, a row of small blossoms along its middle."""
+    base = np.broadcast_to(rgb(col["extra"]), (h, TEX, 3)).copy() * (1 + 0.05 * noise((h, TEX), nrng, 20))[..., None]
+    rim = ((b > 0.86) | (a < 0.025) | (a > 0.975)).astype(np.float32)
+    fl = stamp(lambda d: [blossom(d, (i + 0.5) / 13 * TEX * SS, 0.5 * h * SS, 0.2 * h * SS, i * 0.4) for i in range(13)])
+    base = base * (1 - rim[..., None]) + rgb(col["trim"]) * rim[..., None]
+    base = base * (1 - fl[..., None]) + rgb(col["petal"]) * fl[..., None]
+    return base, fl * 0.7, rim, rim * 0.8 + fl * 0.4, np.maximum(rim, fl)
+
+
+def extra_eclipse(c, col, a, b, h, stamp, nrng, rng):
+    """The rayed collar: black velvet, gold rays fanning up it from its base, a gold rim."""
+    base = np.broadcast_to(rgb(col["extra"]), (h, TEX, 3)).copy()
+    rim = ((b > 0.88) | (a < 0.02) | (a > 0.98)).astype(np.float32)
+    rays = stamp(lambda d: [d.polygon([((i + 0.5) / 22 * TEX * SS - 6 * SS, h * SS * 0.02), ((i + 0.5) / 22 * TEX * SS, h * SS * 0.95),
+                                        ((i + 0.5) / 22 * TEX * SS + 6 * SS, h * SS * 0.02)], fill=255) for i in range(22)])
+    base = base * (1 - rim[..., None]) + rgb(col["trim"]) * rim[..., None]
+    base = base * (1 - rays[..., None]) + rgb(col["gold"]) * rays[..., None]
+    return base, np.maximum(rays * 0.6, rim * 0.3), np.maximum(rim, rays), rim * 0.8 + rays * 0.5, np.maximum(rim, rays)
+
+
+def extra_hood_glow(kind):
+    def paint(c, col, a, b, h, stamp, nrng, rng):
+        """A hood: Abyss's deep blue with glowing spots along its rim; Phantom's ghost silk with faint wisps."""
+        base = _mix(col["extra"], col["mid"], b * 0.6) * (1 + 0.06 * noise((h, TEX), nrng, 16))[..., None]
+        rim = ((b < 0.07) | (a < 0.035) | (a > 0.965)).astype(np.float32)
+        if kind == "abyss":
+            dots = stamp(lambda d: [d.ellipse(((i + 0.5) / 20 * TEX * SS - 7 * SS, 0.16 * h * SS - 7 * SS,
+                                               (i + 0.5) / 20 * TEX * SS + 7 * SS, 0.16 * h * SS + 7 * SS), fill=255) for i in range(20)])
+            base = base * (1 - dots[..., None]) + rgb(col["bio"]) * dots[..., None]
+            g = dots
+        else:
+            wisp = np.clip(noise((h, TEX), nrng, 14) * 1.4, 0, 1) * (0.4 + 0.6 * b)
+            base = base * (1 - 0.5 * wisp[..., None]) + rgb(col["ghost"]) * 0.5 * wisp[..., None]
+            g = wisp * 0.5
+        base = base * (1 - rim[..., None]) + rgb(col["trim"]) * rim[..., None]
+        return base, np.maximum(g, rim * 0.3), rim * 0.6, rim * 0.8, np.maximum(rim, g)
+    return paint
+
+
+def extra_capelet(kind):
+    def paint(c, col, a, b, h, stamp, nrng, rng):
+        """The short capelet over the shoulders: Nebula's starry space silk with a silver rim; the Archmage's white
+        ermine with black tails and a gold rim along its hem."""
+        rim = ((b > 0.9) | (a < 0.02) | (a > 0.98)).astype(np.float32)
+        if kind == "nebula":
+            base = _mix(col["extra"], col["violet"], b * 0.35)
+            stars = stamp(lambda d: [d.ellipse((x - r, y - r, x + r, y + r), fill=255) for x, y, r in
+                                     [(rng.uniform(0, TEX * SS), rng.uniform(0, h * SS), rng.uniform(1.5, 4) * SS) for _ in range(160)]])
+            base = base * (1 - stars[..., None]) + rgb(col["star"]) * stars[..., None]
+            g = stars
+            hh = 0.4 + stars * 0.3
+        else:
+            streak = noise((h, TEX), nrng, 3) * 0.5 + noise((h, TEX), nrng, 9) * 0.5
+            base = np.broadcast_to(rgb(col["extra"]), (h, TEX, 3)).copy() * (0.92 + 0.08 * streak)[..., None]
+            spots = stamp(lambda d: [d.ellipse((x - 5 * SS, y - 11 * SS, x + 5 * SS, y + 11 * SS), fill=255) for x, y in
+                                     [((i + 0.5 * (j % 2)) / 16 * TEX * SS, (j + 0.5) / 5 * h * SS) for i in range(16) for j in range(5)]])
+            base = base * (1 - spots[..., None]) + rgb(col["spot"]) * spots[..., None]
+            g = np.zeros((h, TEX), np.float32)
+            hh = 0.5 + 0.5 * streak
+        base = base * (1 - rim[..., None]) + rgb(col["trim"]) * rim[..., None]
+        return base, np.maximum(g, rim * 0.25), rim, np.maximum(hh, rim * 0.8), np.maximum(rim, g)
+    return paint
+
+
+def extra_spines(c, col, a, b, h, stamp, nrng, rng):
+    """The dragon's horns: ivory bone darkening to a black tip along each (b: base to tip), fine growth rings."""
+    base = _mix(col["horn"], col["horn_tip"], np.clip((b - 0.45) / 0.55, 0, 1) ** 1.3)
+    rings = (np.abs(((b * 9) % 1) - 0.5) < 0.06).astype(np.float32) * (b < 0.7)
+    base = base * (1 - 0.18 * rings[..., None])
+    return base, np.zeros((h, TEX), np.float32), np.zeros((h, TEX), np.float32), 0.5 + 0.3 * rings, np.zeros((h, TEX), np.float32)
+
+
+def extra_shards(c, col, a, b, h, stamp, nrng, rng):
+    """Amethyst crystal: deep violet at the base to bright pink-white at the tip, facet lines; the tips glow."""
+    base = _mix(col["amethyst"], col["core"], np.clip(b, 0, 1) ** 1.5)
+    facets = (np.abs(((a * 6) % 1) - 0.5) < 0.03).astype(np.float32)
+    base = base * (1 + 0.25 * facets[..., None])
+    g = np.clip(b, 0, 1) ** 1.6 * 0.9 + facets * 0.2
+    return base, np.clip(g, 0, 1), np.zeros((h, TEX), np.float32), 0.5 + 0.4 * facets, np.zeros((h, TEX), np.float32)
+
+
+NEW_EXTRAS = {"Sakura": extra_sakura, "Eclipse": extra_eclipse, "Abyss": extra_hood_glow("abyss"),
+              "Phantom": extra_hood_glow("phantom"), "Nebula": extra_capelet("nebula"),
+              "Archmage": extra_capelet("archmage"), "Dragon": extra_spines, "Geode": extra_shards}
+
+
+def paint_feathers(c, color, glow, metal, height):
+    """The Phoenix Plume's feather cards, in the LEAVES band: four cells (deep crimson, crimson, flame, gold), each a
+    feather lying along the cell's height from its quill (b = 0) to its tip (b = 1): barbs angled off a pale shaft,
+    the colour burning to gold towards the tip, and the tip glowing."""
+    col = c["colors"]
+    l0, l1 = band_rows(specs.LEAVES)
+    lh = l1 - l0
+    bb, aa = np.mgrid[0:lh, 0:TEX].astype(np.float32)
+    bb, aa = (bb + 0.5) / lh, (aa + 0.5) / TEX
+    out = np.zeros((lh, TEX, 3), np.float32)
+    g = np.zeros((lh, TEX), np.float32)
+    hh = np.zeros((lh, TEX), np.float32)
+    # the roots match the cloth they lie on (flame orange low on the back), so the cards grow out of it
+    starts = [col["low"], col["feather_mid"], (250, 132, 34), (226, 86, 22)]
+    for k in range(4):
+        sel = (aa >= k / 4) & (aa < (k + 1) / 4)
+        local = (aa - (k + 0.5) / 4) * 4  # -0.5..0.5 across the cell
+        t = np.clip(bb, 0, 1)
+        tone = _mix(starts[k], col["feather_tip"], np.clip((t - 0.35) / 0.65, 0, 1) ** 1.2)
+        barbs = 0.88 + 0.12 * np.sin((bb * 46 + np.abs(local) * 14) * math.pi)
+        shaft = np.exp(-(local / 0.035) ** 2)
+        cell = tone * barbs[..., None] * (1 - 0.35 * shaft[..., None]) + rgb((255, 236, 190)) * 0.35 * shaft[..., None]
+        out = np.where(sel[..., None], cell, out)
+        g = np.where(sel, np.clip((t - 0.55) / 0.45, 0, 1) ** 1.4, g)
+        hh = np.where(sel, 0.4 + 0.2 * barbs + 0.3 * shaft, hh)
+    color[l0:l1] = out
+    glow[l0:l1] = g
+    height[l0:l1] = hh
+    metal[l0:l1] = 0
 
 
 def paint_extra(name, c, color, glow, metal, height, rng):
@@ -871,7 +1631,9 @@ def paint_extra(name, c, color, glow, metal, height, rng):
         nonlocal base
         base = base * (1 - mask[..., None]) + rgb(colour) * mask[..., None]
 
-    if c["extra"] == "collar" and name == "Tide":  # deep water rising to a crest of foam, bubbles in it
+    if name in NEW_EXTRAS:
+        base, g, m, hh, keep = NEW_EXTRAS[name](c, col, a, b, h, stamp, nrng, rng)
+    elif c["extra"] == "collar" and name == "Tide":  # deep water rising to a crest of foam, bubbles in it
         base = base * (1 - 0.5 * b[..., None]) + rgb(col["wave"]) * 0.5 * b[..., None]
         foam = ((b > 0.8) | (a < 0.02) | (a > 0.98)).astype(np.float32)
         over(foam, col["foam"])
@@ -949,6 +1711,8 @@ def paint_extra(name, c, color, glow, metal, height, rng):
     height[r0:r1] = hh
     global EXTRA_KEEP
     EXTRA_KEEP = keep
+    if c.get("feathers"):  # four cells of feather, crimson to gold, a shaft down each, the tips glowing
+        paint_feathers(c, color, glow, metal, height)
     if c.get("leaves"):  # four cells of leaf: green, light green, olive, autumn; a pale vein down each
         l0, l1 = band_rows(specs.LEAVES)
         lh = l1 - l0
@@ -1051,7 +1815,31 @@ GLOW_RULES = {
     "Chrono": lambda h, s, v, d: np.maximum(hue_in(h, 165, 205) * band(s, 0.35, 0.6) * band(v, 0.55, 0.8),
                                             (s < 0.25) * band(v, 0.85, 0.95) * 0.3),
 }
-GOLD_CAPES = {"Ember", "Astral", "Chrono", "Wanderer"}  # gold or bronze thread; the others' metal is silver or none
+GLOW_RULES.update({
+    # the lower blossoms and petals: bright pinks and whites, more towards the hem
+    "Sakura": lambda h, s, v, d: hue_in(h, 300, 359) * band(s, 0.15, 0.45) * band(v, 0.8, 0.96) * np.clip((d - 1.0) / 2.2, 0, 1),
+    # the feathers burn brighter towards their tips: warm bright colours, from mid-back down
+    "Phoenix": lambda h, s, v, d: hue_in(h, 8, 58) * band(s, 0.35, 0.65) * band(v, 0.7, 0.95) * np.clip((d - 1.4) / 2.0, 0, 1),
+    # the curtains of light: bright saturated teals, greens, violets and pinks
+    "Aurora": lambda h, s, v, d: np.maximum(hue_in(h, 120, 200), hue_in(h, 260, 340)) * band(s, 0.35, 0.6) * band(v, 0.55, 0.85),
+    # bioluminescence: bright cyans and violets, more towards the tentacles' tips
+    "Abyss": lambda h, s, v, d: np.maximum(hue_in(h, 165, 200), hue_in(h, 245, 285)) * band(s, 0.35, 0.6) * band(v, 0.55, 0.85)
+                                * (0.55 + 0.45 * np.clip((d - 1.0) / 2.4, 0, 1)),
+    # molten seams: hot oranges and yellows, only in the lower half
+    "Dragon": lambda h, s, v, d: hue_in(h, 12, 55) * band(s, 0.45, 0.75) * band(v, 0.7, 0.95) * np.clip((d - 1.6) / 1.4, 0, 1),
+    # the geode's heart and the crystals: bright violets and pinks
+    "Geode": lambda h, s, v, d: hue_in(h, 265, 330) * band(s, 0.25, 0.55) * band(v, 0.6, 0.9),
+    # spectral light: pale cyans, brighter as the cloth fades towards the hem
+    "Phantom": lambda h, s, v, d: hue_in(h, 160, 200) * band(s, 0.2, 0.45) * band(v, 0.65, 0.9) * (0.4 + 0.6 * np.clip((d - 1.2) / 2.0, 0, 1)),
+    # the corona: bright golds and whites
+    "Eclipse": lambda h, s, v, d: np.maximum(hue_in(h, 28, 60) * band(s, 0.25, 0.6) * band(v, 0.78, 0.95), (s < 0.25) * band(v, 0.88, 0.98)),
+    # the galaxy's core and arms, and the brightest nebula
+    "Nebula": lambda h, s, v, d: np.maximum((s < 0.3) * band(v, 0.8, 0.95), band(s, 0.4, 0.7) * band(v, 0.7, 0.92) * 0.6),
+    # the arcane circle's gold light and the gems
+    "Archmage": lambda h, s, v, d: np.maximum(hue_in(h, 38, 60) * band(s, 0.25, 0.55) * band(v, 0.85, 0.97) * 0.8,
+                                              hue_in(h, 170, 200) * band(s, 0.35, 0.6) * band(v, 0.7, 0.9)),
+})
+GOLD_CAPES = {"Ember", "Astral", "Chrono", "Wanderer", "Sakura", "Phoenix", "Dragon", "Eclipse", "Archmage"}  # gold or bronze thread; the others' metal is silver or none
 
 
 def compose(name, cv, gen_path):
@@ -1149,14 +1937,17 @@ def paint(name):
     metal[tr0:tr1] = 1
     height[tr0:tr1] = 0.9
     paint_extra(name, c, color, glow, metal, height, rng)
-    if use_swatch and c["extra"]:
+    piece = c["extra"] or ("spines" if c.get("spines") else "shards" if c.get("shards") else None)
+    if use_swatch and piece:
         er0, er1 = band_rows(specs.EXTRA)
         mat = fit_patch(sw.crop((int(W * 0.54), int(H * 0.06), int(W * 0.96), int(H * 0.94))),
-                        specs.EXTRA_STUDS[c["extra"]], TEX, er1 - er0)
+                        specs.EXTRA_STUDS[piece], TEX, er1 - er0)
         keep = EXTRA_KEEP[..., None]
         color[er0:er1] = mat * (1 - keep) + color[er0:er1] * keep
-        if c["extra"] == "pauldrons":
+        if piece == "pauldrons":
             metal[er0:er1] = 0.85
+        elif piece in ("spines", "shards"):
+            metal[er0:er1] = metal[er0:er1] * EXTRA_KEEP
         elif name != "Holo":
             metal[er0:er1] = metal[er0:er1] * EXTRA_KEEP
     # what lies outside every band (the gaps between them) repeats the lining, so filtering never bleeds a seam
@@ -1164,6 +1955,20 @@ def paint(name):
         color[gap[0]:gap[1]] = rgb(c["colors"]["lining"])
 
     roughness = np.clip(specs.ROUGH.get(name, 0.86) - 0.45 * metal, 0.08, 1)
+    if c.get("fade"):  # the cloth fades out towards the hem: the colour map's alpha (its own upload, studio/build_capes)
+        f0, f1 = c["fade"]
+        alpha = np.ones((TEX, TEX), np.float32)
+        r0, r1 = band_rows(specs.OUTER)
+        rows = (np.arange(r1 - r0, dtype=np.float32) + 0.5) / (r1 - r0)
+        dd = rows * (c["L"] + TOP) - TOP  # studs down the back at each row of the outside band
+        t = np.clip((dd / c["L"] - f0) / max(1e-6, f1 - f0), 0, 1)
+        alpha[r0:r1] = (1 - t * t * (3 - 2 * t) * 0.92)[:, None]
+        lr0, lr1 = band_rows(specs.LINING)
+        lrows = (np.arange(lr1 - lr0, dtype=np.float32) + 0.5) / (lr1 - lr0)
+        t2 = np.clip((lrows - f0) / max(1e-6, f1 - f0), 0, 1)
+        alpha[lr0:lr1] = (1 - t2 * t2 * (3 - 2 * t2) * 0.92)[:, None]
+        rgba = np.dstack([np.clip(color, 0, 1), alpha])
+        Image.fromarray((rgba * 255).astype(np.uint8), "RGBA").save(out / "color_alpha.png")
     save(color, out / "color.png", "RGB")
     save(np.clip(glow, 0, 1), out / "emissive.png", "L")
     save(metal, out / "metalness.png", "L")

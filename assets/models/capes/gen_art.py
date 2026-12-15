@@ -64,6 +64,50 @@ DESIGNS = {
               "joined by fine circuit lines with round nodes and rivets, a cream enamel clock dial with hour marks high on "
               "the back (no clock hands), small glowing cyan gems at the gear centres; keep the four gear outlines exactly "
               "where they are; ornate gold trim; pointed armoured hem panels; steampunk-arcane.",
+    "Sakura": "Material: luxurious silk crepe fading from blossom white at the top through soft pink to deep plum "
+              "magenta at the scalloped petal hem; two dark cherry branches climbing from the lower corners covered in "
+              "clusters of delicate five-petal cherry blossoms in pink and white silk embroidery with tiny gold centres, "
+              "loose petals drifting down; a round gold crest with a cherry blossom high on the back; the lower blossoms "
+              "softly luminous like lanterns at dusk; fine gold braided trim. Elegant, serene, enchanted.",
+    "Phoenix": "Material: a firebird's plumage: deep crimson silk at the top burning down through scarlet and flame "
+               "orange to blazing gold at the long feather-tip hem; rows of overlapping painted feathers with fine barbs "
+               "and pale quills; a radiant gold phoenix with spread wings and a flame tail high on the back; the lower "
+               "feathers glowing hot like embers, brightest at their tips; gold braided trim. Majestic and fiery.",
+    "Aurora": "Material: deep night-blue silk with a soft sheen under the northern lights: three luminous curtains of "
+              "aurora made of fine vertical light rays, teal and emerald green flowing into violet and pink, brightest "
+              "along their lower edges; tiny silver stars; a long flowing hem; pale silver trim. Cold, magical, glowing.",
+    "Abyss": "Material: deep-sea silk shading from abyssal black-navy at the top through deep ocean blue to luminous teal "
+             "at the tips of seven tentacle-shaped strips; a great glowing translucent jellyfish high on the back "
+             "trailing fine glowing tendrils down every tentacle strip, each strip lit by a line of bioluminescent cyan "
+             "and violet spots that grow larger and brighter towards its tip; faint drifting particles; teal-silver trim. "
+             "Mysterious, beautiful, alive.",
+    "Dragon": "Material: dragon hide of overlapping emerald scales with lighter scale edges and a subtle sheen, darkening "
+              "to charred obsidian towards the bat-wing hem, where molten orange fire glows in the seams between the "
+              "scales and along the veins of the wing membranes; a golden dragon's eye with a burning orange slit pupil "
+              "high on the back; bronze-gold trim. Powerful, ancient, smouldering.",
+    "Geode": "Material: rough slate-grey stone cloth, mottled and crazed with thin glowing purple crystal veins; in the "
+             "middle of the back a great geode split open: a rough dark rim, then bands of white quartz, lilac and deep "
+             "amethyst, ringed by sharp amethyst crystal teeth pointing in to a brilliant glowing pink-white core; "
+             "towards the jagged crystal-point hem the stone turns into faceted amethyst crystal that glows faintly; "
+             "silver trim. Precious, mineral, magical.",
+    "Phantom": "Material: ethereal ghost silk, dusky blue-grey at the top paling to spectral glowing cyan at the long wispy "
+               "hem; curls of glowing mist and smoke drifting down it; a luminous teal soul flame high on the back; faint "
+               "glowing violet runes down both sides; the cloth looks thin and otherworldly towards the hem; pale silver "
+               "trim. Haunting, spectral, beautiful.",
+    "Eclipse": "Material: rich black velvet warming to deep ember red at the sun-ray hem; high on the back a total solar "
+               "eclipse: a pure black disc surrounded by a blazing golden-white corona with flares, and fine gold thread "
+               "rays running from it down to every point of the hem and up towards the shoulders; scattered small gold "
+               "stars; ornate gold trim. Dramatic, celestial, regal.",
+    "Nebula": "Material: deep-space velvet filled with billowing nebula clouds in magenta, teal and violet, a luminous "
+              "spiral galaxy in the middle of the back with a radiant white-gold core and two sweeping arms, countless "
+              "tiny stars and a few bright four-point stars; a sweeping curved hem; pale lilac-silver trim. Vast, cosmic, "
+              "breathtaking.",
+    "Archmage": "Material: royal purple velvet with a subtle damask lattice, a gold filigree border of scrolls set with "
+                "small glowing cyan gems inside the trim, and in the middle of the back a great glowing golden arcane "
+                "magic circle: two rings with runes between them, a hexagram, an eight-point star at its heart, and ten "
+                "small elemental sigils around it each in its own colour (fire orange, ice blue, lightning yellow, earth "
+                "brown, wind mint, water blue, nature green, light white, shadow purple, arcane violet); ornate thick gold "
+                "trim along the scalloped hem. The most majestic, powerful wizard regalia.",
 }
 
 # the lining's fabric and the extra piece's material, for the swatch sheet
@@ -78,6 +122,16 @@ SWATCH = {
     "Holo": ("pale lavender pearlescent film", "the same holographic faceted iridescent film with glowing edges, for the hood"),
     "Void": ("matte black-violet silk", "black silk with a row of small glowing violet runes along one edge, for the hood"),
     "Chrono": ("dark brown leather with a gold stitch pattern", "polished engraved gold armour plate with rings of rivets, for the shoulder pauldrons"),
+    "Sakura": ("deep plum silk with faint pink blossom shadows", "plum silk with a thin gold edge and tiny embroidered pink blossoms, for the stand-up collar"),
+    "Phoenix": ("dark crimson silk with a faint ember sheen", "crimson silk with faint gold flame embroidery"),
+    "Aurora": ("deep navy satin with faint teal light ripples", "thick white arctic fox fur with soft silver-blue shadows, for the fur mantle"),
+    "Abyss": ("black-navy silk with faint teal ripples", "deep-sea blue silk with small glowing cyan spots along one edge, for the hood"),
+    "Dragon": ("dark red dragon-leather with a fine pebbled grain", "polished ivory dragon horn darkening to a black tip, with fine growth rings, for the horns"),
+    "Geode": ("deep violet velvet", "faceted amethyst crystal, deep violet at the base glowing pink-white at the tip, for the crystal clusters"),
+    "Phantom": ("dark dusky-blue silk with faint mist", "ghostly blue-grey silk with faint glowing mist curls, for the hood"),
+    "Eclipse": ("deep ember-red silk", "black velvet with fine gold sun rays fanning up from the bottom edge, for the tall collar"),
+    "Nebula": ("deep violet satin with tiny silver stars", "midnight space velvet with tiny silver stars and a faint violet nebula, for the short capelet"),
+    "Archmage": ("rich crimson silk with a faint gold damask", "white ermine fur with small black ermine tail spots in rows, for the capelet"),
 }
 
 SWATCH_FRAME = ("From this cape's design, make one flat material sheet split down the middle into two halves, each "

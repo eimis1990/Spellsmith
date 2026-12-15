@@ -2,7 +2,7 @@
 type: entity
 tags: [effects, spells, workflow]
 aliases: [VFX library, SpellsmithVFX, VFXSource, VFX packs, Particle packs, Item effects, Spell effects library]
-updated: 2026-12-13
+updated: 2026-12-15
 reviewed: true
 ---
 # VFX library
@@ -11,7 +11,9 @@ The particle effects on the wands and staffs, on every stage of a spell and on e
 
 ## Current design
 
-Checkpoint 3 adds `Signatures.<SpellId>.<stage>` for all ten [[ready-spells]]. The builder copies the appropriate elemental stage and outfits it with the signature mesh, pack emitter or beam texture. V2-96 supplies the scrolling beam texture for Void Lance and Radiant Cannon. The rebuilt library contains 625 emitters (622 until the item effects changed on 2026-12-12).
+The ten mythic spells of 2026-12-14 have no `Signatures` set here: their shows are played by `Spectacle.luau` from its own images and mesh pieces, none of them from the packs, and use this library only for their element's stages (a strike, a burst, an impact inside a show). See [[mythic-effects]].
+
+Checkpoint 3 adds `Signatures.<SpellId>.<stage>` for all ten of the first [[ready-spells]]. The builder copies the appropriate elemental stage and outfits it with the signature mesh, pack emitter or beam texture. V2-96 supplies the scrolling beam texture for Void Lance and Radiant Cannon. The rebuilt library contains 625 emitters (622 until the item effects changed on 2026-12-12).
 
 **Where things are**
 
@@ -350,4 +352,4 @@ Ruling ids in this wiki: checkpoint 1 and checkpoint 2 of the Spells Market numb
 
 ## Related
 
-[[effects-and-audio]] · [[equipment]] · [[wand-upgrades]] · [[wizard-staffs]] · [[status-effects]] · [[elements]] · [[studded-map-pack]] · [[architecture]] · [[feedback-2026-12-08-vfx-for-items-and-spells]]
+[[effects-and-audio]] · [[equipment]] · [[wand-upgrades]] · [[wizard-staffs]] · [[status-effects]] · [[elements]] · [[studded-map-pack]] · [[architecture]] · [[mythic-effects]] · [[feedback-2026-12-08-vfx-for-items-and-spells]]

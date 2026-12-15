@@ -4,12 +4,13 @@
 --   * a worn cape swings back as its wearer runs and lifts as they fall, lags to the side as they strafe, settles on a
 --     spring, and ripples in a wave that runs down it (faster with speed). While its wearer levitates it billows, its
 --     runes glow brighter, its particles thicken and it leaves its trail.
---   * a cape on the podium floats over its stand, turning and bobbing, billowing in a breeze, over a small magic circle
---     in its colours, under a card with its tier, price and powers (only the nearest stand's card shows).
+--   * a cape in the Cape Hall floats over its stand, bobbing (it does not turn: since 2026-12-14, the owner), billowing
+--     in a breeze, over a small magic circle in its colours, under a label with its tier, name (in its rarity's colour)
+--     and price or whether the player has it. E at its stand, or a click or tap on it, opens the cape viewer.
 -- Every cape gets its particles (ReplicatedStorage.SpellsmithCapeFX, studio/build_cape_fx.luau) and, from tier V, its
 -- moving parts (CapeLooks.luau): stars, orbs and shards circling it, gears and clock hands turning on it, lightning
 -- forking over it, tendrils of shadow hanging from it. All of it is this client's own and changes no game state.
--- It also keeps the podium's prompts saying Buy, Wear or Take off, and greets a cape put on (Capes.onFx).
+-- It also greets a cape put on (Capes.onFx).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
@@ -29,7 +30,8 @@ local SHARE = { 0.5, 0.22, 0.16, 0.12 } -- how a swing is shared down a chain: m
 local RANGE = 160 -- studs from the camera; farther capes are left as they are
 local FX_RANGE = 110 -- and farther than this their moving parts and particles rest
 local BOOST = 2.5 -- the particles' rate while the wearer levitates
-local CARD_REACH = 12 -- studs from the player to a stand: the card of the nearest one within it shows
+local LABEL_RANGE = 46 -- studs from the camera within which a stand's label shows
+local LABEL_NEAR = 17 -- and only while the player stands within this of its stand
 
 local player = Players.LocalPlayer
 local ctx = nil -- { state = function() -> the client's progress state (capes, cape, coins, level) }
@@ -54,11 +56,95 @@ end
 
 -- A prop: its parts and how to place it at a frame. Props from SpellsmithCapeFX.Props are 1 stud across, made round
 -- the point they turn about (their Center attribute); "Orb" and "VoidOrb" are built here.
-local function makeProp(o, folder)
+local function glowBall(size, color, transparency)
+	local ball = plain(Instance.new("Part"))
+	ball.Shape, ball.Size, ball.Material = Enum.PartType.Ball, Vector3.one * size, Enum.Material.Neon
+	ball.Color, ball.Transparency = color, transparency or 0
+	return ball
+end
+
+local function makeProp(o, folder, i)
 	local fx = ReplicatedStorage:FindFirstChild("SpellsmithCapeFX")
 	local s = o.scale or o.size or 1
+	local color = (o.colors and o.colors[i]) or o.color or Color3.new(1, 1, 1)
 	local prop = { parts = {} }
-	if o.prop == "Orb" then
+	if o.prop == "Jelly" then -- a glowing glass bell over a bright core, its rim trailing light as it swims
+		local bell = plain(Instance.new("Part"))
+		bell.Size, bell.Material, bell.Color, bell.Transparency = Vector3.one * s, Enum.Material.Glass, color, 0.35
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = Vector3.new(1, 0.62, 1)
+		mesh.Parent = bell
+		local core = glowBall(s * 0.4, color:Lerp(Color3.new(1, 1, 1), 0.5), 0.15)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(-s * 0.35, -s * 0.2, 0), Vector3.new(s * 0.35, -s * 0.2, 0)
+		a0.Parent, a1.Parent = bell, bell
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime, trail.LightEmission, trail.FaceCamera = 0.7, 1, true
+		trail.Color = ColorSequence.new(color)
+		trail.Transparency = NumberSequence.new(0.35, 1)
+		trail.Parent = bell
+		prop.parts = { bell, core }
+		prop.place = function(cf, t)
+			local squish = 1 + 0.12 * math.sin(t * 4)
+			mesh.Scale = Vector3.new(squish, 0.62 / squish, squish)
+			bell.CFrame = cf
+			core.CFrame = cf * CFrame.new(0, -s * 0.05, 0)
+		end
+	elseif o.prop == "Ember" or o.prop == "Gem" then -- a small glowing ball (the ten elements' orbs, a dragon's embers)
+		local ball = glowBall(s, color, if o.prop == "Ember" then 0.1 else 0)
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = color, 4, 0.8
+		light.Parent = ball
+		prop.parts = { ball }
+		prop.place = function(cf, t)
+			ball.CFrame = cf
+			if o.prop == "Ember" then
+				ball.Transparency = 0.1 + 0.5 * (0.5 + 0.5 * math.sin(t * 6 + i * 2))
+			end
+		end
+	elseif o.prop == "Wisp" then -- a soul wisp: a glowing ball with a trail fading behind it
+		local ball = glowBall(s, color, 0.05)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, s * 0.45, 0), Vector3.new(0, -s * 0.45, 0)
+		a0.Parent, a1.Parent = ball, ball
+		local trail = Instance.new("Trail")
+		trail.Attachment0, trail.Attachment1 = a0, a1
+		trail.Lifetime, trail.LightEmission, trail.FaceCamera = 0.9, 1, true
+		trail.Color = ColorSequence.new(color, Color3.fromRGB(170, 140, 255))
+		trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+		trail.WidthScale = NumberSequence.new(1, 0.1)
+		trail.Parent = ball
+		prop.parts = { ball }
+		prop.place = function(cf)
+			ball.CFrame = cf
+		end
+	elseif o.prop == "Planet" then -- a small planet with a tilted ring
+		local ball = plain(Instance.new("Part"))
+		ball.Shape, ball.Size, ball.Material, ball.Color = Enum.PartType.Ball, Vector3.one * s, Enum.Material.SmoothPlastic, color
+		local glow = glowBall(s * 1.12, color:Lerp(Color3.new(1, 1, 1), 0.3), 0.75)
+		local ringTemplate = fx and fx.Props:FindFirstChild("Dial")
+		local ring = ringTemplate and plain(ringTemplate:Clone())
+		if ring then
+			ring.Size = ringTemplate.Size * s * 1.9
+			ring.Material, ring.Color, ring.Transparency = Enum.Material.Neon, color:Lerp(Color3.new(1, 1, 1), 0.45), 0.2
+		end
+		prop.parts = { ball, glow, ring }
+		prop.place = function(cf, t)
+			ball.CFrame, glow.CFrame = cf, cf
+			if ring then
+				ring.CFrame = cf * CFrame.Angles(math.rad(70), t * 0.6, math.rad(18))
+			end
+		end
+	elseif o.prop == "Disc" then -- the Solar Eclipse's moon: a black disc facing out
+		local disc = plain(Instance.new("Part"))
+		disc.Shape, disc.Size, disc.Material, disc.Color = Enum.PartType.Cylinder, Vector3.new(0.05, s, s), Enum.Material.SmoothPlastic, Color3.fromRGB(6, 4, 10)
+		prop.parts = { disc }
+		prop.place = function(cf)
+			disc.CFrame = cf * CFrame.Angles(0, math.rad(90), 0) -- the cylinder's axis (X) out of the back
+		end
+	elseif o.prop == "Orb" then
 		local shell = plain(Instance.new("Part"))
 		shell.Shape, shell.Size, shell.Material = Enum.PartType.Ball, Vector3.one * s, Enum.Material.Glass
 		shell.Color, shell.Transparency = o.color, 0.35
@@ -93,7 +179,7 @@ local function makeProp(o, folder)
 		end
 		local part = plain(template:Clone())
 		part.Size = template.Size * s
-		part.Color = o.color or Color3.new(1, 1, 1)
+		part.Color = color
 		part.Material = o.material or (o.prism and Enum.Material.Glass) or Enum.Material.Metal
 		part.Transparency = o.transparency or (o.prism and 0.2 or 0)
 		local centre = (template:GetAttribute("Center") or Vector3.zero) * s
@@ -146,7 +232,7 @@ local function decorate(rig)
 	rig.orbits = {}
 	for _, o in look.orbit or {} do
 		for i = 1, o.count do
-			local prop = makeProp(o, folder)
+			local prop = makeProp(o, folder, i)
 			if prop then
 				table.insert(rig.orbits, { o = o, i = i, prop = prop })
 			end
@@ -156,7 +242,7 @@ local function decorate(rig)
 	local k = rig.k
 	for _, o in look.surface or {} do
 		local bone = rig.bones[o.bone]
-		local prop = bone and makeProp(o, folder)
+		local prop = bone and makeProp(o, folder, 1)
 		if prop then
 			-- where it lies on the cloth, from its bone's rest: the cape's point stretched to the wearer, in the mesh
 			local rest = rig.mesh.PivotOffset * CFrame.new(o.at * k + Vector3.new(0, 0, 0.06))
@@ -193,6 +279,14 @@ local function decorate(rig)
 		end
 	end
 	rig.shimmer = look.shimmer
+	rig.aurora = look.aurora
+	rig.pulse = look.pulse
+	if look.halo then -- a magic circle standing upright behind the back (the Archmage Regalia)
+		local h = look.halo
+		rig.halo = MagicCircles.new(h.design)
+		rig.halo:paint(h.color, h.accent, 0.05)
+		rig.halo:show(folder)
+	end
 end
 
 local function undecorate(rig)
@@ -204,13 +298,15 @@ local function undecorate(rig)
 		t.a0:Destroy()
 		t.a1:Destroy()
 	end
-	if rig.trail then
-		rig.trail:Destroy()
-		rig.ta0:Destroy()
-		rig.ta1:Destroy()
+	for _, inst in rig.trailParts or {} do
+		inst:Destroy()
 	end
+	rig.trail, rig.trailParts, rig.trailOn = nil, nil, nil
 	if rig.circle then
 		rig.circle:destroy()
+	end
+	if rig.halo then
+		rig.halo:destroy()
 	end
 	if rig.card then
 		rig.card:Destroy()
@@ -325,6 +421,27 @@ local function stepLook(rig, dt, t, near, lev)
 			rig.look.EmissiveTint = Color3.fromHSV((t * 0.15) % 1, 0.4, 1)
 		end)
 	end
+	if rig.aurora and rig.look then -- the northern lights drift through their colours
+		local list = rig.aurora
+		local f = (t * 0.12) % #list
+		local a, b = list[math.floor(f) + 1], list[(math.floor(f) + 1) % #list + 1]
+		pcall(function()
+			rig.look.EmissiveTint = a:Lerp(b, f % 1)
+		end)
+	end
+	if rig.pulse and rig.look then -- a heartbeat in the glow
+		local beat = math.max(0, math.sin(t * math.pi * 2 * rig.pulse.speed)) ^ 3
+		pcall(function()
+			rig.look.EmissiveStrength = rig.glow * (lev and 1.9 or 1) * (1 + rig.pulse.amount * beat)
+		end)
+	end
+	if rig.halo then
+		local h = Looks[rig.id].halo
+		local at = pivot * CFrame.new(h.centre * k)
+		rig.halo:place(at.Position, h.size * k.X)
+		rig.halo.part.CFrame = at * CFrame.Angles(math.rad(90), 0, 0) -- upright, its face out of the back
+		rig.halo:step(dt)
+	end
 end
 
 ---------------------------------------------------------------- bones
@@ -396,37 +513,143 @@ local function levitating(char)
 	return type(untilTime) == "number" and workspace:GetServerTimeNow() < untilTime + 0.6
 end
 
--- The trail a worn cape leaves while its wearer levitates (and the two highest capes also when running): two points
--- low on the back, as far apart as the trail is strong.
+-- The trail a worn cape leaves while its wearer levitates (and the two highest capes also when running). Its strength
+-- (Config.Capes' trail, 0 to 1) sets how wide it is, how long it lasts and how strong its head shows, so it grows with
+-- the tier; its colours run from the cape's colour to its accent. Since 2026-12-13 (the owner: "improve our trail
+-- affect, I want that trails would be not just simple line") it is layered (tools/vfx/cape_trail_textures.py):
+--   * the ribbon: a soft band of curling wisps, as wide as the trail is strong (the Void Shroud's is its wisp smoke);
+--   * the core: a thin bright line down its middle;
+--   * from strength 0.5, two thin streamers whose points circle the back in opposite phase, so they twist round it;
+--   * star dust shed along the path, more the stronger the trail.
+local TRAIL_RIBBON = "rbxassetid://80177950574107"
+local TRAIL_STREAK = "rbxassetid://100606516655773"
+local TRAIL_STAR = "rbxassetid://129263943569688"
+local TRAIL_Y, TRAIL_Z = -1.4, 0.7 -- low on the back, in the root's space
+
 local function trailFor(rig, root)
 	local cape = rig.cape
 	if not cape or (cape.trail or 0) <= 0 then
 		return
 	end
 	local s = cape.trail
-	local half = (0.3 + 0.6 * s) * rig.k.X
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Name, a1.Name = "CapeTrail0", "CapeTrail1"
-	a0.Position, a1.Position = Vector3.new(-half, -1.4, 0.7), Vector3.new(half, -1.4, 0.7)
-	a0.Parent, a1.Parent = root, root
-	local trail = Instance.new("Trail")
-	trail.Name = "CapeTrail"
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Lifetime = 0.25 + 0.75 * s
-	trail.Color = ColorSequence.new(cape.color, cape.accent)
-	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75 - 0.45 * s), NumberSequenceKeypoint.new(1, 1) })
-	trail.LightEmission = 0.7
-	trail.LightInfluence = 0.2
-	trail.FaceCamera = true
-	trail.WidthScale = NumberSequence.new(1, 0.1)
-	local fx = ReplicatedStorage:FindFirstChild("SpellsmithCapeFX")
-	if rig.id == "Void" and fx and fx:FindFirstChild("Void") and fx.Void:FindFirstChild("Wisp") then
-		trail.Texture = fx.Void.Wisp.Texture
-		trail.Color = ColorSequence.new(Color3.fromRGB(160, 80, 255), Color3.fromRGB(20, 0, 40))
+	local k = rig.k.X
+	local half = (0.4 + 0.75 * s) * k
+	local life = 0.25 + 0.75 * s
+	local head = 0.7 - 0.5 * s
+	local white = Color3.new(1, 1, 1)
+	local colors = ColorSequence.new(cape.color, cape.accent)
+	local made, trails = {}, {}
+	local function attach(name, pos)
+		local a = Instance.new("Attachment")
+		a.Name = name
+		a.Position = pos
+		a.Parent = root
+		table.insert(made, a)
+		return a
 	end
-	trail.Enabled = false
-	trail.Parent = root
-	rig.trail, rig.ta0, rig.ta1 = trail, a0, a1
+	local function trail(name, a0, a1, props)
+		local tr = Instance.new("Trail")
+		tr.Name = name
+		tr.Attachment0, tr.Attachment1 = a0, a1
+		tr.FaceCamera = true
+		tr.LightInfluence = 0.15
+		for key, value in props do
+			tr[key] = value
+		end
+		tr.Enabled = false
+		tr.Parent = root
+		table.insert(made, tr)
+		table.insert(trails, tr)
+		return tr
+	end
+	local void = rig.id == "Void"
+	local fx = ReplicatedStorage:FindFirstChild("SpellsmithCapeFX")
+	local wisp = void and fx and fx:FindFirstChild("Void") and fx.Void:FindFirstChild("Wisp")
+
+	trail("CapeTrail", attach("CapeTrail0", Vector3.new(-half, TRAIL_Y, TRAIL_Z)), attach("CapeTrail1", Vector3.new(half, TRAIL_Y, TRAIL_Z)), {
+		Texture = wisp and wisp.Texture or TRAIL_RIBBON,
+		TextureMode = Enum.TextureMode.Wrap,
+		TextureLength = 3 + 4 * s,
+		Lifetime = life,
+		Color = wisp and ColorSequence.new(Color3.fromRGB(160, 80, 255), Color3.fromRGB(20, 0, 40)) or colors,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, head), NumberSequenceKeypoint.new(0.55, head + (1 - head) * 0.45),
+			NumberSequenceKeypoint.new(1, 1) }),
+		WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 0.15) }),
+		LightEmission = 0.35, -- mostly its own colour: fully additive, it washed out over bright ground
+	})
+	local core = half * 0.28
+	trail("CapeTrailCore", attach("CapeCore0", Vector3.new(-core, TRAIL_Y, TRAIL_Z + 0.02)), attach("CapeCore1", Vector3.new(core, TRAIL_Y, TRAIL_Z + 0.02)), {
+		Texture = TRAIL_STREAK,
+		TextureMode = Enum.TextureMode.Stretch,
+		Lifetime = life * 0.6,
+		Color = ColorSequence.new((void and Color3.fromRGB(200, 140, 255) or cape.color):Lerp(white, 0.55), void and Color3.fromRGB(120, 40, 220) or cape.accent),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, head * 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		WidthScale = NumberSequence.new(1, 0.2),
+		LightEmission = 1,
+	})
+	local streamers = {}
+	if s >= 0.5 then
+		for i = 1, 2 do
+			local a0 = attach("CapeStreamer" .. i .. "a", Vector3.new(0, TRAIL_Y, TRAIL_Z))
+			local a1 = attach("CapeStreamer" .. i .. "b", Vector3.new(0, TRAIL_Y, TRAIL_Z))
+			trail("CapeStreamer" .. i, a0, a1, {
+				Texture = TRAIL_STREAK,
+				TextureMode = Enum.TextureMode.Stretch,
+				Lifetime = life * 1.15,
+				Color = ColorSequence.new(cape.accent:Lerp(white, 0.3), cape.color),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, head * 0.4), NumberSequenceKeypoint.new(0.7, 0.6),
+					NumberSequenceKeypoint.new(1, 1) }),
+				WidthScale = NumberSequence.new(1, 0),
+				LightEmission = 1,
+			})
+			table.insert(streamers, { a0 = a0, a1 = a1, phase = i * math.pi })
+		end
+	end
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "CapeDust"
+	dust.Texture = TRAIL_STAR
+	dust.Color = void and ColorSequence.new(Color3.fromRGB(200, 140, 255), Color3.fromRGB(90, 30, 170)) or colors
+	dust.LightEmission = 1
+	dust.LightInfluence = 0
+	dust.Rate = 4 + 26 * s
+	dust.Lifetime = NumberRange.new(0.4 + 0.6 * life, 0.7 + life)
+	dust.Speed = NumberRange.new(0.4, 1.8)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Drag = 2.5
+	dust.Acceleration = Vector3.new(0, -1.5, 0)
+	dust.Rotation = NumberRange.new(0, 360)
+	dust.RotSpeed = NumberRange.new(-120, 120)
+	local size = (0.25 + 0.3 * s) * k
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.15, size), NumberSequenceKeypoint.new(1, 0) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	dust.Enabled = false
+	dust.Parent = attach("CapeDust", Vector3.new(0, TRAIL_Y + 0.2, TRAIL_Z + 0.1))
+	table.insert(made, dust)
+	rig.trail = trails[1]
+	rig.trailParts, rig.trails, rig.streamers, rig.dust = made, trails, streamers, dust
+	rig.trailHalf, rig.trailStrength = half, s
+end
+
+-- Turns the cape's trail on or off and, while on, twists its streamers round the back.
+local function stepTrail(rig, on, t)
+	if rig.trailOn ~= on then
+		rig.trailOn = on
+		for _, tr in rig.trails do
+			tr.Enabled = on
+		end
+		rig.dust.Enabled = on
+	end
+	if on then
+		local r = rig.trailHalf * 0.85
+		local w = 0.14 * rig.k.X -- each streamer's half width
+		for _, st in rig.streamers do
+			local a = t * (5 + 4 * rig.trailStrength) + st.phase
+			local c, sn = math.cos(a), math.sin(a)
+			local at = Vector3.new(c * r, TRAIL_Y + 0.1 + sn * r * 0.55, TRAIL_Z)
+			local out = Vector3.new(c, sn * 0.55, 0).Unit * w
+			st.a0.Position, st.a1.Position = at - out, at + out
+		end
+	end
 end
 
 local function stepWorn(model, rig, dt, t, camPos)
@@ -448,7 +671,7 @@ local function stepWorn(model, rig, dt, t, camPos)
 	local forward, sideways = -here.Z, here.X
 	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 	if rig.trail then
-		rig.trail.Enabled = lev or ((rig.id == "Void" or rig.id == "Chrono") and speed > 12)
+		stepTrail(rig, lev or ((rig.id == "Void" or rig.id == "Chrono") and speed > 12), t)
 	end
 	local target = 0.04 + 0.62 * clamp(forward / 16, -0.06, 1.4) + 0.5 * clamp(-v.Y / 45, 0, 1)
 		- 0.15 * clamp(v.Y / 40, 0, 1) + (lev and 0.3 or 0)
@@ -459,7 +682,7 @@ local function stepWorn(model, rig, dt, t, camPos)
 	local flutter = 0.035 + 0.07 * pace + (lev and 0.09 or 0)
 	rig.phase += dt * (3.2 + 3 * pace + (lev and 2.5 or 0))
 	pose(rig, math.max(rig.swing, -0.02), rig.side, flutter)
-	if rig.look then -- the runes brighten while it levitates
+	if rig.look and not rig.pulse then -- the runes brighten while it levitates (a pulsing cape's own beat does it: stepLook)
 		local want = rig.glow * (lev and 1.9 or 1)
 		rig.lit = (rig.lit or rig.glow) + (want - (rig.lit or rig.glow)) * math.min(1, dt * 4)
 		if math.abs(rig.lit - rig.look.EmissiveStrength) > 0.01 then
@@ -489,51 +712,27 @@ local function owns(id)
 	return table.find(st.capes or {}, id) ~= nil
 end
 
--- What a cape gives, in two short lines.
-local function powers(cape)
-	local float = string.format("Float %gs  ·  speed ×%.2f  ·  every %gs", cape.float, cape.speed, cape.cooldown)
-	local parts = {}
-	local named = {}
-	for element, pct in cape.resist do
-		table.insert(named, { element, pct })
-	end
-	table.sort(named, function(a, b)
-		return a[2] > b[2]
-	end)
-	for _, e in named do
-		table.insert(parts, string.format("%s %d%%", e[1], e[2]))
-	end
-	if cape.resistAll then
-		table.insert(parts, string.format(#named > 0 and "all others %d%%" or "all magic %d%%", cape.resistAll))
-	end
-	local resist = #parts > 0 and ("Resists " .. table.concat(parts, "  ·  ")) or "No resistances"
-	return float, resist
-end
 
--- The card over a cape on show: its tier and name, its price or whether the player has it, and what it gives.
+-- The label over a cape on show (since 2026-12-14, one over every stand): its tier and name in its rarity's colour, and
+-- its price, what it needs, or whether the player has it or wears it.
 local function card(rig, stand)
 	local cape = rig.cape
 	local T = UI.Theme
 	local gui = Instance.new("BillboardGui")
-	gui.Name = "CapeCard"
-	gui.Size = UDim2.fromOffset(250, 84)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 6.6, 0)
-	gui.MaxDistance = 40
+	gui.Name = "CapeLabel"
+	gui.Size = UDim2.fromOffset(230, 56)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 9.6, 0) -- over the cape, clear of the halos of the Chrono, Eclipse and Archmage
+	gui.MaxDistance = LABEL_RANGE
 	gui.LightInfluence = 0
-	gui.Enabled = false -- only the nearest stand's (the render loop)
 	gui.Adornee = stand
-	local frame = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(28, 18, 48), BackgroundTransparency = 0.18 }, gui)
+	local rarity = Config.Rarities[cape.rarity] or T.Gold
+	local frame = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(26, 16, 46), BackgroundTransparency = 0.22 }, gui)
 	UI.new("UICorner", { CornerRadius = UDim.new(0, 10) }, frame)
-	UI.new("UIStroke", { Color = T.Gold, Thickness = 1.5, Transparency = 0.2 }, frame)
-	UI.label({ Name = "Title", Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 3), FontFace = T.Title, TextSize = 17,
-		TextColor3 = T.Gold, Text = string.format("%s  ·  %s", cape.tier, cape.name) }, frame)
-	local status = UI.label({ Name = "Status", Size = UDim2.new(1, -12, 0, 18), Position = UDim2.fromOffset(6, 25), FontFace = T.Heavy,
+	UI.new("UIStroke", { Color = rarity, Thickness = 1.6, Transparency = 0.15 }, frame)
+	UI.label({ Name = "Title", Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 3), FontFace = T.Title, TextSize = 17,
+		TextColor3 = rarity, Text = string.format("%s  ·  %s", cape.tier, cape.name), TextTruncate = Enum.TextTruncate.AtEnd }, frame)
+	local status = UI.label({ Name = "Status", Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 29), FontFace = T.Heavy,
 		TextSize = 15, TextColor3 = Color3.new(1, 1, 1) }, frame)
-	local float, resist = powers(cape)
-	UI.label({ Name = "Float", Size = UDim2.new(1, -12, 0, 16), Position = UDim2.fromOffset(6, 44), FontFace = T.Regular, TextSize = 13,
-		TextColor3 = Color3.fromRGB(214, 206, 236), Text = float }, frame)
-	UI.label({ Name = "Resist", Size = UDim2.new(1, -12, 0, 16), Position = UDim2.fromOffset(6, 62), FontFace = T.Bold, TextSize = 13,
-		TextColor3 = cape.accent, Text = resist, TextScaled = false }, frame)
 	gui.Parent = stand
 	rig.card, rig.status = gui, status
 end
@@ -546,11 +745,13 @@ local function refreshCard(rig)
 	if player:GetAttribute("Cape") == cape.id then
 		rig.status.Text, rig.status.TextColor3 = "WEARING", UI.Theme.Gold
 	elseif owns(cape.id) then
-		rig.status.Text, rig.status.TextColor3 = "OWNED  ·  E to wear", Color3.fromRGB(150, 235, 150)
+		rig.status.Text, rig.status.TextColor3 = "OWNED  ·  E to view", Color3.fromRGB(150, 235, 150)
+	elseif (st.rebirths or 0) < (cape.rebirths or 0) then
+		rig.status.Text, rig.status.TextColor3 = string.format("Rebirth %d  ·  Lv %d  ·  %s", cape.rebirths, cape.level, comma(cape.price)), Color3.fromRGB(255, 140, 170)
 	elseif (st.level or 1) < cape.level then
 		rig.status.Text, rig.status.TextColor3 = string.format("Level %d  ·  %s coins", cape.level, comma(cape.price)), Color3.fromRGB(255, 140, 140)
 	elseif cape.price == 0 then
-		rig.status.Text, rig.status.TextColor3 = "FREE  ·  E to take", Color3.fromRGB(150, 235, 150)
+		rig.status.Text, rig.status.TextColor3 = "FREE  ·  E to view", Color3.fromRGB(150, 235, 150)
 	else
 		local afford = (st.coins or 0) >= cape.price
 		rig.status.Text = string.format("%s coins", comma(cape.price))
@@ -558,8 +759,8 @@ local function refreshCard(rig)
 	end
 end
 
--- The podium's capes: the server anchored each at its Home (an attribute); this client turns and bobs it about the
--- middle of the cloth, and lays a magic circle on the stand under it.
+-- The hall's capes: the server anchored each at its Home (an attribute); this client bobs it and sways it a touch (it
+-- does not turn), and lays a magic circle on the stand under it.
 local function setUpDisplay(model)
 	local rig = rigOf(model)
 	if not rig or not rig.cape then
@@ -589,40 +790,51 @@ local function stepDisplay(model, rig, dt, now, camPos)
 	end
 	local t = now + rig.offset
 	local bob = 0.22 * math.sin(t * 1.3)
-	-- turn about the cloth's middle, a little behind the collar's line
-	model:PivotTo(rig.home * CFrame.new(0, bob, 0.18) * CFrame.Angles(0, now * 0.55 + rig.offset, 0) * CFrame.new(0, 0, -0.18))
+	-- levitating over its stand, its outside to the aisle: it bobs and sways a touch, it does not turn (the owner)
+	model:PivotTo(rig.home * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0.06 * math.sin(t * 0.5), 0))
 	rig.phase += dt * 2.6
 	pose(rig, 0.22 + 0.08 * math.sin(t * 0.9), 0.07 * math.sin(t * 0.7), 0.06)
 	rig.circle:step(dt)
 end
 
--- Buy, Wear or Take off on each stand's prompt, for this player only (a prompt's text set here is not replicated).
-local function label(prompt)
-	local id = prompt:GetAttribute("Cape")
-	local cape = id and Config.cape(id)
-	if not cape then
-		return
+-- The cape floating where the player clicked or tapped (screen position, as UserInputService gives the mouse), or nil:
+-- the ray from the camera against each cape's box in the hall (no physics: the capes do not catch rays).
+function Capes.pick(screen)
+	local camera = workspace.CurrentCamera
+	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	local best, bestT = nil, math.huge
+	for model, rig in shown do
+		if model.Parent then
+			local cf, size = model:GetBoundingBox()
+			local o = cf:PointToObjectSpace(ray.Origin)
+			local dir = cf:VectorToObjectSpace(ray.Direction)
+			local half = size / 2 + Vector3.new(0.3, 0.3, 0.6)
+			local t0, t1 = 0, 200
+			local hit = true
+			for _, axis in { "X", "Y", "Z" } do
+				local oo, dd, h = o[axis], dir[axis], half[axis]
+				if math.abs(dd) < 1e-6 then
+					if math.abs(oo) > h then
+						hit = false
+					end
+				else
+					local a, b = (-h - oo) / dd, (h - oo) / dd
+					if a > b then
+						a, b = b, a
+					end
+					t0, t1 = math.max(t0, a), math.min(t1, b)
+				end
+			end
+			if hit and t0 <= t1 and t0 < bestT then
+				best, bestT = rig.cape.id, t0
+			end
+		end
 	end
-	local st = stateOf()
-	if player:GetAttribute("Cape") == id then
-		prompt.ActionText = "Take off"
-	elseif owns(id) then
-		prompt.ActionText = "Wear"
-	elseif (st.level or 1) < cape.level then
-		prompt.ActionText = "Level " .. cape.level
-	elseif cape.price == 0 then
-		prompt.ActionText = "Take (free)"
-	else
-		prompt.ActionText = "Buy · " .. comma(cape.price)
-	end
-	prompt.ObjectText = string.format("%s  ·  %s", cape.tier, cape.name)
+	return best
 end
 
 -- Called when the server's state or the cape worn changes: the prompts' words and the cards' lines.
 function Capes.refresh()
-	for _, prompt in CollectionService:GetTagged("SpellsmithCapePrompt") do
-		label(prompt)
-	end
 	for _, rig in shown do
 		refreshCard(rig)
 	end
@@ -677,7 +889,13 @@ function Capes.start(context)
 	for _, model in CollectionService:GetTagged(DISPLAY_TAG) do
 		addDisplay(model)
 	end
-	CollectionService:GetInstanceAddedSignal("SpellsmithCapePrompt"):Connect(label)
+	-- E at a stand opens the cape viewer (CapeViewer.luau) on this screen
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+		local id = CollectionService:HasTag(prompt, "SpellsmithCapePrompt") and prompt:GetAttribute("Cape")
+		if id and ctx.view then
+			ctx.view(id)
+		end
+	end)
 	player:GetAttributeChangedSignal("Cape"):Connect(Capes.refresh)
 	Capes.refresh()
 
@@ -706,21 +924,14 @@ function Capes.start(context)
 				worn[model] = nil
 			end
 		end
-		-- the card of the stand nearest the player, if they are at the podium
+		-- the labels of the stands near the player only: farther ones would pile up in perspective down the rows
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local nearest, best = nil, CARD_REACH
 		for model, rig in shown do
 			if model.Parent then
 				stepDisplay(model, rig, dt, now, camPos)
-				local d = root and rig.card and (rig.card.Adornee.Position - root.Position).Magnitude
-				if d and d < best then
-					nearest, best = rig, d
+				if rig.card then
+					rig.card.Enabled = root ~= nil and (rig.card.Adornee.Position - root.Position).Magnitude < LABEL_NEAR
 				end
-			end
-		end
-		for _, rig in shown do
-			if rig.card then
-				rig.card.Enabled = rig == nearest
 			end
 		end
 	end)

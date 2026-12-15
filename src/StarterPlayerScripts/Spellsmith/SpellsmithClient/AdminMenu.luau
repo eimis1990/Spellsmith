@@ -25,7 +25,7 @@ return function(player, remotes, config)
 	local toggle = button(gui, "Toggle", "Admin", UDim2.new(0, 10, 1, -42), UDim2.fromOffset(82, 34))
 	local panel = UI.new("Frame", { Name = "Panel", Visible = false, Active = true,
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -49),
-		Size = UDim2.fromOffset(300, 382), BackgroundColor3 = T.Panel }, gui)
+		Size = UDim2.fromOffset(300, 418), BackgroundColor3 = T.Panel }, gui)
 	UI.corner(panel, 10)
 	UI.stroke(panel, T.GoldDeep)
 	local function label(name, caption, y, height, size, color)
@@ -46,7 +46,7 @@ return function(player, remotes, config)
 	UI.new("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 	UI.new("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 6) }, list)
 	local info = label("Target", "", 142, 19, 14, T.Text)
-	local status = label("Feedback", "", 346, 32, 13, T.GoldLight)
+	local status = label("Feedback", "", 382, 32, 13, T.GoldLight)
 
 	local function send(action, value)
 		remotes.Admin:FireServer(action, target, value)
@@ -113,9 +113,12 @@ return function(player, remotes, config)
 	field("Coins", "Coins", 166, { { "give", "Give", 1, most }, { "take", "Take", 1, most }, { "coins", "Set", 0, most } })
 	local level = field("Level", "Level", 202, { { "level", "Set", 1, config.AdminMaxLevel } })
 	level.PlaceholderText = "Level"
+	-- since 2026-12-14: the rebirths (wiki/concepts/rebirths.md), 0 to the most
+	local rebirths = field("Rebirths", "Reb.", 238, { { "rebirths", "Set", 0, config.Rebirth.max } })
+	rebirths.PlaceholderText = "Rebirths"
 	for i, entry in { { "shelves", "Unlock all level gates" }, { "spells", "Unlock all spells and runes" },
 		{ "portal", "Unlock mission portal" } } do
-		local b = button(panel, entry[1], entry[2], UDim2.fromOffset(12, 238 + (i - 1) * 36), UDim2.fromOffset(276, 30))
+		local b = button(panel, entry[1], entry[2], UDim2.fromOffset(12, 274 + (i - 1) * 36), UDim2.fromOffset(276, 30))
 		b.Activated:Connect(function() send(entry[1]) end)
 	end
 

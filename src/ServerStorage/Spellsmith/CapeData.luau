@@ -64,4 +64,65 @@ return {
 		emissive = "rbxassetid://138700891722815", normal = "rbxassetid://125955793908314",
 		metalness = "rbxassetid://76471031941928", roughness = "rbxassetid://104937845508202",
 	},
+	Sakura = {
+		model = 126453490090540, glow = 1.7, triangles = 13280, transparency = 0,
+		size = Vector3.new(2.736, 4.264, 0.897),
+		emissive = "rbxassetid://95944949597008", normal = "rbxassetid://97543780372394",
+		metalness = "rbxassetid://126616022808705", roughness = "rbxassetid://77417996291708",
+	},
+	Phoenix = {
+		model = 77864871920244, glow = 2.3, triangles = 14350, transparency = 0,
+		size = Vector3.new(2.841, 3.898, 1.047),
+		emissive = "rbxassetid://118248544434512", normal = "rbxassetid://86537269334522",
+		metalness = "rbxassetid://138337352420463", roughness = "rbxassetid://94028662411378",
+	},
+	Aurora = {
+		model = 76769508111053, glow = 2.0, triangles = 12892, transparency = 0,
+		size = Vector3.new(2.864, 3.926, 0.996),
+		emissive = "rbxassetid://111291188614587", normal = "rbxassetid://77620161306949",
+		metalness = "rbxassetid://79374963814754", roughness = "rbxassetid://88347204788003",
+	},
+	Abyss = {
+		model = 77310232239122, glow = 2.4, triangles = 14888, transparency = 0,
+		size = Vector3.new(2.714, 3.84, 1.014),
+		emissive = "rbxassetid://130251644718654", normal = "rbxassetid://131300265172586",
+		metalness = "rbxassetid://94882304593381", roughness = "rbxassetid://105402566528726",
+	},
+	Dragon = {
+		model = 115994154135260, glow = 2.2, triangles = 14032, transparency = 0,
+		size = Vector3.new(2.946, 4.342, 0.998),
+		emissive = "rbxassetid://137985097419000", normal = "rbxassetid://124966916344461",
+		metalness = "rbxassetid://113192018140599", roughness = "rbxassetid://135155229983713",
+	},
+	Geode = {
+		model = 93734190160262, glow = 2.4, triangles = 12088, transparency = 0,
+		size = Vector3.new(2.771, 4.057, 0.897),
+		emissive = "rbxassetid://129106652249180", normal = "rbxassetid://85109543848775",
+		metalness = "rbxassetid://116694796909193", roughness = "rbxassetid://124542427694018",
+	},
+	Phantom = {
+		model = 93568760811024, glow = 2.3, triangles = 14352, transparency = 0,
+		size = Vector3.new(2.74, 3.699, 1.003),
+		emissive = "rbxassetid://94435486667140", normal = "rbxassetid://74703428693106",
+		metalness = "rbxassetid://134838732240628", roughness = "rbxassetid://122233472030094",
+		colorAlpha = "rbxassetid://130669929222715", -- the colour with the alpha that fades it out
+	},
+	Eclipse = {
+		model = 114513853162080, glow = 2.5, triangles = 15996, transparency = 0,
+		size = Vector3.new(2.822, 4.4, 0.856),
+		emissive = "rbxassetid://112263022384560", normal = "rbxassetid://129115550063246",
+		metalness = "rbxassetid://132342912408656", roughness = "rbxassetid://103897436800136",
+	},
+	Nebula = {
+		model = 95286611886006, glow = 2.5, triangles = 15472, transparency = 0,
+		size = Vector3.new(2.888, 3.898, 1.023),
+		emissive = "rbxassetid://71526924738583", normal = "rbxassetid://116286812264443",
+		metalness = "rbxassetid://81303183748605", roughness = "rbxassetid://84837675728105",
+	},
+	Archmage = {
+		model = 82140126410145, glow = 2.4, triangles = 16712, transparency = 0,
+		size = Vector3.new(2.968, 3.948, 1.032),
+		emissive = "rbxassetid://128689209694912", normal = "rbxassetid://117455267589142",
+		metalness = "rbxassetid://81077395308593", roughness = "rbxassetid://115830925959869",
+	},
 }

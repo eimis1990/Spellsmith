@@ -2,7 +2,7 @@
 type: entity
 tags: [spells, balance]
 aliases: [Behaviors, Projectile, Burst, Vortex, Barrage, Nova, Wave, Orb, Beam, Meteor, Rain]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Behaviors
@@ -28,21 +28,21 @@ Code: `SpellDefinitions/Behaviors.luau` (the numbers), `SpellService/Behaviors.l
 
 Tier: how heavy a forged spell of the behavior looks, sounds and feels, one more when overcharged ([[spell-tiers]]).
 
-**Projectile**: speed 90 studs/s (× the element's bolt speed), range 95, hit radius 1.5. Flies level in the aim direction and hits the first enemy in its path, shoving it 1 stud along the bolt's flight ([[status-effects]]). Stops on map geometry such as trees and pillars, except parts marked `SpellsPass` (the lobby training ground's fence and the reeds and stems of the lobby's stream and pond), which it flies through (`wallHit` in `SpellService/init.luau`).
+**Projectile**: speed 90 studs/s (× the element's bolt speed), range 95, hit radius 1.5. Cast at a target it flies to the middle of its body, led if it is moving; cast at the ground it flies at its own height over the ground, along slopes (since 2026-12-14; level in the aim direction before: [[combat-and-controls]]). It hits the first enemy in its path, tested in three dimensions, shoving it 1 stud along the bolt's flight ([[status-effects]]). Stops on map geometry such as trees and pillars, except parts marked `SpellsPass` (the lobby training ground's fence and the reeds and stems of the lobby's stream and pond), which it flies through (`wallHit` in `SpellService/init.luau`).
 
 **Burst**: instant explosion of radius 10 at the aimed spot, up to 60 studs from the caster. Hits up to 12 enemies.
 
-**Vortex**: an area of radius 12 at the aimed spot (up to 60 studs away) for 4 s. Every 0.5 s it damages up to 8 enemies inside and pulls them to its center at speed 15. Pulled enemies cannot attack. A player can have 2 alive; casting a third removes the oldest.
+**Vortex**: an area of radius 12 at the aimed spot (up to 60 studs away) for 4 s. Every 0.5 s it damages up to 8 enemies inside and pulls them to its center at speed 15. Pulled enemies cannot attack. A player can have 2 alive; casting a third removes the oldest. A ready spell's storm can end in a last blast (since 2026-12-14; Singularity only): `finale = { radius, power }`, `power` ticks' damage over `radius` when the storm runs its full time, not when it is cut short.
 
-**Barrage**: five bolts fanned evenly over 36° round the aim, each a Projectile's bolt (speed 80 × the element's bolt speed, range 70, hit radius 1.5) that strikes the first enemy in its path. Each bolt's hit is an impact of its own, so the modifier acts on each.
+**Barrage**: five bolts fanned evenly over 36° round the aim, each a Projectile's bolt (speed 80 × the element's bolt speed, range 70, hit radius 1.5) that strikes the first enemy in its path. Each bolt's hit is an impact of its own, so the modifier acts on each. The fan is aimed as a Projectile is. A ready spell's numbers can make the bolts seekers (since 2026-12-14; Astral Barrage only): `homing`, the degrees a second each bolt turns towards the target the cast was aimed at (or the one nearest the aimed spot); `loft`, the degrees they leave above the aim, to arc down onto it; `stagger`, the seconds from one bolt's launch to the next's.
 
 **Nova**: a ring bursts out from the caster. Every enemy within 12 studs of them is hit (up to 12), then pushed 10 studs straight away from them (× the enemy's `ccMult`; golems and the Guardian are not moved). An enemy at the very centre is pushed along the cast's direction. An enemy being pulled is not pushed, so a Nova with Gravity drags enemies in to the caster ([[status-effects]]).
 
-**Wave**: a wall 12 wide starts in front of the caster and rolls 42 studs forward at 45 a second (about 0.9 s). It passes through enemies and hits each once, 12 at most, as its front reaches their body: an enemy counts when its body overlaps the strip the front crossed and lies within half the wall's width plus its own radius of the line. It does not stop at walls.
+**Wave**: a wall 12 wide starts in front of the caster and rolls 42 studs forward at 45 a second (about 0.9 s). It passes through enemies and hits each once, 12 at most, as its front reaches their body: an enemy counts when its body overlaps the strip the front crossed and lies within half the wall's width plus its own radius of the line. It does not stop at walls. With a ready spell's `push` (since 2026-12-14; Worldbreaker 10, Tsunami 28) it throws each enemy it hits that many studs the way it rolls.
 
 **Orb**: a slow orb (18 a second, range 48) flies from in front of the caster through enemies, and every 0.3 s hits everything within 4.5 of it (6 at most): about eight pulses over its 2.7 s. It stops at a wall or at the end of its range. A player can have 2 alive.
 
-**Beam**: a charge of 0.35 s, then a ray 45 long and 3 wide hits everything on it every 0.2 s for 1 s (5 ticks), up to 8 enemies a tick, nearest first. The ray starts 2 studs in front of the caster and follows them; its direction is fixed at the cast; it stops at the first wall; it ends early if the caster dies or leaves. One beam a player: a new one ends the old.
+**Beam**: a charge of 0.35 s, then a ray 45 long and 3 wide hits everything on it every 0.2 s for 1 s (5 ticks), up to 8 enemies a tick, nearest first. The ray starts 2 studs in front of the caster and follows them; it stops at the first wall; it ends early if the caster dies, leaves or is stunned. One beam a player: a new one ends the old. Since 2026-12-14 it is aimed at the target's body and, while it fires, swings after its caster's aim at 70° a second (`Config.BeamTurn`), or at its spell's own `turn` (Dragon's Breath 110, Glacial Lance 40): the server turns it every frame towards the aim the caster's client sends ten times a second, or towards the target it was cast at, and tells the clients its new direction (`beamDir`) at most every 0.1 s. A ready spell's `flare` widens it by that many studs a stud on each side, a cone (Dragon's Breath: 0.26, 5 wide at the wand and 29 at 46 studs). Until then its direction was fixed at the cast. Test Spell's beam keeps its line.
 
 **Meteor**: a circle of radius 9 marks the aimed spot (up to 60 studs away); 1.1 s later the meteor lands there and hits up to 12 enemies.
 
@@ -70,7 +70,9 @@ Every behavior that lands several impacts (Barrage's bolts, a Wave's steps, an O
 - **2026-12-09 — A wave's hit test counts the enemy's body.** An enemy is hit when its body overlaps the wall, as the beam's ray counts it. *Why:* a 12-wide wall would otherwise pass visibly through a Crystal Guardian (radius 5) whose centre was just outside 6 studs. Claude's ruling during the build (ruling R13). *Instead of:* testing the enemy's centre against half the width.
 - **2026-12-09 — A rain always ends with an end event.** `rainEnd` is sent whether the rain ran out or was cut short by a new one or by its caster leaving. *Why:* without it a cut-short rain left its circle on the ground. Claude's ruling (ruling R14). *Instead of:* no end event.
 - **2026-12-12 — Each behavior has a tier, 1 to 3.** Projectile and Barrage 1; Burst, Nova, Wave and Orb 2; Vortex, Beam, Meteor and Rain 3 ([[spell-tiers]]). *Why:* the behavior decides how big a spell lands, and so how heavy it should feel. Claude's call. *Instead of:* a tier computed from damage.
+- **2026-12-14 — Bolts and beams are aimed at bodies, and a beam swings.** Reasons and what was rejected on [[combat-and-controls]].
+- **2026-12-14 — Four behaviors learn a ready spell's extra numbers.** A Barrage's `homing`, `loft` and `stagger`, a Beam's `turn` and `flare`, a Vortex's `finale` and a Wave's `push` do nothing unless a ready spell's signature numbers set them, so no forged spell changed. *Why:* the mythic spells' shapes (seeking comets, a cone, a black hole that detonates, a wave that carries) had to stay recipes of three runes cast by the same executors ([[ready-spells]], [[spell-system]]). *Instead of:* new behaviors for each, which would also have had to be sold as runes, or code for each spell.
 
 ## Related
 
-[[spell-system]] · [[spell-tiers]] · [[elements]] · [[modifiers]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]] · [[effects-and-audio]]
+[[spell-system]] · [[spell-tiers]] · [[combat-and-controls]] · [[elements]] · [[modifiers]] · [[ready-spells]] · [[spells-market]] · [[mana-and-cooldowns]] · [[effects-and-audio]]

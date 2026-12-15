@@ -1,5 +1,7 @@
--- The wizard capes (wiki/entities/wizard-capes.md): the podium east of the lobby's spawn shows the ten, floating over
--- their stands; E at a stand buys that cape (tier I is free) and puts it on, and E at the one worn takes it off. A worn cape is a copy
+-- The wizard capes (wiki/entities/wizard-capes.md): the Cape Hall east of the lobby's spawn (since 2026-12-14; a podium of
+-- ten before) shows the twenty, floating over their stands in two rows of ten. E at a stand, or a click or tap on its
+-- cape, opens the cape viewer on that player's screen (CapeViewer.luau), whose buttons buy a cape (tier I is free) and
+-- put it on, put on one owned, or take off the one worn (CapeService.request, checked here). A worn cape is a copy
 -- of its model in ServerStorage.Spellsmith.Capes (studio/build_capes.luau), scaled to the avatar's torso and welded to
 -- its upper torso (or an R6 Torso) at the top-back edge, so every client sees it; each client bends its bones to swing
 -- and ripple it (Capes.luau). Accessories worn on the back (wings, swords, backpacks) are hidden while a cape is on, so
@@ -169,14 +171,16 @@ local function dress(player, char)
 end
 CapeService.dress = dress
 
--- E at a stand: on, off, or a different cape. The prompt only fires near it; the distance is checked again here.
-local function toggle(player, id)
-	local stand = stands[id]
+-- The cape viewer's buttons: "buy", "wear" or "off" a cape, from a player standing in the hall (within Config.CapeRange of
+-- its stand; the viewer opens from the stand). Answers with the "cape" event, or a notice saying why not.
+function CapeService.request(player, action, id)
+	local stand = type(id) == "string" and stands[id]
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not stand or not root or (root.Position - stand.Position).Magnitude > Config.CapeRange then
+		Remotes.Fx:FireClient(player, "notice", { text = "Walk back to the Cape Hall to change capes" })
 		return
 	end
-	local result, first = CapeService.progression.toggleCape(player, id)
+	local result, first = CapeService.progression.capeAction(player, action, id)
 	if not result then
 		if first then -- why not: the level or the price
 			Remotes.Fx:FireClient(player, "notice", { text = first })
@@ -185,15 +189,18 @@ local function toggle(player, id)
 	end
 	dress(player)
 	Remotes.Fx:FireClient(player, "cape", { id = id, on = result == "on", first = first == true })
+	if first == true and CapeService.onBought then
+		CapeService.onBought(player, Config.cape(id))
+	end
 end
 
--- The podium's three capes, floating over their stands, each with its prompt. A display is the cape's model,
--- anchored; clients turn it, bob it and flutter it (Capes.luau).
+-- The hall's twenty capes, floating over their stands, each with its prompt. A display is the cape's model, anchored;
+-- clients bob it and flutter it, without turning it (Capes.luau). A place still on the old podium uses that.
 local function setUpPodium()
 	local lobby = workspace:WaitForChild("Map"):FindFirstChild("Lobby")
-	local podium = lobby and lobby:FindFirstChild("CapePodium")
+	local podium = lobby and (lobby:FindFirstChild("CapeHall") or lobby:FindFirstChild("CapePodium"))
 	if not podium then
-		warn("[Spellsmith] no cape podium in the lobby (studio/build_map.luau)")
+		warn("[Spellsmith] no Cape Hall in the lobby (studio/build_map.luau)")
 		return
 	end
 	podium.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -214,20 +221,19 @@ local function setUpPodium()
 			display.Parent = podium
 			CollectionService:AddTag(display, DISPLAY_TAG)
 
+			-- E opens the cape viewer, on the client (Capes.luau listens for this tag); the server only answers its buttons
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "WearPrompt"
-			prompt.ActionText = "Wear"
-			prompt.ObjectText = cape.name
+			prompt.Name = "ViewPrompt"
+			prompt.ActionText = "View"
+			prompt.ObjectText = cape.tier .. "  ·  " .. cape.name
 			prompt.KeyboardKeyCode = Enum.KeyCode.E
 			prompt.HoldDuration = 0
-			prompt.MaxActivationDistance = 9
+			prompt.MaxActivationDistance = 10
 			prompt.RequiresLineOfSight = false
+			prompt.Style = Enum.ProximityPromptStyle.Default
 			prompt:SetAttribute("Cape", cape.id)
 			prompt.Parent = stand
-			CollectionService:AddTag(prompt, "SpellsmithCapePrompt") -- each client labels it Wear or Take off
-			prompt.Triggered:Connect(function(player)
-				toggle(player, cape.id)
-			end)
+			CollectionService:AddTag(prompt, "SpellsmithCapePrompt")
 		elseif not template then
 			warn("[Spellsmith] no cape model " .. cape.id .. " in ServerStorage.Spellsmith.Capes (studio/build_capes.luau)")
 		end
@@ -247,7 +253,8 @@ local function onLevitate(player, action)
 		return
 	end
 	local cape = Config.cape(player:GetAttribute("Cape"))
-	if not cape or now - (lastLift[player] or -math.huge) < cape.cooldown - 0.3 then
+	local float, cooldown = Config.levitation(cape, player:GetAttribute("SkyWalker"))
+	if not cape or now - (lastLift[player] or -math.huge) < cooldown - 0.3 then
 		return
 	end
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -255,7 +262,10 @@ local function onLevitate(player, action)
 		return
 	end
 	lastLift[player] = now
-	player:SetAttribute("LevitateUntil", now + cape.float)
+	player:SetAttribute("LevitateUntil", now + float)
+	if CapeService.progression.onEvent then
+		CapeService.progression.onEvent(player, "levitate", 1) -- the daily quests
+	end
 end
 
 function CapeService.start(progression)

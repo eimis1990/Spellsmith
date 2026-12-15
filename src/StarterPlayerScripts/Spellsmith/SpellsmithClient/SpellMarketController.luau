@@ -197,8 +197,9 @@ local function draw()
 	else
 		RuneArt.apply(view.picture, def)
 	end
-	local ROMAN = { "I", "II", "III", "IV", "V" }
-	view.tier.Text = string.upper(if spell then "Ready spell · Tier " .. ROMAN[spell.tier] else def.category .. " rune")
+	-- "READY SPELL · TIER V ULTIMATE", "· TIER VI MYTHIC" (SpellFactory's names for the tiers)
+	view.tier.Text = string.upper(if spell then "Ready spell · Tier " .. (Factory.TIER_NAMES[spell.tier] or tostring(spell.tier))
+		.. (Factory.TIER_TITLES[spell.tier] and (" " .. Factory.TIER_TITLES[spell.tier]) or "") else def.category .. " rune")
 	view.detail.TierStar.Visible = spell ~= nil
 	if spell then -- the star follows the heading, however long its tier makes it
 		local width = game:GetService("TextService"):GetTextSize(view.tier.Text, view.tier.TextSize, view.tier.Font, Vector2.new(1000, 200)).X

@@ -1,7 +1,8 @@
--- Background music (wiki/concepts/audio.md): one looping track for the lobby, one for Mission 1, crossfaded when the
--- player walks (or is moved by the portal) from one to the other. While the lobby and Mission 1 share a place, the
--- track follows the player's position: north of the lobby's gate wall is Mission 1. Once each mission is its own
--- place, each place plays its own track.
+-- Background music (wiki/concepts/audio.md): one looping track for the lobby and one for each mission (since 2026-12-13;
+-- until then every mission played Mission 1's), crossfaded when the player walks (or is moved by the portal) from one
+-- to the other. On a run the player's Mission attribute picks the mission's track; without one, the track follows the
+-- player's position: north of the lobby's gate wall is Mission 1. Once each mission is its own place, each place plays
+-- its own track.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -69,8 +70,11 @@ function Music.init(getRoot)
 end
 
 local function want()
-	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("Mission") then
-		return "mission1"
+	local mission = Players.LocalPlayer and Players.LocalPlayer:GetAttribute("Mission")
+	if mission then
+		-- each mission its own track (since 2026-12-13), Mission 1's for one that has none
+		local name = "mission" .. tostring(mission)
+		return if tracks[name] then name else "mission1"
 	end
 	local r = root()
 	if not r then

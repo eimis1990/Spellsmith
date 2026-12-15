@@ -6,6 +6,7 @@
 -- Leave takes two clicks within 3 s, so a stray one does not end a run. The bar hangs from a point right under the
 -- minimap, at the minimap's scale on a phone and at most PC_SCALE on a computer (as the goals panel in the lobby, which
 -- has the same place). MissionController and ArenaController each build one; the mission hangs its key slots under it.
+-- TowerController builds one with a Lobby button (since 2026-12-15).
 local Players = game:GetService("Players")
 local HUDArt = require(game:GetService("ReplicatedStorage"):WaitForChild("Spellsmith"):WaitForChild("HUDArt"))
 local UI = require(script.Parent.UIKit)
@@ -24,8 +25,9 @@ local STROKE, STROKE_ARMED = Color3.fromRGB(212, 168, 86), Color3.fromRGB(248, 2
 
 -- Builds the bar in `parent` (a ScreenGui, or a frame filling the screen). onLeave runs on the confirming click.
 -- Returns the anchor (a frame of no size at the bar's top right, scaled with it: hang more from it at y HEIGHT and
--- below, anchored at their top right) and the name's label.
-function PlaceBar.new(parent, name, onLeave)
+-- below, anchored at their top right) and the name's label. opts (optional): { button = its text, "Leave" if none }.
+function PlaceBar.new(parent, name, onLeave, opts)
+	local word = opts and opts.button or "Leave"
 	local anchor = UI.new("Frame", { Name = "PlaceBar", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(0, 0) }, parent)
 	local scale = UI.new("UIScale", {}, anchor)
 	local bar = UI.new("ImageLabel", { Name = "Bar", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0),
@@ -38,13 +40,13 @@ function PlaceBar.new(parent, name, onLeave)
 		FontFace = T.Title, TextSize = 19, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Left }, bar, false)
 
 	local leave = UI.button({ Name = "Leave", LayoutOrder = 2, Size = UDim2.fromOffset(72, 26), BackgroundColor3 = IDLE, BackgroundTransparency = 0,
-		Text = "Leave", FontFace = T.Heavy, TextSize = 13, TextColor3 = Color3.fromRGB(255, 246, 224) }, bar)
+		Text = word, FontFace = T.Heavy, TextSize = 13, TextColor3 = Color3.fromRGB(255, 246, 224) }, bar)
 	UI.corner(leave, 5)
 	local stroke = UI.stroke(leave, STROKE, 1.4, 0.1)
 	local armedUntil, hovered = 0, false
 	local function paint()
 		local armed = os.clock() < armedUntil
-		leave.Text = if armed then "Confirm?" else "Leave"
+		leave.Text = if armed then "Confirm?" else word
 		leave.BackgroundColor3 = if armed then (if hovered then ARMED_HOVER else ARMED) else (if hovered then HOVER else IDLE)
 		stroke.Color = if armed then STROKE_ARMED else STROKE
 	end

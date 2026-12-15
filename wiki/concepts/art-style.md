@@ -2,7 +2,7 @@
 type: concept
 tags: [map, effects, workflow]
 aliases: [Art style, Stud style, Stud texture, Studs MaterialVariant, Glow rule, Lantern Court look, Palette, Colours, Look, Scale, Sizes]
-updated: 2026-12-12
+updated: 2026-12-15
 reviewed: true
 ---
 # Art style
@@ -149,6 +149,7 @@ Both keep the faint sun rays (0.07), mild bloom (0.25), clouds and depth of fiel
 - **2026-12-11 — The gate, its stairs and the bannered towers are the wall's warm concrete.** `gate_stone` takes the concrete's three shades. The two Lantern Court towers are tinted flat `wall_concrete`, the rock bases of their crystal clusters take the concrete too, and the Grass Stairs' grey steps are mapped to concrete by brightness. *Why:* the owner: the gate and the two side towers "stand out in that purple" against the concrete wall. The banners, name plate, crystals and portal keep their purple, gold and pink. *Instead of:* the gate's lilac stone from its sheet.
 - **2026-12-12 — The glow rule is the lobby's; the arena glows.** *Why:* the owner's arena concept is a magical night full of light. *Instead of:* matt pieces in the arena too.
 - **2026-12-12 — A colour per tier for the wands and staffs.** I purple, II blue, III green, IV orange, V white with gold, the same on the wand and the staff of a tier; the staffs take materials to match (Ice, Wood, CrackedLava and Basalt). *Why:* the owner found them too alike and too purple ([[feedback-2026-12-12-wand-staff-colours]]). *Instead of:* purple and gold on every item.
+- **2026-12-15 — Checks over studs for the endless tower's walls.** Brown blocks in two shades under a layer of grass blocks, the darker checks a texture laid over the studded parts by world position, so the studs show through and no part is added ([[tower-map]]). *Why:* the owner's reference for the tower's walls, a cliff of brown blocks laid as checks ([[feedback-2026-12-15-tower-changes]]); the Battle Arena's checked grass is laid the same way. *Instead of:* a part for every check.
 
 ## Related
 

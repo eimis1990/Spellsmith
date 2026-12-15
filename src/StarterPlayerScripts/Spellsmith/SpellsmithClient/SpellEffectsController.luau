@@ -133,9 +133,11 @@ end
 -- The sheets in the order a name is looked for: the fourth first (2026-12-12: the heavier spell sounds, which take the
 -- place of the same names on the others, and the tier layers), then the first (spells, the interface), the second
 -- (coins, swaps, levels, the item reveal), the third (the Spells Market's elements and behaviors, the learned reveals).
--- The fifth (2026-12-14) holds the ten mythic spells' signature cues and the stun's sound; its names are its own.
-local SHEETS = { { Audio.sheet4, Audio.regions4 }, { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 }, { Audio.sheet3, Audio.regions3 },
-	{ Audio.sheet5, Audio.regions5 } }
+-- The fifth (2026-12-14) holds the ten mythic spells' signature cues and the stun's sound; its names are its own. The
+-- sixth (2026-12-15) is looked in before all: its coin takes the place of the second's, and it has the coins' burst and
+-- jackpot and the tower gates' pass and bump.
+local SHEETS = { { Audio.sheet6, Audio.regions6 }, { Audio.sheet4, Audio.regions4 }, { Audio.sheet, Audio.regions }, { Audio.sheet2, Audio.regions2 },
+	{ Audio.sheet3, Audio.regions3 }, { Audio.sheet5, Audio.regions5 } }
 
 local function find(name) -- a sound's stretch and its sheet, or nil
 	for _, s in SHEETS do

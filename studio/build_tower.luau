@@ -1,30 +1,53 @@
 -- Generates the endless tower (wiki/entities/tower-map.md, since 2026-12-15): a chain of thirty octagonal arenas running
 -- north from the lobby's stream, after the owner's top-down sketch (a chain of rounded arenas between side walls,
 -- "smth like steal an egg"). From the stream's far bank a funnel narrows into the first neck; each neck (two tiles
--- wide, one long) joins one arena to the next and holds that arena's gate, a holographic wall each client colours from
--- its own progress (green and open up to its highest stage plus one, red and solid past it: TowerController.luau).
--- Behind the last arena a short strip past gate 31 leads round to the first arena again (TowerService.luau's lap).
--- Arenas are clean: a floor with a path down its middle, the rock of the walls round it, a prop or two in the corners.
--- Each ten arenas has its colours: the forest's for 1 to 10, the mire's for 11 to 20, the grotto's for 21 to 30.
+-- wide, one long) joins one arena to the next and holds that arena's gate, a wall of light each client colours from
+-- its own progress (green and open up to its highest stage plus one, red and solid past it: TowerController.luau),
+-- with a glowing post on the wall at each end. Behind the last arena a short strip past gate 31 leads round to the
+-- first arena again (TowerService.luau's lap). Each ten arenas has its colours: the forest's for 1 to 10, the mire's for
+-- 11 to 20, the grotto's for 21 to 30.
 --
--- The ground is MapBuilder's grid of 8-stud tiles (src/ServerStorage/Spellsmith/MapBuilder.luau): the floors at height
--- 0, and every other cell of the tower's corridor (|x| < 72) a rock cell 26 to 36 high, so the walls are a solid ridge
--- with the arenas sunk in it, too high to see over or climb. Props come from the owner's bought map pack in
--- ServerStorage.Spellsmith.StuddedPack (licensed for use, not redistribution: wiki/entities/studded-map-pack.md).
+-- The walls (since the owner's reference of 2026-12-15, raw/2026-12-15-feedback-tower-changes.md): a cliff of brown
+-- blocks in two shades under a layer of grass blocks, every face studded. The ground is MapBuilder's grid of 8-stud
+-- tiles (src/ServerStorage/Spellsmith/MapBuilder.luau): the floors at height 0, and every other cell of the tower's
+-- corridor (|x| < 72) a rock cell 28, 32 or 36 high, so the walls are a solid ridge with the arenas sunk in it, too
+-- high to see over or climb. Each rock cell is finished here (`skin`): its body the theme's brown, its top 4 studs (8 in
+-- places, where the grass hangs lower) the theme's grass, its lip 0.4 out over a floor, and over every face that shows
+-- the checks texture (tools/vfx/tower_textures.py), 4-stud checks laid by world position so they run on from block to
+-- block. Heights are whole multiples of 4, so the rows of checks meet the grass.
+--
+-- The caves: two to four in each arena's side walls, by how many enemies its stage has (3: two, 4 or 5: three, 6:
+-- four); a boss arena has a lair, a cave big enough for its boss, on its west side and two caves on its east side. A
+-- cave is a black hole in the wall, a pixel arch (its top corners stepped) outlined by a frame of pale blocks, after the
+-- owner's reference; behind a black veil a stud inside its mouth it is hollow, and an invisible door in its mouth
+-- (collision group TowerDoor: EnemyService.luau) keeps wizards out and lets their enemies walk out. Map.Tower.Caves
+-- holds a marker for each, where its enemies appear, facing out (attributes Arena, Lair, Mouth: a point 10 studs out in
+-- the arena): TowerService.luau sends each stage's enemies out of its arena's caves.
 --
 -- The game reads its marks (CastZones.luau's tower(), arenaCentre(), towerArena()): on Map.Tower the attributes Origin
--- (arena 1's centre), Gate1, Pitch, Radius, Arenas and Entrance (where Leave puts a player: the bridge's south end,
--- facing the tower); Map.Tower.Gates.Gate1 to Gate31 (attribute Arena); Map.Tower.JumpStone with its JumpPrompt.
+-- (arena 1's centre), Gate1, Pitch, Radius, Arenas, Bank (the z where the funnel meets the stream: south of it a player
+-- is back in the lobby), Entrance (the bridge's south end, facing the tower) and Lobby (over the lobby's spawn, facing
+-- the tower: where the Lobby button puts a player); Map.Tower.Gates.Gate1 to Gate31 (attribute Arena) with their Post
+-- parts; Map.Tower.Caves; Map.Tower.JumpStone with its JumpPrompt. Props come from the owner's bought map pack in
+-- ServerStorage.Spellsmith.StuddedPack (licensed for use, not redistribution: wiki/entities/studded-map-pack.md).
 --
 -- Run in Studio, Edit mode, through the Roblox Studio MCP `execute_luau` tool or the command bar, after
 -- studio/build_map.luau (the lobby leaves the tower's corridor empty). Safe to re-run: it rebuilds only Map.Tower and
 -- Map.Ground.Tower.
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PhysicsService = game:GetService("PhysicsService")
 -- clones, since Studio caches a module's first require
 local MapBuilder = require(ServerStorage.Spellsmith.MapBuilder:Clone())
 local Config = require(ReplicatedStorage.Spellsmith.Config:Clone())
 local T = Config.Tower
+
+local CHECKS = "rbxassetid://98697947308276" -- tools/vfx/tower_textures.py: 2 x 2 checks, the dark ones black
+local FIELD = "rbxassetid://111431083977336" -- the gates' force field, white on nothing
+
+if not PhysicsService:IsCollisionGroupRegistered("TowerDoor") then
+	PhysicsService:RegisterCollisionGroup("TowerDoor")
+end
 
 local B = MapBuilder.new({ origin = Vector3.zero, name = "Tower", missionId = 0, seed = 51 }) -- local = world
 -- missionId 0: B.clear() deletes the enemy markers of that id, and the tower has none (nil would match the dummies')
@@ -40,6 +63,8 @@ local BANK = 16 -- the stream's far bank: the funnel starts here
 local FUNNEL = 34 -- the funnel: |x| + (BANK - z) up to this, so 68 wide at the bank and the neck's 16 at z -8
 local Z1 = -64 -- arena 1's centre
 local GATE_H = 24 -- a gate's height
+local FACE = 48 -- an arena's flat side walls stand at x = ±48, from 24 south of its middle to 24 north
+local OVER = 0.4 -- how far the grass's lip reaches out over a floor
 local function centreZ(i)
 	return Z1 - PITCH * (i - 1)
 end
@@ -50,13 +75,17 @@ local LAST = centreZ(T.arenas) - R - (PITCH - 2 * R) -- the end of neck 31
 local STRIP = 16 -- the strip behind gate 31 where the lap begins
 local END_Z = LAST - STRIP
 
--- Each ten arenas: { floor cap, floor side, path, rock cap, rock side, props }
+-- Each ten arenas: { floor cap, floor side, path, the walls' brown and grass and how dark their dark checks are (a
+-- Texture's Transparency: 1 = no checks), the caves' frame, props }
 local LOOKS = {
-	Forest = { cap = C.grass, side = C.dirtDark, path = C.dirt, rockCap = shade(C.grass, 0.72), rockSide = C.rock,
+	Forest = { cap = C.grass, side = C.dirtDark, path = C.dirt, wall = Color3.fromRGB(150, 94, 56), grass = Color3.fromRGB(96, 178, 60),
+		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(140, 200, 246),
 		props = { "Mossy Boulder", "Fern Cluster", "Mushroom Cluster", "Round Bush" } },
-	Mire = { cap = C.marsh, side = C.mud, path = shade(C.dirtDark, 0.9), rockCap = C.mossRock, rockSide = C.rockDark,
+	Mire = { cap = C.marsh, side = C.mud, path = shade(C.dirtDark, 0.9), wall = Color3.fromRGB(122, 84, 58), grass = Color3.fromRGB(84, 142, 72),
+		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(176, 208, 168),
 		props = { "Swamp Fern", "Cattail Clump", "Glow Spore Bush", "Mossy Stump" }, recolor = "mire" },
-	Grotto = { cap = C.caveLight, side = C.cave, path = C.rune, rockCap = C.caveRock, rockSide = C.cave,
+	Grotto = { cap = C.caveLight, side = C.cave, path = C.rune, wall = Color3.fromRGB(124, 86, 84), grass = Color3.fromRGB(82, 152, 136),
+		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(196, 178, 250),
 		props = { "Ice Crystal Cluster", "Crystal Shrub", "Blue Crystal Spire", "Gem Sprouts" }, recolor = "crystal" },
 }
 local function lookOf(i) -- arena i's look (0: the funnel, the forest's)
@@ -69,6 +98,66 @@ local function arenaOfZ(z)
 		return 0
 	end
 	return math.clamp(math.floor((gateZ(1) - z) / PITCH) + 1, 1, T.arenas)
+end
+
+---------------------------------------------------------------- the caves: where they go
+
+-- How many enemies arena i's stage sends (TowerStages.enemies, the boss not counted), and its caves: { side (1: the
+-- east wall), dz (the cave's middle from the arena's), lair }. Cave footprints sit on the 8-stud grid: a cave is two
+-- cells wide and two deep, a lair four wide and three deep.
+local function enemyCount(i)
+	if i % 10 == 0 then
+		return T.bossMinions
+	end
+	local n = 0
+	for _, k in ipairs(T.mix[(i - 1) % 10 + 1]) do
+		n += k
+	end
+	return math.min(n, T.maxEnemies)
+end
+local function caveSlots(i)
+	if i % 10 == 0 then
+		return { { side = -1, dz = 0, lair = true }, { side = 1, dz = -16 }, { side = 1, dz = 16 } }
+	end
+	local n = enemyCount(i)
+	local pair = if i % 2 == 0 then 1 else -1 -- on a three-cave arena, the side with two
+	if n <= 3 then
+		return { { side = -1, dz = 0 }, { side = 1, dz = 0 } }
+	elseif n <= 5 then
+		return { { side = -pair, dz = 0 }, { side = pair, dz = -16 }, { side = pair, dz = 16 } }
+	end
+	return { { side = -1, dz = -16 }, { side = -1, dz = 16 }, { side = 1, dz = -16 }, { side = 1, dz = 16 } }
+end
+local caves = {}
+for i = 1, T.arenas do
+	for _, slot in ipairs(caveSlots(i)) do
+		local lair = slot.lair == true
+		table.insert(caves, { arena = i, side = slot.side, z = centreZ(i) + slot.dz, lair = lair,
+			W = if lair then 32 else 16, D = if lair then 24 else 16, -- footprint along the wall, depth into the rock
+			w = if lair then 18 else 10, h = if lair then 30 else 14, -- the opening
+			top = if lair then 40 else 36 })
+	end
+end
+-- a cave's footprint in cells, and the cells round it (their rock is raised to the cave's height, so the ridge is flush)
+local function cellsOf(cave, margin)
+	local xa, xb = math.min(cave.side * FACE, cave.side * (FACE + cave.D)), math.max(cave.side * FACE, cave.side * (FACE + cave.D))
+	local list = {}
+	for ix = math.floor((xa - margin) / 8), math.floor((xb + margin) / 8) - 1 do
+		for iz = math.floor((cave.z - cave.W / 2 - margin) / 8), math.floor((cave.z + cave.W / 2 + margin) / 8) - 1 do
+			table.insert(list, { ix, iz })
+		end
+	end
+	return list
+end
+local caveCell, forcedTop = {}, {}
+for _, cave in ipairs(caves) do
+	for _, c in ipairs(cellsOf(cave, 8)) do
+		local k = c[1] .. "," .. c[2]
+		forcedTop[k] = math.max(forcedTop[k] or 0, cave.top)
+	end
+	for _, c in ipairs(cellsOf(cave, 0)) do
+		caveCell[c[1] .. "," .. c[2]] = true
+	end
 end
 
 ---------------------------------------------------------------- the ground: floors, then rock round them
@@ -101,19 +190,169 @@ end
 region(-NECK / 2, END_Z, NECK / 2, centreZ(T.arenas) - R, function(ix, iz)
 	floorCell(ix, iz, T.arenas, true)
 end)
--- rock: every other cell of the corridor, from the bank to past the end, stepped by a smooth noise
+-- rock: every other cell of the corridor, from the bank to past the end, 28, 32 or 36 high by a smooth noise (as high as
+-- its cave round a cave), but not where a cave is: the caves build their own
 local rocks = 0
+local passages = { { -CORRIDOR, BANK, CORRIDOR, BANK + 24 } } -- the stream's strip south of the bank is the lobby's
 region(-CORRIDOR, END_Z - 24, CORRIDOR, BANK, function(ix, iz, cx, cz)
-	if not cellAt(ix, iz) then
-		local look = lookOf(arenaOfZ(cz))
-		local top = 26 + math.floor((math.noise(cx / 36, cz / 36, 7.3) + 0.5) * 10)
-		setCell(ix, iz, land(math.clamp(top, 26, 36), look.rockCap, look.rockSide, "rock"))
+	local k = ix .. "," .. iz
+	if not cellAt(ix, iz) and not caveCell[k] then
+		local level = math.clamp(math.floor((math.noise(cx / 36, cz / 36, 7.3) + 0.5) * 3), 0, 2)
+		local top = forcedTop[k] or (28 + 4 * level)
+		local c = land(top, C.rock, C.rock, "rock")
+		c.look = lookOf(arenaOfZ(cz))
+		setCell(ix, iz, c)
 		rocks += 1
 	end
 end)
--- (the stream's strip south of the bank is the lobby's: no column stands there, beside the funnel's first row)
+for _, cave in ipairs(caves) do -- no column on a cave's cells
+	local xa, xb = math.min(cave.side * FACE, cave.side * (FACE + cave.D)), math.max(cave.side * FACE, cave.side * (FACE + cave.D))
+	table.insert(passages, { xa, cave.z - cave.W / 2, xb, cave.z + cave.W / 2 })
+end
+
+-- The checks over a face of a part: 2 x 2 checks a tile of `tile` studs, laid by world position (a side face's U runs
+-- along it as seen from outside, from its left edge; V down from its top), so they run on across neighbouring parts.
+local textures = 0
+local function checks(part, face, transparency, tile)
+	local cf, s = part.CFrame, part.Size
+	local x0, x1, y1, z0, z1 = cf.X - s.X / 2, cf.X + s.X / 2, cf.Y + s.Y / 2, cf.Z - s.Z / 2, cf.Z + s.Z / 2
+	local w0 = if face == Enum.NormalId.Right then -z1 elseif face == Enum.NormalId.Left then z0 elseif face == Enum.NormalId.Back then x0 else -x1
+	local t = Instance.new("Texture")
+	t.Name = "Checks"
+	t.Texture = CHECKS
+	t.Face = face
+	t.StudsPerTileU, t.StudsPerTileV = tile, tile
+	t.OffsetStudsU, t.OffsetStudsV = w0 % tile, (-y1) % tile
+	t.Transparency = transparency
+	t.Parent = part
+	textures += 1
+	return t
+end
+
+-- A rock cell's finish (MapBuilder's onCell): grass on top (4 studs, 8 in places), brown below, checks on what shows.
+local FACES = { { 1, 0, Enum.NormalId.Right }, { -1, 0, Enum.NormalId.Left }, { 0, 1, Enum.NormalId.Back }, { 0, -1, Enum.NormalId.Front } }
+local skinRng = Random.new(77)
+local function skin(c, cap, body, low)
+	if c.zone ~= "rock" then
+		return
+	end
+	local look = c.look
+	local x0, z0 = c.ix * 8, c.iz * 8
+	local shows, floorSide = {}, {}
+	for k, d in ipairs(FACES) do
+		local n = cellAt(c.ix + d[1], c.iz + d[2])
+		if n == nil then
+			shows[k] = not caveCell[(c.ix + d[1]) .. "," .. (c.iz + d[2])] -- the edge of the ridge (a cave covers its own)
+		elseif n.zone ~= "rock" then
+			shows[k], floorSide[k] = true, true
+		elseif n.top < c.top then
+			shows[k] = true
+		end
+	end
+	local g = if body and c.top - low >= 16 and skinRng:NextNumber() < 0.25 then 8 else 4
+	local gx0, gx1, gz0, gz1 = x0, x0 + 8, z0, z0 + 8
+	gx1 += if floorSide[1] then OVER else 0
+	gx0 -= if floorSide[2] then OVER else 0
+	gz1 += if floorSide[3] then OVER else 0
+	gz0 -= if floorSide[4] then OVER else 0
+	cap.Size = Vector3.new(gx1 - gx0, 4, gz1 - gz0)
+	cap.CFrame = CFrame.new((gx0 + gx1) / 2, c.top - 2, (gz0 + gz1) / 2)
+	cap.Color = look.grass
+	if body then
+		local bottom, upper = low - 0.6, c.top - 4
+		body.Size = Vector3.new(8, upper - bottom, 8)
+		body.CFrame = CFrame.new(x0 + 4, (bottom + upper) / 2, z0 + 4)
+		body.Color = look.wall
+		if g == 8 then -- the grass hangs a block lower here: a second layer of grass over the body's top
+			local drip = B.block("Floors", CFrame.new(x0 + 4, c.top - 6, z0 + 4), Vector3.new(8, 4, 8), look.grass)
+			body.Size -= Vector3.new(0, 4, 0)
+			body.CFrame -= Vector3.new(0, 2, 0)
+			for k, f in ipairs(FACES) do
+				if shows[k] then
+					checks(drip, f[3], look.grassChecks, 8)
+				end
+			end
+		end
+	end
+	for k, f in ipairs(FACES) do
+		if shows[k] then
+			checks(cap, f[3], look.grassChecks, 8)
+			if body then
+				checks(body, f[3], look.wallChecks, 8)
+			end
+		end
+	end
+end
 local tiles, bodies = B.buildGround({ ownWalls = { rock = true }, deep = { rock = 40, tower = 10 },
-	columns = { default = { 26, 34, C.rock, shade(C.grass, 0.72) } }, passages = { { -CORRIDOR, BANK, CORRIDOR, BANK + 24 } } })
+	columns = { default = { 26, 34, C.rock, shade(C.grass, 0.72) } }, passages = passages, onCell = skin })
+
+---------------------------------------------------------------- the caves: built
+
+local cavesFolder = B.group("Caves")
+local function caveBox(group, s, d0, d1, y0, y1, z0, z1, color, extra)
+	-- local depth d into the rock from the wall's face, on side s (1: the east wall)
+	local xa, xb = s * (FACE + d0), s * (FACE + d1)
+	return span(group, math.min(xa, xb), y0, z0, math.max(xa, xb), y1, z1, color, extra)
+end
+local DARK = Color3.fromRGB(14, 10, 12)
+local function dark(extra)
+	local e = { Studs = false, CastShadow = false }
+	for k, v in extra or {} do
+		e[k] = v
+	end
+	return e
+end
+local function buildCave(cave)
+	local s, look = cave.side, lookOf(cave.arena)
+	local zc, W, D, w, h, top = cave.z, cave.W, cave.D, cave.w, cave.h, cave.top
+	local z0, z1, oz0, oz1 = zc - W / 2, zc + W / 2, zc - w / 2, zc + w / 2
+	local face = if s > 0 then Enum.NormalId.Left else Enum.NormalId.Right -- the face that looks into the arena
+	-- the wall round the mouth (piers and lintel, the arch's stepped corners), the walls' own brown and checks
+	for _, p in {
+		caveBox("Caves", s, 0, 2, -0.6, top - 4, z0, oz0, look.wall),
+		caveBox("Caves", s, 0, 2, -0.6, top - 4, oz1, z1, look.wall),
+		caveBox("Caves", s, 0, 2, h, top - 4, oz0, oz1, look.wall),
+	} do
+		checks(p, face, look.wallChecks, 8)
+	end
+	caveBox("Caves", s, 0, 2, h - 2, h, oz0, oz0 + 2, look.wall)
+	caveBox("Caves", s, 0, 2, h - 2, h, oz1 - 2, oz1, look.wall)
+	-- the grass over it, its lip over the arena
+	checks(caveBox("Caves", s, -OVER, D, top - 4, top, z0, z1, look.grass), face, look.grassChecks, 8)
+	-- the dark inside: the rock over it, its side and back walls, its floor; a black veil a stud inside the mouth
+	caveBox("Caves", s, 2, D, h, top - 4, z0, z1, DARK, dark())
+	caveBox("Caves", s, 2, D, -0.6, h, z0, oz0, DARK, dark())
+	caveBox("Caves", s, 2, D, -0.6, h, oz1, z1, DARK, dark())
+	caveBox("Caves", s, D - 2, D, -0.6, h, oz0, oz1, DARK, dark())
+	caveBox("Floors", s, 0, D, -4, 0, z0, z1, DARK, dark())
+	caveBox("Caves", s, 3, 3.2, 0, h, oz0, oz1, Color3.new(0, 0, 0),
+		dark({ Name = "Veil", CanCollide = false, CanQuery = false, CanTouch = false }))
+	-- the door: wizards meet it, their enemies walk through (collision group TowerDoor)
+	caveBox("Caves", s, 0.5, 1, 0, h, oz0, oz1, Color3.new(1, 1, 1),
+		dark({ Name = "Door", Transparency = 1, CanQuery = false, CanTouch = false, CollisionGroup = "TowerDoor" }))
+	-- the frame of pale blocks round the arch: up each side, in over the stepped corners, across the top
+	for _, r in {
+		{ oz0 - 2, oz0, 0, h }, { oz0, oz0 + 2, h - 2, h + 2 }, { oz0 + 2, oz1 - 2, h, h + 2 },
+		{ oz1 - 2, oz1, h - 2, h + 2 }, { oz1, oz1 + 2, 0, h },
+	} do
+		checks(caveBox("Caves", s, -0.5, 0.5, r[3], r[4], r[1], r[2], look.trim), face, 0.86, 4)
+	end
+	-- where its enemies appear: inside, behind the veil, facing out
+	local marker = Instance.new("Part")
+	marker.Name = if cave.lair then "Lair" else "Cave"
+	marker.Anchored, marker.CanCollide, marker.CanQuery, marker.CanTouch = true, false, false, false
+	marker.Transparency = 1
+	marker.Size = Vector3.one
+	local inside = Vector3.new(s * (FACE + D - (if cave.lair then 10 else 6)), 0, zc)
+	marker.CFrame = CFrame.lookAt(inside, inside - Vector3.new(s, 0, 0))
+	marker:SetAttribute("Arena", cave.arena)
+	marker:SetAttribute("Lair", cave.lair)
+	marker:SetAttribute("Mouth", Vector3.new(s * (FACE - 10), 0, zc))
+	marker.Parent = cavesFolder
+end
+for _, cave in ipairs(caves) do
+	buildCave(cave)
+end
 
 -- A meadow slab under the ridge's whole length, beyond the lobby's (which reaches z -320): from a high camera the tower
 -- stands on ground, not in the sky. Two parts: a part is at most 2048 long.
@@ -132,22 +371,37 @@ bound(-CORRIDOR, 0, END_Z - 25, CORRIDOR, 90, END_Z - 24)
 
 ---------------------------------------------------------------- gates
 
--- Gate i: a translucent wall across the neck south of arena i, red and solid as built; each client opens and colours
--- its own (TowerController.luau). Gate 31 closes arena 30's far side.
+-- Gate i: a wall of light across the neck south of arena i, red and solid as built; each client opens and colours its
+-- own (TowerController.luau), its two posts with it, and scrolls its field. Gate 31 closes arena 30's far side.
 local gates = B.group("Gates")
 for i = 1, T.arenas + 1 do
 	local z = if i <= T.arenas then gateZ(i) else centreZ(T.arenas) - R - (PITCH - 2 * R) / 2
-	local g = block(gates, CFrame.new(0, GATE_H / 2, z), Vector3.new(NECK, GATE_H, 0.6), Color3.fromRGB(255, 70, 80),
-		{ Studs = false, Material = Enum.Material.Neon, Transparency = 0.55, CastShadow = false, CanTouch = false })
+	local g = block(gates, CFrame.new(0, GATE_H / 2, z), Vector3.new(NECK, GATE_H, 0.6), Color3.fromRGB(255, 40, 50),
+		{ Studs = false, Material = Enum.Material.Neon, Transparency = 0.3, CastShadow = false, CanTouch = false })
 	g.Name = "Gate" .. i
 	g:SetAttribute("Arena", i)
-	-- a glowing sill and lintel across the neck, so an open gate's place still reads
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local field = Instance.new("Texture")
+		field.Name = "Field"
+		field.Texture = FIELD
+		field.Face = face
+		field.StudsPerTileU, field.StudsPerTileV = 16, 16
+		field.Transparency = 0.05
+		field.Parent = g
+	end
+	-- a glowing post on the wall at each end of the gate, the gate's colour; a gold sill and lintel across the neck
+	for _, side in { -1, 1 } do
+		local post = block(g, CFrame.new(side * (NECK / 2 - 0.35), GATE_H / 2 + 0.5, z), Vector3.new(0.7, GATE_H + 1, 2.4),
+			Color3.fromRGB(255, 40, 50), { Studs = false, Material = Enum.Material.Neon, CastShadow = false, CanCollide = false, CanTouch = false, CanQuery = false })
+		post.Name = "Post"
+	end
 	block(gates, CFrame.new(0, 0.15, z), Vector3.new(NECK, 0.3, 1.6), Color3.fromRGB(236, 182, 64), { Studs = false, Name = "Sill" .. i })
 	block(gates, CFrame.new(0, GATE_H + 0.5, z), Vector3.new(NECK, 1, 1.6), Color3.fromRGB(236, 182, 64), { Studs = false, Name = "Lintel" .. i })
 end
 
 ---------------------------------------------------------------- props: a couple in each arena's corners
 
+-- in the corners by the diagonal walls, clear of the caves' mouths and the path
 local rng = B.rng
 for i = 1, T.arenas do
 	local zc, look = centreZ(i), lookOf(i)
@@ -155,7 +409,7 @@ for i = 1, T.arenas do
 		local side = if (i + k) % 2 == 0 then -1 else 1
 		local front = if k == 1 then 1 else -1
 		local name = look.props[rng:NextInteger(1, #look.props)]
-		local m = pack(name, side * 34, 0, zc + front * 22, { scale = rng:NextNumber(1.1, 1.4), recolor = look.recolor })
+		local m = pack(name, side * 24, 0, zc + front * 34, { scale = rng:NextNumber(1.1, 1.4), recolor = look.recolor })
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
 				p:SetAttribute("SpellsPass", true) -- decoration: spells fly on
@@ -198,10 +452,18 @@ root:SetAttribute("Gate1", Vector3.new(0, 0, gateZ(1)))
 root:SetAttribute("Pitch", PITCH)
 root:SetAttribute("Radius", R)
 root:SetAttribute("Arenas", T.arenas)
+root:SetAttribute("Bank", BANK)
 root:SetAttribute("Entrance", CFrame.lookAt(Vector3.new(0, 3.5, 36), Vector3.new(0, 3.5, 0)))
+local spawn = workspace:FindFirstChild("SpawnLocation")
+local home = if spawn then spawn.Position + Vector3.new(0, 3.5, 0) else Vector3.new(0, 3.5, 96)
+root:SetAttribute("Lobby", CFrame.lookAt(home, home + Vector3.new(0, 0, -10)))
 local count = B.finish(CFrame.lookAt(Vector3.new(0, 3.5, 36), Vector3.new(0, 3.5, 0)))
 -- the gates and the stone stream in with the arena they stand in; Map.Tower itself is a Folder, so its attributes are
 -- always on every client
 game:GetService("ChangeHistoryService"):SetWaypoint("Build the tower")
-return string.format("tower built: %d arenas, %d gates, %d floor cells, %d rock cells, %d parts (%d tiles, %d bodies); %d flickering faces drawn back; the end at z %d",
-	T.arenas, #gates:GetChildren() // 3, floors, rocks, count, tiles, bodies, B.unflickered, END_Z)
+local lairs = 0
+for _, cave in ipairs(caves) do
+	lairs += if cave.lair then 1 else 0
+end
+return string.format("tower built: %d arenas, %d gates, %d caves (%d lairs), %d floor cells, %d rock cells, %d parts (%d tiles, %d bodies), %d check textures; %d flickering faces drawn back; the end at z %d",
+	T.arenas, #gates:GetChildren() // 3, #caves, lairs, floors, rocks, count, tiles, bodies, textures, B.unflickered, END_Z)

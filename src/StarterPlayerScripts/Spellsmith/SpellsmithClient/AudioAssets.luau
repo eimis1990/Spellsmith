@@ -4,6 +4,8 @@
 -- regions belong to sheet, regions2 to sheet2, regions3 to sheet3, regions4 to sheet4. The client looks in sheet4
 -- first: its heavier spell sounds (2026-12-12) take the place of the same names on the older sheets.
 -- regions5 belong to sheet5 (2026-12-14): the mythic spells' signature sounds and the stun, names no other sheet has.
+-- regions6 belong to sheet6 (2026-12-15): richer coins (its coin takes the place of sheet2's) and the tower's gates;
+-- the client looks in it first.
 return {
 	sheet = "rbxassetid://120619419469021",
 	sheetLength = 37.1603,
@@ -155,6 +157,14 @@ return {
 		sig_Singularity = { 24.044739, 27.00712 },
 		sig_HeavensVerdict = { 27.30712, 31.274512 },
 		stun = { 31.574512, 32.278141 },
+	},
+	sheet6 = "rbxassetid://108886985223254",
+	regions6 = {
+		coin = { 0.3, 0.754603 },
+		coin_burst = { 1.054603, 2.237324 },
+		coin_jackpot = { 2.537324, 4.576825 },
+		gate_pass = { 4.876825, 5.816576 },
+		gate_bump = { 6.116576, 6.520249 },
 	},
 	music = {
 		lobby = "rbxassetid://140723515476775",

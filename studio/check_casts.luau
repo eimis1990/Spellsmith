@@ -938,8 +938,10 @@ table.insert(checks, { "tutorial: at the rune step the arrow hovers over the mid
 	end, 4), "taking the rune did not move on to the forge")
 	assert(s.unlocked.Burst and s.tower.rune == "taken", "Burst was not taken")
 	Remotes.Tower:FireServer("leave") -- out of the stage, where the goals panel steps aside for the stage's bar
+	local lobby = require(RS.Spellsmith.CastZones).tower().lobby.Position -- the Lobby button's place (since 2026-12-15)
 	assert(waitFor(function()
-		return player:GetAttribute("TowerStage") == nil and Vector3.new(char:GetPivot().Position.X, 0, char:GetPivot().Position.Z - 36).Magnitude < 6
+		local at = char:GetPivot().Position
+		return player:GetAttribute("TowerStage") == nil and Vector3.new(at.X - lobby.X, 0, at.Z - lobby.Z).Magnitude < 6
 	end, 10), "Leave did not take me out of the tower")
 	calm() -- its reveal
 	expectGoal(table.unpack(FORGE))
@@ -1093,9 +1095,15 @@ table.insert(checks, { "hud: a level-up lists what it put on the Spells Market's
 	calm()
 	restored({ level = 2, xp = 75 }) -- a Stage 1 slime (10 XP) short of level 3
 	moveTo(CFrame.new(require(RS.Spellsmith.CastZones).arenaCentre(1) + Vector3.new(0, 3.5, 30)))
-	assert(waitFor(function()
-		return player:GetAttribute("TowerLeft") == 3
-	end, 5), "Stage 1's slimes did not come")
+	assert(waitFor(function() -- out of their caves (TowerLeft counts them while they are still inside)
+		local n = 0
+		for _, m in workspace.Enemies:GetChildren() do
+			if m:GetAttribute("Owner") == player.UserId then
+				n += 1
+			end
+		end
+		return n == 3
+	end, 6), "Stage 1's slimes did not come")
 	seen = {}
 	Remotes.Tower:FireServer("devWin")
 	assert(waitFor(function()
@@ -1795,19 +1803,31 @@ end
 local function here()
 	return char:GetPivot().Position
 end
+local function lobbySpawn() -- where the Lobby button puts a player (since 2026-12-15): over the lobby's spawn
+	return CastZones.tower().lobby.Position
+end
 local function out() -- back to the lobby, out of the tower, every owned enemy gone
-	local inside = stage() ~= nil or CastZones.towerArena(here()) ~= nil
+	local inside = stage() ~= nil or CastZones.inTower(here())
 	Remotes.Tower:FireServer("leave")
 	waitFor(function()
 		return stage() == nil
 	end, 4)
-	if inside then -- Leave's move to the entrance is covered and lands a moment later: wait for it
+	if inside then -- the Lobby button's move is covered and lands a moment later: wait for it
 		waitFor(function()
-			return flatDist(here(), Vector3.new(0, 0, 36)) < 6
+			return flatDist(here(), lobbySpawn()) < 6
 		end, 12)
 	end
 	unown(STRANGER)
 	standAt(25)
+end
+local function cavesOf(i) -- arena i's cave markers (Map.Tower.Caves)
+	local list = {}
+	for _, m in workspace.Map.Tower:WaitForChild("Caves"):GetChildren() do
+		if m:GetAttribute("Arena") == i then
+			table.insert(list, m)
+		end
+	end
+	return list
 end
 
 table.insert(checks, { "owner: a stranger's slimes leave me alone; my own comes for me", function()
@@ -2039,6 +2059,7 @@ table.insert(checks, { "first minute: the funnel logs each step once, in order",
 		table.insert(steps, d.step)
 	end
 	assert(table.concat(steps, " ") == "firstCast firstKill stage1 runePicked spellForged stage2", table.concat(steps, " "))
+	out() -- back in the lobby the run is over, and Stage 1 brings its slimes again
 	moveTo(arenaAt(1))
 	assert(waitFor(function()
 		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
@@ -2070,6 +2091,7 @@ table.insert(checks, { "tower: Stage 1 brings three slimes, and clearing it pays
 	assert(waitFor(function()
 		return stage() == 2
 	end, 4), "stage 2 did not open")
+	out() -- a new run: Stage 1 brings its slimes again
 	moveTo(arenaAt(1))
 	assert(waitFor(function()
 		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
@@ -2081,14 +2103,14 @@ table.insert(checks, { "tower: Stage 1 brings three slimes, and clearing it pays
 	out()
 end, alone = true })
 
-table.insert(checks, { "tower: leaving any way removes my enemies", function()
+table.insert(checks, { "tower: leaving any way removes my enemies; the Lobby button and a fall bring me to the lobby", function()
 	restored({ tower = { best = 3 }, level = 30 })
 	out()
 	for _, how in { "walk", "leave", "fall" } do
 		moveTo(arenaAt(2))
 		assert(waitFor(function()
 			return #mineOwned() == 4
-		end, 5), how .. ": stage 2's enemies did not come")
+		end, 6), how .. ": stage 2's enemies did not come")
 		if how == "walk" then
 			moveTo(CFrame.new(0, 3.5, 60))
 		elseif how == "leave" then
@@ -2099,17 +2121,165 @@ table.insert(checks, { "tower: leaving any way removes my enemies", function()
 		assert(waitFor(function()
 			return #mineOwned() == 0
 		end, 3), "enemies left after " .. how)
-		if how == "leave" then -- Leave's move to the entrance is covered and comes a moment later
+		if how == "leave" then -- the Lobby button's move is covered and comes a moment later
 			assert(waitFor(function()
-				return flatDist(here(), Vector3.new(0, 0, 36)) < 6
-			end, 10), "Leave did not put me at the tower's entrance")
+				return flatDist(here(), lobbySpawn()) < 6
+			end, 10), "the Lobby button did not put me at the lobby's spawn")
 		end
 	end
 	char = player.CharacterAdded:Wait()
-	assert(waitFor(function()
-		return stage() == 2 and #mineOwned() == 4
-	end, 15), "the stage did not start over where I fell")
+	task.wait(3)
+	local spawnAt = workspace.SpawnLocation.Position
+	assert(stage() == nil and #mineOwned() == 0 and not CastZones.inTower(here()) and flatDist(here(), spawnAt) < 12,
+		"after a fall I came back at " .. tostring(here()) .. ", stage " .. tostring(stage()))
 	out()
+end, alone = true })
+
+table.insert(checks, { "tower: a stage's enemies come out of its caves, one after another", function()
+	restored({ tower = { best = 3 }, level = 30 })
+	out()
+	local caves = cavesOf(2)
+	assert(#caves == 3, "arena 2 has " .. #caves .. " caves, want 3 for its 4 enemies")
+	moveTo(arenaAt(2) + Vector3.new(0, 0, 40))
+	assert(waitFor(function()
+		return stage() == 2 and player:GetAttribute("TowerLeft") == 4
+	end, 4), "stage 2 did not begin with 4 to come")
+	local firstSeen, inCave = nil, false
+	assert(waitFor(function()
+		local list = mineOwned()
+		if #list > 0 and not firstSeen then
+			firstSeen = #list
+			for _, e in list do
+				for _, m in caves do
+					if flatDist(e.pos, m.Position) < 5 and math.abs(e.pos.X) > 47 then
+						inCave = true
+					end
+				end
+			end
+		end
+		return firstSeen ~= nil
+	end, 3), "no enemy came")
+	assert(firstSeen < 4 and inCave, "the first enemies: " .. tostring(firstSeen) .. " at once, one in a cave: " .. tostring(inCave))
+	assert(waitFor(function()
+		local list = mineOwned()
+		if #list < 4 then
+			return false
+		end
+		for _, e in list do
+			if math.abs(e.pos.X) > 44 then
+				return false -- still in its cave's mouth
+			end
+		end
+		return true
+	end, 9), "not all four came out of their caves")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: a stage cleared on this run stays clear, back in the lobby it fills again", function()
+	restored({ tower = { best = 3 }, level = 30 })
+	out()
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and player:GetAttribute("TowerLeft") == 3
+	end, 4), "stage 1 did not begin")
+	task.wait(1.5)
+	win()
+	assert(waitFor(function()
+		return player:GetAttribute("TowerCleared") == true
+	end, 4), "stage 1 was not cleared")
+	moveTo(arenaAt(2))
+	assert(waitFor(function()
+		return stage() == 2 and #mineOwned() > 0
+	end, 5), "stage 2 brought nothing")
+	moveTo(arenaAt(1)) -- back: stage 1 stays clear
+	assert(waitFor(function()
+		return stage() == 1
+	end, 4), "not back in stage 1")
+	task.wait(2.5)
+	assert(player:GetAttribute("TowerCleared") == true and #mineOwned() == 0, "stage 1 brought enemies again on the same run")
+	assert(string.find(texts(pg.SpellsmithTower), "Stage 1  ·  Clear", 1, true), "the bar says " .. texts(pg.SpellsmithTower))
+	moveTo(arenaAt(2)) -- stage 2 was left uncleared: it begins again
+	assert(waitFor(function()
+		return stage() == 2 and player:GetAttribute("TowerLeft") == 4
+	end, 5), "stage 2 did not begin again")
+	out() -- the run is over
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1 and #mineOwned() > 0
+	end, 5), "stage 1 brought no enemies on a new run")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: the bar and its Lobby button show anywhere in the tower, the funnel too", function()
+	restored({ tower = { best = 3 } })
+	out()
+	assert(waitFor(function()
+		return not pg.SpellsmithTower.Enabled
+	end, 2), "the tower's bar shows in the lobby")
+	moveTo(CFrame.new(0, 3.5, 0)) -- the funnel, south of gate 1
+	local button = pg.SpellsmithTower:FindFirstChild("Leave", true)
+	assert(waitFor(function()
+		return pg.SpellsmithTower.Enabled and string.find(texts(pg.SpellsmithTower), "Endless Tower", 1, true) ~= nil
+			and button and button.Text == "Lobby"
+	end, 3), "in the funnel the bar says " .. texts(pg.SpellsmithTower) .. " with " .. (button and button.Text or "no button"))
+	Remotes.Tower:FireServer("leave")
+	assert(waitFor(function()
+		return flatDist(here(), lobbySpawn()) < 6
+	end, 10), "the Lobby button in the funnel did not take me to the lobby")
+	out()
+end, alone = true })
+
+table.insert(checks, { "tower: through a green gate a whoosh, into a red one a thud and the stage to clear", function()
+	restored({ tower = { best = 1 } })
+	out()
+	local Audio = require(player.PlayerScripts:FindFirstChild("SpellsmithClient", true).AudioAssets)
+	local heard = {}
+	local watch = workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("Sound") and d.SoundId == Audio.sheet6 then
+			for name, r in Audio.regions6 do
+				if math.abs(d.PlaybackRegion.Min - r[1]) < 0.01 then
+					heard[name] = true
+				end
+			end
+		end
+	end)
+	local ok, err = pcall(function()
+		moveTo(arenaAt(1))
+		assert(waitFor(function()
+			return stage() == 1
+		end, 4), "not in stage 1")
+		local gz = CastZones.tower().gate1.Z - CastZones.tower().pitch -- gate 2: open (best 1)
+		moveTo(CFrame.lookAt(Vector3.new(0, 3.5, gz + 2), Vector3.new(0, 3.5, gz - 10)))
+		task.wait(0.3)
+		moveTo(CFrame.lookAt(Vector3.new(0, 3.5, gz - 3), Vector3.new(0, 3.5, gz - 10)))
+		assert(waitFor(function()
+			return heard.gate_pass
+		end, 2), "no whoosh through the green gate 2")
+		local red = gz - CastZones.tower().pitch -- gate 3: shut
+		moveTo(CFrame.lookAt(Vector3.new(0, 3.5, red + 2.5), Vector3.new(0, 3.5, red - 10)))
+		-- walk north into it (the game has no PlayerModule taking the humanoid's steering back); the toast clears itself
+		-- after 2.2 s: note what it says as it says it
+		local label, said = pg.SpellsmithToast.Toast:FindFirstChild("Text"), ""
+		local listen = label:GetPropertyChangedSignal("Text"):Connect(function()
+			if string.find(label.Text, "Clear Stage", 1, true) then
+				said = label.Text
+			end
+		end)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local t0 = os.clock()
+		while os.clock() - t0 < 1.5 and not heard.gate_bump do
+			hum:Move(Vector3.new(0, 0, -1))
+			task.wait()
+		end
+		hum:Move(Vector3.zero)
+		task.wait(0.2)
+		listen:Disconnect()
+		assert(heard.gate_bump, "no thud at the red gate 3")
+		assert(said == "Clear Stage 2 first", "the toast at the red gate 3: " .. said)
+	end)
+	watch:Disconnect()
+	out()
+	assert(ok, err)
 end, alone = true })
 
 table.insert(checks, { "tower: a locked stage gives nothing and puts me back", function()
@@ -2124,7 +2294,7 @@ table.insert(checks, { "tower: a locked stage gives nothing and puts me back", f
 	assert(stage() == 1 and CastZones.towerArena(here()) == 1, "walking into the locked stage 2 did not put me back into arena 1")
 	char:PivotTo(arenaAt(5))
 	assert(waitFor(function() -- a far move is covered, and the place there streams in first
-		return stage() == nil and flatDist(here(), Vector3.new(0, 0, 36)) < 6
+		return stage() == nil and flatDist(here(), CastZones.tower().entrance.Position) < 6
 	end, 12) and progress().tower.best == 0, "a jump into stage 5 was not sent back to the entrance")
 	out()
 end, alone = true })

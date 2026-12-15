@@ -1,4 +1,4 @@
-"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3_signatures.json (build_signature_sheet.py), the fourth from uploaded.json and sheet4.json (make_impact_audio.py), the fifth from uploaded.json and sheet5.json (make_sheet5.py), the music from uploaded.json, and the first two sheets as the module already has them.
+"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3_signatures.json (build_signature_sheet.py), the fourth from uploaded.json and sheet4.json (make_impact_audio.py), the fifth from uploaded.json and sheet5.json (make_sheet5.py), the sixth from uploaded.json and sheet6.json (make_sheet6.py), the music from uploaded.json, and the first two sheets as the module already has them.
 
     cd assets/audio
     python ../../tools/audio/build_audio_module.py
@@ -19,6 +19,7 @@ ids = json.loads(Path("uploaded.json").read_text(encoding="utf-8"))
 sheet3 = json.loads(Path("sheet3_signatures.json").read_text(encoding="utf-8"))
 sheet4 = json.loads(Path("sheet4.json").read_text(encoding="utf-8"))
 sheet5 = json.loads(Path("sheet5.json").read_text(encoding="utf-8"))
+sheet6 = json.loads(Path("sheet6.json").read_text(encoding="utf-8"))
 TRACKS = ("lobby", "mission1", "mission2", "mission3")  # a mission plays its own since 2026-12-13
 music = {name: ids.get(f"{name}.ogg") or re.search(rf'\t\t{name} = "([^"]+)"', old).group(1) for name in TRACKS}
 
@@ -29,6 +30,8 @@ text = "".join([
     "-- regions belong to sheet, regions2 to sheet2, regions3 to sheet3, regions4 to sheet4. The client looks in sheet4\n",
     "-- first: its heavier spell sounds (2026-12-12) take the place of the same names on the older sheets.\n",
     "-- regions5 belong to sheet5 (2026-12-14): the mythic spells' signature sounds and the stun, names no other sheet has.\n",
+    "-- regions6 belong to sheet6 (2026-12-15): richer coins (its coin takes the place of sheet2's) and the tower's gates;\n",
+    "-- the client looks in it first.\n",
     "return {\n",
     kept,
     f'\tsheet3 = "{ids["sfx_sheet3_signatures.wav"]}",\n',
@@ -42,6 +45,10 @@ text = "".join([
     f'\tsheet5 = "{ids["sfx_sheet5.wav"]}",\n',
     "\tregions5 = {\n",
     *(f"\t\t{name} = {{ {a}, {b} }},\n" for name, (a, b) in sheet5["regions"].items()),
+    "\t},\n",
+    f'\tsheet6 = "{ids["sfx_sheet6.wav"]}",\n',
+    "\tregions6 = {\n",
+    *(f"\t\t{name} = {{ {a}, {b} }},\n" for name, (a, b) in sheet6["regions"].items()),
     "\t},\n",
     "\tmusic = {\n",
     *(f'\t\t{name} = "{music[name]}",\n' for name in TRACKS),

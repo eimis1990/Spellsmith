@@ -4,22 +4,28 @@
 -- show what the player may do; a player found in a stage they have not unlocked gets nothing and is put back.
 --
 -- Rules, every TICK seconds for each player with a living character, not on a mission run or in the Battle Arena:
---   * stage = lap * arenas + the arena they stand in; lap is 0 again once they are out of the tower
---   * into an arena whose stage is unlocked (TowerStages.unlocked): their enemies go, TowerStage is set, and Config.Tower
---     .beat seconds later the stage's enemies appear for them, at its strength: the regulars on a ring round the
---     middle, the boss in the middle, awake at once
+--   * stage = lap * arenas + the arena they stand in; lap is 0 again once they are out of the tower's arenas
+--   * into an arena whose stage is unlocked (TowerStages.unlocked): their enemies go, TowerStage is set, and the stage's
+--     enemies come out of the arena's caves for them (since 2026-12-15, the owner: "make so they would start going out
+--     from those whole instead of magically appearing"), at its strength, one cave after another and one enemy of a
+--     cave after another, each first to the point out of its mouth, then to its place on a ring round the middle; on a
+--     boss stage the boss walks out of its lair, awake at once. Map.Tower.Caves holds the caves (studio/build_tower.luau)
 --   * the last of them that is not a summons falls: leftover summons go, TowerCleared is set, and a first clear of a
 --     stage above their best pays its reward (Progression.towerClear)
---   * out of every arena, on Leave, on dying and on leaving the game: their enemies go. A fallen player's next
---     character is put inside the gate of the arena they fell in, which starts the stage over
+--   * a stage cleared on this run stays clear: walking back into it brings no enemies (the owner, 2026-12-15: "If I pass
+--     stage it mean I killed enemies, so if I run back I don't want to get enemies again"). The run ends back in the
+--     lobby (south of the stream's far bank), on dying, on the Lobby button and at the jump stone
+--   * out of every arena, on the Lobby button, on dying and on leaving the game: their enemies go. A fallen player comes
+--     back at the lobby's spawn (since 2026-12-15; until then inside the gate of the arena they fell in)
 --   * into a locked stage: nothing spawns; they are put back inside the gate if they came from the arena before it,
 --     else at the tower's entrance
 --   * the strip behind the last gate: with this lap's last stage cleared, the next lap begins in arena 1 (stage 31...)
 --   * the new first minute: while a player's best is 0, Stage 1's enemies stand waiting in arena 1 for them (walking in
 --     adopts them); once Stage 1's rune is owed, arena 1 brings them no enemies and the three first runes stand in its
 --     middle until they walk into one (after having been out of reach of all three)
--- Remotes.Tower, client to server: "leave"; "jump", stage (at the jump stone: a boss stage beaten or the next one); in
--- Studio "devWin" (fells their stage's enemies as their own hits would) and "devFall" (their character dies).
+-- Remotes.Tower, client to server: "leave" (the Lobby button, anywhere in the tower: to the lobby's spawn); "jump",
+-- stage (at the jump stone: a boss stage beaten or the next one); in Studio "devWin" (fells their stage's enemies as
+-- their own hits would, those still to come out of the caves included) and "devFall" (their character dies).
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,13 +43,17 @@ local Mission = require(script.Parent.MissionService)
 local Tower = {}
 local T = Config.Tower
 local TICK = 0.2
-local states = {} -- [player] = { lap, stage, phase, beatAt, regulars, preview, fell, movingUntil, lapping, runeArmed }
+local states = {} -- [player] = { lap, stage, phase, regulars, pending, release, cleared, preview, movingUntil, lapping, runeArmed }
+local EMERGE = 0.35 -- the first enemy steps out of its cave this long after the player comes in
+local STAGGER = 0.35 -- the next cave's first, after that
+local QUEUE = 1.4 -- two enemies of one cave, one after the other
+local HOME_AFTER = 2.6 -- seconds after it comes out before an enemy's home is its place on the ring
 Tower.states = states
 
 local function stateOf(player)
 	local s = states[player]
 	if not s then
-		s = { lap = 0 }
+		s = { lap = 0, cleared = {}, pending = 0, release = 0 }
 		states[player] = s
 	end
 	return s
@@ -106,17 +116,19 @@ local function moveTo(player, s, cf)
 	end
 end
 
--- The player's stage ends: their enemies go and the attributes clear.
+-- The player's stage ends: their enemies go (those still to come out of the caves never do) and the attributes clear.
 local function leaveStage(player, s)
 	Enemy.removeOwned(player.UserId)
 	s.stage, s.phase, s.regulars, s.preview = nil, nil, nil, nil
+	s.pending, s.release = 0, s.release + 1
 	player:SetAttribute("TowerStage", nil)
 	player:SetAttribute("TowerLeft", nil)
 	player:SetAttribute("TowerCleared", nil)
 end
 
--- Stage n's enemies for this player, at its strength: the regulars on a ring round the arena's middle facing the way in,
--- the boss in the middle. Returns them.
+-- Stage n's enemies for this player, at its strength, standing ready: the regulars on a ring round the arena's middle
+-- facing the way in, the boss in the middle. Returns them. Only Stage 1's preview for a new player stands so; a stage
+-- walked into sends its enemies out of its caves (release).
 local function spawnEnemies(player, n)
 	local centre = Zones.arenaCentre(Stages.arena(n))
 	local strength = Stages.strength(n)
@@ -148,6 +160,7 @@ local function clearStage(player, s)
 		return
 	end
 	s.phase = "cleared"
+	s.cleared[s.stage] = true -- for the rest of this run
 	Enemy.removeOwned(player.UserId) -- leftover summons go with their boss
 	s.regulars = {}
 	player:SetAttribute("TowerLeft", 0)
@@ -165,10 +178,114 @@ end
 
 local function startFight(player, s, enemies)
 	s.regulars = enemies
+	s.pending = 0
 	s.phase = "fighting"
 	player:SetAttribute("TowerLeft", #enemies)
 	if #enemies == 0 then
 		clearStage(player, s)
+	end
+end
+
+-- The caves of each arena (Map.Tower.Caves, studio/build_tower.luau): [arena] = { { cf (inside, facing out), lair,
+-- mouth (a point 10 studs out in the arena) } }, west to east and south to north. Read once.
+local caveList = nil
+local function cavesOf(arena)
+	if not caveList then
+		caveList = {}
+		local map = workspace:FindFirstChild("Map")
+		local tower = map and map:FindFirstChild("Tower")
+		local folder = tower and tower:FindFirstChild("Caves")
+		for _, m in ipairs(folder and folder:GetChildren() or {}) do
+			local i = m:GetAttribute("Arena")
+			if type(i) == "number" and m:IsA("BasePart") then
+				caveList[i] = caveList[i] or {}
+				table.insert(caveList[i], { cf = m.CFrame, lair = m:GetAttribute("Lair") == true, mouth = m:GetAttribute("Mouth") })
+			end
+		end
+		for _, list in caveList do
+			table.sort(list, function(a, b)
+				if a.cf.Position.X ~= b.cf.Position.X then
+					return a.cf.Position.X < b.cf.Position.X
+				end
+				return a.cf.Position.Z > b.cf.Position.Z
+			end)
+		end
+	end
+	return caveList[arena] or {}
+end
+
+-- Stage n's enemies come out of its arena's caves for this player: the regulars shared out over the caves in turn, each
+-- cave's one after another; the boss out of the lair. Until the last has come out they count as pending (TowerLeft is
+-- what has come out and what is still to come). An arena without caves (a map built before 2026-12-15) gets them on
+-- the ring at once.
+local function release(player, s, n)
+	local arena = Stages.arena(n)
+	local centre = Zones.arenaCentre(arena)
+	local strength = Stages.strength(n)
+	local list = Stages.enemies(n)
+	local boss = Stages.boss(n)
+	local caves, lairs = {}, {}
+	for _, cave in ipairs(cavesOf(arena)) do
+		table.insert(if cave.lair then lairs else caves, cave)
+	end
+	s.release += 1
+	local token = s.release
+	s.regulars = {}
+	s.pending = #list + (if boss then 1 else 0)
+	s.phase = "fighting"
+	player:SetAttribute("TowerLeft", s.pending)
+	local plan, queued = {}, {}
+	for i, kind in ipairs(list) do
+		local a = math.pi / 2 + (i - 0.5) / #list * math.pi * 2 -- the first one's place is nearest the way in
+		local ring = centre + Vector3.new(math.cos(a) * T.ring, 0, math.sin(a) * T.ring)
+		local c = if #caves > 0 then (i - 1) % #caves + 1 else nil
+		local k = if c then (queued[c] or 0) + 1 else 1
+		if c then
+			queued[c] = k
+		end
+		table.insert(plan, { kind = kind, cave = c and caves[c], ring = ring, aggro = T.aggro,
+			delay = if c then EMERGE + (c - 1) * STAGGER + (k - 1) * QUEUE else 0 })
+	end
+	if boss then
+		table.insert(plan, { kind = boss, cave = lairs[1], ring = centre, aggro = T.bossAggro, delay = if lairs[1] then EMERGE + 0.5 else 0 })
+	end
+	local function counted()
+		local left = #s.regulars + s.pending
+		player:SetAttribute("TowerLeft", left)
+		if left == 0 and s.phase == "fighting" then
+			clearStage(player, s)
+		end
+	end
+	for _, p in ipairs(plan) do
+		task.delay(p.delay, function()
+			if s.release ~= token or s.stage ~= n then
+				return -- they left the stage (or it began again) before this one came out
+			end
+			local at, yaw = p.ring + Vector3.new(0, 2, 0), math.pi
+			if p.cave then
+				local look = p.cave.cf.LookVector
+				at = p.cave.cf.Position + Vector3.new(0, 2, 0)
+				yaw = math.atan2(-look.X, -look.Z)
+			end
+			local e = Enemy.spawn(p.kind, at, { ownerId = player.UserId, strength = strength, aggro = p.aggro, yaw = yaw })
+			s.pending -= 1
+			if e then
+				if e.dormant then
+					Enemy.wake(e, false) -- the Behemoth sleeps until a mission's gate seals; in the tower it fights at once
+				end
+				table.insert(s.regulars, e)
+				local mouth = p.cave and p.cave.mouth
+				if typeof(mouth) == "Vector3" then -- out of its cave first, then to its place
+					e.home = Vector3.new(mouth.X, e.home.Y, mouth.Z)
+					task.delay(HOME_AFTER, function()
+						if not e.dead then
+							e.home = Vector3.new(p.ring.X, e.home.Y, p.ring.Z)
+						end
+					end)
+				end
+			end
+			counted()
+		end)
 	end
 end
 
@@ -179,12 +296,19 @@ local function enterStage(player, s, n, data)
 		Enemy.removeOwned(player.UserId)
 	end
 	s.stage = n
-	s.regulars = nil
+	s.regulars, s.pending = nil, 0
+	s.release += 1 -- the stage before's enemies still to come out never do
 	player:SetAttribute("TowerStage", n)
 	player:SetAttribute("TowerCleared", nil)
 	if n == 1 and data.tower.rune == "owed" then -- the three runes wait in the middle: no enemies, the stage stands clear
 		s.phase = "runes"
 		s.runeArmed = false
+		player:SetAttribute("TowerLeft", 0)
+		player:SetAttribute("TowerCleared", true)
+		return
+	end
+	if s.cleared[n] then -- cleared on this run: it stays clear
+		s.phase = "cleared"
 		player:SetAttribute("TowerLeft", 0)
 		player:SetAttribute("TowerCleared", true)
 		return
@@ -199,9 +323,7 @@ local function enterStage(player, s, n, data)
 		startFight(player, s, alive)
 		return
 	end
-	s.phase = "waiting"
-	s.beatAt = os.clock() + T.beat
-	player:SetAttribute("TowerLeft", nil)
+	release(player, s, n)
 end
 
 -- A new player's first sight: Stage 1's enemies standing in arena 1, waiting for them.
@@ -295,6 +417,9 @@ local function tick()
 			end
 			if now > (s.movingUntil or 0) then
 				s.lap = 0
+				if next(s.cleared) and not Zones.inTower(root.Position) then
+					s.cleared = {} -- back in the lobby: the run is over
+				end
 			end
 			preview(player, s, data)
 		elseif slot > T.arenas then
@@ -307,8 +432,6 @@ local function tick()
 				else
 					putBack(player, s, slot)
 				end
-			elseif s.phase == "waiting" and now >= s.beatAt then
-				startFight(player, s, spawnEnemies(player, n))
 			elseif s.phase == "runes" then
 				runes(player, s, root)
 			end
@@ -328,8 +451,9 @@ local function onOwnedDeath(e)
 		if i then
 			table.remove(list, i)
 			if list == s.regulars and s.phase == "fighting" then
-				player:SetAttribute("TowerLeft", #list)
-				if #list == 0 then
+				local left = #list + s.pending -- those still to come out of the caves count
+				player:SetAttribute("TowerLeft", left)
+				if left == 0 then
 					clearStage(player, s)
 				end
 			end
@@ -343,23 +467,13 @@ local function onPlayer(player)
 		local hum = char:WaitForChild("Humanoid", 10)
 		if hum then
 			hum.Died:Connect(function()
-				if s.stage then -- fell in a stage: it starts over where they come back, in the same lap
-					s.fell = { arena = Stages.arena(s.stage), lap = Stages.lap(s.stage) }
-					s.movingUntil = math.huge -- the lap holds while they are away
+				-- fell: the run is over, and they come back at the lobby's spawn (since 2026-12-15, the owner: "If I die I
+				-- should respawn into lobby")
+				if s.stage then
 					leaveStage(player, s)
 				end
+				s.cleared, s.lap = {}, 0
 			end)
-		end
-		local fell = s.fell
-		if fell then
-			s.fell = nil
-			task.wait(0.5)
-			if player.Character == char then
-				s.lap = fell.lap
-				moveTo(player, s, insideGate(fell.arena, 8))
-			else
-				s.movingUntil = 0
-			end
 		end
 	end)
 end
@@ -383,14 +497,14 @@ function Tower.start()
 		if not s then
 			return
 		end
-		if action == "leave" then
+		if action == "leave" then -- the Lobby button: back to the lobby's spawn, the run over
 			local root = rootOf(player)
-			if not (s.stage or (root and Zones.towerArena(root.Position))) then
-				return -- not in the tower: nothing to leave (the bar shows only in a stage)
+			if not (s.stage or (root and Zones.inTower(root.Position))) then
+				return -- not in the tower: nothing to leave (the bar shows only there)
 			end
 			leaveStage(player, s)
-			s.lap = 0
-			moveTo(player, s, Zones.tower().entrance)
+			s.lap, s.cleared = 0, {}
+			moveTo(player, s, Zones.tower().lobby)
 		elseif action == "jump" then
 			local data = Progression.get(player)
 			local root = rootOf(player)
@@ -403,14 +517,19 @@ function Tower.start()
 				return
 			end
 			leaveStage(player, s)
-			s.lap = Stages.lap(a)
+			s.lap, s.cleared = Stages.lap(a), {} -- a new run
 			moveTo(player, s, insideGate(Stages.arena(a), 8))
 		elseif not RunService:IsStudio() then
 			return -- the dev actions are ignored on live servers
 		elseif action == "devWin" then
+			s.release += 1 -- those still to come out of the caves never do
+			s.pending = 0
 			local list = Enemy.owned[player.UserId]
 			for _, e in ipairs(list and table.clone(list) or {}) do
 				Enemy.damage(e, e.hp + 1, nil, player)
+			end
+			if s.phase == "fighting" and s.regulars and #s.regulars == 0 then
+				clearStage(player, s)
 			end
 		elseif action == "devFall" then
 			local _, hum = rootOf(player)

@@ -123,7 +123,8 @@ function CastZones.tower()
 	local origin = folder and folder:GetAttribute("Origin")
 	if typeof(origin) == "Vector3" then
 		tower = { origin = origin, gate1 = folder:GetAttribute("Gate1"), pitch = folder:GetAttribute("Pitch"),
-			radius = folder:GetAttribute("Radius"), arenas = folder:GetAttribute("Arenas"), entrance = folder:GetAttribute("Entrance") }
+			radius = folder:GetAttribute("Radius"), arenas = folder:GetAttribute("Arenas"), entrance = folder:GetAttribute("Entrance"),
+			bank = folder:GetAttribute("Bank") or 16, lobby = folder:GetAttribute("Lobby") or folder:GetAttribute("Entrance") }
 	end
 	return tower
 end
@@ -143,6 +144,19 @@ function CastZones.towerArena(position)
 	end
 	local slot = math.floor((t.gate1.Z - position.Z) / t.pitch) + 1
 	return if slot <= t.arenas + 1 then slot else nil
+end
+
+-- Whether a position is in the tower at all: an arena's slot, or the funnel between the stream's far bank and gate 1.
+-- South of the bank a player is back in the lobby (since 2026-12-15 that ends their run: TowerService.luau).
+function CastZones.inTower(position)
+	local t = CastZones.tower()
+	if not t then
+		return false
+	end
+	if CastZones.towerArena(position) then
+		return true
+	end
+	return position.Z > t.gate1.Z and position.Z <= t.bank and math.abs(position.X - t.origin.X) < 40
 end
 
 -- What the client says when a cast is refused at position: the arena's safe zone, or the lobby.

@@ -588,6 +588,9 @@ Rewards.init({
 	sound = function(name, pitch, volume)
 		Effects.sound(name, nil, pitch, volume)
 	end,
+	soundAt = function(name, pos, pitch, volume)
+		Effects.sound(name, pos, pitch, volume)
+	end,
 })
 Tutorial.init({
 	state = state,
@@ -674,7 +677,7 @@ Music.init(function()
 	local _, _, root = parts()
 	return root
 end)
-TowerController.start({ enemies = enemies, state = state }) -- before anything walks the enemies: other wizards' go first
+TowerController.start({ enemies = enemies, state = state, sound = Effects.sound, toast = HUD.toast }) -- before anything walks the enemies: other wizards' go first
 Lock.init({
 	enemies = enemies,
 	rivals = opponents, -- the other wizards in the Battle Arena
@@ -784,9 +787,10 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		if data.rebirth then -- the level the next rebirth needs
 			HUD.notifyNews({ header = "REBIRTH READY", name = "You can be reborn!", blurb = "Open Rebirth for permanent bonuses." })
 		end
-	elseif kind == "coins" then -- an enemy fell: its coins and XP pop there and the coins fly to the purse
+	elseif kind == "coins" then -- an enemy fell: its coins and XP pop there, its coins spill and fly to the purse
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos })
-		Effects.ui("coin")
+	elseif kind == "jackpot" then -- a tower stage's first clear: the biggest shower of coins (Rewards.luau)
+		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos, big = true })
 	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }
 		Rewards.earned(data)
 		Effects.ui("coin")

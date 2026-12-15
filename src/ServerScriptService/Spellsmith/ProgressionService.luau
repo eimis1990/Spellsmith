@@ -685,7 +685,7 @@ function Progression.towerClear(player, stage, reward, pos)
 		return false
 	end
 	data.tower.best = stage
-	Progression.earn(player, reward.coins, reward.xp, pos)
+	Progression.earn(player, reward.coins, reward.xp, pos, "jackpot") -- the client's biggest shower of coins
 	if stage == 1 then
 		if data.level == 1 then
 			gainXp(player, data, math.max(0, Config.xpNeeded(1) - data.xp))

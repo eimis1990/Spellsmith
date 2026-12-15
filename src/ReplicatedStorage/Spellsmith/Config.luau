@@ -407,16 +407,16 @@ local Config = {
 	-- each lap. open: the highest stage that can be entered. maxEnemies: the most enemies a player's stage holds at once
 	-- (the boss and its summons included): a first guess until the trial at full load on a phone (the plan's Task 2).
 	-- Sizes in studs: an arena's half-width (radius), the distance from one arena's centre to the next (pitch), a neck's
-	-- width. beat: seconds between walking into a stage and its enemies appearing; ring: how far from the arena's middle
-	-- the regular enemies stand; aggro and bossAggro: how far they see. growth: strength(n) = 1 + growth * (n - 1)
-	-- multiplies an enemy's health, its hits, its coins and its XP. clear: a stage's first clear pays coins + coinsPerStage
+	-- width. ring: how far from the arena's middle the regular enemies go once out of the arena's caves (since
+	-- 2026-12-15 they come out of caves: TowerService.luau); aggro and bossAggro: how far they see. growth: strength(n) =
+	-- 1 + growth * (n - 1) multiplies an enemy's health, its hits, its coins and its XP. clear: a stage's first clear pays coins + coinsPerStage
 	-- * n and xp + xpPerStage * n, times bossMult on a boss stage.
 	Tower = {
 		arenas = 30,
 		open = math.huge, -- every stage can be entered (10 while stages 11 to 30 waited for their bosses, 2026-12-15)
 		maxEnemies = 8,
 		radius = 48, pitch = 104, neck = 16, -- a neck is two 8-stud tiles wide (a boss's 12 passes)
-		beat = 1.2, ring = 16, aggro = 36, bossAggro = 48, bossMinions = 3,
+		ring = 16, aggro = 36, bossAggro = 48, bossMinions = 3,
 		growth = 0.03,
 		clear = { coins = 20, coinsPerStage = 5, xp = 10, xpPerStage = 5, bossMult = 5 },
 		-- each ten arenas: its look (studio/build_tower.luau) and the enemies it draws from, its boss at the tenth

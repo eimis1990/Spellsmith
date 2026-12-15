@@ -46,7 +46,7 @@ Its summoned minions do not count towards the mission's tally and vanish when it
 
 **Motion**: slow, heavy strides with its arms swinging; the heart crystal beats with light; the crown glints; spores drift from its shoulders' mushrooms and crystal dust from its claws.
 
-**In the endless tower** (since 2026-12-15): the boss of stage 30 of each lap, woken at once there (it sleeps until a mission's gate seals), in the middle of its arena with three of its theme's first enemy, at the stage's strength (×1.27 at stage 10, ×1.57 at 20, ×1.87 at 30), owned by the player who entered; its summons are theirs and never take them past 8 enemies ([[endless-tower]]).
+**In the endless tower** (since 2026-12-15): the boss of stage 30 of each lap, woken at once there (it sleeps until a mission's gate seals); since the evening of 2026-12-15 it walks out of its lair, a big cave in its arena's west wall (mouth 18 × 30: it is 12 × 25.6), as its three minions, the theme's first enemy, come out of the two caves on the east side, then makes for the middle; at the stage's strength (×1.27 at stage 10, ×1.57 at 20, ×1.87 at 30), owned by the player who entered; its summons are theirs and never take them past 8 enemies ([[endless-tower]]).
 
 ## Decisions
 
@@ -55,6 +55,7 @@ Its summoned minions do not count towards the mission's tally and vanish when it
 - **2026-12-13 — Resists Earth and Nature.** *Why:* it is crystal on stone, crowned in spores ([[enemy-behavior]]).
 - **2026-12-13 — Its glow at 1.4.** *Why:* at 2.2 it looked white all over when awake. *Instead of:* the Overlord's strength.
 - **2026-12-15 — It is the tower's boss of stage 30 of each lap.** *Why:* the three bosses the game has cover stages 10, 20 and 30 at launch ([[endless-tower]]). *Instead of:* seven new bosses first.
+- **2026-12-15 — In the tower it walks out of a lair.** *Why:* the owner wants the enemies to come out of holes in the walls, not appear ([[feedback-2026-12-15-tower-changes]]); the lair is sized for it, the biggest boss. *Instead of:* standing in the middle of its arena as the player came in.
 
 ## Related
 

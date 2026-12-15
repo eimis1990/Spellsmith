@@ -1,7 +1,11 @@
 -- Celebrations of what the player earns (wiki/concepts/effects-and-audio.md, since 2026-12-12): numbers that pop where
--- coins and XP were earned, a handful of coins that fly from there into the purse (which bumps and counts up, in the
--- HUD), and for a level gained a burst of light in the middle of the screen. Nothing here takes input or decides
--- anything: the server pays, and says so with the Fx events "coins" (an enemy fell) and "reward" (a training hit).
+-- coins and XP were earned and coins that fly into the purse (which bumps and counts up, in the HUD). Since 2026-12-15
+-- (the owner: "more coins, I want players to feel good like they each time getting a lot of coins!") gold coins first
+-- spill out of the point with a jingle, tumble and bounce, and fly into the wizard, and as the first ones reach them
+-- the purse's coins set off from there, many more than before, each landing with a clink a little higher than the
+-- last; a stage's first clear is a jackpot: twice the coins and a cha-ching. Nothing here takes input or decides
+-- anything: the server pays, and says so with the Fx events "coins" (an enemy fell), "jackpot" (a tower stage's first
+-- clear) and "reward" (a training hit, until 2026-12-15).
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -14,7 +18,9 @@ local Rewards = {}
 local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 214, 96)
 local LILAC = Color3.fromRGB(214, 176, 255)
-local ctx -- { wallet() -> GuiObject (the purse), bump() (the purse pops), sound(name, pitch, volume) }
+local ctx -- { wallet() -> GuiObject (the purse), bump() (the purse pops), sound(name, pitch, volume), soundAt(name, pos, pitch, volume) }
+local RunService = game:GetService("RunService")
+local COIN = Color3.fromRGB(255, 176, 24) -- glowing (Neon): a plain gold came out cream under the lobby's light
 local layer -- the ScreenGui the flying coins and the level-up burst are drawn in
 
 local function tween(object, seconds, goal, style, direction)
@@ -27,8 +33,9 @@ local function viewScale()
 	return math.clamp(workspace.CurrentCamera.ViewportSize.Y / 720, 0.7, 1.8)
 end
 
--- "+10" beside a coin and "+12 XP" under it, popping up over a point in the world and rising as they fade.
-local function popWorld(pos, coins, xp)
+-- "+10" beside a coin and "+12 XP" under it, popping up over a point in the world and rising as they fade (half as big
+-- again for a jackpot).
+local function popWorld(pos, coins, xp, big)
 	local anchor = Instance.new("Part")
 	anchor.Name = "RewardPop"
 	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
@@ -37,7 +44,7 @@ local function popWorld(pos, coins, xp)
 	anchor.Position = pos + Vector3.new(0, 2.6, 0)
 	anchor.Parent = workspace:FindFirstChild("Effects") or workspace
 	Debris:AddItem(anchor, 1.6)
-	local s = viewScale()
+	local s = viewScale() * (if big then 1.5 else 1)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(150 * s, 70 * s)
 	gui.AlwaysOnTop = true
@@ -92,10 +99,106 @@ local function popWorld(pos, coins, xp)
 	tween(gui, 1.4, { StudsOffset = Vector3.new(0, 3.2, 0) })
 end
 
+-- Coins spilling out of a point in the world: gold discs burst up and out, spin, bounce on the floor and, after a
+-- moment, fly into the wizard and are gone; reached(where) runs once, as the first one arrives (or at once without a
+-- wizard to fly to). One render step moves them all.
+local spilled = {}
+local spillStep = nil
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Include
+local function floorUnder(pos)
+	local map = workspace:FindFirstChild("Map")
+	floorParams.FilterDescendantsInstances = { map and map:FindFirstChild("Ground") or workspace }
+	local hit = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -40, 0), floorParams)
+	return if hit then hit.Position.Y else pos.Y - 2
+end
+local function spill(pos, count, big, reached)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		reached(pos)
+		return
+	end
+	local floor = floorUnder(pos)
+	local start = Vector3.new(pos.X, math.max(pos.Y, floor + 1.5), pos.Z)
+	local told = false
+	local size = if big then 1.7 else 1.35
+	for i = 1, count do
+		local coin = Instance.new("Part")
+		coin.Name = "SpilledCoin"
+		coin.Shape = Enum.PartType.Cylinder
+		coin.Size = Vector3.new(size * 0.22, size, size)
+		coin.Color = COIN
+		coin.Material = Enum.Material.Neon
+		coin.Anchored, coin.CanCollide, coin.CanQuery, coin.CanTouch, coin.CastShadow = true, false, false, false, false
+		coin.CFrame = CFrame.new(start)
+		coin.Parent = workspace:FindFirstChild("Effects") or workspace
+		local a = math.random() * math.pi * 2
+		local out = (if big then 9 else 6) + math.random() * (if big then 12 else 8)
+		table.insert(spilled, {
+			part = coin, pos = start, vel = Vector3.new(math.cos(a) * out, (if big then 24 else 18) + math.random() * 9, math.sin(a) * out),
+			floor = floor, spin = (math.random() - 0.5) * 30, tilt = math.random() * math.pi, bounces = 0,
+			rest = 0.55 + math.random() * 0.35 + i * 0.012, t = 0, root = root, size = size,
+			arrive = function(where)
+				if not told then
+					told = true
+					reached(where)
+				end
+			end,
+		})
+	end
+	if spillStep then
+		return
+	end
+	spillStep = RunService.RenderStepped:Connect(function(dt)
+		for k = #spilled, 1, -1 do
+			local c = spilled[k]
+			c.t += dt
+			local done = false
+			if c.t < c.rest then -- flying out, falling, bouncing
+				c.vel -= Vector3.new(0, 72 * dt, 0)
+				c.pos += c.vel * dt
+				if c.pos.Y < c.floor + c.size * 0.5 and c.vel.Y < 0 then
+					c.pos = Vector3.new(c.pos.X, c.floor + c.size * 0.5, c.pos.Z)
+					c.bounces += 1
+					c.vel = Vector3.new(c.vel.X * 0.45, if c.bounces < 3 then -c.vel.Y * 0.38 else 0, c.vel.Z * 0.45)
+				end
+				c.tilt += c.spin * dt
+				c.part.CFrame = CFrame.new(c.pos) * CFrame.Angles(0, c.tilt, math.pi / 2 + math.sin(c.tilt) * 0.6)
+			elseif c.root.Parent then -- into the wizard, quicker as it nears, smaller
+				if not c.from then
+					c.from, c.t0 = c.pos, c.t
+				end
+				local f = math.min(1, (c.t - c.t0) / 0.32)
+				local goal = c.root.Position + Vector3.new(0, 1, 0)
+				c.pos = c.from:Lerp(goal, f * f)
+				c.part.Size = Vector3.new(c.size * 0.22, c.size, c.size) * (1 - 0.55 * f)
+				c.tilt += c.spin * dt * 2
+				c.part.CFrame = CFrame.new(c.pos) * CFrame.Angles(0, c.tilt, math.pi / 2)
+				if f >= 1 then
+					c.arrive(goal)
+					done = true
+				end
+			else
+				c.arrive(c.pos)
+				done = true
+			end
+			if done then
+				c.part:Destroy()
+				table.remove(spilled, k)
+			end
+		end
+		if #spilled == 0 then
+			spillStep:Disconnect()
+			spillStep = nil
+		end
+	end)
+end
+
 -- Coins fly from a point on the screen into the purse: out in a little burst, then along a curve, one after another;
 -- each lands with a clink a little higher than the last, and the purse bumps. `to`, optional: another purse (the Coin
--- Shop's): { wallet, layer (a ScreenGui that ignores the top bar's inset, drawn above it), bump, count }.
-local function fly(from, amount, to)
+-- Shop's): { wallet, layer (a ScreenGui that ignores the top bar's inset, drawn above it), bump, count }. big: a jackpot.
+local function fly(from, amount, to, big)
 	to = to or {}
 	local wallet = to.wallet or ctx.wallet()
 	local over = to.layer or layer
@@ -106,9 +209,10 @@ local function fly(from, amount, to)
 	local inset = over.AbsolutePosition -- the layer ignores the top bar's inset; AbsolutePosition does not
 	local goal = wallet.AbsolutePosition + Vector2.new(wallet.AbsoluteSize.X * 0.22, wallet.AbsoluteSize.Y * 0.5) - inset
 	local s = viewScale()
-	local count = to.count or math.clamp(math.ceil(amount / 5), 3, 9)
+	-- many coins whatever the amount (until 2026-12-15 one for every 5, 3 to 9): a stream, not a trickle
+	local count = to.count or (if big then 26 else math.clamp(math.ceil(amount / 3) + 6, 8, 18))
 	for i = 1, count do
-		task.delay((i - 1) * 0.06, function()
+		task.delay((i - 1) * 0.035, function()
 			local coin = UI.image("icon_coin", { Name = "FlyingCoin", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30 * s, 30 * s),
 				Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 50 }, over)
 			local angle = math.random() * math.pi * 2
@@ -132,7 +236,7 @@ local function fly(from, amount, to)
 				task.wait()
 			end
 			coin:Destroy()
-			ctx.sound("coin", 1 + math.min(i, 12) * 0.05, 0.22)
+			ctx.sound("coin", 1 + math.min(i, 16) * 0.035, if i % 2 == 0 then 0.14 else 0.2) -- every other one softer: a patter
 			landed()
 		end)
 	end
@@ -151,15 +255,26 @@ local function screenPoint(pos)
 	return Vector2.new(size.X / 2, size.Y * 0.55)
 end
 
--- Something paid this player: { coins = n, xp = n, pos = Vector3 } (pos optional: the middle of the screen then).
+-- Something paid this player: { coins = n, xp = n, pos = Vector3, big = a jackpot } (pos optional: the middle of the
+-- screen then). Coins earned at a point spill out there with a jingle (a jackpot's with a cha-ching), fly into the
+-- wizard, and from there into the purse.
 function Rewards.earned(d)
 	local coins = tonumber(d.coins) or 0
 	local xp = tonumber(d.xp) or 0
+	local big = d.big == true
 	if typeof(d.pos) == "Vector3" then
-		popWorld(d.pos, coins, xp)
+		popWorld(d.pos, coins, xp, big)
 	end
-	if coins > 0 then
-		fly(screenPoint(d.pos), coins)
+	if coins <= 0 then
+		return
+	end
+	if typeof(d.pos) == "Vector3" then
+		ctx.soundAt(if big then "coin_jackpot" else "coin_burst", d.pos, 1, if big then 0.9 else 0.65)
+		spill(d.pos, if big then 30 else math.clamp(math.ceil(coins / 4) + 5, 6, 14), big, function(where)
+			fly(screenPoint(where), coins, nil, big)
+		end)
+	else
+		fly(screenPoint(d.pos), coins, nil, big)
 	end
 end
 

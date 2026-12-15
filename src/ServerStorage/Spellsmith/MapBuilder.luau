@@ -530,8 +530,9 @@ function MapBuilder.new(opts)
 	-- Builds the painted cells. gopts: { ownWalls = { [zone] = true } (zones that build their own walls: no columns),
 	-- columns = { [zone] = { lowest, highest (studs over the floor), side colour, cap colour } }, passages = { { x0, z0,
 	-- x1, z1 }, ... } (stairs and ramps stand there: no column), deep = { [zone] = studs } (how far an edge tile's body
-	-- goes down where nothing is beside it; default 10, 26 for own-wall zones) }. Returns the tiles, bodies and columns
-	-- built; B.columns lists the columns.
+	-- goes down where nothing is beside it; default 10, 26 for own-wall zones), onCell = function(cell, cap, body, low)
+	-- (optional: called for each tile built, with its top part and the body under it, nil for a slab, and how low the
+	-- body reaches) }. Returns the tiles, bodies and columns built; B.columns lists the columns.
 	function B.buildGround(gopts)
 		local ownWalls, columnSpec, passages = gopts.ownWalls or {}, gopts.columns or {}, gopts.passages or {}
 		local function passage(ix, iz)
@@ -566,14 +567,18 @@ function MapBuilder.new(opts)
 				low = math.min(low, nt)
 			end
 			local jitter = 0.94 + rng:NextNumber() * 0.12
+			local cap, body
 			if low >= c.top - 0.1 then -- a tile among tiles as high: one slab
-				span("Floors", x - 4, c.top - 4, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
+				cap = span("Floors", x - 4, c.top - 4, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
 				tiles += 1
 			else -- a cap over a body of earth or rock down to the lowest neighbour
-				span("Floors", x - 4, c.top - 1.2, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
-				span("Floors", x - 4, low - 0.6, z - 4, x + 4, c.top - 1.2, z + 4, shade(c.side, 0.92 + rng:NextNumber() * 0.12))
+				cap = span("Floors", x - 4, c.top - 1.2, z - 4, x + 4, c.top, z + 4, shade(c.cap, jitter))
+				body = span("Floors", x - 4, low - 0.6, z - 4, x + 4, c.top - 1.2, z + 4, shade(c.side, 0.92 + rng:NextNumber() * 0.12))
 				tiles += 1
 				bodies += 1
+			end
+			if gopts.onCell then -- the map's own finish for a tile (the tower's walls: studio/build_tower.luau)
+				gopts.onCell(c, cap, body, low)
 			end
 			if c.water then
 				workspace.Terrain:FillBlock(CFrame.new(L(x, (c.top + c.surface) / 2, z)), Vector3.new(8, c.surface - c.top, 8),

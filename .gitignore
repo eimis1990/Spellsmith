@@ -61,6 +61,9 @@ raw/2026-12-11-screenshot-boss-gate.webp
 raw/2026-12-11-screenshot-gate-river-walls.webp
 raw/2026-12-11-screenshot-level-up-panel.webp
 raw/2026-12-15-screenshot-lobby-from-above.webp
+# a screenshot of another Roblox game the owner sent as the tower walls' reference: kept on this PC, described in
+# wiki/sources/feedback-2026-12-15-tower-changes.md
+raw/2026-12-15-screenshot-tower-wall-reference.webp
 
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau

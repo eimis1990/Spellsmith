@@ -29,7 +29,7 @@ local sprites = {
 
 local Art = {
 	minimap = "rbxassetid://100954490597398",
-	minimapLobby = "rbxassetid://115461018181035", -- baked 2026-12-15 (the new lobby and the tower's first arena) by tools/ui_art/bake_hud_map.py --region -256 -112 240 224
+	minimapLobby = "rbxassetid://133675763183929", -- baked 2026-12-15 (the new lobby and the tower's first arena, again after its walls of brown blocks and grass) by tools/ui_art/bake_hud_map.py --region -256 -112 240 224
 	minimapMission1 = "rbxassetid://106474689442330",
 	minimapMission1B = "rbxassetid://88874377712854",
 	minimapMission2 = "rbxassetid://129380227845992", -- baked 2026-12-13 (the rebuilt map) by tools/ui_art/bake_hud_map.py --region 5680 -3440 6320 -2640, cut to 819 x 1024

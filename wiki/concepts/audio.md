@@ -1,7 +1,7 @@
 ---
 type: concept
 tags: [effects, workflow]
-aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, Sheet 5, ElevenLabs]
+aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, Sheet 5, Sheet 6, ElevenLabs, Coin sounds, Gate sounds]
 updated: 2026-12-15
 reviewed: true
 ---
@@ -111,6 +111,7 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`. All th
 | `sfx_sheet3_signatures.wav` (the seven elements' spell sounds, the behaviors' sounds, learned_rune, learned_spell and ten signature mixes; 2026-12-09) | `rbxassetid://85745761906180` | 90.0854 s |
 | `sfx_sheet4.wav` (the ten elements' heavier cast, impact and burst, five behaviors' heavier sounds, the tier layers; 2026-12-12) | `rbxassetid://114889941775157` | 70.6 s |
 | `sfx_sheet5.wav` (the ten mythic spells' signature cues and the stun, all mixes; 2026-12-14) | `rbxassetid://92442096908412` | 32.6 s |
+| `sfx_sheet6.wav` (coin, coin_burst, coin_jackpot, gate_pass, gate_bump; 2026-12-15) | `rbxassetid://108886985223254` | 6.8 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
 
@@ -137,6 +138,18 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 **Making the fifth sheet.** In `assets/audio/`: `python ../../tools/audio/make_sheet5.py sheet --mix` builds the eleven mixes into `sfx_sheet5.wav` and `sheet5.json` (the same file byte for byte on the same machine); with fal.ai in credit, `... gen` generates two takes of each into `sfx/raw5/` and `... sheet` uses a sound's takes where it has them. A sheet with other sounds in it is a new sheet: delete its entry in `uploaded.json`, upload it with `upload_audio.py` and run `build_audio_module.py`, which writes `sheet5` and `regions5` into `AudioAssets.luau`.
 
 **Rebuilding the third sheet.** In the local `assets/audio/` folder, run `python ../../tools/audio/build_signature_sheet.py` over the Mac raw WAVs, base sheet and region book. It writes `sfx_sheet3_signatures.wav` and `sheet3_signatures.json`. Upload that WAV with the audio uploader, then run `python ../../tools/audio/build_audio_module.py` to install its ID and all 48 regions. The module retains the first two sheets.
+
+**The sixth sheet: coins and the tower's gates** (`tools/audio/make_sheet6.py`, since the evening of 2026-12-15, [[feedback-2026-12-15-tower-changes]]): five sounds, generated with ElevenLabs sound effects v3 on fal.ai, two takes of each, the take kept the one that starts soonest (within 0.15 s), then the louder; trimmed, levelled by kind and packed into `sfx_sheet6.wav` with `sheet6.json`; the client looks in sheet 6 first (`SHEETS` in `SpellEffectsController.luau`), so its `coin` takes the place of sheet 2's.
+
+| Sound | Length | Plays | Level (dBFS, loudest 100 ms) |
+|---|---|---|---|
+| `coin` | 0.45 s | each coin landing in the purse, pitch 1 rising by 0.035 a coin (to 1.56), volume 0.2 and 0.14 in turn | −19 |
+| `coin_burst` | 1.18 s | where an enemy's coins spill, 3D, volume 0.65 | −15 |
+| `coin_jackpot` | 2.04 s | where a stage's first clear's coins spill, 3D, volume 0.9 | −13 |
+| `gate_pass` | 0.94 s | at a tower gate a wizard walks north through, volume 0.7 | −15 |
+| `gate_bump` | 0.40 s | at a red tower gate a wizard walks into, volume 0.8 | −14 |
+
+The generated coins were nearly all sparkle (over 90 % of their energy above 6 kHz, as sheet 2's old coin, 99 %): under `coin` and `coin_burst` goes a coin made in numpy (a few inharmonic partials of a small metal disc at 2 to 4 kHz, a two-note pick-up for one coin, a scatter of 22 for the burst), struck with the take, at 0.7 and 0.6 of its level, so a coin has a body as well as a glint. `gate_bump`'s take is 95 % under 300 Hz, a dull thud. `make_sheet6.py sheet --synth` makes all five in numpy instead, if the generator cannot be reached. Nobody has listened to the sheet: it was judged by levels, onsets and spectra.
 
 ## Decisions
 
@@ -165,12 +178,14 @@ A new sound is a line in `SFX3` and a call to `sfx()` (or `sfxLoop()` for a loop
 - **2026-12-13 — Each mission its own track, matched to its map.** Three 120 s tracks from sonilo text-to-music, each prompt naming its mission's place and mood (a sunny forest path; a misty mire at sunset with glowing mushrooms and a crypt; crystal caves under a starry night with a giant asleep), a new one for Mission 1 too. *Why:* the owner: "generate nice background music for each mission different matching with the map and theme, cuz current one is pretty generic", with the sonilo link ([[feedback-2026-12-13-arena-trail-select-music]]). The earlier music already came from sonilo, not ElevenLabs (only the fourth effects sheet did). *Instead of:* Mission 1's track in every mission.
 - **2026-12-14 — A fifth sheet for the mythic spells, mixed from the clips we have.** Ten signature cues and the stun's sound, on a sheet of their own. *Why:* the owner asked for ten spells "with images and sound effects" and for a stun ([[feedback-2026-12-14-arena-combat-and-mythic-spells]]); fal.ai's balance had run out, so nothing could be generated, and a sheet of mixes ships sounds today that generated takes can replace without touching the game (the names stay). A new sheet, because the fourth's sources and takes are fixed and rebuilding it would be a new upload anyway. *Instead of:* the mythic spells borrowing the first ten's cues, or waiting for credit.
 - **2026-12-15 — The tower keeps the lobby's music.** *Why:* the tower's design (Claude's call, approved): its arenas run north past z −1,500, where the position rule would have played Mission 1's track. *Instead of:* a track of its own, or the old rule.
+- **2026-12-15 — A sixth sheet for coins and the tower's gates, generated, the coins with a made body under them.** *Why:* the owner asked for "nicer coins sound effects" and for sounds through a green gate and into a red one ([[feedback-2026-12-15-tower-changes]]); fal.ai had credit again; the generated coins were thin sparkle alone, like the old one. A new sheet, as the older ones are fixed uploads. *Instead of:* re-pitching sheet 2's coin, or coins made in numpy alone.
 
 ## Open questions
 
 - The fifth sheet's eleven mixes are untested by ear, and were made without the generator: once fal.ai has credit, `make_sheet5.py gen` and a listen should decide which to keep ([[open-questions]]).
 - Nobody has listened to the audio yet: the volumes (effects 0.18–0.9, music 0.3), how the effects fit the moments they play on, and the loop points are untested by ear. The third sheet's 38 sounds are untested by ear too: the behaviors' volumes (0.35–0.6) and how they layer with the element's own sounds are first guesses, to be set by ear in a playtest. So are the fourth sheet's 48 (its takes were picked from spectra), the tier layers' volumes, the muffle and the ring. See [[open-questions]].
 - No volume or mute setting exists for music or effects.
+- The sixth sheet (coins, the tower's gates) is untested by ear: a listen in a playtest should say whether the coin's body and the bump's thud are right ([[open-questions]]).
 
 ## Related
 

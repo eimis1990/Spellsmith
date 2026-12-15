@@ -5,8 +5,14 @@
 --     the boss bar and the enemy animator never meet one
 --   * another wizard fighting in the tower (their TowerStage set) is drawn half see-through, as "in their own run"
 --   * every gate shows its stage number (this lap's), "BOSS" on a boss stage, and is green and open up to this player's
---     highest stage plus one, red and solid past it: open on this client only, the server never trusts it
---   * the bar under the minimap while in a stage: "Stage n  ·  k left", then "Stage n  ·  Clear", and Leave
+--     highest stage plus one, red and solid past it: open on this client only, the server never trusts it. Since
+--     2026-12-15 (the owner: "Green and red walls should be more green and red, not it's too much transparent") a gate
+--     is a strong colour, its field of light scrolls up it and its two posts glow with it; walking through a green one
+--     into the next stage plays a whoosh and a chime and the gate flashes; walking into a red one plays a thud, the
+--     gate flashes and the toast says which stage to clear first
+--   * the bar under the minimap anywhere in the tower (since 2026-12-15; until then only in a stage): "Stage n  ·  k
+--     left", then "Stage n  ·  Clear", or "Endless Tower" between, and Lobby, which takes the player to the lobby's
+--     spawn (the owner: "We need a way to teleport back into lobby")
 --   * Stage 1's three runes, floating in arena 1's middle while one is owed (walking into one takes it: the server)
 --   * the jump stone's list: the stages the player may jump to (TowerStages.jumps)
 local Players = game:GetService("Players")
@@ -28,12 +34,16 @@ local T = UI.Theme
 local TowerController = {}
 
 local player = Players.LocalPlayer
-local OPEN, SHUT = Color3.fromRGB(96, 232, 128), Color3.fromRGB(255, 70, 80)
+local OPEN, SHUT = Color3.fromRGB(40, 255, 100), Color3.fromRGB(255, 36, 52)
+local OPEN_FIELD, SHUT_FIELD = Color3.fromRGB(150, 255, 180), Color3.fromRGB(255, 150, 160) -- the field's bands
+local OPEN_SEE, SHUT_SEE = 0.32, 0.16 -- how see-through each is (until 2026-12-15: 0.62 and 0.38)
 local FADE = 0.5 -- how see-through another wizard in the tower is drawn
 local ctx
 local bar, title -- the stage bar (PlaceBar) and its label
 local runes = nil -- { parts } while Stage 1's runes float
 local chooser = nil -- the jump stone's list, while open
+local fields = {} -- the gates' field textures, scrolled up every frame
+local inTowerNow = false -- the player stands in the tower (the bar shows)
 
 ---------------------------------------------------------------- other wizards' enemies
 
@@ -98,6 +108,38 @@ local function labelOf(gate)
 	return gui
 end
 
+-- Walking into a red gate: a thud where it is, the gate flashes, and the toast says which stage to clear first (at most
+-- once a BUMP_EVERY). A red gate is solid on this client, so the wizard touching it is the wizard walking into it (the
+-- Humanoid's MoveDirection reads 0 in a render step, so it cannot tell).
+local BUMP_EVERY = 0.9
+local bumpAt = 0
+local hooked = setmetatable({}, { __mode = "k" })
+local flash, hookBump -- (flash below)
+local function bump(gate)
+	local t = Zones.tower()
+	local i = gate:GetAttribute("Arena")
+	if not (gate.CanCollide and t and type(i) == "number") or os.clock() < bumpAt then
+		return
+	end
+	bumpAt = os.clock() + BUMP_EVERY
+	local stage = lap() * t.arenas + i
+	ctx.sound("gate_bump", gate.Position, 1, 0.8)
+	flash(gate, 0, SHUT_SEE)
+	ctx.toast(string.format("Clear Stage %d first", stage - 1), Color3.fromRGB(255, 120, 120))
+end
+hookBump = function(gate)
+	if hooked[gate] then
+		return
+	end
+	hooked[gate] = true
+	gate.Touched:Connect(function(hit)
+		local char = player.Character
+		if char and hit:IsDescendantOf(char) then
+			bump(gate)
+		end
+	end)
+end
+
 local function paintGate(gate)
 	local i = gate:GetAttribute("Arena")
 	if type(i) ~= "number" or not gate:IsA("BasePart") then
@@ -107,7 +149,20 @@ local function paintGate(gate)
 	local open = Stages.unlocked(best(), stage)
 	gate.Color = if open then OPEN else SHUT
 	gate.CanCollide = not open
-	gate.Transparency = if open then 0.62 else 0.38 -- a green glow to walk through, a red wall
+	gate.CanTouch = not open -- walking into a red one is felt (bump)
+	gate.Transparency = if open then OPEN_SEE else SHUT_SEE -- a green wall of light to walk through, a red one
+	gate:SetAttribute("Open", open)
+	hookBump(gate)
+	for _, child in gate:GetChildren() do
+		if child.Name == "Post" and child:IsA("BasePart") then
+			child.Color = gate.Color
+		elseif child.Name == "Field" and child:IsA("Texture") then
+			child.Color3 = if open then OPEN_FIELD else SHUT_FIELD
+			if not table.find(fields, child) then
+				table.insert(fields, child)
+			end
+		end
+	end
 	labelOf(gate)
 	for _, name in { "StageLabel", "StageLabelBack" } do
 		local gui = gate:FindFirstChild(name)
@@ -136,8 +191,9 @@ function TowerController.refreshBar()
 		return
 	end
 	local stage = player:GetAttribute("TowerStage")
-	bar.Parent.Enabled = stage ~= nil
+	bar.Parent.Enabled = stage ~= nil or inTowerNow
 	if not stage then
+		title.Text = "Endless Tower"
 		return
 	end
 	local left = player:GetAttribute("TowerLeft")
@@ -156,7 +212,7 @@ local function buildBar()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
 	bar, title = PlaceBar.new(gui, "", function()
 		Remotes.Tower:FireServer("leave")
-	end)
+	end, { button = "Lobby" })
 end
 
 ---------------------------------------------------------------- Stage 1's runes
@@ -281,9 +337,53 @@ local function watchStone(tower)
 	end)
 end
 
+---------------------------------------------------------------- walking through a gate, and into one
+
+-- Each frame in a neck: crossing an open gate northwards (into the next stage) whooshes and chimes, and the gate
+-- flashes. (Walking into a shut one: bump, above.)
+local lastZ = nil
+local function gateNamed(i)
+	local map = workspace:FindFirstChild("Map")
+	local tower = map and map:FindFirstChild("Tower")
+	local gates = tower and tower:FindFirstChild("Gates")
+	return gates and gates:FindFirstChild("Gate" .. i)
+end
+flash = function(gate, see, back)
+	if gate and gate:IsA("BasePart") then
+		gate.Transparency = see
+		TweenService:Create(gate, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Transparency = back }):Play()
+	end
+end
+local function watchGates()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local t = Zones.tower()
+	if not (root and hum and hum.Health > 0 and t) then
+		lastZ = nil
+		return
+	end
+	local pos = root.Position
+	if math.abs(pos.X - t.origin.X) > Config.Tower.neck / 2 + 2 then
+		lastZ = pos.Z
+		return
+	end
+	local i = math.floor((t.gate1.Z - pos.Z) / t.pitch + 0.5) + 1 -- the nearest gate
+	if i >= 1 and i <= t.arenas + 1 then
+		local gz = t.gate1.Z - t.pitch * (i - 1)
+		local stage = lap() * t.arenas + i
+		local open = Stages.unlocked(best(), stage)
+		if open and lastZ and lastZ > gz and pos.Z <= gz then
+			ctx.sound("gate_pass", Vector3.new(t.origin.X, pos.Y, gz), 1, 0.7)
+			flash(gateNamed(i), 0.05, OPEN_SEE)
+		end
+	end
+	lastZ = pos.Z
+end
+
 ---------------------------------------------------------------- start
 
--- ctx: { enemies = workspace.Enemies, state = the client's progress }
+-- ctx: { enemies = workspace.Enemies, state = the client's progress, sound(name, pos, pitch, volume), toast(text, colour) }
 function TowerController.start(context)
 	ctx = context
 	for _, model in ipairs(ctx.enemies:GetChildren()) do
@@ -316,7 +416,8 @@ function TowerController.start(context)
 		watchStone(tower)
 		TowerController.refresh()
 	end)
-	-- the runes bob and turn; other wizards in the tower stay faded
+	-- the runes bob and turn; the gates' fields scroll up; walking through or into a gate; other wizards in the tower
+	-- stay faded; the bar shows while the player is in the tower
 	local t = 0
 	RunService.RenderStepped:Connect(function(dt)
 		t += dt
@@ -325,11 +426,27 @@ function TowerController.start(context)
 				r.part.Position = r.base + Vector3.new(0, math.sin(t * 2 + r.phase) * 0.6, 0)
 			end
 		end
+		for k = #fields, 1, -1 do
+			local field = fields[k]
+			if field.Parent then
+				field.OffsetStudsV = (t * 4) % 16
+			else
+				table.remove(fields, k) -- its gate streamed out
+			end
+		end
+		watchGates()
 	end)
 	task.spawn(function()
 		while true do
-			task.wait(0.5)
+			task.wait(0.25)
 			fadeOthers()
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local now = root ~= nil and Zones.tower() ~= nil and Zones.inTower(root.Position)
+			if now ~= inTowerNow then
+				inTowerNow = now
+				TowerController.refreshBar()
+			end
 		end
 	end)
 end

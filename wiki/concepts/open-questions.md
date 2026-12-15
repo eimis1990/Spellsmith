@@ -107,6 +107,9 @@ Everything raised but not decided, and everything built but not verified. When o
 | The new first minute, timed | 2026-12-15 | The design's target (casting within about 5 s of loading, a first kill by about 15 s, Stage 1 cleared by 30 to 40 s, the first self-made spell by about 90 s) has not been timed: it wants a stopwatch, a phone and a brand new account on a published copy, the owner's step ([[onboarding]]) |
 | Two wizards in the tower | 2026-12-15 | Never tried: each one's private stage side by side, the other drawn half see-through, no effects or numbers crossing, nobody blocking a gate ([[endless-tower]]) |
 | Stages 31 to 100 and seven more bosses | 2026-12-15 | The owner's aim for later updates: stage 31 on is arena 1 again, stronger; new bosses and arenas would give each ten its own ([[endless-tower]]) |
+| Bigger coin amounts in the tower? | 2026-12-15 | The owner asked for "more coins" so players "feel good like they each time getting a lot of coins"; since that evening every reward spills and streams many coins, but the amounts are the same (a Green Slime 4, stage n's first clear 20 + 5n). Bigger numbers would move every price, the Coin Shop's packs and every purse with them ([[endless-tower]], [[effects-and-audio]]) |
+| The sixth sound sheet, by ear | 2026-12-15 | Coins (a coin, a burst, a jackpot) and the tower's gates (through a green one, into a red one), generated and levelled by numbers; nobody has listened to them ([[audio]]) |
+| A boss's walk out of its lair | 2026-12-15 | At its speed (the Crystal Guardian 5) a boss takes four or five seconds to walk out of its lair, and stands back in it if no player is near: dramatic or slow? Seen once, in a recording ([[endless-tower]]) |
 
 **Not verified**
 

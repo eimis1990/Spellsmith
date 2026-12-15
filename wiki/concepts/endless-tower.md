@@ -92,14 +92,14 @@ Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (th
 - **2026-12-15 — A Lobby button anywhere in the tower, on the bar under the coins.** Two clicks, as a run's Leave; it puts the player over the lobby's spawn. *Why:* the owner: "We need a way to teleport back into lobby, maybe same button like we have for leaving arena and missions (on right side under coins button)". *Instead of:* Leave on the bar in a stage only, which put the player at the bridge's south end.
 - **2026-12-15 — Strong gates with a scrolling field and glowing posts, a sound through a green one and into a red one.** *Why:* the owner: "Green and red walls should be more green and red, not it's too much transparent, almost not visible... also make sound effects for passing green wall to next stage and for hitting red wall". *Instead of:* 0.62 and 0.38 see-through and silent.
 - **2026-12-15 — Walking into a red gate is told by touch.** *Why:* the first try read the Humanoid's MoveDirection in a render step, where it reads 0 even while the wizard walks; the red gate is solid on the client, so touching it is walking into it. *Instead of:* the walking direction.
-- **2026-12-15 — Every coin earned spills out and streams into the purse; the amounts stay as they were.** *Why:* the owner: "more coins, I want players to feel good like they each time getting a lot of coins!" Bigger amounts would need every price, the Coin Shop's packs and the players' purses moved with them; Claude's call, left open ([[open-questions]]). *Instead of:* three to nine coins flying to the purse.
+- **2026-12-15 — Every coin earned spills out and streams into the purse; the amounts stay as they were.** *Why:* the owner: "more coins, I want players to feel good like they each time getting a lot of coins!" Bigger amounts would need every price, the Coin Shop's packs and the players' purses moved with them; Claude's call; the owner kept the amounts ("The coin amounts stay as they are" below). *Instead of:* three to nine coins flying to the purse.
+- **2026-12-15 — The coin amounts stay as they are.** The tower pays what it paid (a Green Slime 4 coins, stage n's first clear 20 + 5n, both times the stage's strength and the player's bonuses); only how a reward looks and sounds changed. *Why:* the owner chose "Keep amounts" when asked whether the tower should also pay bigger amounts with prices raised to match. *Instead of:* bigger amounts, which would have moved every price, the Coin Shop's packs and every purse.
 
 ## Open questions
 
 - Is a cap of 8 light enough for 20 players on a phone? The trial at full load (the plan's Task 2) is the owner's to run ([[open-questions]]).
 - Two wizards in the same arena have not been tried: the fade, each one's private fight, no damage numbers crossing.
 - The seven further bosses and stages 31 to 100 with their own arenas: later updates.
-- Should the tower pay bigger amounts? Since 2026-12-15 every reward looks like many coins, but the amounts are the same (a Green Slime 4, stage n's first clear 20 + 5n); bigger numbers would move every price with them ([[open-questions]]).
 
 ## Related
 

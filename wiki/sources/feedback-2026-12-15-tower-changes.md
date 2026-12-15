@@ -23,7 +23,7 @@ The owner's first notes after playing the [[endless-tower]] built that day, sent
 | "When I gather coins I need nicer coins sound effects and more coins, I want players to feel good like they each time getting a lot of coins!" | Coins spill out where they are earned, bounce and fly into the wizard, then 8 to 18 (26 for a stage's first clear) stream into the purse, each with a clink; new sounds for a coin, a burst and a jackpot. The amounts stay as they were | [[effects-and-audio]], [[audio]] |
 | "Green and red walls should be more green and red, not it's too much transparent, almost not visible... also make sound effects for passing green wall to next stage and for hitting red wall when it's not allow to go further" | Gates a strong green or red, 0.32 and 0.16 see-through, a field of light scrolling up them and a glowing post at each end; a whoosh and chime through a green one, a thud and "Clear Stage n first" at a red one | [[endless-tower]], [[tower-map]], [[audio]] |
 
-**Not changed**: how much anything pays. "More coins" was read as how a reward looks and sounds; bigger amounts would move every price, the Coin Shop's packs and every purse with them, and are left as a question ([[open-questions]]).
+**Not changed**: how much anything pays. "More coins" was read as how a reward looks and sounds; bigger amounts would move every price, the Coin Shop's packs and every purse with them. Asked that evening, the owner chose to keep the amounts ([[endless-tower]]).
 
 **Checked** in Studio playtests on the evening of 2026-12-15 (saving off): `check_casts`' tower (13), first minute (5), owner (4), progression (13), tutorial (6) and HUD (2) sections, all passing, and recordings of the caves, a first clear's coins and a boss leaving its lair ([[endless-tower]]). The new sounds have not been heard by anyone.
 
@@ -31,6 +31,7 @@ The owner's first notes after playing the [[endless-tower]] built that day, sent
 
 - **2026-12-15 — The reference picture stays on the owner's PC.** *Why:* it is another game's screenshot, and the repo is public; this page describes it. *Instead of:* committing it to `raw/` as the owner's own drawings are.
 - **2026-12-15 — Everything the owner listed, built the same evening, by Claude's own calls where the message left room.** Where a run ends, how many coins, the caves' sizes and places, the sounds' prompts: recorded on [[endless-tower]], [[tower-map]] and [[audio]]. *Why:* the owner asked for these changes after testing, as the next step of the same work. *Instead of:* asking first about each.
+- **2026-12-15 — The coin amounts stay as they are.** *Why:* the owner's answer, "Keep amounts", when asked whether the tower should also pay bigger amounts with prices raised to match. *Instead of:* bigger amounts and prices.
 
 ## Related
 

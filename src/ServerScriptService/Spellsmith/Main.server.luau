@@ -18,6 +18,7 @@ local Capes = require(script.Parent.CapeService)
 local Rewards = require(script.Parent.RewardsService)
 local Boards = require(script.Parent.LeaderboardService)
 local Tower = require(script.Parent.TowerService)
+local EnchantGlow = require(script.Parent.EnchantGlow)
 Store.start() -- the Robux purchases: first, so a purchase waiting since a last visit is paid on joining
 Rewards.start() -- daily rewards, gifts, quests, codes, friends and invites: before any progress loads (it restores quests)
 
@@ -26,6 +27,7 @@ if RunService:IsStudio() then
 end
 
 local library = game:GetService("ServerStorage"):WaitForChild("Spellsmith")
+
 
 -- workspace.StreamingEnabled (on since 2026-12-12): a client has only the world near its character. What it needs
 -- whole and wherever the player is, is kept Persistent: the lobby's portal (PortalEffects animates it as one) and every
@@ -65,6 +67,32 @@ local function adorn(model, id)
 			a:Clone().Parent = model.PrimaryPart
 		end
 	end
+end
+
+-- The wands' and staffs' models for the clients' pictures of them anywhere (the Wizard Gear window, since 2026-12-16):
+-- copies in ReplicatedStorage.SpellsmithItems, anchored, with their particle effects (adorn) for the pictures to play.
+do
+	local items = Instance.new("Folder")
+	items.Name = "SpellsmithItems"
+	for _, kind in { "Wands", "Staffs" } do
+		local folder = library:FindFirstChild(kind)
+		for _, model in folder and folder:GetChildren() or {} do
+			if model:IsA("Model") and Config.item(model.Name) then
+				local copy = model:Clone()
+				for _, d in copy:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.Anchored = true
+						d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+					elseif d:IsA("Script") or d:IsA("LocalScript") then
+						d:Destroy()
+					end
+				end
+				adorn(copy, copy.Name)
+				copy.Parent = items
+			end
+		end
+	end
+	items.Parent = ReplicatedStorage
 end
 
 local function loose(part)
@@ -149,6 +177,8 @@ local function hold(player, char)
 	tipWeld.Part1 = tip
 	tipWeld.Parent = tip
 	tip.Parent = held
+	-- the in-hand weapon slot's enchantment shows round the crown (EnchantGlow, since 2026-12-16)
+	EnchantGlow.apply(tip, data.enchant.w[data.active] or 0)
 
 	local grip = Instance.new(isStaff and "Motor6D" or "Weld")
 	grip.Name = "Grip"
@@ -252,6 +282,21 @@ Remotes.Gear.OnServerEvent:Connect(function(player, action, id, purchaseId)
 	elseif action == "devPack" then
 		if RunService:IsStudio() then
 			Store.studioTest(player, "pack", id, purchaseId)
+		end
+	-- the Wizard Gear window (since 2026-12-16, wiki/concepts/gear-and-enchanting.md): "enchant" a slot ("w1".."w3",
+	-- "cape"), "carry" an owned wand or staff into a weapon slot, "hold" a weapon slot's item, "wear" or "unwear" an
+	-- owned cape, from anywhere; in Studio "devEssence" (an amount) and "devEnchant" (a slot, a level) for the checks
+	elseif action == "enchant" then
+		Progression.enchant(player, id)
+	elseif action == "carry" then
+		Progression.carry(player, id, purchaseId)
+	elseif action == "hold" then
+		Progression.hold(player, id)
+	elseif action == "wear" or action == "unwear" then
+		Capes.wear(player, id, action == "wear")
+	elseif action == "devEssence" or action == "devEnchant" then
+		if RunService:IsStudio() then
+			Progression[action](player, id, purchaseId)
 		end
 	else
 		Progression.gear(player, action, id)
@@ -439,6 +484,15 @@ Progression.onGear = function(player)
 end
 Progression.onCape = function(player)
 	Capes.dress(player)
+end
+-- an enchantment's look follows at once: on the held item when its slot is in hand, on the worn cape
+Progression.onEnchant = function(player, slot)
+	local data = Progression.get(player)
+	if slot == "cape" then
+		Capes.glow(player)
+	elseif data and slot == "w" .. data.active then
+		hold(player, player.Character)
+	end
 end
 Capes.start(Progression) -- the podium's capes and levitation's check (CapeService)
 Portal.onUse = Mission.portalUsed

@@ -197,6 +197,31 @@ local Config = {
 	},
 	CapeRange = 40, -- buying or wearing one works within this distance of its stand in the hall (since 2026-12-14; 14 at
 	-- the old podium): the cape viewer opens from the stand and the cape's own button, so the player stands at it
+	-- (since 2026-12-16 an owned cape can also be put on anywhere from the Wizard Gear window)
+
+	-- Enchanting (wiki/concepts/gear-and-enchanting.md, since 2026-12-16): every gear slot has its own level, +0 to max,
+	-- kept when a better item goes into the slot. weapon: what one level of a weapon slot adds while its wand or staff is
+	-- in hand (damage: percent more spell damage; mana); cape: what one level of the Cape slot adds while a cape is worn
+	-- (health; defense: percent off every hit). Reaching level L costs coins x L x L coins and essence x L essence
+	-- (Config.enchantCost). grades: the looks a slot's item takes on, each from its first level (Config.enchantGrade).
+	Enchant = {
+		max = 20,
+		weapon = { damage = 4, mana = 3 },
+		cape = { health = 12, defense = 1 },
+		coins = 40,
+		essence = 10,
+		grades = {
+			{ from = 1, name = "Enchanted", color = Color3.fromRGB(206, 186, 255) },
+			{ from = 5, name = "Glowing", color = Color3.fromRGB(110, 205, 255) },
+			{ from = 10, name = "Radiant", color = Color3.fromRGB(196, 120, 255) },
+			{ from = 15, name = "Blazing", color = Color3.fromRGB(255, 196, 70) },
+			{ from = 20, name = "Ascended", color = Color3.fromRGB(255, 120, 180) },
+		},
+	},
+	-- Essence (since 2026-12-16): enchanting's currency, earned in the endless tower and never sold. A tower enemy pays
+	-- enemy (a boss boss) times its stage's strength, rounded, at least 1 (summons pay none); a stage's first clear pays
+	-- clear + perStage x the stage, times bossClear on a boss stage.
+	Essence = { enemy = 1, boss = 20, clear = 5, perStage = 1, bossClear = 3 },
 
 	-- A player's stats (wiki/concepts/player-stats.md, since 2026-12-14; Stats.luau works them out on server and client):
 	-- health is Roblox's MaxHealth, mana the pool spells cost, regen its refill a second; levels and rebirths grow them.
@@ -522,6 +547,35 @@ function Config.cape(id)
 		end
 	end
 	return nil
+end
+
+-- What it costs to take an enchant slot to `level` (from level - 1): coins, essence.
+function Config.enchantCost(level)
+	local E = Config.Enchant
+	return E.coins * level * level, E.essence * level
+end
+
+-- The look of an enchant level: its entry in Enchant.grades and its place there (nil, 0 at +0).
+function Config.enchantGrade(level)
+	local found, index = nil, 0
+	for i, grade in ipairs(Config.Enchant.grades) do
+		if (level or 0) >= grade.from then
+			found, index = grade, i
+		end
+	end
+	return found, index
+end
+
+-- The essence a tower enemy pays (def: its type's entry; strength: its stage's).
+function Config.enemyEssence(def, strength)
+	local E = Config.Essence
+	return math.max(1, math.floor((if def.boss then E.boss else E.enemy) * (strength or 1) + 0.5))
+end
+
+-- The essence a tower stage's first clear pays.
+function Config.clearEssence(stage, boss)
+	local E = Config.Essence
+	return (E.clear + E.perStage * stage) * (if boss then E.bossClear else 1)
 end
 
 -- The share (0..1) of an element's damage a cape takes off: its own number for that element, else its resistAll.

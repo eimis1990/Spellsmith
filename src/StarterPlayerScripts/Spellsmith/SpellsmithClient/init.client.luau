@@ -44,6 +44,8 @@ local WindowKit = require(script:WaitForChild("WindowKit"))
 local Shop = require(script:WaitForChild("Shop"))
 local CapeViewer = require(script:WaitForChild("CapeViewer"))
 local StatsWindow = require(script:WaitForChild("StatsWindow"))
+local WizardWindow = require(script:WaitForChild("WizardWindow")) -- the Wizard Gear window (since 2026-12-16)
+local GearInfo = require(script:WaitForChild("GearInfo"))
 local RebirthWindow = require(script:WaitForChild("RebirthWindow"))
 local DailyWindow = require(script:WaitForChild("DailyWindow"))
 local CodesWindow = require(script:WaitForChild("CodesWindow"))
@@ -496,8 +498,16 @@ local ctx = {
 	openRebirth = function()
 		RebirthWindow.open()
 	end,
-	openStats = function()
-		StatsWindow.open()
+	openStats = function() -- the Wizard Gear window's Stats tab (a window of its own until 2026-12-16)
+		Tutorial.on("gear")
+		WizardWindow.open("Stats")
+	end,
+	openGear = function(tab, slot) -- the Wizard Gear window: "Gear", "Enchant" (on a slot key) or "Stats"
+		Tutorial.on("gear") -- the first enchantment's pointer at the Gear button is taken up
+		WizardWindow.open(tab, slot)
+	end,
+	gearReady = function() -- an enchantment can be paid for: the Gear button's dot
+		return state.tutorial == "done" and GearInfo.anyReady(state)
 	end,
 	openDaily = function(tab)
 		DailyWindow.open(tab)
@@ -597,6 +607,8 @@ Tutorial.init({
 	target = function(name) -- the menu's buttons are MetaHUD's
 		if name == "spellbook" then
 			return MetaHUD.target("Spellbook")
+		elseif name == "gear" then -- on phones the Gear button is in the Menu
+			return MetaHUD.target("Gear") or MetaHUD.target("Menu")
 		end
 		return HUD.target(name)
 	end,
@@ -618,6 +630,9 @@ Tutorial.init({
 	bossGate = Mission.bossGate,
 	sound = Effects.ui,
 	menuRow = HUD.menuRow,
+	gearReady = function()
+		return GearInfo.anyReady(state)
+	end,
 })
 Book.setGuideHook(Tutorial.on)
 CoinStore.init({
@@ -650,6 +665,7 @@ Capes.start({
 Shop.init(ctx)
 CapeViewer.init(ctx)
 StatsWindow.init(ctx)
+WizardWindow.init(ctx)
 RebirthWindow.init(ctx)
 DailyWindow.init(ctx)
 CodesWindow.init(ctx)
@@ -711,8 +727,10 @@ Aim.init({
 
 Remotes.State.OnClientEvent:Connect(function(snapshot)
 	local before = state.carried[state.active]
+	local capeBefore = state.cape
 	for _, field in ipairs({ "unlocked", "defeats", "level", "xp", "xpNeed", "coins", "owned", "carried", "active", "carry", "tutorial", "tower", "forged", "guideM1", "hints", "missions", "capes", "cape",
-		"rebirths", "rebirthLevel", "stats", "bonusLines", "passes", "boosts", "bundles", "daily", "quests", "gifts", "premium", "inGroup" }) do
+		"rebirths", "rebirthLevel", "stats", "bonusLines", "passes", "boosts", "bundles", "daily", "quests", "gifts", "premium", "inGroup",
+		"essence", "enchant" }) do
 		state[field] = snapshot[field]
 	end
 	state.snapT = os.clock()
@@ -724,6 +742,8 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	state.hints = state.hints or {}
 	state.missions = state.missions or {} -- [mission id as text] = times cleared (the goals panel, the tutorial)
 	state.tower = state.tower or { best = 0 }
+	state.essence = state.essence or 0
+	state.enchant = state.enchant or { w = { 0, 0, 0 }, cape = 0 }
 	state.readySpells = snapshot.spells -- not state.spells: that is the slots of the item in hand
 	applyGear()
 	if synced and state.item and state.carried[state.active] ~= before then
@@ -740,7 +760,10 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	-- the meta windows and buttons
 	Shop.refresh()
 	CapeViewer.refresh()
-	StatsWindow.refresh()
+	WizardWindow.refresh()
+	if synced and (state.carried[state.active] ~= before or state.cape ~= capeBefore) then
+		WizardWindow.looksChanged() -- the wizard's copy in the window follows a new item in hand or cape
+	end
 	RebirthWindow.refresh()
 	DailyWindow.refresh()
 	MetaHUD.refresh()
@@ -791,11 +814,22 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos })
 	elseif kind == "jackpot" then -- a tower stage's first clear: the biggest shower of coins (Rewards.luau)
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos, big = true })
+	elseif kind == "essence" then -- essence earned in the tower (since 2026-12-16): { amount, pos, total }; the crystals fly
+		-- to the tower bar's counter
+		if type(data.total) == "number" then
+			state.essence = data.total
+		end
+		Rewards.essence(data, TowerController.essenceTarget())
+		TowerController.refreshEssence()
+	elseif kind == "enchanted" then -- an enchantment went through: { slot, level, grade } (the Wizard Gear window's forge)
+		WizardWindow.enchanted(data) -- its banner names a new look: no toast over it
 	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }
 		Rewards.earned(data)
 		Effects.ui("coin")
 	elseif kind == "cape" then -- a cape put on or taken off at the podium: { id, on, first } (Capes.luau)
-		Capes.onFx(data, { reveal = Reveal.show, toast = HUD.toast, sound = Effects.ui })
+		-- from the Wizard Gear window (since 2026-12-16) the window shows the change itself: no toast over it
+		local quiet = WizardWindow.isOpen() and not data.first
+		Capes.onFx(data, { reveal = Reveal.show, toast = if quiet then function() end else HUD.toast, sound = Effects.ui })
 	elseif kind == "purchased" then -- something bought with Robux and saved: a coin pack { pack, coins }, else a pass,
 		-- potion or bundle (Shop.luau)
 		if data.pack then

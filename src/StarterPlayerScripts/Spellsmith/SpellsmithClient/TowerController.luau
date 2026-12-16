@@ -39,6 +39,7 @@ local Defs = require(Shared.SpellDefinitions)
 local UI = require(script.Parent.UIKit)
 local RuneArt = require(script.Parent.RuneArt)
 local PlaceBar = require(script.Parent.PlaceBar)
+local ShopArt = require(script.Parent.ShopArt)
 local T = UI.Theme
 
 local TowerController = {}
@@ -447,6 +448,7 @@ function TowerController.refreshBar()
 	local stage = player:GetAttribute("TowerStage")
 	bar.Parent.Enabled = (stage ~= nil or inTowerNow) and not (continueBar and continueBar.Parent.Enabled)
 	syncBars()
+	TowerController.refreshEssence()
 	if not stage then
 		title.Text = "Endless Tower"
 		return
@@ -462,12 +464,45 @@ function TowerController.refreshBar()
 	end
 end
 
+-- The bar's essence counter (since 2026-12-16, wiki/concepts/gear-and-enchanting.md): a violet crystal and the essence
+-- held, between the stage and Lobby; the crystals earned fly into it (Rewards.essence).
+local essence -- { frame (the crystal), text, bump }
+function TowerController.refreshEssence()
+	if essence then
+		essence.text.Text = UI.number(ctx.state.essence or 0)
+	end
+end
+
+-- Where earned essence flies: the counter while the bar shows, else nowhere.
+function TowerController.essenceTarget()
+	if bar and bar.Parent.Enabled and essence then
+		return { frame = essence.frame, bump = essence.bump }
+	end
+	return nil
+end
+
 local function buildBar()
 	local gui = UI.new("ScreenGui", { Name = "SpellsmithTower", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player.PlayerGui)
 	bar, title = PlaceBar.new(gui, "", function()
 		Remotes.Tower:FireServer("leave")
 	end, { button = "Lobby" })
+	local strip = bar:FindFirstChild("Bar")
+	local leave = strip and strip:FindFirstChild("Leave")
+	if strip and leave then
+		leave.LayoutOrder = 3
+		local chip = UI.new("Frame", { Name = "Essence", LayoutOrder = 2, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30) }, strip)
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3),
+			SortOrder = Enum.SortOrder.LayoutOrder }, chip)
+		local icon = UI.new("ImageLabel", { Name = "Crystal", LayoutOrder = 1, BackgroundTransparency = 1, Image = ShopArt.essence, Size = UDim2.fromOffset(28, 28) }, chip)
+		local text = UI.label({ Name = "Amount", LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26), Text = "0", FontFace = T.Heavy,
+			TextSize = 18, TextColor3 = Color3.fromRGB(104, 36, 160) }, chip, false)
+		local pop = UI.new("UIScale", {}, icon)
+		essence = { frame = icon, text = text, bump = function()
+			pop.Scale = 1.3
+			TweenService:Create(pop, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end }
+	end
 end
 
 ---------------------------------------------------------------- Stage 1's runes

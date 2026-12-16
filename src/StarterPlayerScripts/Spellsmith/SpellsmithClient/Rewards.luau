@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
 local UI = require(script.Parent.UIKit)
+local ShopArt = require(script.Parent.ShopArt)
 local T = UI.Theme
 
 local Rewards = {}
@@ -275,6 +276,101 @@ function Rewards.earned(d)
 		end)
 	else
 		fly(screenPoint(d.pos), coins, nil, big)
+	end
+end
+
+-- Essence earned in the endless tower (since 2026-12-16, wiki/concepts/gear-and-enchanting.md): "+3" beside a violet
+-- crystal pops where it was earned, and crystals fly from there into `target` (the tower bar's counter: { frame (the
+-- icon to fly to), bump() }), each landing with a high tinkle; without a target only the number pops.
+local ESSENCE = Color3.fromRGB(226, 150, 255)
+function Rewards.essence(d, target)
+	local amount = tonumber(d.amount) or 0
+	if amount <= 0 then
+		return
+	end
+	local pos = d.pos
+	if typeof(pos) == "Vector3" then
+		local anchor = Instance.new("Part")
+		anchor.Name = "EssencePop"
+		anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.one
+		anchor.Position = pos + Vector3.new(1.2, 1.6, 0)
+		anchor.Parent = workspace:FindFirstChild("Effects") or workspace
+		Debris:AddItem(anchor, 1.6)
+		local s = viewScale()
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(120 * s, 36 * s)
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		gui.Parent = anchor
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.4
+		scale.Parent = gui
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Image = ShopArt.essence
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.AnchorPoint = Vector2.new(1, 0)
+		icon.Position = UDim2.fromScale(0.36, 0)
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromScale(0.38, 0)
+		label.Size = UDim2.fromScale(0.62, 1)
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Text = "+" .. amount
+		label.TextColor3 = ESSENCE
+		label.TextStrokeColor3 = Color3.fromRGB(40, 10, 60)
+		label.TextStrokeTransparency = 0.1
+		label.Parent = gui
+		tween(scale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
+		tween(gui, 1.4, { StudsOffset = Vector3.new(0, 2.6, 0) })
+		task.delay(0.8, function()
+			tween(label, 0.55, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			tween(icon, 0.55, { ImageTransparency = 1 })
+		end)
+	end
+	local wallet = target and target.frame
+	if not wallet or not wallet.Visible or wallet.AbsoluteSize.X <= 0 then
+		return
+	end
+	local from = screenPoint(pos)
+	local inset = layer.AbsolutePosition
+	local goal = wallet.AbsolutePosition + wallet.AbsoluteSize / 2 - inset
+	local s = viewScale()
+	local count = math.clamp(amount + 2, 3, 12)
+	for i = 1, count do
+		task.delay(0.25 + (i - 1) * 0.05, function()
+			local crystal = UI.new("ImageLabel", { Name = "FlyingEssence", BackgroundTransparency = 1, Image = ShopArt.essence, AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(28 * s, 28 * s), Position = UDim2.fromOffset(from.X, from.Y), Rotation = math.random(-30, 30), ZIndex = 50 }, layer)
+			local angle = math.random() * math.pi * 2
+			local out = from + Vector2.new(math.cos(angle), math.sin(angle)) * (26 + math.random() * 24) * s
+			tween(crystal, 0.2, { Position = UDim2.fromOffset(out.X, out.Y) }, Enum.EasingStyle.Quad)
+			task.wait(0.2)
+			local control = (out + goal) / 2 + Vector2.new(0, -100 * s)
+			local t0 = os.clock()
+			local duration = 0.45 + math.random() * 0.12
+			while crystal.Parent do
+				local t = math.min(1, (os.clock() - t0) / duration)
+				local e = t * t
+				local p = out:Lerp(control, e):Lerp(control:Lerp(goal, e), e)
+				crystal.Position = UDim2.fromOffset(p.X, p.Y)
+				crystal.Size = UDim2.fromOffset(28 * s * (1 - 0.3 * e), 28 * s * (1 - 0.3 * e))
+				if t >= 1 then
+					break
+				end
+				task.wait()
+			end
+			crystal:Destroy()
+			ctx.sound("essence", 1 + math.min(i, 10) * 0.03, 0.16) -- a tinkle a little higher each time (the sixth sheet's)
+			if target.bump then
+				target.bump()
+			end
+		end)
 	end
 end
 

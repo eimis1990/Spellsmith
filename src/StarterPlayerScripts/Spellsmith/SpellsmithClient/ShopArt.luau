@@ -45,4 +45,19 @@ return {
 	titleDaily = "rbxassetid://92302749709271",
 	titleStats = "rbxassetid://78612307482289",
 	titleCodes = "rbxassetid://84764123447693",
+	-- the Wizard Gear window (since 2026-12-16, the "gear" set): its title, a picture for each of the ten slots' kind (shown
+	-- dark under the padlock while a slot is locked, and for an empty live slot), the padlock and essence's crystals
+	titleGear = "rbxassetid://130851466245060",
+	slotHead = "rbxassetid://82693823588607",
+	slotWings = "rbxassetid://117356122337099",
+	slotRobe = "rbxassetid://123263683660565",
+	slotBoots = "rbxassetid://104430674846090",
+	slotGrimoire = "rbxassetid://105214467056286",
+	slotAmulet = "rbxassetid://78032221273782",
+	slotRing = "rbxassetid://135765968502626",
+	slotCape = "rbxassetid://113729352383236",
+	slotWeapon = "rbxassetid://121732789811383",
+	padlock = "rbxassetid://71800973304728",
+	essence = "rbxassetid://123421238486004",
+	capeTint = "rbxassetid://74282256842068", -- the cape picture in light greys, tinted with each cape's colours in the Change list
 }

@@ -2,7 +2,7 @@
 type: concept
 tags: [progression, ui, map]
 aliases: [Onboarding, Tutorial, First minutes, New first minute, Stage 1, First runes, Focus, Dark overlay, Funnel, Guide arrows, Arrow trail, First wand, First rune, Forge step, Adaptive tutorial, Hints, Pointers, Contextual introductions]
-updated: 2026-12-15
+updated: 2026-12-16
 reviewed: true
 ---
 # Onboarding
@@ -55,6 +55,7 @@ Code: `fresh`, `tutorial`, `tower`, `hints`, `funnel`, `Progression.towerClear`,
 | `afford:<item>` | In the lobby after the tutorial, the purse first pays for a wand or staff better than the best owned | The hovering arrow over Wands & Staffs, "New: <name>" (no line), and the notification "UPGRADE READY" | The shop opens |
 | `runes` | In the lobby after the tutorial, a rune or ready spell at the player's level first comes within the purse | The arrow over the Spells Market, "New: <name>", and "NEW MAGIC IN REACH" | The shop opens |
 | `area:2` | Back in the lobby after Mission 1's first clear, before Mission 2 | The arrow before the portal, "New: Whispering Mire", and "NEW AREA" | The player sets off on a mission |
+| `enchant` | Since 2026-12-16: in the lobby after the tutorial, out of a fight, an enchantment first can be paid for ([[gear-and-enchanting]]) | The pointer on the Gear button (on phones the Menu, which holds it), "ENCHANT", after 1 s | The Wizard Gear window opens, or after 9 s |
 
 A pointer that was on screen counts as had however it ended; one whose action the player did on their own before it showed counts too, so it never comes. The game has no companions, the owner's other example.
 
@@ -115,6 +116,7 @@ A pointer that was on screen counts as had however it ended; one whose action th
 - **2026-12-15 — The first minute is measured as a funnel.** Nine steps, once each per player, to Roblox's onboarding funnel, for players who first join after it. *Why:* the design asks for the first minute's effect to be read from real players. *Instead of:* custom events, which the funnel dashboard does not show.
 - **2026-12-15 — The tutorial's pointers focus the screen.** While the Spellbook's or the forge's pointer shows, the rest of the screen goes 70% dark round a clear box about the button; not in a fight, not on the cast pointer or the contextual introductions. *Why:* the owner: "a dark overlay during the tutorial so all screen apart the button and the arrow with shortcut would be kinda covered, this would increase the focus on what player needs to press" ([[feedback-2026-12-15-new-lobby-layout]]). First built at 55% dark, which hardly showed in a capture. *Instead of:* "nothing dims" (2026-12-12).
 - **2026-12-15 — No window opens by itself in the first minutes.** The daily reward's window and the Starter Pack notice wait until the tutorial is done and the player is out of the tower. *Why:* the design's anti-goal: no window over the game in a new player's first three minutes.
+- **2026-12-16 — Enchanting is introduced the first time it can be paid for.** A pointer at the Gear button with ENCHANT, once, after the tutorial and out of a fight; until then, and after, the button's dot says an enchantment waits ([[gear-and-enchanting]]). *Why:* features are introduced when they first matter (2026-12-12); the first +1 comes after Stage 1 or 2, while the tutorial still runs, so it waits for the tutorial's end. *Instead of:* a step in the tutorial.
 
 ## Open questions
 

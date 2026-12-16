@@ -1,6 +1,7 @@
 -- The HUD's menu (wiki/concepts/hud-and-spellbook.md). Since 2026-12-14 all ten of its buttons are one family of round
 -- pictures, laid out here:
---   desktop   two rows of five under the player panel: Spellbook, Runes, Quests, Stats, Rebirth (the wizard) over
+--   desktop   two rows of five under the player panel: Spellbook, Runes, Quests, Gear (Stats until 2026-12-16),
+--             Rebirth (the wizard) over
 --             Shop, Daily, Gifts, Codes, Invite (the shop and the rewards), each with its caption
 --   phones    the left 40% of a landscape screen below its top third belongs to Roblox's thumbstick, so nothing of
 --             the menu stands there: Spellbook, Shop, Daily and Menu sit in Roblox's top bar, right of Roblox's own
@@ -10,8 +11,8 @@
 -- A red dot with a white exclamation mark marks a button with something waiting, and the button rocks gently from
 -- side to side over a gold rim that breathes round it (a turn and a transparency, which both move smoothly; until
 -- the evening of 2026-12-14 the button's size beat, which at 44 px moved a whole pixel at a time and looked jerky): Daily (today's reward or a quest to claim), Gifts
--- (a gift ready; otherwise the time to the next under it), Rebirth (the level reached); on phones Menu carries the dot
--- of the buttons it holds. During the tutorial's forge step the Spellbook glows and bobs.
+-- (a gift ready; otherwise the time to the next under it), Rebirth (the level reached), Gear (an enchantment that can be
+-- paid for, after the tutorial; since 2026-12-16); on phones Menu carries the dot of the buttons it holds. During the tutorial's forge step the Spellbook glows and bobs.
 -- Also here: pills for running potions with their time left, beside the player panel, and the server's announcements
 -- (a rebirth, a top cape) as a banner and a chat line. The Power view is the HUD's own since 2026-12-14, in the player
 -- panel where the name plaque was (HUDController.luau).
@@ -69,7 +70,8 @@ local BUTTONS = {
 	{ name = "Spellbook", art = "btnSpellbook", icon = "icon_spellbook", caption = "Spellbook", run = function() ctx.toggleSpellbook() end },
 	{ name = "Runes", art = "btnRunes", icon = "icon_runes", caption = "Runes", run = function() ctx.toggleRunes() end },
 	{ name = "Quests", art = "btnQuests", icon = "icon_quests", caption = "Quests", run = function() ctx.toggleGoals() end },
-	{ name = "Stats", art = "btnStats", caption = "Stats", run = function() ctx.openStats() end },
+	-- Gear (Stats until 2026-12-16): the Wizard Gear window, its dot lit while an enchantment can be paid for
+	{ name = "Gear", art = "btnStats", caption = "Gear", run = function() ctx.openGear("Gear") end },
 	{ name = "Rebirth", art = "btnRebirth", caption = "Rebirth", run = function() ctx.openRebirth() end },
 	{ name = "Shop", art = "btnShop", caption = "Shop", run = function() ctx.openShop() end },
 	{ name = "Daily", art = "btnDaily", caption = "Daily", run = function() ctx.openDaily("Login") end },
@@ -79,7 +81,7 @@ local BUTTONS = {
 }
 local MENU = { name = "Menu", art = "btnMenu", icon = "icon_runes", caption = "Menu", run = function() MetaHUD.openMenu() end }
 local BAR_ROW = { "Spellbook", "Shop", "Daily" } -- the phone's short row, before Menu
-local IN_MENU = { "Gift", "Rebirth" } -- buttons with a dot that the phone shows only inside Menu
+local IN_MENU = { "Gift", "Rebirth", "Gear" } -- buttons with a dot that the phone shows only inside Menu
 
 local function def(name)
 	for _, d in BUTTONS do
@@ -371,6 +373,7 @@ function MetaHUD.refresh()
 	local st = ctx.state
 	pulse("Daily", st.daily ~= nil and not st.daily.claimed or ctx.questReady())
 	pulse("Rebirth", st.rebirthLevel ~= nil and (st.level or 1) >= st.rebirthLevel)
+	pulse("Gear", ctx.gearReady())
 	nudge(st.tutorial == "forge")
 	MetaHUD.tick()
 end

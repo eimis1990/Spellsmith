@@ -1,4 +1,4 @@
-"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3_signatures.json (build_signature_sheet.py), the fourth from uploaded.json and sheet4.json (make_impact_audio.py), the fifth from uploaded.json and sheet5.json (make_sheet5.py), the sixth from uploaded.json and sheet6.json (make_sheet6.py), the music from uploaded.json, and the first two sheets as the module already has them.
+"""Write AudioAssets.luau: the third sound sheet from uploaded.json (upload_audio.py) and sheet3_signatures.json (build_signature_sheet.py), the fourth from uploaded.json and sheet4.json (make_impact_audio.py), the fifth from uploaded.json and sheet5.json (make_sheet5.py), the sixth from uploaded.json and sheet6.json (make_sheet6.py; enchanting's three appended on 2026-12-16), the music from uploaded.json, and the first two sheets as the module already has them.
 
     cd assets/audio
     python ../../tools/audio/build_audio_module.py
@@ -31,7 +31,8 @@ text = "".join([
     "-- first: its heavier spell sounds (2026-12-12) take the place of the same names on the older sheets.\n",
     "-- regions5 belong to sheet5 (2026-12-14): the mythic spells' signature sounds and the stun, names no other sheet has.\n",
     "-- regions6 belong to sheet6 (2026-12-15): richer coins (its coin takes the place of sheet2's) and the tower's gates;\n",
-    "-- the client looks in it first.\n",
+    "-- since 2026-12-16 also enchanting's (the forge's enchant and new look) and essence's tinkle. The client looks in it\n",
+    "-- first.\n",
     "return {\n",
     kept,
     f'\tsheet3 = "{ids["sfx_sheet3_signatures.wav"]}",\n',

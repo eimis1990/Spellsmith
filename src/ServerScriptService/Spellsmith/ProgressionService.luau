@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Defs = require(Shared.SpellDefinitions)
 local Factory = require(Shared.SpellFactory)
 local Stats = require(Shared.Stats)
+local TowerStages = require(Shared.TowerStages)
 
 local Progression = {}
 local store = {}
@@ -120,6 +121,11 @@ local function fresh()
 		codes = {}, -- [CODE] = true: the codes redeemed
 		referrals = {}, -- the user ids whose first visit this player's invite brought (paid once each)
 		invitedBy = nil, -- the user id whose invite brought this player, once paid
+		-- since 2026-12-16 (wiki/concepts/gear-and-enchanting.md): essence, enchanting's currency from the endless tower,
+		-- and each gear slot's enchant level: w, the weapon slots (one per carried item, by its place in `carried`), and
+		-- the Cape slot. A level stays with its slot whatever goes in.
+		essence = 0,
+		enchant = { w = { 0, 0, 0 }, cape = 0 },
 	}
 end
 
@@ -157,10 +163,16 @@ function Progression.cooldowns(data, id)
 	return list
 end
 
+-- The enchant levels that count now (Stats.luau's profile.enchant): the in-hand weapon slot's and the Cape slot's.
+function Progression.enchantNow(data)
+	return { weapon = data.enchant.w[data.active] or 0, cape = data.enchant.cape or 0 }
+end
+
 function Progression.maxMana(data)
 	local item = Progression.item(data)
 	local S = Config.Stats
-	return math.floor(Config.MaxMana + (item and item.mana or 0) + S.manaPerLevel * (data.level - 1) + S.manaPerRebirth * (data.rebirths or 0))
+	local enchant = if item then (data.enchant.w[data.active] or 0) * Config.Enchant.weapon.mana else 0
+	return math.floor(Config.MaxMana + (item and item.mana or 0) + S.manaPerLevel * (data.level - 1) + S.manaPerRebirth * (data.rebirths or 0) + enchant)
 end
 
 -- Mana a second (wiki/concepts/player-stats.md): more with every level.
@@ -210,6 +222,7 @@ function Progression.profile(player, data)
 		passes = data.passes or {},
 		boosts = { coins = Progression.boostLeft(data, "coins") > 0, xp = Progression.boostLeft(data, "xp") > 0 },
 		friends = data.friends or 0, premium = data.premium == true, group = data.group == true,
+		enchant = Progression.enchantNow(data),
 	}
 end
 
@@ -218,11 +231,14 @@ function Progression.stats(player, data)
 	return data and Stats.compute(Progression.profile(player, data)) or nil
 end
 
--- The multiplier a cast's damage gets (SpellService): the item's, the cape's and the rebirths'.
+-- The multiplier a cast's damage gets (SpellService): the item's, the cape's, the rebirths' and the in-hand weapon
+-- slot's enchantment (Stats.luau works it out the same way).
 function Progression.damageMult(data)
 	local item = Progression.item(data)
 	local cape = Config.cape(data.cape)
+	local enchant = if item then (data.enchant.w[data.active] or 0) * Config.Enchant.weapon.damage else 0
 	return (item and item.damage or 1) * (1 + (cape and cape.damage or 0) / 100) * (1 + Config.Rebirth.damage * (data.rebirths or 0) / 100)
+		* (1 + enchant / 100)
 end
 
 function Progression.carryLimit(data)
@@ -278,7 +294,9 @@ function Progression.defense(player, elementId)
 	end
 	local data = store[player]
 	local item = data and Progression.item(data)
-	local share = 1 - (item and item.defense or 0) / 100
+	-- the item's defense and, while a cape is worn, the Cape slot's enchantment (since 2026-12-16)
+	local capeEnchant = if data and data.cape then (data.enchant.cape or 0) * Config.Enchant.cape.defense else 0
+	local share = 1 - math.min(90, (item and item.defense or 0) + capeEnchant) / 100
 	-- the cape worn takes its share off a hit of an element it resists (wiki/entities/wizard-capes.md)
 	share *= 1 - Config.capeResist(data and Config.cape(data.cape), elementId)
 	local shieldUntil = player:GetAttribute("ShieldUntil")
@@ -328,6 +346,9 @@ function Progression.push(player)
 		gifts = Progression.giftView and Progression.giftView(data) or nil,
 		premium = data.premium == true,
 		inGroup = data.group == true,
+		-- since 2026-12-16
+		essence = data.essence,
+		enchant = data.enchant,
 	})
 	-- what every client's name plate shows (NamePlates.luau) and the leaderboards read
 	player:SetAttribute("Level", data.level)
@@ -356,6 +377,7 @@ local function pack(data)
 		rebirths = data.rebirths, bundles = list(data.bundles), daily = data.daily, quests = data.quests,
 		codes = list(data.codes), referrals = data.referrals, invitedBy = data.invitedBy,
 		boosts = { coins = Progression.boostLeft(data, "coins"), xp = Progression.boostLeft(data, "xp") },
+		essence = data.essence, enchant = data.enchant,
 	}
 end
 
@@ -501,6 +523,14 @@ local function restore(data, saved)
 	if type(saved.invitedBy) == "number" then
 		data.invitedBy = saved.invitedBy
 	end
+	-- since 2026-12-16: a save from before has no essence and every slot at +0
+	data.essence = math.max(0, math.floor(tonumber(saved.essence) or 0))
+	local enchant = type(saved.enchant) == "table" and saved.enchant or {}
+	local function level(value)
+		return math.clamp(math.floor(tonumber(value) or 0), 0, Config.Enchant.max)
+	end
+	local w = type(enchant.w) == "table" and enchant.w or {}
+	data.enchant = { w = { level(w[1]), level(w[2]), level(w[3]) }, cape = level(enchant.cape) }
 end
 
 -- Writes the player's progress if it changed, or `snapshot` (a packed table: a Robux purchase's, Progression.grantPack)
@@ -675,10 +705,23 @@ function Progression.earn(player, coins, xp, pos, kind)
 	return coins, xp
 end
 
+-- Essence earned (since 2026-12-16, the endless tower: Config.Essence): added, and the crystals pop at pos and fly to the
+-- tower bar's counter (the client's "essence" event). Not multiplied by anything: no pass or potion buys it.
+function Progression.addEssence(player, amount, pos)
+	local data = store[player]
+	amount = math.floor(tonumber(amount) or 0)
+	if not data or amount <= 0 then
+		return
+	end
+	data.essence += amount
+	data.dirty = true
+	Remotes.Fx:FireClient(player, "essence", { amount = amount, pos = pos, total = data.essence })
+end
+
 -- A stage of the endless tower cleared (TowerService): the first time a stage above the player's best is cleared, it
--- becomes their best and pays its clear reward ({ coins, xp }, popping at pos). Stage 1's first clear also brings level
--- 2 (the XP still missing at level 1 is added) and owes the player one of Config.Tower.firstRunes, and the tutorial
--- moves on to taking it. Returns whether it was a first clear.
+-- becomes their best and pays its clear reward ({ coins, xp }, popping at pos) and its essence (Config.clearEssence).
+-- Stage 1's first clear also brings level 2 (the XP still missing at level 1 is added) and owes the player one of
+-- Config.Tower.firstRunes, and the tutorial moves on to taking it. Returns whether it was a first clear.
 function Progression.towerClear(player, stage, reward, pos)
 	local data = store[player]
 	if not data or type(stage) ~= "number" or stage <= data.tower.best then
@@ -686,6 +729,7 @@ function Progression.towerClear(player, stage, reward, pos)
 	end
 	data.tower.best = stage
 	Progression.earn(player, reward.coins, reward.xp, pos, "jackpot") -- the client's biggest shower of coins
+	Progression.addEssence(player, Config.clearEssence(stage, TowerStages.boss(stage) ~= nil), pos)
 	if stage == 1 then
 		if data.level == 1 then
 			gainXp(player, data, math.max(0, Config.xpNeeded(1) - data.xp))
@@ -741,6 +785,10 @@ function Progression.onDefeat(player, enemy)
 	-- as much more as it was stronger (its strength: TowerStages.strength)
 	local strength = enemy.strength or 1
 	Progression.earn(player, (enemy.def.coins or 0) * strength, (enemy.def.xp or 0) * strength, enemy.root.Position)
+	-- a tower enemy (one with an owner) pays essence too, a summons none (since 2026-12-16: Config.Essence)
+	if enemy.ownerId and not enemy.minion then
+		Progression.addEssence(player, Config.enemyEssence(enemy.def, strength), enemy.root.Position)
+	end
 	Progression.funnel(player, "firstKill")
 	if Progression.onEvent then
 		Progression.onEvent(player, "defeat", 1)
@@ -1393,6 +1441,152 @@ function Progression.devCoins(player)
 	if data then
 		data.coins += 1000
 		changed(player, data)
+	end
+end
+
+---------------------------------------------------------------- the Wizard Gear window and enchanting (since 2026-12-16)
+-- wiki/concepts/gear-and-enchanting.md. The client names a slot or an item; every rule is checked here.
+
+local ENCHANT_GAP = 0.25 -- seconds between two enchantments: a spammed click enchants once a step
+local WEAPON_SLOTS = { w1 = 1, w2 = 2, w3 = 3 }
+
+-- An enchant slot ("w1" to "w3", the weapon slots by their place in `carried`, or "cape"): its level, whether something
+-- is in it, and a weapon slot's place. nil for a slot that does not exist.
+function Progression.enchantSlot(data, slot)
+	local pos = WEAPON_SLOTS[slot]
+	if pos then
+		return data.enchant.w[pos] or 0, data.carried[pos] ~= nil and pos <= Progression.carryLimit(data), pos
+	elseif slot == "cape" then
+		return data.enchant.cape or 0, data.cape ~= nil, nil
+	end
+	return nil
+end
+
+-- Brings the mana up to now after something changed its maximum (an item, an enchantment) and tells the client.
+local function manaChanged(player, data)
+	local now = os.clock()
+	data.mana = Progression.mana(data, now)
+	data.manaT = now
+	Progression.syncMana(player, data, now)
+end
+
+-- The Enchant button: one level more on a slot with something in it, for its coins and essence (Config.enchantCost).
+-- It always succeeds. Answers with the "enchanted" event ({ slot, level, grade = the look's name when this level reached
+-- a new one }), or a notice saying why not; the item's glow follows (Progression.onEnchant, set by Main).
+function Progression.enchant(player, slot)
+	local data = store[player]
+	if not data then
+		return
+	end
+	local level, filled, pos = Progression.enchantSlot(data, slot)
+	local function refuse(text)
+		if text then
+			Remotes.Fx:FireClient(player, "notice", { text = text })
+		end
+		Progression.push(player) -- corrects a client that predicted it
+	end
+	if level == nil then
+		return refuse(nil)
+	elseif not filled then
+		return refuse(if pos then "Put a wand or staff in that slot first" else "Wear a cape to enchant the Cape slot")
+	elseif level >= Config.Enchant.max then
+		return refuse("This slot is fully enchanted")
+	end
+	local now = os.clock()
+	if now - (data.enchantT or 0) < ENCHANT_GAP then
+		return refuse(nil)
+	end
+	local coins, essence = Config.enchantCost(level + 1)
+	if data.essence < essence then
+		return refuse(string.format("You need %s more essence. It drops in the Endless Tower", number(essence - data.essence)))
+	elseif data.coins < coins then
+		return refuse(string.format("You need %s more coins", number(coins - data.coins)))
+	end
+	data.enchantT = now
+	data.coins -= coins
+	data.essence -= essence
+	if pos then
+		data.enchant.w[pos] = level + 1
+	else
+		data.enchant.cape = level + 1
+	end
+	manaChanged(player, data)
+	changed(player, data)
+	local before, after = Config.enchantGrade(level), Config.enchantGrade(level + 1)
+	Remotes.Fx:FireClient(player, "enchanted", { slot = slot, level = level + 1, grade = if after and after ~= before then after.name else nil })
+	if Progression.onEnchant then
+		Progression.onEnchant(player, slot)
+	end
+end
+
+-- The window's Change for a weapon slot: an owned wand or staff into weapon slot `pos` (1 to the carry limit). One
+-- already carried in another slot trades places with what is there; the slots' levels stay where they are. The item in
+-- hand stays the one in the same slot. Works anywhere (buying is still at the merchant).
+function Progression.carry(player, id, pos)
+	local data = store[player]
+	local item = type(id) == "string" and Config.item(id)
+	pos = tonumber(pos)
+	if not (data and item and data.owned[id] and pos and pos % 1 == 0 and pos >= 1 and pos <= Progression.carryLimit(data)
+		and pos <= #data.carried + 1) then
+		Progression.push(player)
+		return
+	end
+	local from = table.find(data.carried, id)
+	if from == pos or (from and not data.carried[pos]) then -- a carried item moves only by trading places: no gap
+		Progression.push(player)
+		return
+	end
+	if from then
+		data.carried[from], data.carried[pos] = data.carried[pos], id
+	else
+		data.carried[pos] = id
+	end
+	gearChanged(player, data)
+end
+
+-- The window's Hold: the wand or staff in weapon slot `pos` into hand (the swap's cooldown applies).
+function Progression.hold(player, pos)
+	local data = store[player]
+	pos = tonumber(pos)
+	local now = os.clock()
+	if not (data and pos and data.carried[pos] and pos ~= data.active and now >= data.swapT - 0.1) then
+		if data then
+			Progression.push(player)
+		end
+		return
+	end
+	data.swapT = now + Config.SwapCooldown
+	data.active = pos
+	gearChanged(player, data)
+end
+
+-- Studio only (Main checks): essence for the checks and for trying the window; a slot's level set outright.
+function Progression.devEssence(player, amount)
+	local data = store[player]
+	if data then
+		data.essence = math.max(0, data.essence + math.floor(tonumber(amount) or 100))
+		changed(player, data)
+	end
+end
+function Progression.devEnchant(player, slot, level)
+	local data = store[player]
+	if not data then
+		return
+	end
+	local _, _, pos = Progression.enchantSlot(data, slot)
+	if slot ~= "cape" and not pos then
+		return
+	end
+	level = math.clamp(math.floor(tonumber(level) or 0), 0, Config.Enchant.max)
+	if pos then
+		data.enchant.w[pos] = level
+	else
+		data.enchant.cape = level
+	end
+	manaChanged(player, data)
+	changed(player, data)
+	if Progression.onEnchant then
+		Progression.onEnchant(player, slot)
 	end
 end
 

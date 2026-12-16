@@ -9,7 +9,7 @@
 -- the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section), the vfx
 -- section (it wants two more training dummies; see that section) and the sound section (a minute of casts, for when the
 -- sounds change).
-local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:", "tier:" or "mission" (nil runs all but alone)
+local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:", "tier:", "gear:" or "mission" (nil runs all but alone)
 
 -- A client cannot read the server's log: run this file once more from the Server datamodel after the checks. There it
 -- returns the errors and warnings in the server's log that mention Spellsmith.
@@ -2257,8 +2257,8 @@ table.insert(checks, { "tower: through a green gate a whoosh, into a red one a t
 		end, 2), "no whoosh through the green gate 2")
 		local red = gz - CastZones.tower().pitch -- gate 3: shut
 		moveTo(CFrame.lookAt(Vector3.new(0, 3.5, red + 2.5), Vector3.new(0, 3.5, red - 10)))
-		-- walk north into it (the game has no PlayerModule taking the humanoid's steering back); the toast clears itself
-		-- after 2.2 s: note what it says as it says it
+		-- walk north into it (MoveTo: since 2026-12-16 a Humanoid:Move from here no longer steers the wizard); the toast
+		-- clears itself after 2.2 s: note what it says as it says it
 		local label, said = pg.SpellsmithToast.Toast:FindFirstChild("Text"), ""
 		local listen = label:GetPropertyChangedSignal("Text"):Connect(function()
 			if string.find(label.Text, "Clear Stage", 1, true) then
@@ -2267,11 +2267,11 @@ table.insert(checks, { "tower: through a green gate a whoosh, into a red one a t
 		end)
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		local t0 = os.clock()
+		hum:MoveTo(Vector3.new(0, 3.5, red - 8)) -- past the gate, which stops the walk
 		while os.clock() - t0 < 1.5 and not heard.gate_bump do
-			hum:Move(Vector3.new(0, 0, -1))
 			task.wait()
 		end
-		hum:Move(Vector3.zero)
+		hum:MoveTo(char:GetPivot().Position)
 		task.wait(0.2)
 		listen:Disconnect()
 		assert(heard.gate_bump, "no thud at the red gate 3")
@@ -2515,6 +2515,173 @@ table.insert(checks, { "tower: the Highest Stage board stands with the other two
 	assert(waitFor(function()
 		return string.find(texts(boards.Stage), "HIGHEST STAGE", 1, true) ~= nil
 	end, 5), "the middle board does not say HIGHEST STAGE")
+end, alone = true })
+
+-- gear section (since 2026-12-16; wiki/concepts/gear-and-enchanting.md): essence, enchanting, the gear slots and the
+-- Wizard Gear window. Every one is alone: `python tools/run_checks.py <studio id> "gear:"` (the window's check asks the
+-- runner for its clicks). They restore test saves (saving off) and move the player into the tower and back.
+local GearConfig = require(RS.Spellsmith.Config)
+local Enchant = GearConfig.Enchant
+local function gear(action, a, b) -- one Gear request; the State the server answers with
+	return answered(function()
+		Remotes.Gear:FireServer(action, a, b)
+	end)
+end
+local function lastNotice()
+	local list = seen.notice or {}
+	return list[#list] and tostring(list[#list].text) or ""
+end
+local TWO_WANDS = { Wand01 = { spells = { { ElementId = "Fire", BehaviorId = "Projectile", ModifierId = "None" }, false, false } },
+	Wand02 = { spells = { false, false, false } } }
+
+table.insert(checks, { "gear: an enchant costs its coins and essence and adds its numbers", function()
+	local s = restored({ coins = 1000, essence = 100 })
+	assert(s.essence == 100 and s.enchant.w[1] == 0, "the save's essence and levels did not come back")
+	local before = s.stats
+	s = gear("enchant", "w1")
+	local coins, essence = GearConfig.enchantCost(1)
+	assert(s.enchant.w[1] == 1, "Weapon I is at +" .. tostring(s.enchant.w[1]) .. " after one enchant")
+	assert(s.coins == 1000 - coins and s.essence == 100 - essence,
+		string.format("paid %d coins and %d essence, want %d and %d", 1000 - s.coins, 100 - s.essence, coins, essence))
+	assert(math.abs(s.stats.damage - before.damage * (1 + Enchant.weapon.damage / 100)) < 0.001, "spell damage went " .. before.damage .. " -> " .. s.stats.damage)
+	assert(s.stats.mana == before.mana + Enchant.weapon.mana, "mana went " .. before.mana .. " -> " .. s.stats.mana)
+	assert(s.stats.power > before.power, "Power did not grow")
+end, alone = true })
+
+table.insert(checks, { "gear: an enchant short of essence or coins, or with nothing in the slot, is refused and says why", function()
+	local s = restored({ coins = 1000, essence = 5 })
+	seen.notice = nil
+	s = gear("enchant", "w1")
+	assert(s.enchant.w[1] == 0 and s.coins == 1000 and s.essence == 5, "an enchant short of essence went through")
+	assert(waitFor(function()
+		return string.find(lastNotice(), "essence", 1, true) ~= nil
+	end, 2), "the refusal says '" .. lastNotice() .. "', not that essence is short")
+	restored({ coins = 10, essence = 100 })
+	seen.notice = nil
+	s = gear("enchant", "w1")
+	assert(s.enchant.w[1] == 0 and s.coins == 10 and s.essence == 100, "an enchant short of coins went through")
+	assert(waitFor(function()
+		return string.find(lastNotice(), "coins", 1, true) ~= nil
+	end, 2), "the refusal says '" .. lastNotice() .. "', not that coins are short")
+	restored({ coins = 1000, essence = 100 })
+	s = gear("enchant", "cape")
+	assert(s.enchant.cape == 0 and s.coins == 1000, "the Cape slot was enchanted with no cape worn")
+	s = gear("enchant", "w2")
+	assert(s.enchant.w[2] == 0 and s.coins == 1000, "an empty weapon slot was enchanted")
+end, alone = true })
+
+table.insert(checks, { "gear: a better wand put in a slot from anywhere keeps the slot's level", function()
+	local s = restored({ owned = TWO_WANDS, enchant = { w = { 3, 0, 0 }, cape = 0 } })
+	assert(s.enchant.w[1] == 3 and s.carried[1] == "Wand01", "the save's Weapon I at +3 did not come back")
+	s = gear("carry", "Wand02", 1) -- the player stands at the training dummy, far from Wands & Staffs
+	assert(s.carried[1] == "Wand02" and s.enchant.w[1] == 3, "Weapon I holds " .. tostring(s.carried[1]) .. " at +" .. tostring(s.enchant.w[1]))
+	local item = GearConfig.item("Wand02")
+	assert(math.abs(s.stats.damage - item.damage * (1 + 3 * Enchant.weapon.damage / 100)) < 0.001, "damage is " .. s.stats.damage .. " with Wand II at +3")
+end, alone = true })
+
+table.insert(checks, { "gear: a carried wand never moves into an empty slot; a new one fills it", function()
+	local s = restored({ owned = TWO_WANDS })
+	s = gear("carry", "Wand01", 2)
+	assert(s.carried[1] == "Wand01" and s.carried[2] == nil and s.active == 1, "moving the wand in hand to an empty slot left " .. tostring(s.carried[1]) .. ", " .. tostring(s.carried[2]))
+	if s.carry >= 2 then -- the Holster's +1 (Studio counts the creator as owning every pass)
+		s = gear("carry", "Wand02", 2)
+		assert(s.carried[2] == "Wand02" and s.carried[1] == "Wand01" and s.active == 1, "Wand II did not fill the empty Weapon II")
+	end
+end, alone = true })
+
+table.insert(checks, { "gear: Hold puts a carried wand in hand", function()
+	local s = restored({ level = 8, owned = TWO_WANDS, carried = { "Wand01", "Wand02" }, active = 1 })
+	assert(#s.carried == 2 and s.active == 1, "two wands are not carried at level 8")
+	task.wait(Config.SwapCooldown or 1)
+	s = gear("hold", 2)
+	assert(s.active == 2, "Weapon II is not in hand after Hold")
+end, alone = true })
+
+table.insert(checks, { "gear: an owned cape goes on from anywhere; the Cape slot's level adds health and defense to any cape", function()
+	local s = restored({ capes = { "Wanderer", "Ember" }, cape = "Wanderer", enchant = { w = { 0, 0, 0 }, cape = 2 } })
+	local stats = GearConfig.Stats
+	assert(s.stats.health == stats.health + GearConfig.cape("Wanderer").health + 2 * Enchant.cape.health, "health is " .. s.stats.health)
+	assert(s.stats.defense == 2 * Enchant.cape.defense, "defense is " .. s.stats.defense .. "% with the Set Spark and the Cape slot at +2")
+	s = gear("wear", "Ember")
+	assert(s.cape == "Ember", "the Ember Cloak did not go on away from the Cape Hall")
+	assert(s.stats.health == stats.health + GearConfig.cape("Ember").health + 2 * Enchant.cape.health, "the level did not stay with the Cape slot")
+	s = gear("unwear", "Ember")
+	assert(s.cape == nil and s.stats.health == stats.health and s.stats.defense == 0, "with no cape on, the Cape slot still adds")
+end, alone = true })
+
+table.insert(checks, { "gear: the server's damage follows the in-hand slot's enchant", function()
+	restored({})
+	standAt(25)
+	local plain = cast("Fire", "Projectile")
+	restored({ enchant = { w = { 10, 0, 0 }, cape = 0 } })
+	standAt(25)
+	task.wait(0.7) -- Test Spell allows one every 0.6 s
+	local strong = cast("Fire", "Projectile")
+	near(strong, plain * (1 + 10 * Enchant.weapon.damage / 100), "a Fireball from Weapon I at +10")
+end, alone = true })
+
+table.insert(checks, { "gear: an item at +5 or more glows in the world, and stops at +0", function()
+	local function glows()
+		local tip = char:FindFirstChild("Wand") and char.Wand:FindFirstChild("Tip")
+		return tip ~= nil and tip:FindFirstChild("EnchantOrb") ~= nil
+	end
+	restored({ enchant = { w = { 5, 0, 0 }, cape = 0 } })
+	assert(waitFor(glows, 5), "the Set Spark at +5 has no glow at its crown")
+	restored({})
+	assert(waitFor(function()
+		return not glows()
+	end, 5), "the glow stayed at +0")
+end, alone = true })
+
+table.insert(checks, { "gear: tower enemies and a first clear pay essence, and the tower bar counts it", function()
+	local s = restored({ tower = { best = 1, rune = "taken" } })
+	assert(s.essence == 0, "the test save has essence")
+	moveTo(arenaAt(2))
+	assert(waitFor(function()
+		return stage() == 2
+	end, 8), "not in stage 2")
+	local want = #require(RS.Spellsmith.TowerStages).enemies(2)
+	assert(waitFor(function()
+		return #mineOwned() == want
+	end, 10), "stage 2's enemies did not all come out")
+	win()
+	local total = want * GearConfig.enemyEssence({}, require(RS.Spellsmith.TowerStages).strength(2)) + GearConfig.clearEssence(2, false)
+	assert(waitFor(function()
+		return snapshot.essence == total
+	end, 8), "essence is " .. tostring(snapshot.essence) .. ", want " .. total .. " (" .. want .. " enemies and the first clear)")
+	local chip = pg.SpellsmithTower:FindFirstChild("Essence", true)
+	assert(chip and waitFor(function()
+		return chip.Amount.Text == tostring(total)
+	end, 3), "the tower bar's essence counter says " .. tostring(chip and chip.Amount.Text))
+	out()
+end, alone = true })
+
+table.insert(checks, { "gear: the Gear button opens the window; the forge enchants the slot in hand", function()
+	restored({ coins = 1000, essence = 100 })
+	calm()
+	ask("click SpellsmithMetaHUD.Grid.Gear.Button")
+	assert(waitFor(function()
+		return pg:FindFirstChild("SpellsmithGear") ~= nil and pg.SpellsmithGear.Enabled
+	end, 3), "the Wizard Gear window did not open")
+	local body = pg.SpellsmithGear.Stage.Body
+	assert(body.Gear.Visible, "it did not open on the Gear tab")
+	assert(string.find(texts(body.Gear.Right.w1), "Set Spark", 1, true), "Weapon I's card does not name the Set Spark")
+	assert(body.Gear.Head.Tile.Padlock.Visible, "the Head slot shows no padlock")
+	ask("click SpellsmithGear.Stage.Body.Tabs.Enchant")
+	assert(waitFor(function()
+		return body.Enchant.Visible
+	end, 2), "the Enchant tab did not show")
+	assert(string.find(texts(body.Enchant.Forge), "+1", 1, true), "the forge does not show +0 -> +1")
+	local n = snapshots
+	ask("click SpellsmithGear.Stage.Body.Enchant.Pane.Buy")
+	assert(waitFor(function()
+		return snapshots > n and snapshot.enchant.w[1] == 1
+	end, 3), "the Enchant button did not enchant Weapon I")
+	assert(waitFor(function()
+		return string.find(texts(body.Enchant.w1), "+1", 1, true) ~= nil
+	end, 2), "Weapon I's card in the forge does not say +1")
+	ask("click SpellsmithGear.Stage.Close")
+	assert(not pg.SpellsmithGear.Enabled, "the close button did not close the window")
 end, alone = true })
 
 local report, failed = {}, 0

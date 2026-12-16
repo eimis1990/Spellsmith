@@ -65,7 +65,7 @@ Everything below was agreed; project 1 (the tower, the first minute and the lobb
 | The gate | It still opens Mission Select with the Battle Arena first. Its sign reads "Missions" until the co-op project, then "Co-op Missions" (the owner: "just call it co-op missions or smth like that") |
 | How | Written into `studio/build_map.luau` and applied by a one-off script, as every lobby change since 2026-12-11; the no-cast box, the invisible walls, the minimap and the positions written into code follow |
 
-**2. The gear screen and enchanting** (outline; its own design comes later)
+**2. The gear screen and enchanting** (outline; built on 2026-12-16, its open calls handed to Claude: [[gear-and-enchanting]], [[feedback-2026-12-16-gear-and-enchanting]])
 
 | Part | Agreed |
 |---|---|

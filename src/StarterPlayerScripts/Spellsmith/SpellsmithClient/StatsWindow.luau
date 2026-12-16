@@ -1,7 +1,9 @@
--- The Wizard Stats window (wiki/concepts/player-stats.md, since 2026-12-14): the player's Power, and every stat behind it
--- (health, mana and its refill, spell damage, defense, resistances), where each comes from (level, rebirths, the item
--- in hand, the cape worn), and the coins and XP multipliers with what makes them (passes, potions, VIP, rebirths,
--- friends, Premium, the group). The numbers are the server's (its snapshot's stats, worked out by Stats.luau).
+-- The Wizard Gear window's Stats tab (wiki/concepts/player-stats.md; the Wizard Stats window of its own from 2026-12-14
+-- until 2026-12-16, when it moved into the Wizard Gear window, WizardWindow.luau): the player's Power, and every stat
+-- behind it (health, mana and its refill, spell damage, defense, resistances), where each comes from (level, rebirths,
+-- the item in hand, the cape worn, the enchantments), and the coins and XP multipliers with what makes them (passes,
+-- potions, VIP, rebirths, friends, Premium, the group). The numbers are the server's (its snapshot's stats, worked out
+-- by Stats.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,8 +15,7 @@ local T = UI.Theme
 
 local StatsWindow = {}
 
-local W, H = 1180, 760
-local ctx, win
+local ctx, page, close
 local refs = {}
 
 local function row(parent, y, label, color)
@@ -30,10 +31,14 @@ local function row(parent, y, label, color)
 	return { value = value, note = note, frame = r }
 end
 
-local function build()
-	win = WindowKit.new({ name = "SpellsmithStats", width = W, height = H, title = if ShopArt.titleStats ~= "" then ShopArt.titleStats else "Wizard Stats",
-		titleW = 460, titleH = 164, displayOrder = 37, top = 100 })
-	local body = win.body
+-- Builds the tab in `parent` (width x height design pixels; the content is 1100 x 620, centred and fitted);
+-- closeWindow closes the window it is in (its buttons lead to the Shop and the Rebirth window).
+function StatsWindow.build(parent, width, height, closeWindow)
+	close = closeWindow
+	local body = UI.new("Frame", { Name = "Content", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(1100, 620), ZIndex = 3 }, parent)
+	UI.new("UIScale", { Scale = math.min(1, (height - 2) / 620, width / 1100) }, body)
+	page = body
 	-- Power, large, with its badge
 	local power = UI.new("Frame", { Name = "Power", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(500, 140), ZIndex = 4 }, body)
 	UI.new("ImageLabel", { BackgroundTransparency = 1, Image = ShopArt.power, Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(0, 8), ZIndex = 5 }, power)
@@ -66,12 +71,12 @@ local function build()
 		TextWrapped = true, ZIndex = 5 }, right, 1)
 	local shop = WindowKit.buyButton(right, { Position = UDim2.fromOffset(0, 520), Size = UDim2.fromOffset(250, 62) }, "Boost in the Shop")
 	shop.Activated:Connect(function()
-		win.close()
+		close()
 		ctx.openShop("Passes")
 	end)
 	local reb = WindowKit.buyButton(right, { Position = UDim2.fromOffset(276, 520), Size = UDim2.fromOffset(250, 62), ImageColor3 = Color3.fromRGB(255, 220, 160) }, "Rebirth")
 	reb.Activated:Connect(function()
-		win.close()
+		close()
 		ctx.openRebirth()
 	end)
 end
@@ -90,11 +95,15 @@ local function refresh()
 	refs.mana.value.Text = UI.number(s.mana)
 	refs.regen.value.Text = string.format("%.1f", s.regen)
 	refs.damage.value.Text = string.format("x%.2f", s.damage)
-	refs.defense.value.Text = string.format("%d%%", s.defense)
+	refs.defense.value.Text = string.format("%d%%", math.floor(s.defense + 0.5))
 	refs.resist.value.Text = string.format("%d%%", math.floor(s.resist + 0.5))
 	local cape = Config.cape(st.cape)
-	refs.cape.value.Text = if cape then cape.name else "none"
-	refs.item.value.Text = if st.item then st.item.name else "none"
+	local enchant = st.enchant or {}
+	local function plus(level)
+		return if (level or 0) > 0 then "  +" .. level else ""
+	end
+	refs.cape.value.Text = if cape then cape.name .. plus(enchant.cape) else "none"
+	refs.item.value.Text = if st.item then st.item.name .. plus(enchant.w and enchant.w[st.active or 1]) else "none"
 	refs.coinMult.value.Text = string.format("x%.2f", s.coinMult)
 	refs.xpMult.value.Text = string.format("x%.2f", s.xpMult)
 	for _, c in refs.bonuses:GetChildren() do
@@ -118,23 +127,10 @@ local function refresh()
 		Config.Rebirth.damage, Config.Rebirth.coins, Config.Rebirth.xp, Config.Stats.healthPerRebirth) else "You have reached the highest rebirth."
 end
 
-function StatsWindow.open()
-	if not win then
-		build()
-	end
-	refresh()
-	win.show()
-	ctx.sound("unlock")
-end
-
 function StatsWindow.refresh()
-	if win and win.isOpen() then
+	if page and page.Parent and page.Parent.Visible then
 		refresh()
 	end
-end
-
-function StatsWindow.isOpen()
-	return win ~= nil and win.isOpen()
 end
 
 function StatsWindow.init(context)

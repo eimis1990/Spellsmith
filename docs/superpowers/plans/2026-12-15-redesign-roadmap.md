@@ -42,7 +42,7 @@ Agreed by the owner ("Yes!"): one project at a time, each with its own design, t
 | # | Project | State |
 |---|---|---|
 | 1 | The endless tower, the new first minute and the lobby move | Built on 2026-12-15 on the Windows PC (the lobby to the owner's new drawing); the trial on a phone, 20 players a server and the stopwatch run are the owner's steps |
-| 2 | The gear screen and enchanting | Agreed in outline. Several rules are proposals. Needs its design |
+| 2 | The gear screen and enchanting | Built on 2026-12-16 on the Windows PC: `docs/superpowers/specs/2026-12-16-gear-and-enchanting-design.md`, `wiki/concepts/gear-and-enchanting.md`. The owner handed Claude the open calls |
 | 3 | Co-op maps in three difficulties | Agreed in outline. Needs its design |
 
 Why this order: the tower fixes the first session, which everything else depends on, and carries the one technical risk; enchanting's material has no source until the tower exists; co-op reuses the tower's way of making enemies stronger.
@@ -85,7 +85,7 @@ The order of work inside it: merge the Mac's older work and check the place; the
 
 **What it needs from project 1:** the tower's rewards come from one function, where essence is added.
 
-**Next step:** a design conversation that settles the proposals, then the design, the plan and the build.
+**Next step:** done. On 2026-12-16 the owner asked for it to be built at once ("Take your own decisions to get the best result"); what was decided and built is in `docs/superpowers/specs/2026-12-16-gear-and-enchanting-design.md` and `wiki/concepts/gear-and-enchanting.md`. Essence drops in the tower (`Progression.addEssence`).
 
 ## Project 3: co-op maps in three difficulties
 
@@ -111,7 +111,7 @@ The order of work inside it: merge the Mac's older work and check the place; the
 - The two new maps.
 - Whether support runes (heal, ward, buff) come with it, so that roles grow out of spell builds.
 
-**Next step:** its own design conversation, after project 2.
+**Next step:** its own design conversation (project 2 was built on 2026-12-16). Essence is to drop in co-op too.
 
 ## Recommended by the review, not decided
 

@@ -139,6 +139,15 @@ function WindowKit.buyButton(parent, props, text)
 	return button, label
 end
 
+-- A buyButton's text that shrinks to stay on one line inside it (a long "Need 10 more essence"), at most `size`.
+function WindowKit.fitButton(label, size)
+	local button = label.Parent
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, 0, 0.5, -1)
+	label.Size = UDim2.fromOffset(math.max(10, button.Size.X.Offset - 76), math.max(10, button.Size.Y.Offset - 22))
+	return WindowKit.fitText(label, size)
+end
+
 -- Text that shrinks to stay on one line, at most `size` design pixels tall: a TextScaled label's size limit is in
 -- screen pixels whatever the window's scale, so it follows the label's height as drawn (the HUD's captions do the same).
 function WindowKit.fitText(label, size)

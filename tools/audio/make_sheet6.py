@@ -13,6 +13,12 @@ passing green wall to next stage and for hitting red wall when it's not allow to
                   that tumble and clatter to the floor, a bright chime over it (added later that evening, the owner:
                   "red wall would like a crash into square pieces that would drop down ... (sound effect is also
                   needed)"; appended, so the five before it keep their places on the sheet)
+    enchant       an enchantment landing on a wand, staff or cape in the Wizard Gear window's forge: a crystalline strike
+                  on a glowing anvil and a shimmering rise (2026-12-16, wiki/concepts/gear-and-enchanting.md; these three
+                  appended after gate_break, so the six before them keep their places)
+    enchant_look  an enchantment that gives the item a new look (Glowing, Radiant, Blazing, Ascended): a swelling chord of
+                  arcane shimmer bursting into bright chimes
+    essence       one crystal of essence landing in the tower bar's counter: a short glassy tinkle
 
 `gen` asks ElevenLabs sound effects v3 on fal.ai for two takes of each (as the fourth and fifth sheets); `sheet` keeps
 the take whose sound starts soonest and is loudest, trims and levels it by kind, and packs the five into
@@ -56,9 +62,12 @@ SFX6 = {
     "gate_pass": (1.4, "walking through a shimmering magical energy barrier into a new level: a bright airy whoosh with a rising sparkling chime", "pass"),
     "gate_bump": (0.7, "bumping into a solid glowing force field wall: a dull electric thud with a short low buzzing hum of denial", "bump"),
     "gate_break": (1.8, "a glowing magical force field wall shattering into many square crystal blocks that tumble and clatter onto a stone floor, with a bright rising magical chime of victory", "break"),
+    "enchant": (1.3, "a magic weapon being enchanted: one bright crystalline hammer strike on a glowing magical anvil, followed by a short shimmering rising sparkle of arcane energy, satisfying and powerful", "enchant"),
+    "enchant_look": (2.2, "a big magical power-up: a swelling shimmering arcane chord rising quickly into a bright triumphant sparkling burst with bell chimes, epic and rewarding", "look"),
+    "essence": (0.5, "one tiny magical crystal shard collected: a very short bright glassy crystalline tinkle with a soft sparkle", "essence"),
 }
 # loudest 100 ms RMS each kind is levelled to, in dBFS (peaks always under -1); a coin plays many times in a row
-LEVEL = {"coin": -19, "burst": -15, "jackpot": -13, "pass": -15, "bump": -14, "break": -12}
+LEVEL = {"coin": -19, "burst": -15, "jackpot": -13, "pass": -15, "bump": -14, "break": -12, "enchant": -13, "look": -12, "essence": -21}
 # The generated coins are nearly all sparkle (over 90 % of their energy above 6 kHz, as sheet 2's coin was): under
 # them goes the coin made here (its notes at 2 to 4 kHz), so a coin has a body as well as a glint. name: its gain.
 LAYER = {"coin": 0.7, "coin_burst": 0.6, "gate_break": 0.55}
@@ -225,6 +234,29 @@ def synth(name):
             place(x, ding(rng.uniform(700, 2600), 0.25, rng.uniform(16, 26), 200 + k), at, rng.uniform(0.2, 0.5))
         for k, f in enumerate((1047, 1319, 1568, 2093)):  # the chime: C major, up
             place(x, ding(f, 0.9, 4, 300 + k) * 0.45, 0.2 + k * 0.08)
+        return x
+    if name == "enchant":
+        x = np.zeros(int(1.3 * RATE))
+        place(x, ding(660, 0.9, 5, 400), 0.0)  # the anvil's strike, low and ringing
+        place(x, ding(1320, 0.7, 6, 401) * 0.6, 0.0)
+        t = t_axis(0.8)
+        shimmer = band(rng.standard_normal(len(t)), 4000, 11000) * np.sin(np.pi * np.clip(t / 0.8, 0, 1)) * 0.25
+        place(x, shimmer, 0.15)
+        for k, f in enumerate((1568, 1976, 2349, 3136)):  # the rise: G major, up
+            place(x, ding(f, 0.6, 6, 410 + k) * 0.4, 0.18 + k * 0.07)
+        return x
+    if name == "enchant_look":
+        x = np.zeros(int(2.3 * RATE))
+        t = t_axis(1.0)
+        swell = sum(np.sin(2 * np.pi * f * np.cumsum(1 + 0.4 * t) / RATE) for f in (392, 494, 587)) * np.clip(t / 0.9, 0, 1) ** 2 * 0.2
+        place(x, swell, 0.0)
+        for k, f in enumerate((1047, 1319, 1568, 2093, 2637, 3136)):  # the burst of chimes
+            place(x, ding(f, 1.2, 3, 420 + k) * 0.5, 0.9 + k * 0.05)
+        return x
+    if name == "essence":
+        x = np.zeros(int(0.4 * RATE))
+        place(x, ding(3136, 0.3, 14, 430), 0.0)
+        place(x, ding(4186, 0.25, 16, 431) * 0.5, 0.04)
         return x
     raise KeyError(name)
 

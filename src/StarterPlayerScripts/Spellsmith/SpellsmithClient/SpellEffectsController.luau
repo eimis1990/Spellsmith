@@ -542,7 +542,7 @@ end
 -- An interface sound, at 0.45 unless UI_VOLUME names it: the swap of one carried item for the other plays at 1.0
 -- since 2026-12-12 (the owner found it hard to hear). The same sound asked for twice within UI_GAP is one press heard
 -- twice (ButtonSounds clicks every button, and some buttons' code clicks too), so it plays once.
-local UI_VOLUME = { swap = 1.0 }
+local UI_VOLUME = { swap = 1.0, enchant = 0.7, enchant_look = 0.8 } -- the forge's two (since 2026-12-16) a little louder
 local UI_GAP = 0.06
 local lastUi = {}
 function Effects.ui(name)

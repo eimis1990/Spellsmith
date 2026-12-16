@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Spellsmith")
 local Remotes = Shared:WaitForChild("Remotes")
 local Config = require(Shared.Config)
+local EnchantGlow = require(script.Parent.EnchantGlow)
 
 local CapeService = {}
 CapeService.progression = nil -- ProgressionService, set by Main
@@ -167,9 +168,33 @@ local function dress(player, char)
 	player:SetAttribute("Cape", if cape then data.cape else nil)
 	if not cape then
 		hideBack(char, false)
+	else
+		EnchantGlow.apply(cape.PrimaryPart, data.enchant.cape, "cape") -- the Cape slot's enchantment (since 2026-12-16)
 	end
 end
 CapeService.dress = dress
+
+-- The Cape slot's enchantment on the worn cape, at once after an enchantment (EnchantGlow).
+function CapeService.glow(player)
+	local char = player.Character
+	local cape = char and char:FindFirstChild("WizardCape")
+	local data = CapeService.progression and CapeService.progression.get(player)
+	if cape and cape.PrimaryPart and data then
+		EnchantGlow.apply(cape.PrimaryPart, data.enchant.cape, "cape")
+	end
+end
+
+-- The Wizard Gear window's Cape slot (since 2026-12-16): an owned cape put on (on true) or the worn one taken off, from
+-- anywhere; buying stays in the hall (CapeService.request).
+function CapeService.wear(player, id, on)
+	local result = type(id) == "string" and CapeService.progression.capeAction(player, if on then "wear" else "off", id)
+	if not result then
+		CapeService.progression.push(player)
+		return
+	end
+	dress(player)
+	Remotes.Fx:FireClient(player, "cape", { id = id, on = result == "on", first = false })
+end
 
 -- The cape viewer's buttons: "buy", "wear" or "off" a cape, from a player standing in the hall (within Config.CapeRange of
 -- its stand; the viewer opens from the stand). Answers with the "cape" event, or a notice saying why not.

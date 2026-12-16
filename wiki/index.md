@@ -2,7 +2,7 @@
 type: index
 tags: [index]
 aliases: [Wiki index, Home, Spellsmith wiki]
-updated: 2026-12-15
+updated: 2026-12-16
 reviewed: true
 ---
 # Spellsmith wiki
@@ -14,6 +14,7 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[spell-system]] — Spell = Element + Behavior + Modifier, ten runes of each and 1,000 spells, plus twenty ready spells; how stats are derived and a cast is executed; the safety limits; how the wand or staff in hand stores the spells and scales them.
 - [[spell-tiers]] — Every spell's tier 1-6 (forged 1-4 by behavior, Overcharge one more; ready spells 4-6, the sixth the mythic spells') and the weight it adds: sound layers, trauma camera shake, screen pulses from tier 4, and tier 5 ultimates with a 0.75 s invoke, a cinematic on the caster's camera and broken ground (glowing cracks, heaved slabs from Blender rocks).
 - [[equipment]] — The ten wands and staffs: prices, bonuses, spell slots, carrying and swapping, the shop, the model in the hand.
+- [[gear-and-enchanting]] — Since 2026-12-16 the Wizard Gear window (the menu's Gear button): a paper doll of ten slots round the wizard's own avatar (the weapon slots and the Cape live, seven dark under a padlock), an Enchant tab where coins and essence raise a slot +0 to +20 with every stat shown before and after, the level kept for a better item, a new look every five levels in the world, essence from the endless tower, and the Stats tab.
 - [[endless-tower]] — The single-player mode in front of the spawn (since 2026-12-15): thirty arenas, a stage each, a boss every tenth, endless in laps; each player's own enemies (owned, removed from other clients), gates green to best + 1, the stage bar, falls, Leave, the jump stone, the Highest Stage board; since that evening the enemies walk out of caves, cleared stages stay clear on a run, falls and the Lobby button lead to the lobby.
 - [[onboarding]] — A new player's first minutes: since 2026-12-15 Set Spark with Fireball in hand and no coins, arrows to the endless tower's Stage 1 at once, three slimes, level 2 and a free rune floating in the cleared arena, then the forge; the portal refuses nobody; the tutorial's pointers dim the rest of the screen; the funnel of nine steps; contextual introductions, once each.
 - [[item-reveal]] — The item acquisition screen: a bought wand or staff turning over a spinning sunburst with "ACQUIRED" and its name, or a rune or ready spell "LEARNED"; its two sounds, how it ends, and how a mission pickup can use it.
@@ -85,6 +86,8 @@ The record of what Spellsmith is and why. Each page states the current design fi
 - [[arena-map]] — The POC arena, retired 2026-12-07 (history).
 
 ## Sources
+
+- [[feedback-2026-12-16-gear-and-enchanting]] — The owner's go-ahead for Project 2, the gear screen and enchanting, with their two pictures (a Rune Forge and a Character Equipment window) and the padlock on the slots that open later; Claude's calls on everything else; what was built and checked that day.
 
 - [[feedback-2026-12-15-endless-tower-coop-gear]] — The owner's redesign of 2026-12-15 and everything agreed in it: an endless single-player tower in front of the spawn with private enemies, a new first minute, the lobby rearranged (design approved, built the same day); a gear screen with enchanting and co-op maps in three difficulties (outlines); the order, and where the plans are.
 - [[feedback-2026-12-15-continue-and-plates]] — The owner's notes late on 2026-12-15: each band of stages its own walls and grounds, Continue to the furthest open stage (a hologram past the bridge, a button after a fall, the stone's every fifth stage), compact enemy plates green-orange-red, the gate's break 2 s after the clear, green gates more see-through; all built that night.

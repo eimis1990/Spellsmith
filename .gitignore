@@ -69,6 +69,10 @@ raw/2026-12-15-screenshot-tower-wall-reference.webp
 raw/2026-12-15-screenshot-through-a-gate.webp
 raw/2026-12-15-screenshot-camera-in-cave.webp
 raw/2026-12-15-screenshot-enemy-plates.webp
+# the owner's two pictures for the gear screen (2026-12-16), generated concepts kept on the owner's PC like those of
+# 2026-12-15: described on wiki/sources/feedback-2026-12-16-gear-and-enchanting.md
+raw/2026-12-16-art-rune-forge-reference.webp
+raw/2026-12-16-art-character-equipment-reference.webp
 
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau

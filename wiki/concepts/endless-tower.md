@@ -2,7 +2,7 @@
 type: concept
 tags: [map, enemies, progression, combat, balance]
 aliases: [Endless tower, Tower, Infinite map, Stages, Stage, Private enemies, Tag and hide, Owned enemies, Owner, Jump stone, Tower Stone, Lap, Highest Stage, TowerService, TowerController, TowerStages]
-updated: 2026-12-15
+updated: 2026-12-16
 reviewed: true
 ---
 # Endless tower
@@ -11,7 +11,7 @@ The single-player mode in front of the spawn, the owner's "infinite map" of 2026
 
 ## Current design
 
-Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (the stages as data, server and client), `TowerService.luau` (each player's stage, on lobby servers), `TowerController.luau` (what one client sees: gates, the stage bar, Stage 1's runes, the jump stone's list, other wizards' enemies removed), ownership in `EnemyService.luau`, private casts in `SpellService/init.luau` and `Targets.luau`, `Progression.towerClear`, `takeRune` and `funnel` (`ProgressionService.luau`), the map's marks in `CastZones.luau`, the map itself `studio/build_tower.luau` ([[tower-map]]); the coins' spill and stream in `Rewards.luau`, the gates' and coins' sounds on the sixth sound sheet ([[audio]]). Checks: `studio/check_tower.luau` (edit mode, "ok: tower") and `studio/check_casts.luau`'s "owner:", "first minute:" and "tower:" sections.
+Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (the stages as data, server and client), `TowerService.luau` (each player's stage, on lobby servers), `TowerController.luau` (what one client sees: gates, the stage bar, Stage 1's runes, the jump stone's list, other wizards' enemies removed), ownership in `EnemyService.luau`, private casts in `SpellService/init.luau` and `Targets.luau`, `Progression.towerClear`, `takeRune` and `funnel` (`ProgressionService.luau`), the map's marks in `CastZones.luau`, the map itself `studio/build_tower.luau` ([[tower-map]]); the coins' spill and stream in `Rewards.luau`, the gates' and coins' sounds on the sixth sound sheet ([[audio]]); essence (since 2026-12-16) in `Progression.addEssence`, `Config.Essence` and the bar's counter ([[gear-and-enchanting]]). Checks: `studio/check_tower.luau` (edit mode, "ok: tower") and `studio/check_casts.luau`'s "owner:", "first minute:" and "tower:" sections.
 
 **Stages** (`TowerStages`, over `Config.Tower`)
 
@@ -44,6 +44,7 @@ Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (th
 - **A locked stage** (only a client that cheats its gate gets there): nothing spawns; the player is put back inside the gate if they came from the arena before it, else at the tower's entrance.
 - **The lap**: the strip behind gate 31, with this lap's stage 30 cleared, starts the next lap's first stage in arena 1 (stage 31, ×1.9). Without it the player is put back into arena 30.
 - **The jump stone** (by the bridge's south end): its prompt opens a list of the stages a player may jump to, every fifth stage they have cleared (to farm) and their next one (`TowerStages.jumps`; since 2026-12-15, the boss stages and the next one before), scrolling past seven; the server obeys a jump only from within 14 studs of the stone, to one of those stages.
+- **Essence** (since 2026-12-16, [[gear-and-enchanting]]): every tower enemy pays essence besides its coins and XP, 1 × its stage's strength, rounded (a boss 20 ×; a summons none), and a stage's first clear 5 + the stage (three times as much on a boss stage). It pops as "+1" beside a violet crystal where the enemy fell, and its crystals fly into a counter on the stage bar, between the stage and Lobby. It is enchanting's currency, the tower its only source, and nothing multiplies it.
 - **Continue** (since 2026-12-15, [[feedback-2026-12-15-continue-and-plates]]): a hologram on the funnel's floor just past the bridge, right of the path (`Map.Tower.ContinuePad`, [[tower-map]]): its floating sign says "CONTINUE" and the player's furthest open stage, and its prompt takes them there (`Remotes.Tower` "continue": `TowerStages.continueTo`, from anywhere but a mission or the arena), a new run. After a fall in the tower, back at the lobby's spawn, a bar under the coins says "Back to Stage n" with a Continue button (one click) for 30 s, or until they walk into the tower. A player who has cleared nothing yet sees neither (their Stage 1 is right there). Walking from stage 1 stays the way to fight every stage again.
 - **Moves**: a move farther than 200 studs is behind the travel screen (`Fx "travel"`, quick: no least time, `LoadingScreen.luau`); the place there streams in first. Only a player's newest move lands, and while one is on its way the tick leaves them alone.
 - **The first minute**: while a player's best is 0, Stage 1's three slimes stand waiting in arena 1 for them, the first thing a new player sees across the bridge; walking in, they are that stage's. Once Stage 1's rune is owed, arena 1 brings them no enemies and the three runes float in its middle ([[onboarding]]).
@@ -100,6 +101,8 @@ Code: `Config.Tower` and `Config.Funnel` (`Config.luau`), `TowerStages.luau` (th
 - **2026-12-15 — A stage's unlock breaks its red gate into falling squares.** On the client of the player whose best rose, with a crash. *Why:* the owner asked for "more fancy stage unlock animation". *Instead of:* the gate turning green in a frame.
 - **2026-12-15 — Continue to the furthest open stage: a hologram past the bridge and a button after a fall; the stone offers every fifth stage cleared.** *Why:* a fall ends the run in the lobby, and walking twenty arenas back after every fall is a chore; the owner asked for it and to let players choose between going on and farming ("Maybe player could choose to go to last opened stage or go and farm"), then for it past the bridge, right of the path, "like with a hologram, floating Stage number". *Instead of:* walking back every time, or a plain pad on the walk south of the bridge (built first that night).
 - **2026-12-15 — A red gate breaks 2 s after the clear; green gates more see-through still.** *Why:* the owner: the break "happens now so fast that players won't even notice it", and "green wall should be even more transparent". *Instead of:* breaking with the clear, and 0.55.
+- **2026-12-16 — The tower pays essence, enchanting's currency, and only the tower does.** *Why:* an endless climb needs power that keeps growing, and the gear screen's upgrades need something Robux cannot buy; farming cleared stages now pays it too ([[gear-and-enchanting]]). *Instead of:* coins alone.
+
 
 ## Open questions
 

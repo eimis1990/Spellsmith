@@ -2,12 +2,12 @@
 type: concept
 tags: [progression, combat, balance, spells]
 aliases: [Equipment, Wands and staffs, Gear, Wands & Staffs, Carry limit, Swap, Item in hand]
-updated: 2026-12-14
+updated: 2026-12-16
 reviewed: true
 ---
 # Equipment
 
-A player's wand or staff is their equipment. It is bought with coins at Wands & Staffs in the [[lobby]], held in the right hand, makes every spell stronger, and stores the player's spells, forged or bought ready ([[ready-spells]]): three in a wand, four in a staff. Wands are the starting tier and staffs the next one, so the first staff is a little better than the last wand. A new player has none and buys the first wand in the tutorial ([[onboarding]]).
+A player's wand or staff is their equipment. It is bought with coins at Wands & Staffs in the [[lobby]], held in the right hand, makes every spell stronger, and stores the player's spells, forged or bought ready ([[ready-spells]]): three in a wand, four in a staff. Wands are the starting tier and staffs the next one, so the first staff is a little better than the last wand. A new player starts with the first wand, Set Spark, in hand (since 2026-12-15, [[onboarding]]). Since 2026-12-16 the Wizard Gear window shows the items carried as weapon slots, puts owned ones in from anywhere, and enchants each slot for more damage and mana, a level that stays with the slot when a better item goes in ([[gear-and-enchanting]]).
 
 ## Current design
 
@@ -54,7 +54,8 @@ Only the item in hand counts. A carried item that is not in hand gives nothing.
 - They carry one item. From level 8 they carry two (`Config.CarrySlots`). Since 2026-12-14 a reborn player keeps carrying two whatever the level (a rebirth takes the level back to 1, [[rebirths]]), and the Arcane Holster pass adds one more place (two below level 8, three from it; [[shop]]); losing the pass sends the extra item back to the inventory (`Config.carryLimit`).
 - The item's spell damage multiplier is multiplied by the cape worn and the rebirths since 2026-12-14 ([[player-stats]]); its defense and mana count towards Power.
 - Buying puts the new item in hand and presents it with the [[item-reveal]]. Equip, in the shop, does the same for an owned one: an item already carried is switched to; a free carry place is filled; otherwise it takes the place of the item in hand.
-- Buying and equipping work only within 24 studs of the Wand Merchant (the shop's prompt reaches 13).
+- Buying and equipping work only within 24 studs of the Wand Merchant (the shop's prompt reaches 13). Since 2026-12-16 an owned item can also be put into a weapon slot from anywhere with the Wizard Gear window's Change (one carried in another slot trades places), and a carried one put in hand with its Hold ([[gear-and-enchanting]]).
+- Since 2026-12-16 each carried place is a weapon slot (Weapon I, II, III) with its own enchant level, +0 to +20: +4% spell damage and +3 mana a level while its item is in hand. The level stays with the slot whatever goes into it ([[gear-and-enchanting]]).
 - With two carried, R or the Swap button beside the hotbar takes the other one in hand, at most once a second. The hotbar, the bonuses and the model change with it. Swapping does not work while the forge or the shop is open.
 
 **The shop** (Browse shop at the Wand Merchant; [[lobby]])
@@ -82,7 +83,7 @@ The server clones the item's model from `ServerStorage.Spellsmith.Wands` or `Sta
 - **2026-12-08 — First prices and values.** The table above; every number is a first guess in `Config.Equipment`. *Why:* the owner asked that upgrades be "worth upgrading"; they approved the table. To be tuned by playtest ([[open-questions]]).
 - **2026-12-08 — A new item copies the spells in hand.** *Why:* buying an upgrade should not leave the player with an empty hotbar in the middle of the lobby; forging is free, so nothing is lost by it. Claude's call. *Instead of:* empty slots on every new item.
 - **2026-12-08 — Buying equips.** *Why:* a player who pays for an item wants to hold it; it also makes the tutorial one click. Claude's call. *Instead of:* Buy and then Equip, as in the shop's first preview ([[feedback-2026-12-08-wand-merchant-ui]]).
-- **2026-12-08 — Items are changed at the merchant, swapped anywhere.** *Why:* it keeps the market the place for equipment, and the server can check the distance. *Instead of:* an inventory screen that works everywhere.
+- **2026-12-08 — Items are changed at the merchant, swapped anywhere.** *Why:* it keeps the market the place for equipment, and the server can check the distance. *Instead of:* an inventory screen that works everywhere. Superseded on 2026-12-16 by [[gear-and-enchanting]]: owned items go into a weapon slot from anywhere in the Wizard Gear window; buying stays at the merchant.
 - **2026-12-08 — Swap is R, with a one-second cooldown; each item keeps its own cooldowns.** *Why:* Q is Dash. Two items are two sets of spells; mana still limits how much can be cast, and the cooldown stops rapid flipping. Claude's call. *Instead of:* cooldowns shared between items.
 - **2026-12-08 — The real model in the hand, without the coloured tip.** The item's own crystals stay as made; the old stick's tip took the element's colour. *Why:* a glowing ball on the crown would cover the owner's art. *Instead of:* tinting the crystals.
 - **2026-12-08 — Better items look more magical.** Every item from Wand II up carries particle effects that grow with its tier, in hand and in the shop; Wand I has none and Staff I very little. *Why:* the owner's request ([[feedback-2026-12-08-vfx-for-items-and-spells]]); an upgrade should be seen as well as felt. The effects themselves are on [[vfx-library]]. *Instead of:* the same look for every tier but the satellites and star of Wands IV and V.

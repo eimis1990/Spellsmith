@@ -1,5 +1,5 @@
 """Uploads the Shop's generated art (gen_ui.py's "shop" set, assets/ui/gen/shop/final/, and since 2026-12-14 its "meta"
-set, gen/meta/final/) through the Studio MCP's upload_image and writes the ids into
+set, gen/meta/final/, and since 2026-12-16 its "gear" set, gen/gear/final/) through the Studio MCP's upload_image and writes the ids into
 src/StarterPlayerScripts/Spellsmith/SpellsmithClient/ShopArt.luau.
 
     cd assets/ui
@@ -31,7 +31,12 @@ PIECES = {"btnSpellbook": "meta/btnSpellbook", "btnRunes": "meta/btnRunes", "btn
           "Hero": "bundleHero", "Legend": "bundleLegend", "btnShop": "btnShop", "btnDaily": "btnDaily",
           "btnRebirth": "btnRebirth", "btnStats": "btnStats", "btnCodes": "btnCodes", "btnInvite": "btnInvite",
           "btnGift": "btnGift", "power": "power", "sigil": "sigil", "titleShop": "titleShop",
-          "titleRebirth": "titleRebirth", "titleDaily": "titleDaily", "titleStats": "titleStats", "titleCodes": "titleCodes"}
+          "titleRebirth": "titleRebirth", "titleDaily": "titleDaily", "titleStats": "titleStats", "titleCodes": "titleCodes",
+          # the Wizard Gear window (gen_ui.py's "gear" set, 2026-12-16)
+          "titleGear": "gear/titleGear", "slotHead": "gear/head", "slotWings": "gear/wings", "slotRobe": "gear/robe",
+          "slotBoots": "gear/boots", "slotGrimoire": "gear/grimoire", "slotAmulet": "gear/amulet", "slotRing": "gear/ring",
+          "slotCape": "gear/cape", "slotWeapon": "gear/weapon", "padlock": "gear/padlock", "essence": "gear/essence",
+          "capeTint": "gear/capeTint"}  # capeTint: the cape picture in light greys (made from it with Pillow), tinted per cape
 
 
 def served(key):

@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, workflow]
 aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, Sheet 5, Sheet 6, ElevenLabs, Coin sounds, Gate sounds]
-updated: 2026-12-15
+updated: 2026-12-16
 reviewed: true
 ---
 # Audio
@@ -111,7 +111,8 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`. All th
 | `sfx_sheet3_signatures.wav` (the seven elements' spell sounds, the behaviors' sounds, learned_rune, learned_spell and ten signature mixes; 2026-12-09) | `rbxassetid://85745761906180` | 90.0854 s |
 | `sfx_sheet4.wav` (the ten elements' heavier cast, impact and burst, five behaviors' heavier sounds, the tier layers; 2026-12-12) | `rbxassetid://114889941775157` | 70.6 s |
 | `sfx_sheet5.wav` (the ten mythic spells' signature cues and the stun, all mixes; 2026-12-14) | `rbxassetid://92442096908412` | 32.6 s |
-| `sfx_sheet6.wav` (coin, coin_burst, coin_jackpot, gate_pass, gate_bump, gate_break; 2026-12-15, the second upload that night) | `rbxassetid://105579380283193` | 8.5 s |
+| `sfx_sheet6.wav` (coin, coin_burst, coin_jackpot, gate_pass, gate_bump, gate_break, and since 2026-12-16 enchant, enchant_look, essence) | `rbxassetid://129965787073793` | 12.0 s |
+| `sfx_sheet6_v2.wav` (the six of 2026-12-15, the second upload that night; no longer used) | `rbxassetid://105579380283193` | 8.5 s |
 | `sfx_sheet6_v1.wav` (the first sheet 6, without gate_break; no longer used) | `rbxassetid://108886985223254` | 6.8 s |
 | `lobby.ogg` (take 2) | `rbxassetid://140723515476775` | 79.6 s |
 | `mission1.ogg` (take 2) | `rbxassetid://95412653232070` | 85.0 s |
@@ -155,6 +156,16 @@ The generated coins were nearly all sparkle (over 90 % of their energy above 6 k
 
 **`gate_break`** (added the same night, [[feedback-2026-12-15-tower-polish]]): the generated take is a short crash (about 0.6 s heard, most of it at 2 to 6 kHz); under it, as under the coins, goes a clatter made in numpy (a crack of noise, 36 small knocks of blocks landing over 1.1 s, a rising four-note chime) at 0.55 of its level, so the sound lasts while the gate's pieces fall. It was appended to the sheet, so the five sounds before it kept their places, and the sheet uploaded again.
 
+**Enchanting's three** (2026-12-16, [[gear-and-enchanting]]): generated the same way and appended after `gate_break`, so the six before them kept their places exactly; the sheet was uploaded a third time (its asset name had to be shortened: Roblox allows 50 characters). Made-here stand-ins exist for each (`synth`), unused.
+
+| Sound | Length | Plays | Level (dBFS, loudest 100 ms) |
+|---|---|---|---|
+| `enchant` | 0.76 s | an enchantment landing in the Wizard Gear window's forge (a crystalline anvil strike and a shimmering rise), volume 0.7 | −13 |
+| `enchant_look` | 1.42 s | an enchantment that reaches a new look (a swell into bright chimes), volume 0.8 | −12 |
+| `essence` | 0.37 s | each crystal of essence landing in the tower bar's counter, pitch rising by 0.03 a crystal, volume 0.16 | −21 |
+
+Checked in a playtest that `enchant` plays its region of the new sheet at 0.7; nobody has listened to the three.
+
 ## Decisions
 
 - **2026-12-07 — Sound effects and music generated with fal.ai's sonilo models.** Owner's request, with both model links, which are kept on this page for next time. *Instead of:* Roblox's built-in sounds, the placeholders until now ([[effects-and-audio]]).
@@ -184,6 +195,7 @@ The generated coins were nearly all sparkle (over 90 % of their energy above 6 k
 - **2026-12-15 — The tower keeps the lobby's music.** *Why:* the tower's design (Claude's call, approved): its arenas run north past z −1,500, where the position rule would have played Mission 1's track. *Instead of:* a track of its own, or the old rule.
 - **2026-12-15 — A sixth sheet for coins and the tower's gates, generated, the coins with a made body under them.** *Why:* the owner asked for "nicer coins sound effects" and for sounds through a green gate and into a red one ([[feedback-2026-12-15-tower-changes]]); fal.ai had credit again; the generated coins were thin sparkle alone, like the old one. A new sheet, as the older ones are fixed uploads. *Instead of:* re-pitching sheet 2's coin, or coins made in numpy alone.
 - **2026-12-15 — The gate's break on the same sheet, uploaded again.** *Why:* one sheet keeps to Roblox's monthly limit on audio uploads; appended, the other five keep their regions. *Instead of:* a seventh sheet for one sound.
+- **2026-12-16 — Enchanting's sounds go on the sixth sheet, appended.** *Why:* three short sounds did not need a sheet of their own, and appending kept every earlier region where it was (checked); only the asset id changed. *Instead of:* a seventh sheet, or the rune-learned and level-up sounds the forge first borrowed.
 
 ## Open questions
 

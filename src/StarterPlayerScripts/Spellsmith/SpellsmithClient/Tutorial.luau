@@ -12,7 +12,9 @@
 --     "hint" action of the Mission remote, ProgressionService.hintSeen): the teleport when an enemy first hurts the
 --     player, the shield when their health first runs low, the swap button when they first carry two wands or staffs,
 --     a staff's fourth slot when they first hold one, Wands & Staffs when the purse first pays for an upgrade, the
---     Spells Market when a new rune first comes within reach, the next area when Mission 1 is first cleared.
+--     Spells Market when a new rune first comes within reach, the next area when Mission 1 is first cleared, and
+--     (since 2026-12-16) the Gear button the first time an enchantment can be paid for, after the tutorial and out of a
+--     fight (on phones the Menu, which holds it).
 --
 -- The lobby tutorial's steps (wand, rune, forge, train, portal) are the server's (ProgressionService); this only
 -- points. On Mission 1 runs until it is first cleared (the saved guideM1), the hovering arrow leads to the next Golden
@@ -42,7 +44,8 @@ local NEAR_CHEST = 40 -- studs: closer than this to a guarded chest, its arrow s
 
 -- ctx: state, target(name) -> GuiObject (the HUD's buttons), bookOpen(), bookTargets(name), marketOpen(),
 -- marketBuy() -> GuiObject, spellMarketOpen(), spellMarketBuy() -> GuiObject, busy(), canCast(), arrows(step|nil),
--- seen(id), notify(entry), bossGate(missionId) -> Vector3, menuRow() (the HUD's Spellbook, Runes and Quests stand in a row)
+-- seen(id), notify(entry), bossGate(missionId) -> Vector3, menuRow() (the HUD's Spellbook, Runes and Quests stand in a row),
+-- gearReady() (an enchantment can be paid for)
 local ctx
 local ringGui, ring, arrow, chip
 -- The focus (since 2026-12-15, the owner: "a dark overlay during the tutorial so all screen apart the button and the
@@ -252,6 +255,11 @@ local function choosePointer()
 		triggered.swap = triggered.swap or now
 		return { id = "swap", target = function() return ctx.target("swap") end, key = if touch then nil else "R", delay = 1.5, once = true,
 			done = function() return (last.swap or 0) > triggered.swap end }
+	end
+	if not covered and state.tutorial == "done" and not seenBefore("enchant") and inLobby() and not fighting() and ctx.gearReady and ctx.gearReady() then
+		triggered.enchant = triggered.enchant or now
+		return { id = "enchant", target = function() return ctx.target("gear") end, key = "ENCHANT", delay = 1, once = true,
+			done = function() return (last.gear or 0) > triggered.enchant end }
 	end
 	if not covered and state.item and state.item.slots == 4 and not state.spells[4] and not seenBefore("staff") and inLobby() then
 		return { id = "staff", target = function() return ctx.target("slot4") end, key = "NEW SLOT", delay = 1.5, once = true, round = false,

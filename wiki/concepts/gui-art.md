@@ -2,7 +2,7 @@
 type: concept
 tags: [ui, workflow]
 aliases: [GUI art, UI art, UI art pipeline, fal.ai, UIAssets, Generated GUI images, ShopArt]
-updated: 2026-12-15
+updated: 2026-12-16
 reviewed: true
 ---
 # GUI art
@@ -59,6 +59,16 @@ The `shop` set (since 2026-12-14, [[feedback-2026-12-14-capes-progression-moneti
 | Power: a gold lightning bolt in a four-point star of light (1) | 256 square | `rbxassetid://119679352815283` | the Power pill in the player panel, Wizard Stats, the Rebirth window's damage tile |
 | Sigil: a golden phoenix in rings of violet runes (0) | 512 square | `rbxassetid://92921640774215` | the Rebirth window, its celebration, the altar's floating sigil |
 | Letterings: "Shop" (1), "Rebirth" (0), "Daily Rewards" (0), "Wizard Stats" (1), "Codes" (0) | 768 wide | `titleShop` … `titleCodes` in `ShopArt.luau` | the windows' titles |
+
+The `gear` set (2026-12-16, [[gear-and-enchanting]]): the Wizard Gear window's pictures. Its board is four of the shop set's pictures (the holster, the boots, the spellbook, the starter bundle), its Stats button and "Wizard Stats" lettering, and the meta set's tile; 1K, two takes each. `upload_shop_art.py` uploads its finals (`gen/gear/final/`) into `ShopArt.luau` too.
+
+| Piece (take) | Size | Asset | Used for |
+|---|---|---|---|
+| Lettering "Wizard Gear" in the windows' gold blackletter (0) | 768 wide | `titleGear` `rbxassetid://130851466245060` | the window's title |
+| Slot pictures: a violet wizard hat (0), crystal fairy wings (1), a green and violet robe (1), brown buckled boots (0), a gold-cornered grimoire (0), a star amulet (1), a sapphire ring (0), a royal-blue cape (0), a wand and a staff crossed (0) | 384 square | `slotHead` `rbxassetid://82693823588607`, `slotWings` `rbxassetid://117356122337099`, `slotRobe` `rbxassetid://123263683660565`, `slotBoots` `rbxassetid://104430674846090`, `slotGrimoire` `rbxassetid://105214467056286`, `slotAmulet` `rbxassetid://78032221273782`, `slotRing` `rbxassetid://135765968502626`, `slotCape` `rbxassetid://113729352383236`, `slotWeapon` `rbxassetid://121732789811383` | the locked slots, dark under the padlock; an empty weapon or Cape slot, faint |
+| The cape picture in light greys (made from the cape take with Pillow: greyscale, contrast, brighter) | 384 square | `capeTint` `rbxassetid://74282256842068` | every cape's picture, tinted with its colour (the cards, the Change list, the forge until the worn cape's copy is there) |
+| A gold padlock with a violet gem (0) | 256 square | `padlock` `rbxassetid://71800973304728` | the locked slots |
+| Essence: three violet crystals (1) | 256 square | `essence` `rbxassetid://123421238486004` | the essence purse, the forge's cost, the pops and flying crystals, the tower bar's counter |
 
 The `meta` set (the evening of 2026-12-14, [[feedback-2026-12-14-ui-consistency]]): what the HUD's menu and the meta windows lacked. Its board is four of the shop set's round buttons, the HUD sheet's three menu icons (the book, the rune emblem, the quest scroll) and the Coin Shop's two cards, button and ribbon; 1K, two takes each. `upload_shop_art.py` uploads its finals too (`gen/meta/final/`), into the same `ShopArt.luau`.
 
@@ -195,6 +205,7 @@ The 21 newer rune icons were generated with ImageGen from the Fire, Burst and Vo
 - **2026-12-14 — The two glowing twins are drawn in code.** *Why:* fal.ai's balance ran out mid-set; a glowing tile is the plain tile with brighter velvet and a radiance, which a script can make exactly, in register with the plain one. *Instead of:* waiting for a top-up with the windows half restyled.
 - **2026-12-14 — Art with a gem or a glow is never nine-sliced.** *Why:* the slicing above. *Instead of:* nine cropped images a tile.
 - **2026-12-14 — The mythic spells' pictures are cut from the game.** *Why:* the owner asked for the ten spells "with images" ([[feedback-2026-12-14-arena-combat-and-mythic-spells]]) on a night when fal.ai's balance was spent; a shot shows the spell as it really looks, which a painting only promises, and the low camera against the night sky gives each a clear shape at hotbar size. They are in a different hand from the first ten's paintings, which is the cost. *Instead of:* shipping the spells with the fallback card (a gradient with the runes on it), or waiting.
+- **2026-12-16 — The gear screen's pictures are generated as the shop set's siblings; the items themselves are drawn from their models.** The slot pictures, padlock, essence and lettering came from Nano Banana 3 against the shop set's board; the wands and staffs show as their own models in viewports and capes as one grey picture tinted per cape ([[gear-and-enchanting]]). *Why:* the slots that open later need a picture now, in the game's painted style; a generated picture of every wand, staff and cape would drift from the real items. *Instead of:* twenty-nine generated item pictures.
 
 ## Open questions
 

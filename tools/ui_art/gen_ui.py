@@ -153,8 +153,28 @@ def meta_refs(out):
     return [out / "refs.png"]
 
 
+def gear_refs(out):
+    """Four of the shop set's pictures, its Stats button and title, and the meta set's tile: the gear screen's slot
+    pictures, padlock, essence and title are their siblings."""
+    board = Image.new("RGBA", (1500, 700), (70, 70, 70, 255))
+    x = 20
+    for name in ("holster", "skywalker", "xp2x", "bundleStarter"):
+        board.alpha_composite(Image.open(f"gen/shop/final/{name}.png").convert("RGBA").resize((260, 260), Image.LANCZOS), (x, 20))
+        x += 280
+    board.alpha_composite(Image.open("gen/shop/final/btnStats.png").convert("RGBA").resize((220, 220), Image.LANCZOS), (1150, 40))
+    title = Image.open("gen/shop/final/titleStats.png").convert("RGBA")
+    title.thumbnail((700, 300))
+    board.alpha_composite(title, (20, 330))
+    tile = Image.open("gen/meta/final/tile.png").convert("RGBA").resize((300, 309), Image.LANCZOS)
+    board.alpha_composite(tile, (800, 330))
+    board.save(out / "refs.png")
+    return [out / "refs.png"]
+
+
 ICON = ("A round game menu button icon on its own, chunky and glossy, readable at a very small size, with a dark purple "
         "outline, in the style of the reference's round buttons and coin: ")
+GEAR = ("A game item picture for an equipment slot, on its own, chunky and cute, readable at a very small size, seen from "
+        "slightly above and the front, in exactly the painted style of the reference's item pictures: ")
 PICTURE = "A shop picture for one item for sale, chunky and cute, readable at a small size, seen from slightly above: "
 
 
@@ -164,6 +184,44 @@ PLAIN = (" Perfectly rectangular with straight, even edges and four matching cor
          "lit, so a picture and light text can be laid over every part of it.")
 
 SETS = {
+    "gear": {
+        "refs": gear_refs,
+        "final": {"titleGear": 768, "head": 384, "wings": 384, "robe": 384, "boots": 384, "grimoire": 384, "amulet": 384,
+                  "ring": 384, "cape": 384, "weapon": 384, "padlock": 256, "essence": 256},
+        "round": {"head", "wings", "robe", "boots", "grimoire", "amulet", "ring", "cape", "weapon", "padlock", "essence"},
+        "resolution": "1K",
+        "pieces": {
+            "titleGear": ("21:9", "TEXT: Title lettering, on its own: the words 'Wizard Gear' in ornate gold blackletter "
+                          "(gothic) calligraphy with a dark outline, exactly as spelled, between two small gold stars, "
+                          "with thin gold filigree flourishes above and below, in exactly the style of the 'Wizard Stats' "
+                          "title in the reference."),
+            "head": ("1:1", GEAR + "a tall pointed wizard hat of deep violet felt with a wide brim, a gold band with a "
+                     "small purple gem and two tiny gold stars on its cone, its tip bent over a little."),
+            "wings": ("1:1", GEAR + "a pair of magical wings: four delicate crystal fairy wings of glowing violet and "
+                      "turquoise glass with gold veins and tiny sparkles, spread open, seen from behind."),
+            "robe": ("1:1", GEAR + "a wizard's robe laid out flat: a long deep green and violet robe with wide sleeves, "
+                     "gold trim along the hem and cuffs, a gold clasp at the collar and a brown leather belt."),
+            "boots": ("1:1", GEAR + "a pair of sturdy wizard boots of warm brown leather with turned-down cuffs, gold "
+                      "buckles and a small violet gem on each, standing side by side."),
+            "grimoire": ("1:1", GEAR + "a grimoire: a thick spell tome bound in brown leather with ornate gold corners and "
+                         "clasp, a glowing blue crystal set in its cover and a red ribbon bookmark."),
+            "amulet": ("1:1", GEAR + "an amulet: a round gold pendant on a fine gold chain, a glowing eight-point star of "
+                       "pale blue crystal set in its middle, small violet gems around its rim."),
+            "ring": ("1:1", GEAR + "a magic ring: a polished gold band set with one big glowing sapphire-blue gem, two tiny "
+                     "violet gems beside it and fine engraved runes on the band."),
+            "cape": ("1:1", GEAR + "a wizard cape hanging open: deep royal-blue cloth with a gold trim and a gold clasp with "
+                     "a violet gem at the collar, its hem gently flowing."),
+            "weapon": ("1:1", GEAR + "a magic wand and a magic staff crossed: a slim wooden wand with a gold tip and a "
+                       "tall gnarled staff with a glowing violet crystal at its top, crossed in an X."),
+            "padlock": ("1:1", "A small glossy game icon on its own: a chunky polished gold padlock with a rounded "
+                        "shackle and a deep purple gem set where the keyhole would be, a dark purple outline, readable at "
+                        "a very small size."),
+            "essence": ("1:1", "A small glossy game currency icon on its own, the sibling of the reference's gold coin: "
+                        "arcane essence, a cluster of three sharp glowing violet-magenta crystal shards rising from one "
+                        "point, bright white-pink light at their heart, a few tiny sparkles, a dark purple outline, "
+                        "readable at a very small size."),
+        },
+    },
     "meta": {
         "refs": meta_refs,
         "final": {"btnSpellbook": 256, "btnRunes": 256, "btnQuests": 256, "btnMenu": 256, "tab": 512, "tabOn": 512,

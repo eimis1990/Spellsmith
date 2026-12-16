@@ -3,13 +3,17 @@
 -- profile it is given and Config.
 --
 -- profile: { level, rebirths, item (a Config.Equipment entry, or nil), cape (a Config.Capes entry, or nil),
---            passes = { [pass id] = true }, boosts = { coins = bool, xp = bool }, friends = n, premium = bool, group = bool }
+--            passes = { [pass id] = true }, boosts = { coins = bool, xp = bool }, friends = n, premium = bool, group = bool,
+--            enchant = { weapon = the in-hand weapon slot's level, cape = the Cape slot's level } (since 2026-12-16) }
 --
--- Health:  Stats.health + healthPerLevel per level above 1 + healthPerRebirth per rebirth + the cape's health.
--- Mana:    MaxMana + the item in hand's mana + manaPerLevel per level above 1 + manaPerRebirth per rebirth;
---          it refills ManaRegen + regenPerLevel per level above 1 a second.
--- Damage:  the item's multiplier x (1 + the cape's damage %) x (1 + Rebirth.damage % per rebirth).
--- Defense: the item's percent off every hit; the cape resists its elements (Config.capeResist).
+-- Health:  Stats.health + healthPerLevel per level above 1 + healthPerRebirth per rebirth + the cape's health + the Cape
+--          slot's enchantment (Config.Enchant.cape.health a level, while a cape is worn).
+-- Mana:    MaxMana + the item in hand's mana + manaPerLevel per level above 1 + manaPerRebirth per rebirth + the weapon
+--          slot's enchantment (Enchant.weapon.mana a level); it refills ManaRegen + regenPerLevel per level above 1 a second.
+-- Damage:  the item's multiplier x (1 + the cape's damage %) x (1 + Rebirth.damage % per rebirth) x (1 + the weapon
+--          slot's enchantment: Enchant.weapon.damage % a level).
+-- Defense: the item's percent off every hit + the Cape slot's enchantment (Enchant.cape.defense a level); the cape
+--          resists its elements (Config.capeResist).
 -- Power:   one number for all of it: health + mana + 200 per whole of damage over 1 + 5 per defense percent + a quarter of
 --          the cape's resistances summed over the ten elements. A new wizard has 200; a full one about 2,600.
 -- Coins and XP multipliers: the 2x pass and a potion double each (so up to x4 together); VIP, rebirths, friends in the
@@ -29,12 +33,22 @@ function Stats.compute(profile)
 	local boosts = profile.boosts or {}
 	local friends = math.clamp(profile.friends or 0, 0, Config.Social.friendMax)
 
+	-- the enchantments count only with something in the slot: a wand or staff in hand, a cape worn
+	local E = Config.Enchant
+	local enchant = profile.enchant or {}
+	local wl = if item then math.clamp(math.floor(enchant.weapon or 0), 0, E.max) else 0
+	local cl = if cape then math.clamp(math.floor(enchant.cape or 0), 0, E.max) else 0
+
 	local out = {}
-	out.health = math.floor(S.health + S.healthPerLevel * (level - 1) + S.healthPerRebirth * rebirths + (cape and cape.health or 0))
-	out.mana = math.floor(Config.MaxMana + (item and item.mana or 0) + S.manaPerLevel * (level - 1) + S.manaPerRebirth * rebirths)
+	out.health = math.floor(S.health + S.healthPerLevel * (level - 1) + S.healthPerRebirth * rebirths + (cape and cape.health or 0)
+		+ E.cape.health * cl)
+	out.mana = math.floor(Config.MaxMana + (item and item.mana or 0) + S.manaPerLevel * (level - 1) + S.manaPerRebirth * rebirths
+		+ E.weapon.mana * wl)
 	out.regen = Config.ManaRegen + S.regenPerLevel * (level - 1)
 	out.damage = (item and item.damage or 1) * (1 + (cape and cape.damage or 0) / 100) * (1 + R.damage * rebirths / 100)
-	out.defense = item and item.defense or 0
+		* (1 + E.weapon.damage * wl / 100)
+	out.defense = (item and item.defense or 0) + E.cape.defense * cl
+	out.enchantWeapon, out.enchantCape = wl, cl
 	local resist = 0
 	for _, element in Stats.ELEMENTS do
 		resist += Config.capeResist(cape, element) * 100

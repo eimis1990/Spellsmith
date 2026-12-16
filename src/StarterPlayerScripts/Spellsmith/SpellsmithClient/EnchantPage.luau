@@ -221,8 +221,10 @@ local function buildForge()
 	end
 end
 
+-- The item over the forge's circles, wearing the enchant aura of its slot's level (since 2026-12-16): after an enchant
+-- it is drawn again with the next level's aura.
 local function forgeItem(slot)
-	local key = (slot.kind or "") .. ":" .. tostring(slot.id)
+	local key = (slot.kind or "") .. ":" .. tostring(slot.id) .. ":" .. tostring(slot.level)
 	if forge.itemKey == key and forge.view then
 		return
 	end
@@ -233,9 +235,12 @@ local function forgeItem(slot)
 	end
 	forge.empty.Visible = false
 	if slot.kind == "weapon" and slot.id then
-		forge.view = ItemView.weapon(forge.host, slot.id, "bare", 0.9)
+		local pair = Config.Enchant.colors[slot.id]
+		forge.view = ItemView.weapon(forge.host, slot.id, "bare", 0.9, nil,
+			pair and { level = slot.level or 0, c1 = pair[1], c2 = pair[2] } or nil)
 	elseif slot.kind == "cape" and slot.cape then
-		forge.view = ItemView.cape(forge.host, true)
+		forge.view = ItemView.cape(forge.host, true,
+			{ level = slot.level or 0, c1 = slot.cape.color, c2 = slot.cape.accent or slot.cape.color })
 		if not forge.view then -- the cape is not on the wizard yet (just put on): its picture until it is
 			forge.empty.Visible = true
 			forge.empty.Image = ShopArt.capeTint

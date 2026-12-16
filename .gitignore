@@ -80,6 +80,13 @@ raw/2026-12-16-screenshot-gear-empty-slot.webp
 raw/2026-12-16-screenshot-gear-change-list.webp
 raw/2026-12-16-screenshot-spell-bar.webp
 raw/2026-12-16-screenshot-lobby-missions-portal.webp
+# the owner's screenshot of the Enchant button and their four reference pictures for the enchant auras (from the web; one
+# carries another site's mark), 2026-12-16: kept on this PC, described on wiki/sources/feedback-2026-12-16-enchant-auras.md
+raw/2026-12-16-screenshot-enchant-dot.png
+raw/2026-12-16-art-aura-flame-sword-reference.webp
+raw/2026-12-16-art-aura-elemental-swords-reference.webp
+raw/2026-12-16-art-aura-elemental-staffs-reference.webp
+raw/2026-12-16-art-aura-glowing-arrows-reference.png
 
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau

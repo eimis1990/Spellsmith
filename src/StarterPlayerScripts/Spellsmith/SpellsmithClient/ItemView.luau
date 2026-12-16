@@ -8,7 +8,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local UI = require(script.Parent.UIKit)
 local Preview = require(script.Parent.WandPreview)
+local Particles = require(script.Parent.PreviewParticles)
 local Gestures = require(script.Parent.CastGestures)
+local EnchantAura = require(script.Parent.EnchantAura)
 
 local ItemView = {}
 
@@ -22,11 +24,19 @@ end
 
 -- A wand or staff in `host`: mode true is a card's close-up of its crown, "bare" the whole item with room to turn
 -- (and its particle effects played over it). spin: radians a second it turns (0 for still); roll: radians the view is
--- turned about its middle (a card shows the item across its square, crown at the top right).
-function ItemView.weapon(host, id, mode, spin, roll)
+-- turned about its middle (a card shows the item across its square, crown at the top right). aura (since 2026-12-16):
+-- { level, c1, c2 }, the enchant aura's particles at that level drawn over it too (EnchantAura on a copy).
+function ItemView.weapon(host, id, mode, spin, roll, aura)
 	local source = ItemView.source(id)
 	if not source or not source.PrimaryPart then
 		return nil
+	end
+	if aura and (aura.level or 0) >= 1 then
+		source = source:Clone()
+		local ok, err = pcall(EnchantAura.build, source, aura.level, aura.c1, aura.c2, { preview = true })
+		if not ok then
+			warn("[Spellsmith] item picture's aura: " .. tostring(err))
+		end
 	end
 	local ok, preview = pcall(Preview.new, host, source, mode)
 	if not ok then
@@ -69,7 +79,8 @@ end
 local function tidy(model)
 	for _, d in model:GetDescendants() do
 		if d:IsA("LuaSourceContainer") or d:IsA("Sound") or d:IsA("BillboardGui") or d:IsA("ProximityPrompt")
-			or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") or d:IsA("ForceField") then
+			or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Light") or d:IsA("ForceField")
+			or d.Name == "EnchantAura" then -- the enchant aura's boxes (EnchantAura), drawn in the world only
 			d:Destroy()
 		else
 			for _, tag in d:GetTags() do
@@ -104,7 +115,8 @@ local function frameCamera(camera, frame, target, size, dir, fill)
 end
 
 -- The cape worn, from the wizard's own copy (the bones at rest), seen from behind as others see it; nil without one.
-function ItemView.cape(host, spin)
+-- aura (since 2026-12-16): { level, c1, c2 }, the enchant aura's particles at that level drawn over it.
+function ItemView.cape(host, spin, aura)
 	local char = player.Character
 	local worn = char and char:FindFirstChild("WizardCape")
 	if not worn or not worn.PrimaryPart then
@@ -132,13 +144,24 @@ function ItemView.cape(host, spin)
 	end
 	place()
 	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	local particles = nil
+	if aura and (aura.level or 0) >= 1 then
+		local ok = pcall(EnchantAura.build, copy, aura.level, aura.c1, aura.c2, { preview = true, cape = true })
+		particles = ok and Particles.new(host, frame, camera, copy) or nil
+	end
 	function view.step(_, dt)
 		if spin and spin ~= 0 then
 			yaw = math.sin(os.clock() * 0.6) * 0.5 -- sways to show its shape, never its plain inside
 			place()
 		end
+		if particles then
+			particles:step(dt)
+		end
 	end
 	function view.destroy()
+		if particles then
+			particles:destroy()
+		end
 		frame:Destroy()
 	end
 	return view

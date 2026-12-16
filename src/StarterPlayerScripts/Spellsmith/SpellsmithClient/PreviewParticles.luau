@@ -8,8 +8,10 @@
 -- EmissionDirection, Acceleration, Drag, LockedToPart, Rotation and RotSpeed, Size, Transparency and Color over its
 -- life, their envelopes, TimeScale), then is drawn through the view's camera, sized by its distance.
 -- Simplified: every particle faces the camera (the VelocityPerpendicular arcs too), a UI image blends normally where
--- LightEmission adds light, Brightness and ZOffset are not drawn, and the layer sits over the model rather than
--- behind parts of it. See wiki/entities/vfx-library.md.
+-- LightEmission adds light, Brightness, Squash and ZOffset are not drawn, and the layer sits over the model rather than
+-- behind parts of it. See wiki/entities/vfx-library.md. Since 2026-12-16 it also plays emitters on a part, born anywhere
+-- in its box (the enchant aura's, EnchantAura.luau, along the whole item), and flipbooks (the aura's flames: a Grid4x4,
+-- Grid2x2 or Grid8x8 sheet, its frames shown in turn over each particle's life, OneShot).
 local Particles = {}
 Particles.__index = Particles
 
@@ -84,6 +86,8 @@ function Particles.new(host, viewport, camera, source)
 	for _, e in source:GetDescendants() do
 		if e:IsA("ParticleEmitter") and e.Parent:IsA("Attachment") then
 			table.insert(emitters, { emitter = e, attachment = e.Parent, carry = rng:NextNumber() })
+		elseif e:IsA("ParticleEmitter") and e.Parent:IsA("BasePart") then -- born anywhere in the part's box
+			table.insert(emitters, { emitter = e, part = e.Parent, carry = rng:NextNumber() })
 		end
 	end
 	if #emitters == 0 or not source.PrimaryPart then
@@ -103,9 +107,23 @@ function Particles.new(host, viewport, camera, source)
 	}, Particles)
 end
 
+-- Where an emitter's particle is born, in the world: its attachment, or a random point in its part's box (kept, so a
+-- particle locked to the part follows that point).
+local function birth(info)
+	if info.attachment then
+		return info.attachment.WorldCFrame, nil
+	end
+	local size = info.part.Size
+	local offset = CFrame.new(rng:NextNumber(-0.5, 0.5) * size.X, rng:NextNumber(-0.5, 0.5) * size.Y, rng:NextNumber(-0.5, 0.5) * size.Z)
+	return info.part.CFrame * offset, offset
+end
+
+local GRID = { [Enum.ParticleFlipbookLayout.Grid2x2] = 2, [Enum.ParticleFlipbookLayout.Grid4x4] = 4, [Enum.ParticleFlipbookLayout.Grid8x8] = 8 }
+
 function Particles:spawn(info, gripCF)
 	local e = info.emitter
-	local frame = gripCF:ToObjectSpace(info.attachment.WorldCFrame) -- the attachment in the item's space
+	local world, offset = birth(info)
+	local frame = gripCF:ToObjectSpace(world) -- where it is born, in the item's space
 	local dir = spread(Vector3.FromNormalId(e.EmissionDirection), e.SpreadAngle)
 	local speed = rng:NextNumber(e.Speed.Min, e.Speed.Max)
 	local label = table.remove(self.pool)
@@ -118,9 +136,15 @@ function Particles:spawn(info, gripCF)
 	end
 	label.Image = sprite(e.Texture)
 	label.Visible = false
+	local grid = GRID[e.FlipbookLayout]
+	if grid then
+		label.ImageRectSize = Vector2.new(1024 / grid, 1024 / grid)
+	else
+		label.ImageRectSize, label.ImageRectOffset = Vector2.zero, Vector2.zero
+	end
 	local locked = e.LockedToPart
 	table.insert(self.alive, {
-		emitter = e, info = info, label = label, locked = locked, age = 0,
+		emitter = e, info = info, label = label, locked = locked, age = 0, offset = offset, grid = grid,
 		life = math.max(0.05, rng:NextNumber(e.Lifetime.Min, e.Lifetime.Max)),
 		-- locked particles live in the attachment's frame and follow it; the others are left behind in the item's
 		position = if locked then Vector3.zero else frame.Position,
@@ -170,7 +194,8 @@ function Particles:step(dt)
 			alive[i] = alive[#alive]
 			alive[#alive] = nil
 		else
-			local frame = if p.locked then gripCF:ToObjectSpace(p.info.attachment.WorldCFrame) else nil
+			local source = if p.offset then p.info.part.CFrame * p.offset elseif p.locked then p.info.attachment.WorldCFrame else nil
+			local frame = if p.locked and source then gripCF:ToObjectSpace(source) else nil
 			local accel = gripCF:VectorToObjectSpace(e.Acceleration)
 			if frame then
 				accel = frame:VectorToObjectSpace(accel)
@@ -196,6 +221,12 @@ function Particles:step(dt)
 				label.Rotation = p.rotation
 				label.ImageColor3 = color(e.Color, t)
 				label.ImageTransparency = math.clamp(number(e.Transparency, t, p.fadeR), 0, 1)
+				if p.grid then -- a flipbook: its frames in turn over the life
+					local cells = p.grid * p.grid
+					local k = math.min(cells - 1, math.floor(t * cells))
+					local cell = 1024 / p.grid
+					label.ImageRectOffset = Vector2.new((k % p.grid) * cell, math.floor(k / p.grid) * cell)
+				end
 				label.Visible = true
 			end
 		end

@@ -46,6 +46,7 @@ local CapeViewer = require(script:WaitForChild("CapeViewer"))
 local StatsWindow = require(script:WaitForChild("StatsWindow"))
 local WizardWindow = require(script:WaitForChild("WizardWindow")) -- the Wizard Gear window (since 2026-12-16)
 local GearInfo = require(script:WaitForChild("GearInfo"))
+local EnchantAura = require(script:WaitForChild("EnchantAura")) -- every enchanted wand's, staff's and cape's aura (since 2026-12-16)
 local RebirthWindow = require(script:WaitForChild("RebirthWindow"))
 local DailyWindow = require(script:WaitForChild("DailyWindow"))
 local CodesWindow = require(script:WaitForChild("CodesWindow"))
@@ -1031,6 +1032,7 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 Portal.start() -- the lobby portal turns, glows and sparkles (its own frame loop, only near the gate)
+EnchantAura.start() -- draws every player's enchanted items' auras (its own frame loop, only near the camera)
 
 -- While a beam of this player's fires, their aim goes to the server every Config.AimRate seconds (the Aim remote), and
 -- the beam swings after it (SpellService.aim).

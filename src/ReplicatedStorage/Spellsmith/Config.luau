@@ -217,6 +217,21 @@ local Config = {
 			{ from = 15, name = "Blazing", color = Color3.fromRGB(255, 196, 70) },
 			{ from = 20, name = "Ascended", color = Color3.fromRGB(255, 120, 180) },
 		},
+		-- each wand's and staff's aura colours (since 2026-12-16; EnchantAura.luau): its own colour, taken from its crystals
+		-- and its effects, and a second for its ribbons, motes and flare, so no two items look alike. A cape's are its
+		-- color and accent (Capes below).
+		colors = {
+			Wand01 = { Color3.fromRGB(196, 130, 255), Color3.fromRGB(255, 214, 150) }, -- Set Spark: lilac, wood gold
+			Wand02 = { Color3.fromRGB(100, 175, 255), Color3.fromRGB(205, 240, 255) }, -- Bound Amethyst: azure, pale ice
+			Wand03 = { Color3.fromRGB(110, 245, 175), Color3.fromRGB(215, 255, 230) }, -- Suspended Focus: mint
+			Wand04 = { Color3.fromRGB(240, 110, 255), Color3.fromRGB(255, 214, 140) }, -- Twin Satellites: magenta, gold
+			Wand05 = { Color3.fromRGB(255, 140, 200), Color3.fromRGB(255, 240, 200) }, -- Crowned Star: rose, starlight
+			Staff01 = { Color3.fromRGB(160, 95, 255), Color3.fromRGB(231, 198, 255) }, -- Walnut Crook: violet, lavender
+			Staff02 = { Color3.fromRGB(110, 220, 255), Color3.fromRGB(235, 250, 255) }, -- Silver Horns: ice cyan, white
+			Staff03 = { Color3.fromRGB(60, 225, 110), Color3.fromRGB(255, 226, 150) }, -- Sunwheel: emerald, sun gold
+			Staff04 = { Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 214, 140) }, -- Jeweled Crescent: amber, pale gold
+			Staff05 = { Color3.fromRGB(255, 200, 80), Color3.fromRGB(110, 130, 255) }, -- Astral Compass: gold, night blue
+		},
 	},
 	-- Essence (since 2026-12-16): enchanting's currency, earned in the endless tower and never sold. A tower enemy pays
 	-- enemy (a boss boss) times its stage's strength, rounded, at least 1 (summons pay none); a stage's first clear pays

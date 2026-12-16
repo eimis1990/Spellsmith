@@ -92,6 +92,8 @@ Since 2026-12-12 rewards are celebrated (`Rewards.luau`; [[feedback-2026-12-12-o
 
 Since 2026-12-16 ([[gear-and-enchanting]]): **essence** earned in the tower pops as "+N" beside a violet crystal where it fell (`Rewards.essence`), and 3 to 12 crystals fly from there along a curve into the tower bar's counter, each with a tinkle (`essence`) a little higher than the last and a pop of the counter. **An enchantment** lands in the Wizard Gear window's forge with a flash through its two magic circles, which whirl and slow, the item jumping, 16 sparkles bursting out and the old numbers lit green a moment (`enchant`); a level that reaches a new look adds the look's name ("GLOWING!") over turning rays in its colour for 1.6 s and 26 sparkles (`enchant_look`). **An enchanted item** shows its look in the world from +5 (`EnchantGlow.luau`): a soft orb of light at a wand's or staff's crown and sparkles in the look's colour, from +10 a point light, from +15 sparks rising; on a cape, sparkles over the cloth and from +15 rising sparks.
 
+Since the night of 2026-12-16 an enchanted wand, staff or cape wears an **enchant aura** that grows at every level, in the item's own colours and along its whole length: a sheath of soft light and slow motes, a light from +3, spiralling ribbons from +5, calm flames from +10, a turning flare at the crown from +15, a column of light at +20 (`EnchantAura.luau`; the layers, their numbers and how it is fitted are on [[gear-and-enchanting]]).
+
 **Tutorial arrows**
 
 A line of gold chevrons starts at a new player's waist and floats along the lobby's paths to the place they should go, pointing and flowing away from them, and a gold arrow bobs over that place. They are beams and a billboard on the player's own client ([[onboarding]]).

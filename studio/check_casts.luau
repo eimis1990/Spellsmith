@@ -2620,17 +2620,59 @@ table.insert(checks, { "gear: the server's damage follows the in-hand slot's enc
 	near(strong, plain * (1 + 10 * Enchant.weapon.damage / 100), "a Fireball from Weapon I at +10")
 end, alone = true })
 
-table.insert(checks, { "gear: an item at +5 or more glows in the world, and stops at +0", function()
-	local function glows()
-		local tip = char:FindFirstChild("Wand") and char.Wand:FindFirstChild("Tip")
-		return tip ~= nil and tip:FindFirstChild("EnchantOrb") ~= nil
+-- the enchant aura (since the evening of 2026-12-16, EnchantAura.luau): drawn by this client from the attributes the
+-- server puts on the item, a new layer every five levels, in the item's own colours
+local function auraOf(item)
+	local folder = item and item:FindFirstChild("EnchantAura")
+	local beams = 0
+	for _, d in item and item:GetDescendants() or {} do
+		if d:IsA("Beam") then
+			beams += 1
+		end
 	end
-	restored({ enchant = { w = { 5, 0, 0 }, cape = 0 } })
-	assert(waitFor(glows, 5), "the Set Spark at +5 has no glow at its crown")
+	return folder, beams
+end
+local function hasLayer(item, name)
+	return item ~= nil and item:FindFirstChild(name, true) ~= nil
+end
+
+table.insert(checks, { "gear: an enchanted item wears its aura in its own colours, a new layer every five levels, none at +0", function()
+	restored({ enchant = { w = { 1, 0, 0 }, cape = 0 } })
+	assert(waitFor(function()
+		return auraOf(char:FindFirstChild("Wand")) ~= nil
+	end, 5), "the Set Spark at +1 has no aura")
+	local wand = char.Wand
+	local _, beams = auraOf(wand)
+	assert(hasLayer(wand, "Sheath") and hasLayer(wand, "Motes") and beams == 0 and not hasLayer(wand, "Flames"), "+1 is not a sheath and motes alone")
+	assert(wand:GetAttribute("AuraColor") == GearConfig.Enchant.colors.Wand01[1], "its colour is " .. tostring(wand:GetAttribute("AuraColor")) .. ", not the Set Spark's")
+	-- +5 one ribbon (six curved beams), +7 two, +10 flames, +12 three ribbons, +15 the crown's flare, +20 the column
+	for _, step in { { 5, nil, 1 }, { 7, nil, 2 }, { 10, "Flames", 2 }, { 12, "Flames", 3 }, { 15, "Flare", 3 }, { 20, "Column", 3 } } do
+		restored({ enchant = { w = { step[1], 0, 0 }, cape = 0 } })
+		assert(waitFor(function()
+			local folder = auraOf(char:FindFirstChild("Wand"))
+			return folder ~= nil and folder:GetAttribute("Level") == step[1]
+		end, 5), "no aura of +" .. step[1])
+		wand = char.Wand
+		_, beams = auraOf(wand)
+		assert(beams == step[3] * 6, "+" .. step[1] .. " has " .. beams .. " ribbon beams, want " .. step[3] * 6)
+		assert(not step[2] or hasLayer(wand, step[2]), "+" .. step[1] .. " has no " .. tostring(step[2]))
+	end
 	restored({})
 	assert(waitFor(function()
-		return not glows()
-	end, 5), "the glow stayed at +0")
+		return auraOf(char:FindFirstChild("Wand")) == nil
+	end, 5), "the aura stayed at +0")
+end, alone = true })
+
+table.insert(checks, { "gear: the worn cape wears the Cape slot's aura in the cape's colours", function()
+	restored({ capes = { "Wanderer" }, cape = "Wanderer", enchant = { w = { 0, 0, 0 }, cape = 10 } })
+	assert(waitFor(function()
+		return auraOf(char:FindFirstChild("WizardCape")) ~= nil
+	end, 6), "the Wanderer's Cape at +10 has no aura")
+	local cape = char.WizardCape
+	local _, beams = auraOf(cape)
+	assert(hasLayer(cape, "Flames") and beams == 12, "+10 on a cape: flames " .. tostring(hasLayer(cape, "Flames")) .. ", " .. beams .. " ribbon beams (want 12)")
+	assert(cape:GetAttribute("AuraColor") == GearConfig.cape("Wanderer").color, "its colour is not the Wanderer's")
+	restored({})
 end, alone = true })
 
 table.insert(checks, { "gear: tower enemies and a first clear pay essence, and the tower bar counts it", function()
@@ -2680,6 +2722,9 @@ table.insert(checks, { "gear: the Gear button opens the window; the forge enchan
 	assert(waitFor(function()
 		return string.find(texts(body.Enchant.w1), "+1", 1, true) ~= nil
 	end, 2), "Weapon I's card in the forge does not say +1")
+	assert(waitFor(function() -- the Set Spark has no effects of its own: the particles over it are its new aura's
+		return body.Enchant.Forge:FindFirstChild("Particles", true) ~= nil
+	end, 3), "the forge does not draw the +1 aura over the Set Spark")
 	ask("click SpellsmithGear.Stage.Close")
 	assert(not pg.SpellsmithGear.Enabled, "the close button did not close the window")
 end, alone = true })

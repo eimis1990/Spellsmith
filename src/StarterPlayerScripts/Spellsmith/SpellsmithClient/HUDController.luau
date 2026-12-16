@@ -322,8 +322,13 @@ local function buildSlot(parent, index, x)
 	badge.BackgroundTransparency = 0
 	UI.corner(badge, UDim.new(.5, 0))
 	badge.ZIndex = 9
-	button.Activated:Connect(function()
-		ctx.slotPressed(index)
+	-- a press casts the slot's spell at once (quick cast, since 2026-12-16), held it keeps casting; the cast has its own
+	-- sounds, not the menus' click (ButtonSounds)
+	button:SetAttribute("Silent", true)
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			ctx.slotDown(index, input)
+		end
 	end)
 	return { button = button, glow = glow, icon = icon, cooldown = cooldown, cooldownText = cooldownText }
 end
@@ -857,11 +862,13 @@ function HUD.menuRow()
 	return true
 end
 
--- The HUD's element for a control, for the tutorial's pointers (Tutorial.luau): "cast" (the hotbar, or the Cast button
--- on touch), "teleport", "shield". The Spellbook button is MetaHUD's (MetaHUD.target).
+-- The HUD's element for a control, for the tutorial's pointers (Tutorial.luau): "cast" (the slot lit, whose key or
+-- button casts it since 2026-12-16; the hotbar, or the Cast button on touch, before), "teleport", "shield". The
+-- Spellbook button is MetaHUD's (MetaHUD.target).
 function HUD.target(name)
 	if name == "cast" then
-		return touch and refs.castBox or refs.hotbar
+		local slot = refs.slots[state.slot or 1]
+		return slot and slot.button or refs.hotbar
 	elseif name == "teleport" then
 		return refs.dashBox
 	elseif name == "shield" then

@@ -38,8 +38,9 @@ local ARENA = {
 local MISSION_TIPS = {
 	"Enemies you defeat stay defeated for the whole run.",
 	"If you fall, you return to the trail head and keep your progress.",
-	"Hold the cast button to keep casting. Teleport (Q) out of a slam's circle.",
-	"Click or tap an enemy to lock on: your spells follow it until it falls" .. (if UserInputService.TouchEnabled then "." else ", and F casts at it."),
+	if UserInputService.TouchEnabled then "Tap a spell to cast it, and hold it to keep casting. Teleport out of a slam's circle."
+		else "Press 1 to 4 to cast a spell, and hold the key to keep casting. Teleport (Q) out of a slam's circle.",
+	"Click or tap an enemy to lock on: every spell you cast goes to it until it falls.",
 }
 
 local gui, group, wallpaper, drift, sub, title, tip, fill, percent

@@ -1,8 +1,8 @@
 -- The target lock (wiki/concepts/combat-and-controls.md, since 2026-12-12): a click or a tap on an enemy (in the Battle
--- Arena also another wizard) locks onto it, and casts aim at it wherever it moves (F or a click on it on desktop, the
--- Cast button on touch), until it falls, goes farther than Config.TargetLockRange, or another one is picked. Picking it
--- casts the first spell at it (since 2026-12-13). On desktop a click on anything else lets it go (and casts at the
--- cursor, as before). A red reticle turns round the locked one's body, seen through walls but never over the player.
+-- Arena also another wizard) locks onto it, and every cast aims at it wherever it moves (a spell's key or slot, F, the
+-- Cast button on touch), until it falls, goes farther than Config.TargetLockRange, or another one is picked. Since
+-- 2026-12-16 picking casts nothing (from 2026-12-13 it cast the spell in hand at it); on desktop a click on anything
+-- else lets it go. A red reticle turns round the locked one's body, seen through walls but never over the player.
 -- Only this player sees it; the server still decides where spells land, from the aim point the client sends, as it
 -- always has.
 local Players = game:GetService("Players")

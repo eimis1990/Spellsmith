@@ -4,7 +4,7 @@
 -- It never stops the game and hardly speaks. It shows one thing at a time, and only when the player seems to need it:
 --
 --   * Pointers: a pulsing gold ring round a button or a row, a bouncing arrow over it and, where a key does it, a key
---     cap ("B", "Q", "CLICK"). One shows only when the player has not done the expected thing within
+--     cap ("B", "Q", "1"). One shows only when the player has not done the expected thing within
 --     Config.HintDelay seconds, and goes the moment they do it. A player who knows what to do never sees one.
 --   * Places: the hovering arrow over where to go (GuideArrows), whose line of arrows comes only after
 --     Config.LineDelay seconds without getting closer.
@@ -229,7 +229,11 @@ local function markSeen(id)
 	end
 end
 
-local CAST_KEY = if touch then "TAP" else "CLICK"
+-- the cast pointer's key cap: the lit slot's key, which casts it (quick cast, since 2026-12-16; "CLICK" before), or
+-- "TAP" on touch, where a tap on the slot does
+local function castKey()
+	return if touch then "TAP" else tostring(ctx.state.slot or 1)
+end
 
 -- The pointer that applies now, or nil. Each has an id (a new id starts its clock again), a target, a delay, and
 -- optionally `after` (the kind of action that restarts its clock: the player is busy with it) and `once` (a contextual
@@ -269,8 +273,8 @@ local function choosePointer()
 	-- the tutorial's steps (since 2026-12-15): casting in Stage 1, then the forge in the Spellbook
 	local step = state.tutorial
 	if step == "stage1" and player:GetAttribute("TowerStage") == 1 and state.item and ctx.canCast() and not covered then
-		return { id = "stage1:cast", target = function() return ctx.target("cast") end, key = CAST_KEY, delay = Config.HintDelay,
-			round = touch, after = "cast" }
+		return { id = "stage1:cast", target = function() return ctx.target("cast") end, key = castKey(), delay = Config.HintDelay,
+			round = false, after = "cast" }
 	elseif step == "forge" then
 		if not ctx.bookOpen() then
 			return { id = "forge:open", target = function() return ctx.target("spellbook") end, key = if touch then nil else "B",
@@ -289,8 +293,8 @@ local function choosePointer()
 
 	-- the first casts of a mission run, until the player has cast once there
 	if player:GetAttribute("Mission") and triggered.run and not covered and state.guideM1 ~= "done" and state.item and (last.cast or 0) < triggered.run then
-		return { id = "mission:cast", target = function() return ctx.target("cast") end, key = CAST_KEY, delay = Config.HintDelay,
-			round = touch, after = "cast" }
+		return { id = "mission:cast", target = function() return ctx.target("cast") end, key = castKey(), delay = Config.HintDelay,
+			round = false, after = "cast" }
 	end
 	return nil
 end

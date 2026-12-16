@@ -99,9 +99,10 @@ function state.boostLeft(kind)
 end
 local timers = {} -- [item id] = { ends = {}, lens = {} }
 
--- the cast input held, and where it aims: "cursor" (a click), "lock" (F, or a click on the locked target) or "assist"
--- (touch's Cast button); all but "cursor" aim at the locked target first (TargetLock.luau)
-local holding, aimMode = false, "cursor"
+-- the cast input held, and where it aims: the locked target first (TargetLock.luau), else "cursor" (a key: 1-4 or F,
+-- at the point under the mouse) or "assist" (a hotbar slot pressed, or touch's Cast button: the aim assist). holdInput
+-- is what holds it, whose release alone stops it: a KeyCode, "mouse" or a touch's InputObject.
+local holding, aimMode, holdInput = false, "cursor", nil
 local synced = false -- the server's first snapshot of this player's progress has arrived
 local lastWarn, dashReady, swapReady = 0, 0, 0
 local NO_WAND = "Buy your first wand at Wands & Staffs"
@@ -236,11 +237,11 @@ local function assistAim(root)
 	return best or (root.Position + forward * 40), bestModel
 end
 
--- Where a cast goes: the locked target, unless the cast came from a click elsewhere; else touch's aim assist, or the
--- cursor. Also returns the enemy's model or the wizard's character the aim rests on, if any: the server sends a bolt
--- or a beam to the middle of its body (since 2026-12-14), wherever it stands or floats.
+-- Where a cast goes: the locked target; else the aim assist (a hotbar slot or touch's Cast button), or the point under
+-- the cursor (a key). Also returns the enemy's model or the wizard's character the aim rests on, if any: the server
+-- sends a bolt or a beam to the middle of its body (since 2026-12-14), wherever it stands or floats.
 local function aimPoint(root)
-	local locked = aimMode ~= "cursor" and Lock.get()
+	local locked = Lock.get()
 	if locked and locked.PrimaryPart then
 		return locked.PrimaryPart.Position, locked
 	end
@@ -320,17 +321,35 @@ local function tryCast()
 	Aim.cast(spell, root, aim)
 end
 
-local function selectSlot(index)
+-- Quick cast (since 2026-12-16, wiki/concepts/combat-and-controls.md): a slot's key or its hotbar button casts that
+-- spell at once, held it keeps casting, and the slot cast last stays lit (F and touch's Cast button cast it again). An
+-- empty slot opens the Spellbook to forge something for it; a wand has no fourth slot. `by` is what holds the cast.
+local function castSlot(index, mode, by)
 	if index > #state.spells then
-		return -- a wand has no fourth slot
-	end
-	if not state.built[index] then
-		Book.open(index) -- empty slot: go forge something for it
 		return
 	end
-	state.slot = index
-	HUD.refresh()
-	Effects.ui("click")
+	if not state.built[index] then
+		Book.open(index)
+		return
+	end
+	if state.slot ~= index then
+		state.slot = index
+		HUD.refresh()
+	end
+	holding, aimMode, holdInput = true, mode, by
+	tryCast()
+end
+
+-- Whether an input's end lets go of the cast its start holds.
+local function releases(input)
+	if holdInput == nil then
+		return false
+	elseif holdInput == "mouse" then
+		return input.UserInputType == Enum.UserInputType.MouseButton1
+	elseif typeof(holdInput) == "EnumItem" then
+		return input.KeyCode == holdInput
+	end
+	return input == holdInput
 end
 
 -- Takes the next carried wand or staff in hand. Predicted here; the server's next snapshot confirms it.
@@ -412,7 +431,14 @@ local ctx = {
 	enemies = enemies,
 	mana = mana,
 	maxMana = maxMana,
-	slotPressed = selectSlot,
+	-- a hotbar slot pressed (mouse or touch) casts its spell at the locked target or the aim assist, and held keeps
+	-- casting until that press ends (released in InputEnded below)
+	slotDown = function(index, input)
+		if shopOpen() or Mission.busy() or Reveal.active() then
+			return
+		end
+		castSlot(index, "assist", if input.UserInputType == Enum.UserInputType.MouseButton1 then "mouse" else input)
+	end,
 	swap = swap,
 	-- "buy" or "equip" at the merchant; the DEV buttons in Studio; the Wizard Gear window's "carry" sends the slot as
 	-- `extra` (until 2026-12-16 the third value was dropped here, so Equip in the window did nothing)
@@ -444,9 +470,10 @@ local ctx = {
 	forgeChanged = function(open)
 		HUD.setForgeMode(open)
 	end,
-	setHolding = function(on, useAssist)
+	setHolding = function(on, useAssist) -- touch's Cast button: the slot lit, again and again while held
 		holding = on
 		aimMode = if useAssist then "assist" else "cursor"
+		holdInput = nil
 		if on then
 			tryCast()
 		end
@@ -954,24 +981,21 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 then
-		-- a click on an enemy locks onto it (TargetLock.luau) and casts at it; anywhere else it lets the lock go and casts at
-		-- the cursor. Held, either keeps casting.
-		local picked = Lock.pick(UserInputService:GetMouseLocation(), 10)
-		Lock.set(picked)
-		holding, aimMode = true, if picked then "lock" else "cursor"
-		tryCast()
+		-- a click picks the target (TargetLock.luau): on an enemy it locks onto it, anywhere else it lets the lock go. It
+		-- casts nothing since 2026-12-16 (quick cast: the spells' keys and slots do)
+		Lock.set(Lock.pick(UserInputService:GetMouseLocation(), 10))
 	elseif input.UserInputType == Enum.UserInputType.Touch then
 		touches[input] = { at = input.Position, t = os.clock() } -- a tap in the world, if it ends soon and barely moves
 	elseif slotKeys[input.KeyCode] then
 		if Book.isOpen() then
 			Book.setTarget(slotKeys[input.KeyCode]) -- in the forge the number keys pick where Create & Equip saves
 		else
-			selectSlot(slotKeys[input.KeyCode])
+			castSlot(slotKeys[input.KeyCode], "cursor", input.KeyCode) -- at the locked target, else under the cursor
 		end
 	elseif input.KeyCode == Enum.KeyCode.Q then
 		dash()
-	elseif input.KeyCode == Enum.KeyCode.F then -- cast the spell in hand at the locked target (at the cursor without one)
-		holding, aimMode = true, "lock"
+	elseif input.KeyCode == Enum.KeyCode.F then -- the slot lit (cast last) again, at the locked target or the cursor
+		holding, aimMode, holdInput = true, "cursor", Enum.KeyCode.F
 		tryCast()
 	elseif input.KeyCode == Enum.KeyCode.G then
 		shield()
@@ -983,11 +1007,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then
-		holding = false
-	elseif input.UserInputType == Enum.UserInputType.Touch and touches[input] then
-		-- touch: a tap (under 0.4 s, moved under 12 px) on an enemy locks onto it and casts at it; a tap elsewhere changes
-		-- nothing, so the thumbstick and the camera never let a lock go by accident
+	if releases(input) then -- the key, the slot's press or the mouse that holds the cast
+		holding, holdInput = false, nil
+	end
+	if input.UserInputType == Enum.UserInputType.Touch and touches[input] then
+		-- touch: a tap (under 0.4 s, moved under 12 px) on an enemy locks onto it; a tap elsewhere changes nothing, so the
+		-- thumbstick and the camera never let a lock go by accident
 		local touch = touches[input]
 		touches[input] = nil
 		if os.clock() - touch.t < 0.4 and (input.Position - touch.at).Magnitude < 12 then
@@ -998,10 +1023,8 @@ UserInputService.InputEnded:Connect(function(input)
 				return
 			end
 			local picked = Lock.pick(Vector2.new(input.Position.X, input.Position.Y) + inset, 36)
-			if picked then -- locked onto, or still, and the first spell goes at it (since 2026-12-13)
+			if picked then -- locked onto; it casts nothing since 2026-12-16 (the slots and the Cast button do)
 				Lock.set(picked)
-				aimMode = "lock"
-				tryCast()
 			end
 		end
 	end

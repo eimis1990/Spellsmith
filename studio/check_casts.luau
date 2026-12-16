@@ -9,7 +9,7 @@
 -- the tutorial section (it needs tools/run_checks.py for its clicks and key presses; see that section), the vfx
 -- section (it wants two more training dummies; see that section) and the sound section (a minute of casts, for when the
 -- sounds change).
-local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:", "tier:", "gear:" or "mission" (nil runs all but alone)
+local ONLY = nil -- such as "behavior", "progression", "tutorial:", "forge:", "hud:", "vfx:", "sound:", "tier:", "gear:", "quick cast:" or "mission" (nil runs all but alone)
 
 -- A client cannot read the server's log: run this file once more from the Server datamodel after the checks. There it
 -- returns the errors and warnings in the server's log that mention Spellsmith.
@@ -2715,6 +2715,155 @@ table.insert(checks, { "gear: the window's Change and Equip put a new wand in an
 		return string.find(texts(page.Right.w2), GearConfig.item("Wand02").name, 1, true) ~= nil
 	end, 2), "Weapon II's card does not name " .. GearConfig.item("Wand02").name)
 	ask("click SpellsmithGear.Stage.Close")
+end, alone = true })
+
+-- quick cast section (since 2026-12-16; wiki/concepts/combat-and-controls.md): a spell's key or hotbar slot casts it at
+-- once, at the locked target or else the aim, and held keeps casting; a click or tap only picks the target. Every one is
+-- alone: `python tools/run_checks.py <studio id> "quick cast:"` presses the keys and clicks (its "hold", "clickat" and
+-- "moveto"). The first three hold a still camera behind the player, looking at the training dummy, so where the dummy is
+-- on the screen is known; the last needs the tutorial's Stage 1 (it resets the test save to a new player's).
+local RunService = game:GetService("RunService")
+local function stillCamera(on)
+	RunService:UnbindFromRenderStep("SpellsmithCheckCam")
+	local cam = workspace.CurrentCamera
+	if not on then
+		cam.CameraType = Enum.CameraType.Custom
+		return
+	end
+	local at = dummy.PrimaryPart.Position
+	local eye = at + Vector3.new(0, 9, 26) -- behind and over the player, who stands 12 studs south (+Z) of the dummy
+	RunService:BindToRenderStep("SpellsmithCheckCam", Enum.RenderPriority.Camera.Value + 1, function()
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = CFrame.lookAt(eye, at)
+	end)
+	task.wait(0.3)
+end
+local function screen(pos) -- where a point in the world is on the screen, in the viewport pixels the runner's mouse takes
+	local p = workspace.CurrentCamera:WorldToViewportPoint(pos)
+	return math.floor(p.X + 0.5) .. " " .. math.floor(p.Y + 0.5)
+end
+local function locked() -- whether the target lock's reticle shows, and the angle in degrees, seen from the camera,
+	-- between its anchor and the dummy's middle (the anchor hangs on the line of sight, just behind the player: TargetLock)
+	local reticle = pg:FindFirstChild("SpellsmithLockReticle")
+	local anchor = reticle and reticle.Adornee
+	if not anchor then
+		return reticle ~= nil, nil
+	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local dot = (anchor.Position - eye).Unit:Dot((dummy.PrimaryPart.Position - eye).Unit)
+	return true, math.deg(math.acos(math.clamp(dot, -1, 1)))
+end
+local function atDummy(c) -- a cast event's aim, within 3 studs of the dummy across the ground
+	local d = dummy.PrimaryPart.Position
+	return c ~= nil and c.aim ~= nil and Vector3.new(c.aim.X - d.X, 0, c.aim.Z - d.Z).Magnitude < 3
+end
+local function withCamera(body) -- the check's body with the still camera, given back however it ends
+	restored({})
+	calm()
+	standAt(12)
+	stillCamera(true)
+	if locked() then -- a lock left from before: a click on the ground lets it go
+		ask("clickat " .. screen(dummy.PrimaryPart.Position + Vector3.new(16, -2.5, 0)))
+	end
+	local ok, err = pcall(body)
+	stillCamera(false)
+	assert(ok, err)
+end
+
+table.insert(checks, { "quick cast: a spell's key casts it at once where the cursor points; held, it keeps casting until let go", function()
+	withCamera(function()
+		ask("moveto " .. screen(dummy.PrimaryPart.Position))
+		seen = {}
+		ask("key One")
+		assert(waitFor(function()
+			return count("cast") >= 1
+		end, 2), "a press of 1 cast nothing")
+		assert(count("cast") == 1, count("cast") .. " casts from one press of 1")
+		assert(atDummy(seen.cast[1]), "the cast went to " .. tostring(seen.cast[1].aim) .. ", not the dummy under the cursor")
+		task.wait(0.8) -- the Fireball's cooldown
+		seen = {}
+		ask("hold One 2.2")
+		local held = count("cast")
+		assert(held >= 3, held .. " casts while 1 was held for 2.2 s, want 3 or more")
+		task.wait(1.2)
+		assert(count("cast") == held, "casting went on after 1 was let go")
+	end)
+end, alone = true })
+
+table.insert(checks, { "quick cast: a click on an enemy locks it and casts nothing; a key then casts at it; a click on the ground lets go", function()
+	withCamera(function()
+		seen = {}
+		ask("clickat " .. screen(dummy.PrimaryPart.Position))
+		assert(waitFor(function()
+			return (locked())
+		end, 2), "a click on the dummy did not lock it")
+		local _, angle = locked()
+		assert(angle and angle < 3, "the lock's reticle is " .. tostring(angle) .. " degrees off the dummy")
+		task.wait(0.6)
+		assert(count("cast") == 0, "the click on the dummy cast " .. count("cast") .. " spells")
+		local side = dummy.PrimaryPart.Position + Vector3.new(16, -2.5, 0) -- the ground off to the dummy's side
+		ask("moveto " .. screen(side))
+		ask("key One")
+		assert(waitFor(function()
+			return count("cast") >= 1
+		end, 2), "a press of 1 with the dummy locked cast nothing")
+		assert(atDummy(seen.cast[1]), "the cast went to " .. tostring(seen.cast[1].aim) .. " under the cursor, not the locked dummy")
+		ask("clickat " .. screen(side))
+		assert(waitFor(function()
+			return not (locked())
+		end, 2), "a click on the ground did not let the lock go")
+		task.wait(0.5)
+		assert(count("cast") == 1, "the click on the ground cast")
+	end)
+end, alone = true })
+
+table.insert(checks, { "quick cast: a press on a hotbar slot casts it at the enemy ahead (the aim assist)", function()
+	withCamera(function()
+		seen = {}
+		ask("click SpellsmithHUD.Hotbar.Slot1.Frame")
+		assert(waitFor(function()
+			return count("cast") >= 1
+		end, 2), "a press on slot 1 cast nothing")
+		task.wait(0.4)
+		assert(count("cast") == 1, count("cast") .. " casts from one press on slot 1")
+		assert(atDummy(seen.cast[1]), "the cast went to " .. tostring(seen.cast[1].aim) .. ", not the dummy ahead")
+	end)
+end, alone = true })
+
+table.insert(checks, { "quick cast: in Stage 1 the tutorial's pointer shows slot 1's key over it until 1 is pressed", function()
+	out()
+	-- a new player's save (the Set Spark with Fireball in slot 1, Stage 1 not cleared), with the teleport's and the
+	-- shield's introductions had, so a slime's hit brings no pointer of its own first
+	restored({ tutorial = "stage1", tower = { best = 0 }, hints = { "teleport", "shield" } })
+	moveTo(arenaAt(1))
+	assert(waitFor(function()
+		return stage() == 1
+	end, 8), "not in Stage 1")
+	local hint = pg:WaitForChild("SpellsmithHint", 5)
+	assert(waitFor(function()
+		return hint.Enabled
+	end, Config.HintDelay + 4), "no pointer " .. Config.HintDelay .. " s into Stage 1 without a cast")
+	local cap = hint.Key:FindFirstChild("Text")
+	assert(cap and cap.Text == "1", "the pointer's key cap says '" .. tostring(cap and cap.Text) .. "', want 1")
+	local slot = pg.SpellsmithHUD.Hotbar.Slot1.Frame
+	local ringAt = hint.Ring.AbsolutePosition + hint.Ring.AbsoluteSize / 2
+	local slotAt = slot.AbsolutePosition + slot.AbsoluteSize / 2
+	assert((ringAt - slotAt).Magnitude < 12, string.format("the pointer's ring is %.0f px from slot 1's middle", (ringAt - slotAt).Magnitude))
+	-- the pointer hides at the cast and comes back after Config.HintDelay without another: the runner's round trips can
+	-- outlast that, so the moment it hides is caught as it happens
+	local hidden = false
+	local watch = hint:GetPropertyChangedSignal("Enabled"):Connect(function()
+		hidden = hidden or not hint.Enabled
+	end)
+	seen = {}
+	ask("key One")
+	waitFor(function()
+		return hidden
+	end, 3)
+	watch:Disconnect()
+	assert(count("cast") >= 1, "a press of 1 in Stage 1 cast nothing")
+	assert(hidden, "the pointer stayed after 1 was pressed")
+	out()
 end, alone = true })
 
 local report, failed = {}, 0

@@ -1,7 +1,8 @@
 """Runs studio/check_casts.luau in the Client datamodel of a running Studio playtest, and performs the key presses and
-clicks its checks ask for in the player's CheckInput attribute ("key B", or "click <path under LocalPlayer.PlayerGui>")
-with the Studio MCP's user_keyboard_input and user_mouse_input. The tutorial section needs this; other sections run
-through it too.
+clicks its checks ask for in the player's CheckInput attribute with the Studio MCP's user_keyboard_input and
+user_mouse_input: "key B" (a press), "hold One 2.5" (a key held for that many seconds, at most 10), "click <path under
+LocalPlayer.PlayerGui>", "clickat <x> <y>" and "moveto <x> <y>" (a click at, or the mouse moved to, a point on the
+screen in viewport pixels). The tutorial and quick cast sections need this; other sections run through it too.
 
     python3 tools/run_checks.py <studio id> "<ONLY>"
 
@@ -52,6 +53,17 @@ while checks.is_alive():  # the MCP serves these while the checks' script waits 
     kind, _, arg = want.partition(" ")
     if kind == "key":
         done = client("user_keyboard_input", {"actions": [{"action": "keyPress", "key_code": arg}]})
+    elif kind == "hold":
+        key, _, seconds = arg.partition(" ")
+        ms = min(10000, max(0, int(float(seconds or "1") * 1000)))
+        done = client("user_keyboard_input", {"actions": [{"action": "keyDown", "key_code": key}, {"action": "wait", "wait_time_ms": ms},
+                                                           {"action": "keyUp", "key_code": key}]})
+    elif kind in ("clickat", "moveto"):
+        x, y = (float(v) for v in arg.split())
+        steps = [{"action": "moveTo", "x": x, "y": y}]
+        if kind == "clickat":
+            steps.append({"action": "mouseButtonClick", "mouse_button": "left"})
+        done = client("user_mouse_input", {"actions": steps})
     elif kind == "click":
         done = client("user_mouse_input", {"actions": [{"action": "moveTo", "instance_path": "LocalPlayer.PlayerGui." + arg},
                                                         {"action": "mouseButtonClick", "mouse_button": "left"}]})

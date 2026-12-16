@@ -32,6 +32,17 @@ def write(specs, here, out, header):
         studio = spec["studio"]
         lines.append(f"\t{kind} = {{")
         lines.append(f"\t\tmodel = {entry['model']}, emissive = \"{entry['emissive']}\", glow = {studio['glow']},")
+        maps = [f"{key} = \"{entry[key]}\"" for key in ("normal", "roughness", "metalness") if key in entry]
+        if maps:  # the surface maps (the tower's enemies, since 2026-12-16)
+            lines.append("\t\t" + ", ".join(maps) + ",")
+        staff = studio.get("staff")
+        if staff:  # one of the game's staffs, enlarged, in a hand (a tower boss)
+            lines.append(f"\t\tstaff = {{ item = \"{staff['item']}\", bone = \"{staff['bone']}\", at = {v3(staff['at'])}, "
+                         f"scale = {staff['scale']}, up = {v3(staff['up'])}, ahead = {v3(staff['ahead'])}, grip = {staff.get('grip', 0.0)} }},")
+        variants = studio.get("variants", [])  # scaled copies under other names (the tower's minions)
+        if variants:
+            inner = ", ".join(f"{{ name = \"{v['name']}\", scale = {v['scale']} }}" for v in variants)
+            lines.append(f"\t\tvariants = {{ {inner} }},")
         lines.append(f"\t\theight = {rig['size'][2]}, triangles = {rig['triangles']},")
         lines.append("\t\tlights = {")
         for name, bone, at, color, reach, brightness in spec["lights"]:  # from the specs: tuned without a rebuild
@@ -39,8 +50,10 @@ def write(specs, here, out, header):
                          f"color = {rgb(color)}, range = {reach}, brightness = {brightness} }},")
         lines.append("\t\t},")
         lines.append("\t\tparticles = {")
-        for bone, at, preset, color in studio["particles"]:
-            lines.append(f"\t\t\t{{ bone = \"{bone}\", at = {v3(at)}, preset = \"{preset}\", color = {rgb(color)} }},")
+        for particle in studio["particles"]:  # (bone, at, preset, colour[, scale of its size])
+            bone, at, preset, color = particle[:4]
+            scale = f", scale = {particle[4]}" if len(particle) > 4 else ""
+            lines.append(f"\t\t\t{{ bone = \"{bone}\", at = {v3(at)}, preset = \"{preset}\", color = {rgb(color)}{scale} }},")
         lines.append("\t\t},")
         lines.append("\t},")
     lines.append("}")

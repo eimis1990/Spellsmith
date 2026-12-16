@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, effects, workflow]
 aliases: [Mission 2 enemies, Whispering Mire enemies, Skinned enemies, Mission2EnemyModels, Tripo enemies]
-updated: 2026-12-13
+updated: 2026-12-16
 reviewed: true
 ---
 # Mission 2 enemies
@@ -52,6 +52,8 @@ python assets/models/mission2_enemies/write_data.py
 
 then `tools/push_src.py` and `studio/build_mission2_enemies.luau` in Edit mode. A build takes about 1.5 minutes. The source GLBs (about 150 MB each) and the `build/` folder are not in the repo.
 
+**Steps the endless tower's enemies added** (since 2026-12-16, [[tower-enemies]]; a spec without them builds as before, and Mission 2's and 3's have none): `cut` (deletes a prop modelled into the mesh, by position, before decimation), `surface` (roughness and metalness maps from the colour map's colours, `roughness.png` and `metalness.png`), `bake` (the full-detail mesh's relief baked onto the light one as a tangent-space normal map on the graphics card, its steep misses softened: `normal.png`). The upload takes each map that exists; the data module gets `normal`, `roughness`, `metalness`, a boss's `staff` (one of the game's staffs, enlarged, in a hand) and `variants` (scaled copies under other names); the Studio step (`MISSION = "Tower"`, folder `TowerEnemyModels`) sets the three maps on the `SurfaceAppearance`, hangs the staff on a Motor6D the client moves with the hand, builds the variants, and has six more particle presets (`embers`, `flames`, `frost`, `snow`, `soulfire`, `wisps`).
+
 ## Decisions
 
 - **2026-12-13 — Skinned meshes, not rigid pieces.** Each enemy is one mesh with bones and blended weights, bent on the client. *Why:* the owner asked for them to be "rigged nicely" with "nice unique movements"; organic models (a toad's legs, a robe, a cap on a trunk) show seams when cut into rigid pieces. *Instead of:* Mission 1's method, a MeshPart per moving piece on Motor6Ds ([[animated-forest-path-enemies-2026-12-08]]).
@@ -60,6 +62,7 @@ then `tools/push_src.py` and `studio/build_mission2_enemies.luau` in Edit mode. 
 - **2026-12-13 — Weld the seams before anything else.** *Why:* the first frog's test pose tore at every UV seam. *Instead of:* decimating and weighting the mesh as glTF delivers it, split along its UV islands.
 
 - **2026-12-13 — The pipeline serves Mission 3 too.** `build.py`'s `main` takes the specs and folder, `upload.py` its folder and label, `write_data.py`'s `write` its specs, folder and module, and `studio/build_mission2_enemies.luau` its `MISSION`; Mission 2's data came out the same byte for byte ([[mission-3-enemies]]). *Why:* Mission 3's four enemies are built the same way. *Instead of:* a copy of each script.
+- **2026-12-16 — The pipeline serves the endless tower too, with materials, a normal map and staffs.** *Why:* the owner wanted the tower's new enemies "not just shiny"; the steps are options of the same pipeline, so the earlier specs are untouched ([[tower-enemies]]). *Instead of:* a third pipeline.
 
 ## Related
 

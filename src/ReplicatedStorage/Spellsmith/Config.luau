@@ -452,18 +452,25 @@ local Config = {
 	-- 1 + growth * (n - 1) multiplies an enemy's health, its hits, its coins and its XP. clear: a stage's first clear pays coins + coinsPerStage
 	-- * n and xp + xpPerStage * n, times bossMult on a boss stage.
 	Tower = {
-		arenas = 30,
+		arenas = 60, -- 30 until 2026-12-16, when the Inferno, the Glacier and the Crypt brought three new bosses
 		open = math.huge, -- every stage can be entered (10 while stages 11 to 30 waited for their bosses, 2026-12-15)
 		maxEnemies = 8,
 		radius = 48, pitch = 104, neck = 16, -- a neck is two 8-stud tiles wide (a boss's 12 passes)
 		ring = 16, aggro = 36, bossAggro = 48, bossMinions = 3,
 		growth = 0.03,
 		clear = { coins = 20, coinsPerStage = 5, xp = 10, xpPerStage = 5, bossMult = 5 },
-		-- each ten arenas: its look (studio/build_tower.luau) and the enemies it draws from, its boss at the tenth
+		-- each ten arenas: its look (studio/build_tower.luau) and the enemies it draws from, its boss at the tenth; a
+		-- theme's own mix (below) when it has fewer than three kinds. The last three (since 2026-12-16,
+		-- wiki/entities/tower-enemies.md): the Inferno's imps and their hulking kin under the Pyroclastic Djinn, the
+		-- Glacier's ice trolls under the Glacial Titan, the Crypt's lesser liches with the two under the Soulreaver Lich.
 		themes = {
 			{ name = "Forest", enemies = { "GreenSlime", "FrostSlime", "Golem" }, boss = "Guardian" },
 			{ name = "Mire", enemies = { "VenomSpitter", "SporeShaman", "MireBrute" }, boss = "MyceliumOverlord" },
 			{ name = "Grotto", enemies = { "CrystalCrawler", "SporeStalker", "CrystalWingBat" }, boss = "SporeBehemoth" },
+			{ name = "Inferno", enemies = { "CinderScamp", "CinderBrute" }, boss = "PyroclasticDjinn",
+				mix = { { 3, 0 }, { 3, 1 }, { 2, 2 }, { 4, 1 }, { 3, 2 }, { 2, 3 }, { 4, 2 }, { 3, 3 }, { 2, 4 } } },
+			{ name = "Glacier", enemies = { "FrostShardling", "FrostSlime", "CrystalCrawler" }, boss = "GlacialTitan" },
+			{ name = "Crypt", enemies = { "CryptWraith", "CinderBrute", "FrostShardling" }, boss = "SoulreaverLich" },
 		},
 		-- stages 1 to 9 of a ten: how many of the theme's first, second and third enemy
 		mix = { { 3, 0, 0 }, { 3, 1, 0 }, { 2, 2, 0 }, { 3, 2, 0 }, { 3, 1, 1 }, { 2, 2, 1 }, { 3, 2, 1 }, { 2, 3, 1 }, { 2, 2, 2 } },

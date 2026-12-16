@@ -1,11 +1,12 @@
--- Generates the endless tower (wiki/entities/tower-map.md, since 2026-12-15): a chain of thirty octagonal arenas running
+-- Generates the endless tower (wiki/entities/tower-map.md, since 2026-12-15): a chain of sixty octagonal arenas running
 -- north from the lobby's stream, after the owner's top-down sketch (a chain of rounded arenas between side walls,
 -- "smth like steal an egg"). From the stream's far bank a funnel narrows into the first neck; each neck (two tiles
 -- wide, one long) joins one arena to the next and holds that arena's gate, a wall of light each client colours from
 -- its own progress (green and open up to its highest stage plus one, red and solid past it: TowerController.luau),
--- with a glowing post on the wall at each end. Behind the last arena a short strip past gate 31 leads round to the
+-- with a glowing post on the wall at each end. Behind the last arena a short strip past gate 61 leads round to the
 -- first arena again (TowerService.luau's lap). Each ten arenas has its colours: the forest's for 1 to 10, the mire's for
--- 11 to 20, the grotto's for 21 to 30.
+-- 11 to 20, the grotto's for 21 to 30, and since 2026-12-16 (thirty arenas until then) the inferno's for 31 to 40, the
+-- glacier's for 41 to 50, the crypt's for 51 to 60.
 --
 -- The walls (since the owner's reference of 2026-12-15, raw/2026-12-15-feedback-tower-changes.md): a cliff of brown
 -- blocks in two shades under a layer of grass blocks, every face studded. The ground is MapBuilder's grid of 8-stud
@@ -99,8 +100,8 @@ end
 local function gateZ(i) -- gate i stands in the neck south of arena i
 	return centreZ(i) + R + (PITCH - 2 * R) / 2
 end
-local LAST = centreZ(T.arenas) - R - (PITCH - 2 * R) -- the end of neck 31
-local STRIP = 16 -- the strip behind gate 31 where the lap begins
+local LAST = centreZ(T.arenas) - R - (PITCH - 2 * R) -- the end of the last neck (61)
+local STRIP = 16 -- the strip behind the last gate (61) where the lap begins
 local END_Z = LAST - STRIP
 
 -- Each ten arenas: { floor cap for its first five and cap2 for its last five (lawn: the training lawn's checks over the
@@ -120,6 +121,20 @@ local LOOKS = {
 		grass = Color3.fromRGB(118, 204, 236),
 		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(196, 178, 250),
 		props = { "Ice Crystal Cluster", "Crystal Shrub", "Blue Crystal Spire", "Gem Sprouts" }, recolor = "crystal" },
+	-- since 2026-12-16 (wiki/entities/tower-enemies.md): the inferno's charred basalt under a crust of glowing lava, the
+	-- glacier's blue ice under snow, the crypt's violet grave stone under ghostly moss
+	Inferno = { cap = Color3.fromRGB(74, 60, 56), cap2 = Color3.fromRGB(98, 54, 44), side = Color3.fromRGB(40, 30, 28), path = Color3.fromRGB(122, 98, 86),
+		wall = Color3.fromRGB(64, 46, 42), grass = Color3.fromRGB(214, 92, 38),
+		wallChecks = 0.78, grassChecks = 0.84, trim = Color3.fromRGB(255, 168, 80),
+		props = { "Forest Boulder", "Tiki Torches", "Fallen Crystal", "Broken Pillar Ruins" }, recolor = "ember" },
+	Glacier = { cap = Color3.fromRGB(196, 222, 240), cap2 = Color3.fromRGB(150, 196, 232), side = Color3.fromRGB(120, 150, 182),
+		path = Color3.fromRGB(232, 242, 250), wall = Color3.fromRGB(118, 146, 178), grass = Color3.fromRGB(238, 246, 255),
+		wallChecks = 0.82, grassChecks = 0.88, trim = Color3.fromRGB(170, 230, 255),
+		props = { "Snow Boulder", "Snowy Pine", "Frosted Tall Pine", "Ice Crystal Cluster" } },
+	Crypt = { cap = Color3.fromRGB(70, 64, 84), cap2 = Color3.fromRGB(58, 76, 72), side = Color3.fromRGB(40, 36, 50), path = Color3.fromRGB(98, 92, 110),
+		wall = Color3.fromRGB(60, 54, 74), grass = Color3.fromRGB(88, 176, 128),
+		wallChecks = 0.8, grassChecks = 0.84, trim = Color3.fromRGB(140, 255, 190),
+		props = { "Tombstone Cluster", "Haunted Pillar Lamp", "Fallen Ruin Column", "Broken Pillar Ruins" }, recolor = "crypt" },
 }
 local function lookOf(i) -- arena i's look (0: the funnel, the forest's)
 	local theme = T.themes[math.clamp((math.max(i, 1) - 1) // 10 + 1, 1, #T.themes)]
@@ -222,7 +237,7 @@ for i = 1, T.arenas do
 		end
 	end)
 end
--- neck 31 behind the last arena, and the strip where the lap begins
+-- the last neck (61) behind the last arena, and the strip where the lap begins
 region(-NECK / 2, END_Z, NECK / 2, centreZ(T.arenas) - R, function(ix, iz)
 	floorCell(ix, iz, T.arenas, true)
 end)
@@ -444,13 +459,13 @@ for _, cave in ipairs(caves) do
 end
 
 -- A meadow slab under the ridge's whole length, beyond the lobby's (which reaches z -320): from a high camera the tower
--- stands on ground, not in the sky. Two parts: a part is at most 2048 long.
-for k = 0, 1 do
-	local z0, z1 = -320 - k * 1600, -320 - (k + 1) * 1600
-	if z1 < END_Z - 400 then
-		z1 = END_Z - 400
-	end
-	span("Floors", -420, -2.2, z1, 420, -0.2, z0, Color3.fromRGB(150, 196, 66), { Studs = false, CanQuery = false })
+-- stands on ground, not in the sky. In parts of 1600 (a part is at most 2048 long) to 400 past the end: four for sixty
+-- arenas (two, ending at z -3520, until 2026-12-16, when the slab stopped halfway along the longer tower).
+local slabFrom = -320
+while slabFrom > END_Z - 400 do
+	local slabTo = math.max(slabFrom - 1600, END_Z - 400)
+	span("Floors", -420, -2.2, slabTo, 420, -0.2, slabFrom, Color3.fromRGB(150, 196, 66), { Studs = false, CanQuery = false })
+	slabFrom = slabTo
 end
 -- the ridge's outer sides and its far end: invisible walls (the rock is too high to climb, but levitation and teleports
 -- should meet a wall, not a ledge)
@@ -461,7 +476,7 @@ bound(-CORRIDOR, 0, END_Z - 25, CORRIDOR, 90, END_Z - 24)
 ---------------------------------------------------------------- gates
 
 -- Gate i: a wall of light across the neck south of arena i, red and solid as built; each client opens and colours its
--- own (TowerController.luau), its two posts with it, and scrolls its field. Gate 31 closes arena 30's far side.
+-- own (TowerController.luau), its two posts with it, and scrolls its field. The last gate (61) closes arena 60's far side.
 local gates = B.group("Gates")
 for i = 1, T.arenas + 1 do
 	local z = if i <= T.arenas then gateZ(i) else centreZ(T.arenas) - R - (PITCH - 2 * R) / 2

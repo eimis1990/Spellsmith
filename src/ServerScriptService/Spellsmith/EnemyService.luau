@@ -164,9 +164,10 @@ local function collider(model, root, cf, size, ghost)
 end
 
 -- Mission 1's rigs are in EnemyModels (studio/build_enemies.luau); Mission 2's and Mission 3's skinned rigs in
--- Mission2EnemyModels and Mission3EnemyModels (studio/build_mission2_enemies.luau, kept in the place).
+-- Mission2EnemyModels and Mission3EnemyModels, the endless tower's (since 2026-12-16) in TowerEnemyModels
+-- (studio/build_mission2_enemies.luau, kept in the place).
 local function template(kind)
-	for _, name in { "EnemyModels", "Mission2EnemyModels", "Mission3EnemyModels" } do
+	for _, name in { "EnemyModels", "Mission2EnemyModels", "Mission3EnemyModels", "TowerEnemyModels" } do
 		local library = storage:FindFirstChild(name)
 		local rig = library and library:FindFirstChild(kind)
 		if rig then
@@ -399,6 +400,91 @@ local Types = {
 			{ Vector3.new(3.2, -7.9, 0), Vector3.new(4.2, 9.6, 4.6) },
 		},
 		muzzle = Vector3.new(0, 1, -4),
+	},
+	-- The endless tower's stages 31 to 60 (wiki/entities/tower-enemies.md, since 2026-12-16): skinned rigs from the
+	-- owner's models, each with a brain in EnemyBrains.luau. The Cinder Brute is a Cinder Scamp's rig grown 1.65 times and
+	-- the Crypt Wraith a Soulreaver Lich's at a third (studio/build_mission2_enemies.luau's variants). burn, soulfire:
+	-- each 0.5 s tick of the patch of fire a shot leaves; chill: seconds a frost hit slows. First guesses, to be tuned.
+	CinderScamp = {
+		element = "Fire",
+		name = "Cinder Scamp", hp = 260, speed = 12, attackRange = 26, attackCd = 1.9,
+		aggro = 46, xp = 50, coins = 22, radius = 2.2,
+		resist = { Fire = 0.25 }, -- molten inside
+		claw = 18, bolt = 16, burn = 3, -- Ember Claws, each Firebolt, its burning patch's tick
+		size = Vector3.new(3.4, 5.4, 3.2), color = Color3.fromRGB(255, 130, 50), build = buildEnemy, brain = "CinderScamp",
+		colliders = { { Vector3.zero, Vector3.new(3.2, 5.2, 3) } }, muzzle = Vector3.new(1.2, 1.8, -1.2),
+	},
+	CinderBrute = {
+		element = "Fire",
+		name = "Cinder Brute", hp = 640, speed = 7.5, attackRange = 28, attackCd = 2.6,
+		aggro = 46, xp = 110, coins = 46, radius = 3.6, pullable = false, ccMult = 0.5,
+		resist = { Fire = 0.25, Earth = 0.5 }, -- a hulk of lava rock
+		slam = 38, lob = 30, burn = 4, -- Magma Slam, Lava Lob, the lava pool's tick
+		size = Vector3.new(5.6, 8.9, 5.2), color = Color3.fromRGB(255, 110, 40), build = buildEnemy, brain = "CinderBrute",
+		colliders = { { Vector3.zero, Vector3.new(5.4, 8.7, 5) } }, muzzle = Vector3.new(2, 3, -2),
+	},
+	FrostShardling = {
+		element = "Frost",
+		name = "Frost Shardling", hp = 420, speed = 9.5, attackRange = 24, attackCd = 2.2,
+		aggro = 46, xp = 80, coins = 32, radius = 2.4,
+		resist = { Frost = 0.25 }, -- it is ice
+		claw = 20, shard = 18, chill = 1.5, -- each swipe of Frost Claws, Ice Shard, how long they slow
+		size = Vector3.new(3.8, 6.4, 3.4), color = Color3.fromRGB(140, 210, 255), build = buildEnemy, brain = "FrostShardling",
+		colliders = { { Vector3.zero, Vector3.new(3.8, 6.2, 3.2) } }, muzzle = Vector3.new(1.8, 1.6, -1.2),
+	},
+	CryptWraith = {
+		element = "Shadow",
+		name = "Crypt Wraith", hp = 340, speed = 10, attackRange = 30, attackCd = 2.4, keepAway = 11,
+		aggro = 48, xp = 70, coins = 28, radius = 2.2,
+		resist = { Shadow = 0.5 }, -- death's own
+		bolt = 20, slash = 22, -- Soul Bolt, Grave Slash
+		size = Vector3.new(3.4, 8, 3), color = Color3.fromRGB(120, 255, 175), build = buildEnemy, brain = "CryptWraith",
+		colliders = { { Vector3.zero, Vector3.new(3.2, 7.8, 2.8) } }, muzzle = Vector3.new(0, 1.8, -1.4),
+	},
+	PyroclasticDjinn = {
+		element = "Fire",
+		name = "Pyroclastic Djinn", boss = true, hp = 3400, speed = 6, attackRange = 16, attackCd = 2.7,
+		aggro = 96, xp = 650, coins = 280, radius = 6, pullable = false, ccMult = 0.25,
+		resist = { Fire = 0.25, Earth = 0.5 }, -- armour of black lava rock
+		-- each Fireball of the Volley, each Meteor, each Flame Wave, Lava Slam, Inferno Nova, a burning patch's tick
+		fireball = 30, meteor = 30, wave = 32, slam = 40, nova = 38, burn = 5,
+		size = Vector3.new(12, 23.6, 8), color = Color3.fromRGB(255, 120, 40), build = buildEnemy, brain = "PyroclasticDjinn",
+		colliders = {
+			{ Vector3.new(0, 2, -0.5), Vector3.new(10, 12, 6.5) },
+			{ Vector3.new(-2.6, -7.8, 0), Vector3.new(3.6, 8, 4.2) },
+			{ Vector3.new(2.6, -7.8, 0), Vector3.new(3.6, 8, 4.2) },
+		},
+		muzzle = Vector3.new(5.6, 7.4, -2.4), -- the head of its staff, in its right hand
+	},
+	GlacialTitan = {
+		element = "Frost",
+		name = "Glacial Titan", boss = true, hp = 4400, speed = 5.5, attackRange = 16, attackCd = 2.8,
+		aggro = 96, xp = 800, coins = 340, radius = 6.5, pullable = false, ccMult = 0.25,
+		resist = { Frost = 0.25, Water = 0.5 }, -- a giant of ice
+		-- each Ice Spear, each Hailstone, each Frost Lance, Glacial Stomp, Blizzard Nova; chill: how long frost slows
+		spear = 28, hail = 30, lance = 32, stomp = 42, nova = 40, chill = 2,
+		size = Vector3.new(13, 25.6, 9), color = Color3.fromRGB(150, 215, 255), build = buildEnemy, brain = "GlacialTitan",
+		colliders = {
+			{ Vector3.new(0, 2.2, 0), Vector3.new(12, 13, 8) },
+			{ Vector3.new(-3.2, -8.3, 0), Vector3.new(4.2, 9, 5) },
+			{ Vector3.new(3.2, -8.3, 0), Vector3.new(4.2, 9, 5) },
+		},
+		muzzle = Vector3.new(7.2, 6.4, -1.6), -- the head of its staff, in its right hand
+	},
+	SoulreaverLich = {
+		element = "Shadow",
+		name = "Soulreaver Lich", boss = true, hp = 5600, speed = 6.5, attackRange = 18, attackCd = 2.6,
+		aggro = 96, xp = 1000, coins = 420, radius = 5.5, pullable = false, ccMult = 0.25,
+		resist = { Shadow = 0.5, Frost = 0.5 }, -- undead: the grave's cold is its own
+		-- each Soulfire Orb (the huge green fireballs), Reaper's Sweep, each grave of Grasping Graves, each Soul Beam,
+		-- Requiem Nova, the soulfire a fireball leaves (each tick)
+		fireball = 44, sweep = 40, graves = 32, beam = 34, nova = 46, soulfire = 5,
+		size = Vector3.new(9, 23.6, 7), color = Color3.fromRGB(120, 255, 175), build = buildEnemy, brain = "SoulreaverLich",
+		colliders = {
+			{ Vector3.new(0, -6, 0), Vector3.new(9, 11, 7) },
+			{ Vector3.new(0, 4.6, -0.6), Vector3.new(10, 11, 6) },
+		},
+		muzzle = Vector3.new(0, 7, -4.5), -- over its raised hands, before its chest
 	},
 	Dummy = {
 		name = "Training Dummy", dummy = true, hp = math.huge, radius = 1.8, pullable = false,
@@ -1268,7 +1354,7 @@ local ctx = {
 function ctx.line(from, to, width, delay, damage, source, kind, onHit)
 	local a, b = floorPoint(from), floorPoint(to)
 	send(source, "telegraphLine", { from = a, to = b, width = width, delay = delay, kind = kind,
-		origin = kind == "prism" and source and source.root and source.root.CFrame:PointToWorldSpace(source.def.muzzle) or nil })
+		origin = (kind == "prism" or kind == "soulbeam") and source and source.root and source.root.CFrame:PointToWorldSpace(source.def.muzzle) or nil })
 	task.delay(delay, function()
 		if calm(source) or (source and source.dead) then
 			return
@@ -1282,7 +1368,8 @@ function ctx.line(from, to, width, delay, damage, source, kind, onHit)
 end
 
 -- A lobbed shot: the landing circle shows at once; after `windup` the shot leaves the enemy's muzzle and lands after
--- `flight`, hurting who is in the circle, then onLand(floor point). A shot in the air when its enemy falls still lands.
+-- `flight`, hurting who is in the circle, then onLand(floor point, the players it hit). A shot in the air when its enemy
+-- falls still lands.
 function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
 	local at = floorPoint(to)
 	send(e, "telegraph", { pos = at, radius = radius, delay = windup + flight, kind = "shot" })
@@ -1296,9 +1383,10 @@ function ctx.shot(e, kind, to, windup, flight, radius, damage, onLand)
 			if calm(e) then
 				return
 			end
-			hurt(playersIn(at, radius, e.ownerId), damage, e)
+			local list = playersIn(at, radius, e.ownerId)
+			hurt(list, damage, e)
 			if onLand then
-				onLand(at)
+				onLand(at, list)
 			end
 		end)
 	end)

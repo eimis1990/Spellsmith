@@ -124,25 +124,54 @@ function MapBuilder.unflicker(roots, check)
 				return x.plane < y.plane
 			end)
 			local edges = {}
-			for i = 1, #list do
-				local f = list[i]
-				for j = i + 1, #list do
-					local g = list[j]
-					if g.plane - f.plane >= NEAR then
-						break
+			-- Runs of faces, each within NEAR of the one before (two faces within NEAR of each other are always in one
+			-- run); in a run a sweep along one axis of its plane meets only faces whose extents along it overlap: rectangles
+			-- apart along any axis cannot overlap. Since 2026-12-16: comparing every pair in a run (the sixty-arena tower's
+			-- thousands of floor tops lie in one plane) took most of a 25-minute build. The pairs found are the same.
+			local i = 1
+			while i <= #list do
+				local last = i
+				while last < #list and list[last + 1].plane - list[last].plane < NEAR do
+					last += 1
+				end
+				if last > i then
+					local t = list[i].u -- an axis in the plane: a bucket's faces all face one way
+					local lo, hi, run = {}, {}, {}
+					for k = i, last do
+						local f = list[k]
+						local c = f.part.Position:Dot(t)
+						local r = f.hu * math.abs(f.u:Dot(t)) + f.hv * math.abs(f.v:Dot(t))
+						lo[k], hi[k] = c - r, c + r
+						table.insert(run, k)
 					end
-					if f.part ~= g.part and math.abs(f.n:Dot(g.n)) > 0.9995 and overlapping(f, g) then
-						found += 1
-						if check == "list" then
-							local k = string.format("%s %.2f / %s %.2f", f.part.Parent.Name, f.thick, g.part.Parent.Name, g.thick)
-							seen[k] = (seen[k] or 0) + 1
+					table.sort(run, function(x, y)
+						return lo[x] < lo[y]
+					end)
+					for x = 1, #run do
+						local a = run[x]
+						local f = list[a]
+						for y = x + 1, #run do
+							local c = run[y]
+							if lo[c] > hi[a] then
+								break -- this one and every later one start past f's end
+							end
+							local g = list[c]
+							if math.abs(g.plane - f.plane) < NEAR and f.part ~= g.part and math.abs(f.n:Dot(g.n)) > 0.9995
+								and overlapping(f, g) then
+								found += 1
+								if check == "list" then
+									local k = string.format("%s %.2f / %s %.2f", f.part.Parent.Name, f.thick, g.part.Parent.Name, g.thick)
+									seen[k] = (seen[k] or 0) + 1
+								end
+								edges[a] = edges[a] or {}
+								edges[c] = edges[c] or {}
+								table.insert(edges[a], c)
+								table.insert(edges[c], a)
+							end
 						end
-						edges[i] = edges[i] or {}
-						edges[j] = edges[j] or {}
-						table.insert(edges[i], j)
-						table.insert(edges[j], i)
 					end
 				end
+				i = last + 1
 			end
 			if not check and next(edges) then
 				-- the thin first (they cannot draw back, so they keep depth 0), then the biggest
@@ -393,6 +422,34 @@ function MapBuilder.new(opts)
 		if isLeaf(p.Color) then
 			local l = luma(p.Color)
 			p.Color = Color3.new(0.16 + l * 0.35, 0.36 + l * 0.45, 0.3 + l * 0.32)
+		end
+	end
+	-- the endless tower's Inferno (since 2026-12-16): rock to charred basalt, leaves to ash, crystal, glass and glow to
+	-- molten lava
+	-- (only bright, strong colours glow: a torch's brown pole stays wood; rock is dark, for its sunlit faces read pale)
+	function RECOLOR.ember(p)
+		local _, s, v = p.Color:ToHSV()
+		local l = luma(p.Color)
+		if p.Material == Enum.Material.Neon or p.Material == Enum.Material.Glass or (s > 0.5 and v > 0.8 and not isLeaf(p.Color)) then
+			p.Color = shade(Color3.fromRGB(255, 112, 36), 0.75 + v * 0.35)
+			p.Material = Enum.Material.Neon
+		elseif isLeaf(p.Color) then
+			p.Color = Color3.new(0.24 + l * 0.2, 0.22 + l * 0.18, 0.2 + l * 0.16)
+		else
+			p.Color = Color3.new(0.08 + l * 0.2, 0.06 + l * 0.13, 0.05 + l * 0.11)
+		end
+	end
+	-- the tower's Crypt: stone to violet grey, leaves to dead grey green, glass and glow to green soulfire
+	function RECOLOR.crypt(p)
+		local _, _, v = p.Color:ToHSV()
+		local l = luma(p.Color)
+		if p.Material == Enum.Material.Neon or p.Material == Enum.Material.Glass then
+			p.Color = shade(Color3.fromRGB(110, 255, 170), 0.7 + v * 0.35)
+			p.Material = Enum.Material.Neon
+		elseif isLeaf(p.Color) then
+			p.Color = Color3.new(0.22 + l * 0.25, 0.3 + l * 0.3, 0.26 + l * 0.25)
+		else
+			p.Color = Color3.new(0.24 + l * 0.3, 0.21 + l * 0.27, 0.3 + l * 0.34)
 		end
 	end
 

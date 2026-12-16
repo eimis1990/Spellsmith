@@ -389,14 +389,23 @@ function TowerController.refreshPad()
 	end
 end
 
+-- Hooked again each time the pad streams back in (since 2026-12-16 it is hooked once per instance: the same pad can come
+-- back, and a second sign, its stage stale, stood over the first after a run up to stage 60).
 local function hookPad(pad)
 	local prompt, at = pad:WaitForChild("ContinuePrompt", 5), pad:WaitForChild("Sign", 5)
 	if not (prompt and at) then
 		return
 	end
-	prompt.Triggered:Connect(function()
-		Remotes.Tower:FireServer("continue")
-	end)
+	if not prompt:GetAttribute("Hooked") then
+		prompt:SetAttribute("Hooked", true)
+		prompt.Triggered:Connect(function()
+			Remotes.Tower:FireServer("continue")
+		end)
+	end
+	local old = pad:FindFirstChild("ContinueSign")
+	if old then
+		old:Destroy()
+	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ContinueSign"
 	gui.Adornee = at
@@ -616,7 +625,8 @@ end
 local function watchStone(tower)
 	local function hook(stone)
 		local prompt = stone:FindFirstChild("JumpPrompt", true)
-		if prompt then
+		if prompt and not prompt:GetAttribute("Hooked") then -- once per prompt, however often the stone streams back in
+			prompt:SetAttribute("Hooked", true)
 			prompt.Triggered:Connect(openChooser)
 		end
 	end

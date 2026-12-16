@@ -1,11 +1,12 @@
--- The minds of Mission 2's and Mission 3's enemies (wiki/entities/mission-2-enemies.md,
--- wiki/entities/mission-3-enemies.md): how each one moves and which of its attacks it picks. Every attack is shown before it lands, on the ground under it (a circle or a line that fills), and is
+-- The minds of Mission 2's and Mission 3's enemies and the endless tower's (wiki/entities/mission-2-enemies.md,
+-- wiki/entities/mission-3-enemies.md, wiki/entities/tower-enemies.md): how each one moves and which of its attacks it
+-- picks. Every attack is shown before it lands, on the ground under it (a circle or a line that fills), and is
 -- decided and dealt here on the server; the clients only draw it. EnemyService calls a brain each AI step while the
 -- enemy has a target and is free to act, and passes the helpers it shares (ctx).
 --
 -- ctx: moveToward(e, pos, speed, now), stop(e), face(e, pos), action(e, name, windup),
 --      circle(pos, radius, delay, damage, source, kind, onHit), line(from, to, width, delay, damage, source, kind, onHit),
---      shot(e, kind, to, windup, flight, radius, damage, onLand), hazard(pos, radius, seconds, tick, source, kind),
+--      shot(e, kind, to, windup, flight, radius, damage, onLand(at, hit)), hazard(pos, radius, seconds, tick, source, kind),
 --      charge(e, to, width, damage, push, actionName, lineKind), blink(e, to), heal(e, ally, share),
 --      summon(e, kind, count, ring), wounded(e, range), groundAt(pos), fx(e, name, data) (to its owner alone when it has one), clear(e, to),
 --      cloud(pos, radius, delay, seconds, tick, source), slow(players, seconds)
@@ -462,6 +463,416 @@ return function(ctx)
 				ctx.action(e, "Rain", 1.1)
 				for _, t in ipairs(targets) do
 					ctx.circle(t.pos, 6, 1.4, def.shardRain, e, "shardfall")
+				end
+				e.busyUntil = now + 1.3
+			end
+			return
+		end
+		if dist > def.attackRange then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Cinder Scamp (the tower's Inferno)
+	-- A quick imp of lava rock that never stops coming. Firebolt: at range it hurls a bolt of fire that leaves a patch
+	-- of flame burning for 2.5 s. Ember Claws: up close it leaps in with both claws.
+	function Brains.CinderScamp(e, target, dist, _targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		if ready(e, now) then
+			if dist <= 6.5 then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Claw", 0.45)
+				ctx.circle(here + unit(target.pos - here) * 3.5, 4.5, 0.45, def.claw, e, "scorch")
+				e.nextAttack = now + def.attackCd * 0.8
+				e.busyUntil = now + 0.8
+				return
+			elseif dist <= def.attackRange then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Bolt", 0.55)
+				ctx.shot(e, "firebolt", target.pos, 0.55, 0.45, 4, def.bolt, function(landed)
+					ctx.hazard(landed, 4, 2.5, def.burn, e, "fire")
+				end)
+				e.nextAttack = now + def.attackCd
+				e.busyUntil = now + 0.9
+				return
+			end
+		end
+		if dist > 5 then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Cinder Brute (the tower's Inferno)
+	-- The scamp grown into a hulk. Lava Lob: at range it tears a molten boulder from its back and lobs it; where it lands
+	-- a pool of lava burns for 4 s. Magma Slam: up close both fists come down and the ground erupts in front of it.
+	function Brains.CinderBrute(e, target, dist, _targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		if ready(e, now) then
+			if dist <= 10 then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Slam", 1)
+				ctx.circle(here + unit(target.pos - here) * 6, 8.5, 1, def.slam, e, "magma")
+				e.nextAttack = now + def.attackCd
+				e.busyUntil = now + 1.5
+				return
+			elseif dist <= def.attackRange then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Lob", 0.9)
+				ctx.shot(e, "lavaball", target.pos, 0.9, 0.9, 6, def.lob, function(landed)
+					ctx.hazard(landed, 6, 4, def.burn, e, "fire")
+				end)
+				e.nextAttack = now + def.attackCd
+				e.busyUntil = now + 1.4
+				return
+			end
+		end
+		if dist > 8 then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Frost Shardling (the tower's Glacier)
+	-- A stocky ice troll. Ice Shard: at range it snaps a shard off its arm and throws it; it slows who it hits. Frost
+	-- Claws: up close two swipes, the second freezing (it slows).
+	function Brains.FrostShardling(e, target, dist, _targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		if ready(e, now) then
+			if dist <= 7 then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Claws", 0.5)
+				local dir = unit(target.pos - here)
+				ctx.circle(here + dir * 3.8, 4.5, 0.5, def.claw, e, "chill")
+				ctx.circle(here + dir * 3.8, 4.5, 0.85, def.claw, e, "chill", function(list)
+					ctx.slow(list, def.chill)
+				end)
+				e.nextAttack = now + def.attackCd * 0.85
+				e.busyUntil = now + 1.2
+				return
+			elseif dist <= def.attackRange then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Throw", 0.6)
+				ctx.shot(e, "iceshard", target.pos, 0.6, 0.4, 4, def.shard, function(_, list)
+					ctx.slow(list, def.chill)
+				end)
+				e.nextAttack = now + def.attackCd
+				e.busyUntil = now + 1
+				return
+			end
+		end
+		if dist > 6 then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Crypt Wraith (the tower's Crypt)
+	-- A lesser lich that floats at a distance. Soul Bolt: a bolt of green soulfire. Grave Slash: a player who comes close
+	-- is raked by its claws. It drifts back from players inside 11 studs.
+	function Brains.CryptWraith(e, target, dist, _targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		if ready(e, now) then
+			if dist <= 7 then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Slash", 0.5)
+				ctx.circle(here + unit(target.pos - here) * 4, 5, 0.5, def.slash, e, "soul")
+				e.nextAttack = now + def.attackCd * 0.8
+				e.busyUntil = now + 0.9
+				return
+			elseif dist <= def.attackRange then
+				ctx.stop(e)
+				ctx.face(e, target.pos)
+				ctx.action(e, "Bolt", 0.6)
+				ctx.shot(e, "soulbolt", target.pos, 0.6, 0.5, 3.5, def.bolt)
+				e.nextAttack = now + def.attackCd
+				e.busyUntil = now + 1
+				return
+			end
+		end
+		keepBand(e, target, dist, def.keepAway, def.attackRange * 0.7, speed, now)
+	end
+
+	------------------------------------------------------------------ Pyroclastic Djinn (the tower's 40th stage)
+	-- A cycle of five: Fireball Volley (three fireballs from its staff, at the player and beside them), Meteor Rain
+	-- (burning rocks fall on every player and round them), Flame Wave (three waves of fire race out along the ground
+	-- towards the player), Lava Slam when a player is close (its fist erupts the ground in front of it), Summon (two Cinder
+	-- Scamps, at most three minions). Below half health it roars, calls a Cinder Brute, attacks a quarter faster and adds
+	-- Inferno Nova (fire bursts out of it: 2 s to get clear of a circle of 26).
+	function Brains.PyroclasticDjinn(e, target, dist, targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		local dir = unit(target.pos - here)
+		if not e.enraged and e.hp <= e.maxHp * 0.5 then
+			e.enraged = true
+			ctx.stop(e)
+			ctx.action(e, "Roar", 1.6)
+			ctx.fx(e, "enemyRoar", { pos = here, model = e.model })
+			ctx.summon(e, "CinderBrute", 1, 16)
+			e.busyUntil = now + 2
+			e.nextAttack = now + 2.6
+			return
+		end
+		if ready(e, now) then
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+			e.nextAttack = now + def.attackCd * (e.enraged and 0.75 or 1)
+			e.phase = e.phase % (e.enraged and 6 or 5) + 1
+			local step = e.phase
+			if dist <= 15 and step ~= 6 and (step == 1 or math.random() < 0.45) then
+				ctx.action(e, "Slam", 1.1)
+				ctx.circle(here + dir * 8, 12, 1.1, def.slam, e, "magma")
+				e.busyUntil = now + 1.7
+			elseif step == 1 or step == 4 then
+				ctx.action(e, "Volley", 1.2)
+				ctx.fx(e, "enemyCharge", { model = e.model, offset = def.muzzle, seconds = 0.8, kind = "fire", size = 3 })
+				local side = turn(dir, math.pi / 2)
+				for i = 0, 2 do
+					local spot = target.pos + side * ((i - 1) * 7)
+					ctx.shot(e, "fireball", spot, 0.8 + i * 0.22, 0.55, 6, def.fireball, function(landed)
+						ctx.hazard(landed, 4.5, 2.5, def.burn, e, "fire")
+					end)
+				end
+				e.busyUntil = now + 1.7
+			elseif step == 2 then
+				ctx.action(e, "Meteors", 1.1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.6, def.meteor, e, "meteor")
+					for _ = 1, 3 do
+						ctx.circle(t.pos + Vector3.new(math.random(-16, 16), 0, math.random(-16, 16)), 5.5, 1.7 + math.random() * 0.6,
+							def.meteor, e, "meteor")
+					end
+				end
+				e.busyUntil = now + 1.4
+			elseif step == 3 then
+				ctx.action(e, "Wave", 1)
+				for i = -1, 1 do
+					local d = turn(dir, i * 0.38)
+					ctx.line(here + d * 5, here + d * 52, 6, 1.15 + math.abs(i) * 0.15, def.wave, e, "flamewave")
+				end
+				e.busyUntil = now + 1.6
+			elseif step == 5 and e.minions < 3 then
+				ctx.action(e, "Summon", 1)
+				ctx.summon(e, "CinderScamp", 2, 14)
+				e.busyUntil = now + 1.3
+			elseif step == 6 then -- below half health only
+				ctx.action(e, "Nova", 2)
+				ctx.circle(here, 26, 2, def.nova, e, "inferno")
+				e.busyUntil = now + 2.5
+			else -- three minions already: meteors instead
+				ctx.action(e, "Meteors", 1.1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.6, def.meteor, e, "meteor")
+				end
+				e.busyUntil = now + 1.4
+			end
+			return
+		end
+		if dist > def.attackRange then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Glacial Titan (the tower's 50th stage)
+	-- A cycle of five: Ice Spears (its staff thrusts and five spears of ice fly in a fan at the player), Hail (hailstones
+	-- the size of boulders fall on every player and round them, and slow), Frost Lances (three lines of ice burst up
+	-- towards the player), Glacial Stomp when a player is close (a ring of ice spikes round its foot that slows), Summon
+	-- (two Frost Shardlings, at most three minions). Below half health it roars, calls two more, attacks a quarter
+	-- faster and adds Blizzard Nova (2.2 s to get clear of a circle of 28; it slows for longer).
+	function Brains.GlacialTitan(e, target, dist, targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		local dir = unit(target.pos - here)
+		local function chill(list)
+			ctx.slow(list, def.chill)
+		end
+		if not e.enraged and e.hp <= e.maxHp * 0.5 then
+			e.enraged = true
+			ctx.stop(e)
+			ctx.action(e, "Roar", 1.6)
+			ctx.fx(e, "enemyRoar", { pos = here, model = e.model })
+			ctx.summon(e, "FrostShardling", 2, 16)
+			e.busyUntil = now + 2
+			e.nextAttack = now + 2.6
+			return
+		end
+		if ready(e, now) then
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+			e.nextAttack = now + def.attackCd * (e.enraged and 0.75 or 1)
+			e.phase = e.phase % (e.enraged and 6 or 5) + 1
+			local step = e.phase
+			if dist <= 15 and step ~= 6 and (step == 1 or math.random() < 0.45) then
+				ctx.action(e, "Stomp", 1.15)
+				ctx.circle(here + dir * 6, 13, 1.15, def.stomp, e, "frost", chill)
+				e.busyUntil = now + 1.7
+			elseif step == 1 or step == 4 then
+				ctx.action(e, "Spears", 1)
+				ctx.fx(e, "enemyCharge", { model = e.model, offset = def.muzzle, seconds = 0.75, kind = "frost", size = 2.6 })
+				for i = -2, 2 do
+					local spot = here + turn(dir, i * 0.17) * math.clamp(dist + 2, 14, 44)
+					ctx.shot(e, "icicle", spot, 0.75 + math.abs(i) * 0.06, 0.3, 4, def.spear, function(_, list)
+					ctx.slow(list, def.chill * 0.5)
+				end)
+				end
+				e.busyUntil = now + 1.4
+			elseif step == 2 then
+				ctx.action(e, "Hail", 1.1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.6, def.hail, e, "hail", chill)
+					for _ = 1, 3 do
+						ctx.circle(t.pos + Vector3.new(math.random(-16, 16), 0, math.random(-16, 16)), 5, 1.7 + math.random() * 0.6,
+							def.hail, e, "hail", chill)
+					end
+				end
+				e.busyUntil = now + 1.4
+			elseif step == 3 then
+				ctx.action(e, "Lances", 1)
+				for i = -1, 1 do
+					local d = turn(dir, i * 0.35)
+					ctx.line(here + d * 5, here + d * 54, 5.5, 1.15 + math.abs(i) * 0.15, def.lance, e, "frostlance")
+				end
+				e.busyUntil = now + 1.7
+			elseif step == 5 and e.minions < 3 then
+				ctx.action(e, "Summon", 1)
+				ctx.summon(e, "FrostShardling", 2, 14)
+				e.busyUntil = now + 1.3
+			elseif step == 6 then -- below half health only
+				ctx.action(e, "Nova", 2.2)
+				ctx.circle(here, 28, 2.2, def.nova, e, "frostnova", function(list)
+					ctx.slow(list, def.chill * 1.5)
+				end)
+				e.busyUntil = now + 2.7
+			else -- three minions already: hail instead
+				ctx.action(e, "Hail", 1.1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.6, def.hail, e, "hail", chill)
+				end
+				e.busyUntil = now + 1.4
+			end
+			return
+		end
+		if dist > def.attackRange then
+			ctx.moveToward(e, target.pos, speed, now)
+		else
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+		end
+	end
+
+	------------------------------------------------------------------ Soulreaver Lich (the tower's 60th stage, the last)
+	-- It floats. A cycle of five: Soulfire Orb (it raises its hands and a huge green fireball swells over them, then
+	-- falls on the player in a great burst and leaves soulfire burning for 4 s; below half health three at once),
+	-- Grasping Graves (bony hands claw up under every player and hold them: they slow), Soul Beam (three beams from its
+	-- chest sweep across the player), Reaper's Sweep when a player is close (its claws rake a wide arc in front),
+	-- Raise (two Crypt Wraiths, at most three minions). A player who comes within 8 studs sees it vanish in green fire
+	-- and reappear further off (every 9 s). Below half health it roars, raises two more, attacks a quarter faster and
+	-- adds Requiem (souls burst out of it: 2 s to get clear of a circle of 30).
+	function Brains.SoulreaverLich(e, target, dist, targets, now, speed)
+		local def = e.def
+		local here = e.root.Position
+		local dir = unit(target.pos - here)
+		if not e.enraged and e.hp <= e.maxHp * 0.5 then
+			e.enraged = true
+			ctx.stop(e)
+			ctx.action(e, "Roar", 1.6)
+			ctx.fx(e, "enemyRoar", { pos = here, model = e.model })
+			ctx.summon(e, "CryptWraith", 2, 16)
+			e.busyUntil = now + 2
+			e.nextAttack = now + 2.6
+			return
+		end
+		if dist < 8 and now >= (e.nextBlink or 0) and now >= e.dazeUntil then
+			e.nextBlink = now + 9
+			local away = here + turn(unit(here - target.pos), (math.random() - 0.5) * 1.6) * 26
+			if ctx.clear(e, away) then
+				ctx.stop(e)
+				ctx.action(e, "Blink", 0.35)
+				ctx.blink(e, away)
+				e.busyUntil = now + 0.6
+				e.nextAttack = math.max(e.nextAttack, now + 1)
+				return
+			end
+		end
+		if ready(e, now) then
+			ctx.stop(e)
+			ctx.face(e, target.pos)
+			e.nextAttack = now + def.attackCd * (e.enraged and 0.75 or 1)
+			e.phase = e.phase % (e.enraged and 6 or 5) + 1
+			local step = e.phase
+			if dist <= 14 and step ~= 6 and (step == 2 or math.random() < 0.4) then
+				ctx.action(e, "Sweep", 0.9)
+				ctx.circle(here + dir * 7, 11, 0.9, def.sweep, e, "soul")
+				e.busyUntil = now + 1.4
+			elseif step == 1 or step == 4 then
+				ctx.action(e, "Orb", 1.4)
+				ctx.fx(e, "enemyCharge", { model = e.model, offset = def.muzzle, seconds = 1.4, kind = "soul", size = 6 })
+				local spots = { target.pos }
+				if e.enraged then
+					local side = turn(dir, math.pi / 2)
+					table.insert(spots, target.pos + side * 12 + dir * 4)
+					table.insert(spots, target.pos - side * 12 + dir * 4)
+				end
+				for i, spot in spots do
+					ctx.shot(e, "greenfire", spot, 1.4 + (i - 1) * 0.25, 1.1, 9, def.fireball, function(landed)
+						ctx.hazard(landed, 7, 4, def.soulfire, e, "soulfire")
+					end)
+				end
+				e.busyUntil = now + 2
+			elseif step == 2 then
+				ctx.action(e, "Graves", 1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.3, def.graves, e, "graves", function(list)
+						ctx.slow(list, 1.5)
+					end)
+					for _ = 1, 2 do
+						ctx.circle(t.pos + Vector3.new(math.random(-14, 14), 0, math.random(-14, 14)), 5, 1.5 + math.random() * 0.4,
+							def.graves, e, "graves")
+					end
+				end
+				e.busyUntil = now + 1.3
+			elseif step == 3 then
+				ctx.action(e, "Beam", 1)
+				for i = -1, 1 do
+					local d = turn(dir, i * 0.3)
+					ctx.line(here + d * 4, here + d * 58, 5, 1 + (i + 1) * 0.35, def.beam, e, "soulbeam")
+				end
+				e.busyUntil = now + 2.1
+			elseif step == 5 and e.minions < 3 then
+				ctx.action(e, "Raise", 1)
+				ctx.summon(e, "CryptWraith", 2, 14)
+				e.busyUntil = now + 1.3
+			elseif step == 6 then -- below half health only
+				ctx.action(e, "Nova", 2)
+				ctx.circle(here, 30, 2, def.nova, e, "soulnova")
+				e.busyUntil = now + 2.5
+			else -- three minions already: graves instead
+				ctx.action(e, "Graves", 1)
+				for _, t in ipairs(targets) do
+					ctx.circle(t.pos, 6, 1.3, def.graves, e, "graves")
 				end
 				e.busyUntil = now + 1.3
 			end

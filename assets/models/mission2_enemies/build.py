@@ -7,12 +7,19 @@ Kinds and their numbers are in specs.py. Writes assets/models/mission2_enemies/b
   color.png          the base colour, 1024 x 1024 (the source's 4K map scaled down: Roblox's limit)
   emissive.png       the glow mask for SurfaceAppearance.EmissiveMaskContent, 1024 x 1024
   glow_preview.png   the colour map dimmed, with the glowing texels at full brightness, to check the mask
+  roughness.png, metalness.png   with a spec's "surface" (since 2026-12-16): what each material is, from the colour map's
+                     colours (matte lava rock, glossy ice, bone, cloth, metal), for the SurfaceAppearance's maps
+  normal.png         with a spec's "bake": the full-detail model's surface baked onto the light one (tangent space,
+                     OpenGL, as Roblox reads it), so the relief Tripo modelled survives the decimation
   rest.png, pose.png, glow.png  renders: the model at rest, in a test pose (checks the weights), with the mask shown
   rig.json           bones, lights, triangle count and size, read by the Studio step
 
-Steps: import; turn, scale to the height and stand on z = 0; decimate to the triangle budget (Roblox allows 20,000 per
-mesh); shade smooth by angle; scale the colour map; draw the glow mask from the map's colours and from regions of the
-body; build the armature, bind with automatic weights, pin rigid pieces to one bone, keep at most 4 influences; export.
+Steps: import; turn, scale to the height and stand on z = 0; cut away a spec's "cut" vertices (a prop a game item
+replaces); keep a full-detail copy when the spec bakes; decimate to the triangle budget (Roblox allows 20,000 per mesh);
+shade smooth by angle; scale the colour map; draw the glow mask from the map's colours and from regions of the body;
+the roughness and metalness maps; bake the normal map; build the armature, bind with automatic weights, pin rigid pieces
+to one bone, keep at most 4 influences; export. The tower's enemies (assets/models/tower_enemies) use cut, surface and
+bake; Mission 2's and 3's specs have none of them and build as before.
 """
 import json
 import math
@@ -69,6 +76,36 @@ def load(path, turn, height, kind):
 
 def triangles(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def cut(obj, tests):
+    """Deletes the vertices any test claims (and the faces on them): a prop modelled into the mesh that a game item takes
+    the place of. A test takes the vertices' x, y and z as numpy columns and returns a boolean column."""
+    me = obj.data
+    co = np.empty(len(me.vertices) * 3, np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    hit = np.zeros(len(co), bool)
+    for test in tests:
+        hit |= np.asarray(test(co[:, 0], co[:, 1], co[:, 2]), bool)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="VERT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me.vertices.foreach_set("select", hit)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="VERT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    log("cut", int(hit.sum()), "vertices")
+
+
+def high_copy(obj):
+    """A full-detail copy of the mesh, for the normal bake."""
+    hi = obj.copy()
+    hi.data = obj.data.copy()
+    hi.name = obj.name + "High"
+    bpy.context.scene.collection.objects.link(hi)
+    return hi
 
 
 def decimate(obj, budget):
@@ -188,6 +225,110 @@ def glow_mask(obj, color, spec):
     look[..., :3] = rgb * (0.28 + 0.72 * mask[..., None])
     preview.pixels.foreach_set(look.ravel())
     return img, preview
+
+
+def surface_maps(rgb, mask, rules):
+    """The roughness and metalness maps (since 2026-12-16): each texel's material from its colour (hue in degrees,
+    saturation and value 0..1), the first rule that takes it; glowing texels (the glow mask) get rules["glow"]. The
+    colour's fine detail roughens or smooths it a little, so a surface is not one flat value."""
+    h, s, v = hsv(rgb)
+    rough = np.full(h.shape, rules["default"][0], np.float32)
+    metal = np.full(h.shape, rules["default"][1], np.float32)
+    taken = np.zeros(h.shape, bool)
+    for rule in rules["rules"]:
+        (h0, h1), (s0, s1), (v0, v1) = rule["h"], rule["s"], rule["v"]
+        hit = ~taken & (h >= h0) & (h <= h1) & (s >= s0) & (s <= s1) & (v >= v0) & (v <= v1)
+        rough[hit], metal[hit] = rule["rough"], rule["metal"]
+        taken |= hit
+    if "glow" in rules:
+        lit = mask > 0.35
+        rough[lit], metal[lit] = rules["glow"]
+    lum = rgb.mean(-1)
+    local = lum.copy()
+    for _ in range(6):
+        local = blur(local)
+    rough = np.clip(rough + (local - lum) * rules.get("detail", 0.5), 0.04, 1.0)
+    log("surface: rough", round(float(rough.mean()), 3), "metal", round(float(metal.mean()), 3),
+        "texels by rule", round(float(taken.mean()) * 100, 1), "%")
+    images = []
+    for name, data in (("Roughness", rough), ("Metalness", metal)):
+        img = bpy.data.images.new(name, TEX, TEX, alpha=False)
+        out = np.ones((TEX, TEX, 4), np.float32)
+        out[..., 0] = out[..., 1] = out[..., 2] = data
+        img.pixels.foreach_set(out.ravel())
+        images.append(img)
+    return images
+
+
+def gpu():
+    """Cycles on the graphics card when there is one (OptiX, then CUDA), else the processor."""
+    scene = bpy.context.scene
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA", "HIP"):
+            try:
+                prefs.compute_device_type = kind
+            except TypeError:
+                continue
+            prefs.get_devices()
+            found = [d for d in prefs.devices if d.type == kind]
+            if found:
+                for d in prefs.devices:
+                    d.use = d.type == kind
+                scene.cycles.device = "GPU"
+                return kind
+    except Exception as err:  # noqa: BLE001
+        log("no GPU for the bake:", err)
+    scene.cycles.device = "CPU"
+    return "CPU"
+
+
+def bake_normals(lo, hi, spec, mat):
+    """The full-detail copy's surface baked onto the light mesh's UVs as a tangent-space normal map (Blender bakes OpenGL,
+    +Y up, which is what Roblox reads)."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    device = gpu()
+    scene.cycles.samples = 1
+    img = bpy.data.images.new("Normal", TEX, TEX, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    mat.node_tree.nodes.active = node
+    bpy.ops.object.select_all(action="DESELECT")
+    hi.select_set(True)
+    lo.select_set(True)
+    bpy.context.view_layer.objects.active = lo
+    bake = scene.render.bake
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = spec["height"] * 0.012
+    bake.max_ray_distance = spec["height"] * 0.04
+    bake.normal_space = "TANGENT"
+    bake.margin = 8
+    bpy.ops.object.bake(type="NORMAL")
+    mat.node_tree.nodes.remove(node)
+    tame_normals(img)
+    log("normal baked on", device)
+    return img
+
+
+def tame_normals(img):
+    """Softens a baked normal map's misses: where a ray hit a neighbouring spike instead of the surface under it, the
+    normal tilts past 70 degrees and would show as a dark or bright blotch. Steep normals are pulled back towards the
+    surface's own, every normal a little (0.9), and the map is renormalised."""
+    px = np.empty(TEX * TEX * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(TEX, TEX, 4)
+    n = px[..., :3] * 2 - 1
+    keep = np.clip((n[..., 2] - 0.15) / 0.35, 0, 1)
+    xy = n[..., :2] * (0.9 * (0.3 + 0.7 * keep))[..., None]
+    length = np.sqrt((xy ** 2).sum(-1))
+    over = length > 0.98
+    xy[over] *= (0.98 / length[over])[:, None]
+    z = np.sqrt(np.clip(1 - (xy ** 2).sum(-1), 0, 1))
+    px[..., 0], px[..., 1], px[..., 2] = xy[..., 0] * 0.5 + 0.5, xy[..., 1] * 0.5 + 0.5, z * 0.5 + 0.5
+    img.pixels.foreach_set(px.ravel())
+    log("normals: steep texels tamed", round(float((keep < 1).mean()) * 100, 2), "%")
 
 
 def build_armature(spec):
@@ -353,12 +494,28 @@ def main(specs=SPECS, here=HERE):
     out.mkdir(parents=True, exist_ok=True)
 
     obj = load(source, spec["turn"], spec["height"], kind)
+    if spec.get("cut"):
+        cut(obj, spec["cut"])
+    hi = high_copy(obj) if spec.get("bake") else None
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
     decimate(obj, spec["triangles"])
     mat, principled, color = color_image(obj)
     save_png(color, out / "color.png")
     emissive, preview = glow_mask(obj, color, spec)
     save_png(emissive, out / "emissive.png")
     save_png(preview, out / "glow_preview.png")
+    if spec.get("surface"):
+        mask = np.empty(TEX * TEX * 4, np.float32)
+        emissive.pixels.foreach_get(mask)
+        rough, metal = surface_maps(glow_mask.rgb, mask.reshape(TEX, TEX, 4)[..., 0], spec["surface"])
+        save_png(rough, out / "roughness.png")
+        save_png(metal, out / "metalness.png")
+    if hi:
+        save_png(bake_normals(obj, hi, spec, mat), out / "normal.png")
+        bpy.data.objects.remove(hi, do_unlink=True)
+        bpy.context.view_layer.objects.active = obj
 
     # export only the scaled colour map: Studio gets the glow mask as its own image (SurfaceAppearance)
     tex = mat.node_tree.nodes.new("ShaderNodeTexImage")

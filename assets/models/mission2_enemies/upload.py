@@ -3,8 +3,8 @@
     python assets/models/mission2_enemies/upload.py <studio id> <creator user id> <Kind> [<Kind> ...]
 
 The rigged GLB goes up through the Open Cloud Assets API as a Model (studio/build_mission2_enemies.luau loads it with
-InsertService); the glow mask goes up through the MCP's upload_image tool, served from build/<Kind> on localhost
-while it runs. Ids are kept in build/ids.json, which src/ServerStorage/Spellsmith/Mission2EnemyData.luau copies; an
+InsertService); the glow mask, and the normal, roughness and metalness maps where the build made them, go up through
+the MCP's upload_image tool, served from build/<Kind> on localhost while it runs. Ids are kept in build/ids.json, which src/ServerStorage/Spellsmith/Mission2EnemyData.luau copies; an
 entry already there is not uploaded again (delete it to upload a new version). Uploads are permanent assets on the
 creator's account: Open Cloud cannot delete them.
 """
@@ -88,7 +88,9 @@ def main(studio, creator, kinds):
         if "model" not in entry:
             entry["model"] = upload_model(studio, creator, kind)
             book.write_text(json.dumps(ids, indent=1), encoding="utf-8")
-        todo = {key: f"{kind}/{key}.png" for key in ("emissive",) if key not in entry}
+        # the glow mask, and the surface maps where the build made them (the tower's enemies, since 2026-12-16)
+        todo = {key: f"{kind}/{key}.png" for key in ("emissive", "normal", "roughness", "metalness")
+                if key not in entry and (BUILD / kind / f"{key}.png").exists()}
         if todo:
             entry.update(upload_images(studio, todo))
             book.write_text(json.dumps(ids, indent=1), encoding="utf-8")

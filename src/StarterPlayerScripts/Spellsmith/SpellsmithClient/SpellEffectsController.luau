@@ -1098,6 +1098,22 @@ local KIND_COLOR = {
 	sonic = Color3.fromRGB(200, 160, 255),
 	dive = Color3.fromRGB(200, 160, 255),
 	prism = Color3.fromRGB(220, 240, 255),
+	-- the endless tower's stages 31 to 60 (EnemyBrains.luau): the Inferno's fire orange, the Glacier's frost pale blue,
+	-- the Crypt's soulfire green
+	scorch = Color3.fromRGB(255, 140, 60),
+	magma = Color3.fromRGB(255, 110, 40),
+	meteor = Color3.fromRGB(255, 130, 50),
+	inferno = Color3.fromRGB(255, 150, 60),
+	flamewave = Color3.fromRGB(255, 120, 45),
+	chill = Color3.fromRGB(170, 225, 255),
+	frost = Color3.fromRGB(170, 225, 255),
+	hail = Color3.fromRGB(190, 235, 255),
+	frostnova = Color3.fromRGB(200, 240, 255),
+	frostlance = Color3.fromRGB(170, 225, 255),
+	soul = Color3.fromRGB(110, 255, 170),
+	graves = Color3.fromRGB(150, 255, 190),
+	soulnova = Color3.fromRGB(110, 255, 170),
+	soulbeam = Color3.fromRGB(150, 255, 200),
 }
 
 ---------------------------------------------------------------- Mission 3's crystal effects (wiki/entities/mission-3-enemies.md)
@@ -1284,6 +1300,305 @@ function LINE_LANDINGS.dive(a, b)
 	sfx("dash", a:Lerp(b, 0.5), 0.8, 0.7)
 end
 
+---------------------------------------------------------------- the endless tower's fire, frost and soulfire (wiki/entities/tower-enemies.md)
+-- Fire and soulfire are the enchant auras' calm flame flipbook (EnchantAssets.flame) played hot and quick: white at the
+-- heart, the element's colour, then a dark ember; frost is glass spikes, a mist of the soft glow and sparkles.
+
+local EnchantAssets = require(script.Parent:WaitForChild("EnchantAssets"))
+local EMBER = Color3.fromRGB(255, 150, 60)
+local LAVA = Color3.fromRGB(255, 96, 30)
+local ICE = Color3.fromRGB(175, 228, 255)
+local SOUL = Color3.fromRGB(110, 255, 170)
+
+local function hotSequence(color)
+	local h, s, v = color:ToHSV()
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHSV(h, s * 0.5, 1)), -- pale, not white: soulfire must read green
+		ColorSequenceKeypoint.new(0.3, color),
+		ColorSequenceKeypoint.new(1, Color3.fromHSV(h, math.min(1, s * 1.1), v * 0.35)),
+	})
+end
+
+-- A flame emitter on parent: `size` studs tall tongues, `rate` a second (0: bursts only), living `life` seconds.
+local function flames(parent, color, size, rate, life, speed, spread)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "Flames"
+	pe.Texture = EnchantAssets.flame
+	pe.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	pe.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	pe.Color = hotSequence(color)
+	pe.LightEmission = 0.7
+	pe.LightInfluence = 0
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.55), NumberSequenceKeypoint.new(0.35, size),
+		NumberSequenceKeypoint.new(1, size * 0.45) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.65, 0.25),
+		NumberSequenceKeypoint.new(1, 1) })
+	pe.Lifetime = NumberRange.new(life * 0.7, life)
+	pe.Speed = NumberRange.new(speed * 0.5, speed)
+	pe.SpreadAngle = Vector2.new(spread or 180, spread or 180)
+	pe.Rotation = NumberRange.new(-25, 25)
+	pe.RotSpeed = NumberRange.new(-30, 30)
+	pe.Rate = rate
+	pe.Parent = parent
+	return pe
+end
+
+local function glowLight(parent, color, range, brightness)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = parent
+	return light
+end
+
+-- Fire (or soulfire) bursting out at pos: tongues flung out and up, a flash, glowing motes. light: with a flash of light.
+local function flameBurst(pos, color, size, count, light)
+	local holder = at(pos, 2)
+	local pe = flames(holder, color, size, 0, 0.55, size * 5, 180)
+	pe.Acceleration = Vector3.new(0, size * 4, 0)
+	pe.Drag = 5
+	if size >= 4 then
+		pe.LightEmission = 0.45 -- a big burst's many tongues add up to white
+	end
+	pe:Emit(count)
+	if light ~= false then
+		local l = glowLight(holder, color, size * 7, 3)
+		tween(l, 0.7, { Brightness = 0 })
+	end
+	colorPuff(pos, color, math.floor(count * 0.8), size * 6)
+end
+
+-- Frost mist rolling out over the floor from pos.
+local function frostMist(pos, radius, count)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = EnchantAssets.soft
+	pe.Color = ColorSequence.new(Color3.fromRGB(230, 245, 255))
+	pe.LightEmission = 0.25
+	pe.LightInfluence = 0.4
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, radius * 0.25), NumberSequenceKeypoint.new(1, radius * 0.6) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	pe.Lifetime = NumberRange.new(1.1, 1.9)
+	pe.Speed = NumberRange.new(radius * 0.5, radius * 1.1)
+	pe.Drag = 3
+	pe.SpreadAngle = Vector2.new(80, 80) -- out along the floor more than up
+	pe.Acceleration = Vector3.new(0, -3, 0)
+	pe.Rate = 0
+	pe.Parent = at(pos + UP, 2.5)
+	pe:Emit(count)
+	colorPuff(pos + UP, ICE, math.floor(count * 1.5), radius * 2)
+end
+
+-- A burning rock falling out of the sky onto `to` over `seconds`, trailing flames.
+local function fallMeteor(to, seconds, size)
+	local start = to + Vector3.new(22, 85, 12)
+	local rock = newPart({ Name = "Meteor", Material = Enum.Material.Basalt, Color = Color3.fromRGB(56, 40, 34), Size = Vector3.one * size,
+		CFrame = CFrame.new(start) * CFrame.Angles(math.random() * 6, math.random() * 6, 0) })
+	local core = newPart({ Name = "MeteorCore", Shape = Enum.PartType.Ball, Color = LAVA, Transparency = 0.15, Size = Vector3.one * size * 1.08,
+		CFrame = rock.CFrame })
+	flames(core, LAVA, size * 1.7, 70, 0.45, 2, 25)
+	glowLight(core, EMBER, size * 6, 3)
+	local finish = CFrame.new(to + UP * size * 0.4)
+	tween(rock, seconds, { CFrame = finish * CFrame.Angles(4, 3, 1) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(core, seconds, { CFrame = finish }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	if seconds > 0.3 then
+		task.delay(seconds - 0.3, sfx, "meteor_fall", to, 1.1 + math.random() * 0.2, 0.55)
+	end
+	Debris:AddItem(rock, seconds + 0.05)
+	Debris:AddItem(core, seconds + 0.05)
+end
+
+-- A hailstone the size of a boulder falling onto `to`, glittering.
+local function fallHail(to, seconds, size)
+	local ice = newPart({ Name = "Hailstone", Material = Enum.Material.Glass, Transparency = 0.12, Color = ICE,
+		Size = Vector3.new(size, size * 0.85, size * 1.1), CFrame = CFrame.new(to + Vector3.new(-14, 80, 10)) * CFrame.Angles(0.4, math.random() * 6, 0.3) })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = SPARKLES
+	pe.Color = ColorSequence.new(ICE)
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.5), NumberSequenceKeypoint.new(1, 0) })
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Lifetime = NumberRange.new(0.3, 0.5)
+	pe.Rate = 60
+	pe.Speed = NumberRange.new(0.5, 1.5)
+	pe.Parent = ice
+	tween(ice, seconds, { CFrame = CFrame.new(to + UP * size * 0.4) * CFrame.Angles(1.4, 2, 0.6) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	Debris:AddItem(ice, seconds + 0.05)
+end
+
+-- Bony hands clawing up out of the floor round pos, then sinking back.
+local function graveHands(pos, radius)
+	local bone = Color3.fromRGB(214, 204, 168)
+	for i = 1, math.max(5, math.floor(radius * 1.3)) do
+		local a = (i + math.random() * 0.5) / math.max(5, math.floor(radius * 1.3)) * math.pi * 2
+		local spot = pos + Vector3.new(math.cos(a), 0, math.sin(a)) * radius * (0.25 + math.random() * 0.65)
+		local h = 3.2 + math.random() * 2
+		local lean = CFrame.Angles(math.random() * 0.7 - 0.35, math.random() * 6.28, math.random() * 0.7 - 0.35)
+		local arm = newPart({ Name = "GraveHand", Material = Enum.Material.SmoothPlastic, Color = bone, Size = Vector3.new(0.5, h, 0.5),
+			CFrame = CFrame.new(spot) * lean * CFrame.new(0, -h / 2 - 0.5, 0) })
+		local hand = newPart({ Name = "GravePalm", Material = Enum.Material.SmoothPlastic, Color = bone, Size = Vector3.new(1.2, 0.9, 0.35),
+			CFrame = arm.CFrame * CFrame.new(0, h / 2 + 0.3, 0) })
+		local up = CFrame.new(spot) * lean * CFrame.new(0, h * 0.35, 0)
+		tween(arm, 0.14, { CFrame = up }, Enum.EasingStyle.Back)
+		tween(hand, 0.14, { CFrame = up * CFrame.new(0, h / 2 + 0.3, 0) * CFrame.Angles(0.5, 0, 0) }, Enum.EasingStyle.Back)
+		task.delay(1.1, function()
+			local down = CFrame.new(spot) * lean * CFrame.new(0, -h, 0)
+			tween(arm, 0.45, { CFrame = down, Transparency = 1 })
+			tween(hand, 0.45, { CFrame = down, Transparency = 1 })
+		end)
+		Debris:AddItem(arm, 1.7)
+		Debris:AddItem(hand, 1.7)
+	end
+end
+
+-- An arc of claws raking the floor in front of an enemy: a crescent of light that sweeps and fades.
+local function rake(at0, radius, color)
+	local base = CFrame.new(GroundSurface.at(at0, radius, 0.4)) * FLAT
+	local disc = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, radius * 0.6, radius * 0.6), CFrame = base, Color = color, Transparency = 0.25 })
+	tween(disc, 0.3, { Size = Vector3.new(0.25, radius * 2, radius * 2), Transparency = 1 })
+	Debris:AddItem(disc, 0.35)
+end
+
+function LANDINGS.scorch(at0, d)
+	flameBurst(at0 + UP, LAVA, 1.6, 14, false)
+	rake(at0, d.radius, EMBER)
+	sfx("impact_Fire", at0, 1.15, 0.7)
+end
+function LANDINGS.chill(at0, d)
+	for _ = 1, 2 do
+		crystalSpike(at0 + Vector3.new(math.random(-12, 12) / 10, 0, math.random(-12, 12) / 10), 1.8 + math.random(), ICE, 0.45)
+	end
+	rake(at0, d.radius, ICE)
+	colorPuff(at0 + UP, ICE, 18, 14)
+	sfx("impact_Frost", at0, 1.1, 0.7)
+end
+function LANDINGS.magma(at0, d)
+	shockRing(at0, d.radius * 1.15, LAVA, 0.45)
+	flameBurst(at0 + UP * 1.5, LAVA, d.radius * 0.32, 36)
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2 + math.random() * 0.5
+		task.delay(0.03 * i, flameBurst, at0 + Vector3.new(math.cos(a), 0, math.sin(a)) * d.radius * 0.65 + UP, LAVA, d.radius * 0.2, 10, false)
+	end
+	sfx("heavy_boom", at0, 0.85, 1)
+	sfx("impact_Fire", at0, 0.8, 0.9)
+	Effects.shake(1.4, at0, 90)
+end
+function LANDINGS.meteor(at0, d)
+	shockRing(at0, d.radius * 1.2, EMBER, 0.4)
+	flameBurst(at0 + UP * 1.5, LAVA, d.radius * 0.45, 30)
+	sfx("heavy_boom", at0, 0.95 + math.random() * 0.2, 0.8)
+	sfx("impact_Fire", at0, 0.9, 0.7)
+	Effects.shake(1, at0, d.radius * 5)
+end
+function LANDINGS.inferno(at0, d)
+	shockRing(at0, d.radius * 1.1, EMBER, 0.6)
+	shockRing(at0, d.radius * 0.6, Color3.fromRGB(255, 220, 140), 0.45)
+	flameBurst(at0 + UP * 3, LAVA, 7, 50)
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		task.delay(0.02 * i, flameBurst, at0 + Vector3.new(math.cos(a), 0, math.sin(a)) * d.radius * 0.8 + UP, LAVA, 4, 12, i % 3 == 0)
+	end
+	sfx("nova", at0, 0.8, 1, "Fire", 160)
+	sfx("shock_wave", at0, 0.7, 1, nil, 160)
+	Effects.shake(2.2, at0, 150)
+end
+function LANDINGS.frost(at0, d)
+	shockRing(at0, d.radius * 1.15, ICE, 0.45)
+	spikeRing(at0, d.radius, 5.5, ICE, true)
+	frostMist(at0, d.radius, 18)
+	sfx("heavy_boom", at0, 0.9, 0.9)
+	sfx("shatter", at0, 0.75, 0.9)
+	Effects.shake(1.5, at0, 90)
+end
+function LANDINGS.hail(at0, d)
+	for _ = 1, 3 do
+		crystalSpike(at0 + Vector3.new(math.random(-18, 18) / 10, 0, math.random(-18, 18) / 10), 2.4 + math.random() * 1.5, ICE, 0.6)
+	end
+	frostMist(at0, d.radius, 8)
+	sfx("shatter", at0, 0.85 + math.random() * 0.25, 0.8)
+	Effects.shake(0.8, at0, d.radius * 4)
+end
+function LANDINGS.frostnova(at0, d)
+	shockRing(at0, d.radius * 1.1, ICE, 0.65)
+	shockRing(at0, d.radius * 0.55, Color3.fromRGB(255, 255, 255), 0.45)
+	spikeRing(at0, d.radius, 7.5, ICE, true)
+	frostMist(at0, d.radius, 30)
+	sfx("nova", at0, 0.75, 1, "Frost", 160)
+	sfx("shatter", at0, 0.6, 1, nil, 160)
+	Effects.shake(2.2, at0, 150)
+end
+function LANDINGS.soul(at0, d)
+	rake(at0, d.radius, SOUL)
+	flameBurst(at0 + UP, SOUL, d.radius * 0.3, 18, false)
+	sfx("impact_Shadow", at0, 0.9, 0.85)
+	Effects.shake(0.8, at0, d.radius * 4)
+end
+function LANDINGS.graves(at0, d)
+	graveHands(at0, d.radius)
+	flameBurst(at0 + UP * 0.5, SOUL, 2, 14, false)
+	sfx("rock_rise", at0, 0.9, 0.85)
+	sfx("impact_Shadow", at0, 0.75, 0.6)
+end
+function LANDINGS.soulnova(at0, d)
+	shockRing(at0, d.radius * 1.1, SOUL, 0.65)
+	shockRing(at0, d.radius * 0.55, Color3.fromRGB(220, 255, 235), 0.45)
+	flameBurst(at0 + UP * 3, SOUL, 7, 50)
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		task.delay(0.02 * i, flameBurst, at0 + Vector3.new(math.cos(a), 0, math.sin(a)) * d.radius * 0.8 + UP, SOUL, 4, 12, i % 3 == 0)
+	end
+	sfx("nova", at0, 0.7, 1, "Shadow", 160)
+	sfx("sub_drop", at0, 0.8, 1, nil, 160)
+	Effects.shake(2.4, at0, 160)
+end
+
+function LINE_LANDINGS.flamewave(a, b, d)
+	local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length = dir.Magnitude
+	dir = dir.Unit
+	sfx("cine_whoosh", a, 0.8, 0.8)
+	sfx("impact_Fire", a:Lerp(b, 0.3), 0.75, 0.8)
+	for i = 0, math.floor(length / 3.5) do
+		local spot = a + dir * (i * 3.5 + 1.5) + UP * 0.5
+		task.delay(i * 0.035, flameBurst, spot, LAVA, d.width * 0.42, 9, i % 4 == 0)
+	end
+	Effects.shake(1, a:Lerp(b, 0.3), 70)
+end
+function LINE_LANDINGS.frostlance(a, b, d)
+	local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local length = dir.Magnitude
+	dir = dir.Unit
+	sfx("rock_rise", a:Lerp(b, 0.4), 1.2, 0.8)
+	sfx("shatter", a:Lerp(b, 0.3), 0.85, 0.8)
+	for i = 0, math.floor(length / 3.2) do
+		local spot = a + dir * (i * 3.2 + 1.5) + Vector3.new((math.random() - 0.5) * d.width * 0.5, 0, 0)
+		task.delay(i * 0.022, crystalSpike, spot, 4 + math.random() * 3.5, ICE, 0.8)
+		if i % 4 == 0 then
+			task.delay(i * 0.022, frostMist, spot, 3, 3)
+		end
+	end
+	Effects.shake(1, a:Lerp(b, 0.3), 70)
+end
+function LINE_LANDINGS.soulbeam(a, b, d)
+	local from = typeof(d.origin) == "Vector3" and d.origin or a + UP * 10
+	local to = b + UP * 1.5
+	local length = (to - from).Magnitude
+	local beam = newPart({ Name = "SoulBeam", Color = Color3.fromRGB(210, 255, 225), Transparency = 0.05,
+		Size = Vector3.new(d.width * 0.5, d.width * 0.5, length), CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to) })
+	local glowBeam = newPart({ Name = "SoulGlow", Color = SOUL, Transparency = 0.55,
+		Size = Vector3.new(d.width * 1.3, d.width * 1.3, length), CFrame = beam.CFrame })
+	tween(beam, 0.5, { Size = Vector3.new(0.1, 0.1, length), Transparency = 1 })
+	tween(glowBeam, 0.5, { Size = Vector3.new(0.2, 0.2, length), Transparency = 1 })
+	Debris:AddItem(beam, 0.55)
+	Debris:AddItem(glowBeam, 0.55)
+	flameBurst(b + UP, SOUL, 2.6, 18)
+	shockRing(b, 5, SOUL, 0.3)
+	sfx("zap", b, 0.6, 1)
+	sfx("beam_charge", from, 1.1, 0.6)
+	Effects.shake(1, b, 80)
+end
+
 -- The Behemoth's awakening and roars (EnemyService.wake): the world's part of what its pose shows.
 handlers.awaken = function(d)
 	local model = d.model
@@ -1350,6 +1665,10 @@ handlers.telegraph = function(d)
 		task.delay(math.max(0, d.delay - 0.55), fallOnto, base.Position, math.min(0.55, d.delay), KIND_COLOR.sporefall, 2.2)
 	elseif d.kind == "shardfall" then
 		task.delay(math.max(0, d.delay - 0.5), fallCrystal, base.Position, math.min(0.5, d.delay))
+	elseif d.kind == "meteor" then
+		task.delay(math.max(0, d.delay - 0.65), fallMeteor, base.Position, math.min(0.65, d.delay), math.max(2.2, d.radius * 0.5))
+	elseif d.kind == "hail" then
+		task.delay(math.max(0, d.delay - 0.55), fallHail, base.Position, math.min(0.55, d.delay), math.max(2, d.radius * 0.45))
 	end
 	task.delay(d.delay, function()
 		outer:Destroy()
@@ -1440,6 +1759,21 @@ local SHOTS = {
 	-- Mission 3: a Crystal Crawler's razor shard (a glass spike, nearly straight), a spore glob (Spore Stalker, Behemoth)
 	shard = { size = 1.4, color = Color3.fromRGB(130, 225, 255), material = Enum.Material.Glass, arc = 1.5, sound = "shatter", puff = 18 },
 	sporeglob = { size = 1.4, color = Color3.fromRGB(170, 245, 110), material = Enum.Material.Neon, arc = 8, sound = "impact_Nature", puff = 24 },
+	-- the endless tower (since 2026-12-16). flame: tongues of fire trailing it, so many studs tall (trail: their colour);
+	-- light: its glow's range; burst: flames flung out where it lands, so big; spike: a long point of ice flying point
+	-- first; huge: the Soulreaver Lich's soulfire orb, with a heart of light and a second ring where it lands
+	firebolt = { size = 1.1, color = Color3.fromRGB(255, 190, 90), material = Enum.Material.Neon, arc = 3, sound = "impact_Fire", puff = 16,
+		flame = 1.8, trail = LAVA, light = 9, burst = 1.4 },
+	lavaball = { size = 2.4, color = Color3.fromRGB(58, 40, 34), material = Enum.Material.Basalt, arc = 11, sound = "heavy_boom", puff = 26,
+		shake = 1.2, flame = 2.8, trail = LAVA, light = 12, burst = 2.4 },
+	fireball = { size = 2.8, color = Color3.fromRGB(255, 196, 110), material = Enum.Material.Neon, arc = 4, sound = "impact_Fire", puff = 30,
+		shake = 1.1, flame = 4.2, trail = LAVA, light = 18, burst = 3.4 },
+	iceshard = { size = 1.3, color = ICE, material = Enum.Material.Glass, arc = 2, sound = "shatter", puff = 16, spike = true },
+	icicle = { size = 1.9, color = ICE, material = Enum.Material.Glass, arc = 0.8, sound = "shatter", puff = 22, spike = true, mist = true },
+	soulbolt = { size = 1.1, color = Color3.fromRGB(190, 255, 215), material = Enum.Material.Neon, arc = 2, sound = "impact_Shadow", puff = 16,
+		flame = 1.7, trail = SOUL, light = 9, burst = 1.3 },
+	greenfire = { size = 6, color = Color3.fromRGB(50, 215, 110), material = Enum.Material.Neon, arc = 9, sound = "impact_Shadow", puff = 40,
+		shake = 2.2, flame = 9, trail = SOUL, light = 30, burst = 6.5, huge = true },
 }
 
 handlers.enemyShot = function(d)
@@ -1447,10 +1781,35 @@ handlers.enemyShot = function(d)
 	local to = GroundSurface.at(d.to, 1, look.size * 0.4)
 	local ball = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * look.size,
 		Color = look.color, Material = look.material, Position = d.from })
-	if d.kind == "shard" then
+	if d.kind == "shard" or look.spike then
 		ball.Shape = Enum.PartType.Block
 		ball.Size = Vector3.new(look.size * 0.5, look.size * 0.5, look.size * 2.2)
 		ball.Transparency = 0.1
+	elseif look.flame then -- a ball of fire or soulfire: a bright heart in its own flames, lighting the floor
+		ball.Transparency = if look.huge then 0.4 else 0.15
+		if look.material ~= Enum.Material.Neon then -- the Brute's molten boulder: dark rock in a glowing shell
+			ball.Shape = Enum.PartType.Block
+			ball.Size = Vector3.new(look.size, look.size * 0.85, look.size * 0.95)
+			ball.Transparency = 0
+			local shell = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * look.size * 1.15, Color = look.trail, Transparency = 0.45,
+				CFrame = ball.CFrame })
+			local weld = Instance.new("WeldConstraint")
+			shell.Anchored = false
+			shell.Massless = true
+			weld.Part0, weld.Part1, weld.Parent = ball, shell, shell
+		end
+		local trail = flames(ball, look.trail, look.flame, if look.huge then 90 else 55, if look.huge then 0.7 else 0.4, look.flame * 0.25, 40)
+		trail.Acceleration = Vector3.new(0, look.flame, 0)
+		glowLight(ball, look.trail, look.light, if look.huge then 4 else 2.5)
+		if look.huge then
+			local heart = newPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * look.size * 0.45, Color = Color3.fromRGB(170, 255, 200), Transparency = 0.3,
+				CFrame = ball.CFrame })
+			local weld = Instance.new("WeldConstraint")
+			heart.Anchored = false
+			heart.Massless = true
+			weld.Part0, weld.Part1, weld.Parent = ball, heart, heart
+			sfx("sig_VoidLance", d.from, 0.8, 0.7, nil, 120)
+		end
 	elseif look.material ~= Enum.Material.Neon then
 		ball.Shape = Enum.PartType.Block
 		ball.Size = Vector3.new(look.size, look.size * 0.8, look.size * 0.9)
@@ -1473,15 +1832,34 @@ handlers.enemyShot = function(d)
 	conn = RunService.RenderStepped:Connect(function()
 		local t = math.clamp((os.clock() - start) / d.flight, 0, 1)
 		local pos = d.from:Lerp(to, t) + Vector3.new(0, look.arc * 4 * t * (1 - t), 0)
-		ball.CFrame = if d.kind == "shard" then CFrame.lookAt(pos, to + UP * 0.5)
-			else CFrame.new(pos) * (if d.kind == "boulder" then spin * CFrame.Angles(t * 9, t * 5, 0) else CFrame.identity)
+		ball.CFrame = if d.kind == "shard" or look.spike then CFrame.lookAt(pos, to + UP * 0.5)
+			else CFrame.new(pos) * (if d.kind == "boulder" or d.kind == "lavaball" then spin * CFrame.Angles(t * 9, t * 5, 0) else CFrame.identity)
 		if t >= 1 then
 			conn:Disconnect()
+			for _, part in ball:GetConnectedParts() do
+				if part ~= ball then
+					part:Destroy()
+				end
+			end
 			ball:Destroy()
-			colorPuff(to + UP, look.color, look.puff, 20)
+			colorPuff(to + UP, look.trail or look.color, look.puff, 20)
 			sfx(look.sound, to, 0.9 + math.random() * 0.2, 0.8)
+			if look.burst then
+				flameBurst(to + UP * look.burst * 0.4, look.trail, look.burst, if look.huge then 40 else 22)
+				shockRing(to, look.burst * 2.6, look.trail, 0.4)
+				if look.huge then
+					shockRing(to, look.burst * 4.5, Color3.fromRGB(220, 255, 235), 0.7)
+					sfx("sub_drop", to, 0.9, 0.9, nil, 160)
+				end
+			end
+			if look.spike then
+				crystalSpike(to, look.size * 1.4, ICE, 0.5)
+				if look.mist then
+					frostMist(to, 3, 4)
+				end
+			end
 			if look.shake then
-				Effects.shake(look.shake, to, 50)
+				Effects.shake(look.shake, to, if look.huge then 120 else 50)
 			end
 		end
 	end)
@@ -1527,9 +1905,46 @@ local function sporeCloud(d)
 end
 
 -- A Venom Spitter's puddle: a pool of glowing venom with bubbles that lasts d.seconds.
+-- A patch of fire (the tower's Cinder Scamps, Brutes and the Djinn) or soulfire (the Soulreaver Lich's orbs): scorched
+-- ground glowing under tongues of flame and rising embers, lit, for d.seconds.
+local function firePatch(d, color, scorch)
+	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.1)) * FLAT
+	local diameter = d.radius * 2
+	local burnt = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 1, 1), CFrame = base, Color = scorch,
+		Material = Enum.Material.SmoothPlastic, Transparency = 0.2 })
+	local glow = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 1, 1), CFrame = base, Color = color, Transparency = 0.6 })
+	tween(burnt, 0.25, { Size = Vector3.new(0.1, diameter, diameter) })
+	tween(glow, 0.25, { Size = Vector3.new(0.12, diameter * 0.8, diameter * 0.8) })
+	local pe = flames(glow, color, math.clamp(d.radius * 0.45, 1.6, 3.6), 7 * d.radius, 0.9, 1.2, 10)
+	pe.Shape = Enum.ParticleEmitterShape.Cylinder
+	pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	pe.EmissionDirection = Enum.NormalId.Right -- the cylinder lies flat: its axis (X) points up
+	pe.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp
+	pe.Acceleration = Vector3.new(0, 3, 0)
+	local light = glowLight(glow, color, d.radius * 2.6, 1.6)
+	local loop = sfxLoop("vortex_Fire", glow, 0.25)
+	task.delay(d.seconds, function()
+		pe.Enabled = false
+		if loop then
+			tween(loop, 0.4, { Volume = 0 })
+		end
+		tween(light, 0.6, { Brightness = 0 })
+		tween(glow, 0.6, { Transparency = 1 })
+		tween(burnt, 1, { Transparency = 1 })
+		Debris:AddItem(glow, 1.4)
+		Debris:AddItem(burnt, 1.2)
+	end)
+end
+
 handlers.hazard = function(d)
 	if d.kind == "spores" then
 		sporeCloud(d)
+		return
+	elseif d.kind == "fire" then
+		firePatch(d, LAVA, Color3.fromRGB(38, 24, 20))
+		return
+	elseif d.kind == "soulfire" then
+		firePatch(d, SOUL, Color3.fromRGB(18, 34, 28))
 		return
 	end
 	local base = CFrame.new(GroundSurface.at(d.pos, d.radius, 0.12)) * FLAT
@@ -1617,6 +2032,54 @@ handlers.enemyRoar = function(d)
 	local ring = newPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4, 4), CFrame = base, Color = Color3.fromRGB(220, 120, 255), Transparency = 0.2 })
 	tween(ring, 0.9, { Size = Vector3.new(0.4, 90, 90), Transparency = 1 })
 	Debris:AddItem(ring, 1)
+end
+
+-- A tower boss gathering an attack (since 2026-12-16): a ball of fire, frost or soulfire swells at its muzzle (its staff's
+-- head, over the Lich's hands) for d.seconds, then the shot leaves from there.
+handlers.enemyCharge = function(d)
+	local model = d.model
+	local root = model and model.PrimaryPart
+	if not root or typeof(d.offset) ~= "Vector3" then
+		return
+	end
+	local color = if d.kind == "soul" then SOUL elseif d.kind == "frost" then ICE else LAVA
+	local size = d.size or 3
+	-- the ball itself a deeper shade than its flames: a bright Neon ball this big blooms to white
+	local core = if d.kind == "soul" then Color3.fromRGB(50, 215, 110) elseif d.kind == "frost" then ICE else Color3.fromRGB(255, 120, 40)
+	local ball = newPart({ Name = "Charge", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, Color = core,
+		Transparency = if d.kind == "frost" then 0.2 else 0.4,
+		Material = if d.kind == "frost" then Enum.Material.Glass else Enum.Material.Neon, CFrame = root.CFrame * CFrame.new(d.offset) })
+	local fx
+	if d.kind == "frost" then
+		fx = Instance.new("ParticleEmitter")
+		fx.Texture = SPARKLES
+		fx.Color = ColorSequence.new(ICE)
+		fx.LightEmission = 1
+		fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(1, 0) })
+		fx.Transparency = NumberSequence.new(0.1, 1)
+		fx.Lifetime = NumberRange.new(0.3, 0.6)
+		fx.Rate = 50
+		fx.Speed = NumberRange.new(-size * 2, -size) -- drawn in towards the ball
+		fx.Shape = Enum.ParticleEmitterShape.Sphere
+		fx.Parent = ball
+	else
+		fx = flames(ball, color, size * 0.9, 40, 0.45, size * 0.3, 180)
+	end
+	local light = glowLight(ball, color, size * 5, 3)
+	tween(ball, d.seconds, { Size = Vector3.one * size }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	sfx(if d.kind == "frost" then "suck" else "beam_charge", root.Position, if d.kind == "soul" then 0.7 else 0.9, 0.6, nil, 120)
+	local start = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		if not root.Parent or os.clock() - start >= d.seconds then
+			conn:Disconnect()
+			fx.Enabled = false
+			tween(light, 0.15, { Brightness = 0 })
+			ball:Destroy()
+			return
+		end
+		ball.CFrame = root.CFrame * CFrame.new(d.offset)
+	end)
 end
 
 -- Sent only to the player the lobby portal has just moved (PortalService).

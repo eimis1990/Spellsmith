@@ -1774,7 +1774,8 @@ local function fall()
 	Remotes.Tower:FireServer("devFall")
 end
 local function byStone()
-	local s = workspace.Map.Tower.JumpStone.Stone.Position
+	-- the stone streams in a moment after the lobby's spawn (seen 2026-12-16, back from stage 60): wait for it
+	local s = workspace.Map.Tower:WaitForChild("JumpStone", 10):WaitForChild("Stone", 10).Position
 	return CFrame.new(s.X - 6, 3.5, s.Z)
 end
 local function owned() -- the server's owned enemies: { type, owner, pos, home, hp, dormant }
@@ -2333,6 +2334,9 @@ table.insert(checks, { "tower: Continue, at the pad by the bridge or after a fal
 	assert(pad, "no Continue pad")
 	moveTo(CFrame.new(pad.Position + Vector3.new(0, 3.5, 5)))
 	local sign = pad:WaitForChild("ContinueSign", 5)
+	waitFor(function() -- the sign follows the new save a moment later (it said Stage 60 after a save at 59, 2026-12-16)
+		return sign and sign.Enabled and string.find(texts(sign), "Stage 8", 1, true) ~= nil
+	end, 4)
 	assert(sign and sign.Enabled and string.find(texts(sign), "Stage 8", 1, true), "the pad's sign says " .. (sign and texts(sign) or "nothing"))
 	assert(pad.ContinuePrompt.Enabled, "the pad's prompt is off")
 	Remotes.Tower:FireServer("continue") -- as its prompt does
@@ -2438,8 +2442,9 @@ table.insert(checks, { "tower: gates are green up to my best stage plus one and 
 	out()
 end, alone = true })
 
+-- all six bosses since 2026-12-16 (the Djinn at 40, the Titan at 50, the Lich at 60): run it alone, it takes minutes
 table.insert(checks, { "tower: boss stages: the boss with its minions, never past the cap, cleared when the boss falls", function()
-	for _, n in { 10, 20, 30 } do
+	for _, n in { 10, 20, 30, 40, 50, 60 } do
 		restored({ tower = { best = n - 1 }, level = 80 })
 		out()
 		moveTo(byStone())
@@ -2467,28 +2472,29 @@ table.insert(checks, { "tower: boss stages: the boss with its minions, never pas
 	out()
 end, alone = true })
 
-table.insert(checks, { "tower: the lap: past arena 30 comes stage 31 in arena 1, stronger, under the lobby's music", function()
-	restored({ tower = { best = 30 }, level = 80 })
+-- sixty arenas since 2026-12-16: the lap comes after arena 60 (after arena 30 until then)
+table.insert(checks, { "tower: the lap: past arena 60 comes stage 61 in arena 1, stronger, under the lobby's music", function()
+	restored({ tower = { best = 60 }, level = 80 })
 	out()
 	moveTo(byStone())
-	Remotes.Tower:FireServer("jump", 30)
+	Remotes.Tower:FireServer("jump", 60)
 	assert(waitFor(function()
-		return stage() == 30
-	end, 12), "no jump to 30")
+		return stage() == 60
+	end, 12), "no jump to 60")
 	win()
 	task.wait(1)
 	local lobby = game:GetService("SoundService"):FindFirstChild("Music_lobby")
 	assert(waitFor(function()
 		return lobby and lobby.Volume > 0
-	end, 6), "the lobby's music does not play in arena 30")
-	moveTo(arenaAt(30) + Vector3.new(0, 0, -64))
+	end, 6), "the lobby's music does not play in arena 60")
+	moveTo(arenaAt(60) + Vector3.new(0, 0, -64))
 	assert(waitFor(function()
-		return stage() == 31 and CastZones.towerArena(here()) == 1
-	end, 15), "no stage 31 in arena 1")
+		return stage() == 61 and CastZones.towerArena(here()) == 1
+	end, 15), "no stage 61 in arena 1")
 	assert(waitFor(function()
 		return #mineOwned() == 3
-	end, 5) and mineOwned()[1].hp > 35, "stage 31's slimes are not stronger")
-	assert(string.find(texts(gates().Gate2), "32", 1, true), "gate 2 does not say 32 on the second lap")
+	end, 5) and mineOwned()[1].hp > 35, "stage 61's slimes are not stronger")
+	assert(string.find(texts(gates().Gate2), "62", 1, true), "gate 2 does not say 62 on the second lap")
 	out()
 end, alone = true })
 

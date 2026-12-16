@@ -33,8 +33,9 @@ function Stages.boss(n)
 	return nil
 end
 
--- The regular enemies of stage n, in the order they appear: the mix for its place in its ten, or on a boss stage
--- bossMinions of the theme's first enemy; cut, first type first, so the list and the boss never pass maxEnemies.
+-- The regular enemies of stage n, in the order they appear: the mix for its place in its ten (the theme's own mix when
+-- it has one, since 2026-12-16: the Inferno has two kinds), or on a boss stage bossMinions of the theme's first enemy;
+-- cut, first type first, so the list and the boss never pass maxEnemies.
 function Stages.enemies(n)
 	local t, theme = T(), Stages.theme(n)
 	local list = {}
@@ -44,9 +45,9 @@ function Stages.enemies(n)
 			table.insert(list, theme.enemies[1])
 		end
 	else
-		local mix = t.mix[(Stages.arena(n) - 1) % 10 + 1]
+		local mix = (theme.mix or t.mix)[(Stages.arena(n) - 1) % 10 + 1]
 		for i, count in ipairs(mix) do
-			for _ = 1, count do
+			for _ = 1, if theme.enemies[i] then count else 0 do
 				table.insert(list, theme.enemies[i])
 			end
 		end

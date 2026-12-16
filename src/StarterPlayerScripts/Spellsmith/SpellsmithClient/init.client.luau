@@ -414,8 +414,10 @@ local ctx = {
 	maxMana = maxMana,
 	slotPressed = selectSlot,
 	swap = swap,
-	gear = function(action, id) -- "buy" or "equip" at the merchant; the DEV buttons in Studio
-		Remotes.Gear:FireServer(action, id)
+	-- "buy" or "equip" at the merchant; the DEV buttons in Studio; the Wizard Gear window's "carry" sends the slot as
+	-- `extra` (until 2026-12-16 the third value was dropped here, so Equip in the window did nothing)
+	gear = function(action, id, extra)
+		Remotes.Gear:FireServer(action, id, extra)
 	end,
 	market = function(action, a, b) -- the Spells Market: "buy" (kind, id), "equip" (ready spell id, slot); DEV buttons
 		Remotes.Market:FireServer(action, a, b)

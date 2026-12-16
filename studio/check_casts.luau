@@ -2684,6 +2684,39 @@ table.insert(checks, { "gear: the Gear button opens the window; the forge enchan
 	assert(not pg.SpellsmithGear.Enabled, "the close button did not close the window")
 end, alone = true })
 
+-- the window's own way to fill an empty weapon slot, clicked through (since 2026-12-16: the client dropped the slot on
+-- its way to the server, so Equip did nothing, while the request sent straight from the checks worked)
+table.insert(checks, { "gear: the window's Change and Equip put a new wand in an empty weapon slot", function()
+	local s = restored({ owned = TWO_WANDS })
+	assert(s.carry >= 2 and s.carried[1] == "Wand01" and s.carried[2] == nil, "the test save has no empty Weapon II (carry " .. tostring(s.carry) .. ")")
+	calm()
+	ask("click SpellsmithMetaHUD.Grid.Gear.Button")
+	assert(waitFor(function()
+		return pg:FindFirstChild("SpellsmithGear") ~= nil and pg.SpellsmithGear.Enabled
+	end, 3), "the Wizard Gear window did not open")
+	local page = pg.SpellsmithGear.Stage.Body.Gear
+	ask("click SpellsmithGear.Stage.Body.Gear.Right.w2.Plate")
+	assert(waitFor(function()
+		return string.find(texts(page.Pane.Detail), "Empty slot", 1, true) ~= nil
+	end, 2), "Weapon II's pane does not say Empty slot")
+	ask("click SpellsmithGear.Stage.Body.Gear.Pane.Detail.Change")
+	assert(waitFor(function()
+		return page.Pane.Change.Visible and page.Pane.Change.List:FindFirstChild("Wand02") ~= nil
+	end, 2), "the Change list does not offer Wand II")
+	assert(page.Pane.Change.List:FindFirstChild("Wand01") == nil, "the Change list offers the wand Weapon I carries")
+	ask("click SpellsmithGear.Stage.Body.Gear.Pane.Change.List.Wand02.Plate")
+	local n = snapshots
+	ask("click SpellsmithGear.Stage.Body.Gear.Pane.Change.Buy")
+	assert(waitFor(function()
+		return snapshots > n and snapshot.carried[2] == "Wand02"
+	end, 3), "Equip left Weapon II with " .. tostring(snapshot.carried[2]))
+	assert(snapshot.carried[1] == "Wand01" and snapshot.active == 1, "Weapon I or the wand in hand changed")
+	assert(waitFor(function()
+		return string.find(texts(page.Right.w2), GearConfig.item("Wand02").name, 1, true) ~= nil
+	end, 2), "Weapon II's card does not name " .. GearConfig.item("Wand02").name)
+	ask("click SpellsmithGear.Stage.Close")
+end, alone = true })
+
 local report, failed = {}, 0
 Remotes.DevUnlockAll:FireServer()
 task.wait(1)

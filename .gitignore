@@ -73,6 +73,13 @@ raw/2026-12-15-screenshot-enemy-plates.webp
 # 2026-12-15: described on wiki/sources/feedback-2026-12-16-gear-and-enchanting.md
 raw/2026-12-16-art-rune-forge-reference.webp
 raw/2026-12-16-art-character-equipment-reference.webp
+# the owner's screenshots of the Wizard Gear window, the spell bar and the lobby (2026-12-16, later the same day): kept
+# on this PC, described on wiki/sources/feedback-2026-12-16-gear-window-and-casting.md
+raw/2026-12-16-screenshot-gear-avatar.webp
+raw/2026-12-16-screenshot-gear-empty-slot.webp
+raw/2026-12-16-screenshot-gear-change-list.webp
+raw/2026-12-16-screenshot-spell-bar.webp
+raw/2026-12-16-screenshot-lobby-missions-portal.webp
 
 # Mission 2 enemies: the decimated, rigged GLBs, their textures, glow masks, renders and .blend are rebuilt by
 # assets/models/mission2_enemies/build.py from the owner's Tripo models; the uploaded ids are in Mission2EnemyData.luau

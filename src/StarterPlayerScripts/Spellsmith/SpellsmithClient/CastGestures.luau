@@ -275,6 +275,26 @@ local function staffArm(rig, root, dt, pose, weight)
 	end
 end
 
+-- A still copy of a wizard holding a staff, posed as where casting does not work (the lobby's carry: the arm down, the
+-- staff pointing ahead and down, as staffArm poses it there): the right arm's Transforms by joint, and on R6 the grip's.
+-- For the wizard's picture in the Wizard Gear window (ItemView, since 2026-12-16). nil when the rig lacks the joints.
+function Gestures.restingArm(char, grip)
+	if not (grip and grip.Part0) then return nil end
+	local motors = motorsOf(char)
+	local segmented = grip.Part0.Name == "RightHand"
+	if not motors.RightShoulder or (segmented and not (motors.RightElbow and motors.RightWrist)) then return nil end
+	local out = { [motors.RightShoulder] = jointRotation(motors.RightShoulder, IDLE_ARM) }
+	if segmented then
+		out[motors.RightElbow] = jointRotation(motors.RightElbow, IDLE_ELBOW)
+		local inForearm = (IDLE_ARM * IDLE_ELBOW):VectorToObjectSpace(IDLE_SHAFT)
+		out[motors.RightWrist] = jointRotation(motors.RightWrist, CFrame.fromRotationBetweenVectors(grip.C0.UpVector, inForearm))
+	else
+		local inGrip = (IDLE_ARM * grip.C0.Rotation):VectorToObjectSpace(IDLE_SHAFT)
+		out[grip] = CFrame.fromRotationBetweenVectors(Vector3.yAxis, inGrip)
+	end
+	return out
+end
+
 -- Holds a pose (a name in HOLDS) on a character until untilClock (os.clock()); a cast's gesture plays over it. Called
 -- again, it moves the end; Gestures.hold(char, nil) lets it go now.
 function Gestures.hold(char, name, untilClock)

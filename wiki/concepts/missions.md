@@ -2,7 +2,7 @@
 type: concept
 tags: [map, progression, combat, ui, architecture]
 aliases: [Missions, Mission run, Run, Loading screen, Cutscene, Cinematic, Mission complete, Completion view, Objective, Teleport, Place split]
-updated: 2026-12-15
+updated: 2026-12-17
 reviewed: true
 ---
 # Missions
@@ -23,7 +23,7 @@ Code: `MissionService.luau` (the run, the trip, the goal), `Config.Missions`, `C
 | 4. The run | The mission's enemies spawned when the run began: one per marker, 14 in Mission 1. A defeated enemy is gone for the rest of the run. The compass ribbon switches to the mission number. Below the top-right minimap and wallet, a slim parchment bar shows only the mission's name and Leave (since 2026-12-14), with a slot for each of the mission's Golden Keys under it, filled as keys are found ([[hud-and-spellbook]]). Until 2026-12-14 a tall objective panel there also showed "MISSION 1", the key and boss objectives and "Enemies defeated N / 14"; the loading screen and Mission Select still say the goal |
 | 5. Falling | A player who dies comes back at the trail head after Roblox's respawn time, with everything they defeated still defeated. A boss that is still standing is back at full health |
 | 6. The goal | When the Crystal Guardian falls the run is complete. 2.5 s later the completion view opens |
-| 7. Completion | "Mission Complete!" with the time, enemies defeated, coins and XP from enemies, and the completion bonus: 150 coins the first time, 50 after ([[progression]]). "Return to the lobby" goes back; so does the view by itself after 20 s |
+| 7. Completion | "Mission Complete!" with the time, enemies defeated, coins and XP from enemies, essence from enemies (since 2026-12-17), and the completion bonus: 150 coins and 30 essence the first time, 50 coins and 10 essence after ([[progression]], [[gear-and-enchanting]]). "Return to the lobby" goes back; so does the view by itself after 20 s |
 | 8. Back | The lobby's wallpaper covers the view, the player is put on the lobby's spawn, and the run ends: what was still standing is removed. The next trip through the portal starts a new run with every enemy back |
 
 - **Leaving early**: "Leave" on the mission's bar, clicked twice within 3 s (the first click turns it to "Confirm?"), goes back to the lobby the same way, without the bonus.
@@ -70,12 +70,34 @@ Checked in Studio playtests on 2026-12-11 by setting and clearing the `Mission` 
 
 | What | In the map | What happens |
 |---|---|---|
-| Checkpoints | `Checkpoints`, pads (Mission 3: one, in the courtyard) | A player on the run within 7 studs of a pad comes back there when they fall (`run.respawn`, used by `arrival(player)`), instead of at the trail head; the pad lights and a toast says "Checkpoint reached" (`Fx` `checkpoint`) |
+| Checkpoints | `Checkpoints`, pads (Mission 3: one, in the courtyard; Mission 4: three) | A player on the run within 7 studs of a pad comes back there when they fall (`run.respawn`, used by `arrival(player)`), instead of at the trail head; the pad lights and a toast says "Checkpoint reached" (`Fx` `checkpoint`) |
 | Catch boxes | `VoidCatches`, invisible boxes with a `Return` point | A player inside one (fallen into Mission 3's chasm) is put back at its `Return`, 12 damage the poorer, with a notice |
-| A Reward Vault | `Vault`: `Barrier`, `Chest`, `ExitPortal` with a `Trigger` | When the boss falls, the barrier fades and the toast says so (`vaultOpen`); the chest pays `vaultCoins` once to each player (`Progression.treasure`, `vaultLooted`); stepping into the portal's trigger sends that player's completion view (`Mission.finish`), which comes by itself 120 s after the boss falls (`VAULT_WAIT`); without a vault it comes after 2.5 s, as before |
-| A puzzle | `PrismPuzzle` (`PrismPuzzle.luau`) | Set up afresh each run; its prompts work for players on the run; solved, it fires `prismSolved` (a short cinematic and a toast); the first visit to its `Area` toasts what to do (`prismIntro`) |
+| A Reward Vault | `Vault`: `Barrier`, `Chest`, `ExitPortal` with a `Trigger` | When the boss falls, the barrier fades and the toast says so (`vaultOpen`); the chest pays `vaultCoins` (and since 2026-12-17 `vaultEssence`) once to each player (`Progression.treasure`, `vaultLooted`); stepping into the portal's trigger sends that player's completion view (`Mission.finish`), which comes by itself 120 s after the boss falls (`VAULT_WAIT`); without a vault it comes after 2.5 s, as before |
+| A puzzle | `PrismPuzzle` (`PrismPuzzle.luau`), or Mission 4's `SluicePuzzle` | Set up afresh each run; its prompts work for players on the run; solved, it fires `prismSolved` (a short cinematic and a toast); the first visit to its `Area` toasts what to do (`prismIntro`) |
 
 The seal also wakes a sleeping boss: `AWAKEN_AT` (2.1 s) after the gate seals, as its cinematic reaches the boss, the server calls `EnemyService.awaken` ([[crystalline-spore-behemoth]]).
+
+**Essence** (since 2026-12-17, at the owner's word: [[feedback-2026-12-17-mission-4]]): every mission pays enchanting's currency ([[gear-and-enchanting]]). Each enemy pays it as in the tower, 1 × its strength (1 in a mission), a boss 20, a summons none (`Progression.onDefeat`); the completion pays the mission's `firstEssence` the first time and its `essence` after (`Progression.completeMission`); a Reward Vault's hoard pays `vaultEssence` beside its coins (`Progression.treasure`). Nothing multiplies it. The crystals fly to a counter on the mission's bar, between its name and Leave (`MissionController`); the completion view has a row "Essence from enemies" (the run's `stats.essence`) and shows the bonus's essence beside its coins.
+
+| Mission | Completion (first, after) | Vault |
+|---|---|---|
+| 1 Forest Path | 30, 10 | none |
+| 2 Whispering Mire | 45, 15 | none |
+| 3 Crystal Spore Grotto | 60, 20 | 15 (and 100 coins) |
+| 4 Frostfire Necropolis | 80, 30 | 25 (and 150 coins) |
+
+**Mission 4, the Frostfire Necropolis** (since 2026-12-17; `Config.Missions[4]`: folder `Mission4`, 3 Golden Keys, objective "Defeat the Soulreaver Lich", 650 coins the first time and 260 after, `vaultCoins` 150, `chests` "Titan's Throne", "Djinn's Forge" and "Frozen Crypt", a night `look` with an aurora). Its map is built by `studio/build_mission4.luau` after Layout B ([[mission-4-map]]); its enemies are the endless tower's ([[tower-enemies]]), its key guardians the [[glacial-titan]] and the [[pyroclastic-djinn]], its goal the [[soulreaver-lich]]. What came with it works for any mission:
+
+| What | Where | What happens |
+|---|---|---|
+| The mission's boss | `Config.Missions[n].boss` (a kind) | The run completes when that kind falls; other bosses (Mission 4's key guardians) do not complete it. A mission without `boss` completes at any boss's fall, as before |
+| A marker's strength | the marker's `Strength` attribute | The enemy is that much stronger or weaker, as a tower stage's ([[endless-tower]]): its health, its hits, its coins, XP and essence (Mission 4's guardians at 0.65) |
+| A sleeping boss | the marker's `Asleep` attribute | It waits where it stands until the seal's cinematic wakes it (`EnemyService.awaken`) with a short roar in its own colour (`roarColor`), and holds still until the camera is back with the player; hit in its sleep, it wakes at once. After a wipe it sleeps again at home, as the Behemoth does |
+| A catch's own words | a catch box's `Damage` and `Notice` | Its damage and its notice; without them 12 and "You tumbled into the crystal chasm!" |
+| The Lava Sluices | `SluicePuzzle` (`PrismPuzzle.luau`) | The prism puzzle in its lava style: the folder's `BeamStyle` "lava" draws a stream along the floor, a seal with `Melt` melts; its `HintText` and `SolvedText` are the tablet's lines |
+| A mission's own lines | `Config.Missions[n].texts` | The puzzle's intro and solved toasts, the vault's toast and the hoard's name; without them Mission 3's |
+
+The HUD's boss bar shows the nearest boss within 90 studs, since Mission 4 has three at once ([[hud-and-spellbook]]).
 
 **Mission 2, the Whispering Mire** (`Config.Missions[2]`: folder `Mission2`, 3 Golden Keys, objective "Defeat the Mycelium Overlord" since 2026-12-13 ("Explore Whispering Mire" before), 300 coins the first time and 120 after). Its map, zones and 20 enemies are on [[mission-2-map]]; its enemies on [[mission-2-enemies]]; its boss, the [[mycelium-overlord]], completes it. Its map is generated by `studio/build_mission2.luau` since 2026-12-13, and it has a sunset look of its own (above).
 
@@ -113,6 +135,17 @@ Shots are cuts; the first comes up as the loading screen lifts, and the last dip
 | The gate seals (a player passes it) | back at the gate as it slams, 2.1 s; low on the sleeping Behemoth as its eyes and heart ignite, 2.6 s; close and low as it rises and roars and spikes burst round it, 2.4 s (a shake); wide as it raises its fists and slams the arena, 2.7 s (a heavier shake) | "NO ESCAPE" · "The Runic Gate Seals Shut!"; "Something stirs at the heart of the grotto..."; "CRYSTALLINE SPORE BEHEMOTH" · "Colossus of the Crystal Spore Grotto"; "Shatter its crystal heart!" |
 
 Unlike Mission 2's, the boss's part is the server's (`EnemyService.wake`): every player sees it, and the cinematic's cues only shake the camera with the roar and the slam (`SEAL_SHAKES`). All of Mission 3's cinematics were watched in playtests (recorded), the arrival's last shot and sweep as stills.
+
+**The cinematics of Mission 4** (`Cutscene.luau`, from M4 = (12000, 0, −3000); since 2026-12-17)
+
+| When | Shots | Captions |
+|---|---|---|
+| Arrival | from the arrival pad up the camp's path towards the citadel; a high sweep from over the glacier to over the caldera; a push over the hub towards the sanctum | "MISSION 4" · "Frostfire Necropolis"; "Find three Golden Keys: the Titan's throne, the Djinn's forge and the frozen crypt"; "THE SOULREAVER'S SANCTUM" · the objective |
+| The Lava Sluices solved | on the crypt's ice door as it melts (a steam burst) | "THE ICE DOOR MELTS" · "The Frozen Crypt lies open" |
+| The gate opens (E with three keys) | in on the Soulreaver's Gate as the barrier lifts; through it up the grand stairs to the sanctum | "SOULREAVER'S GATE" · "The Threefold Seal Breaks!"; "THE LICH'S SANCTUM" · "Climb the stairs, if you dare" |
+| The gate seals (a player passes it) | back at the gate as it slams, 2.1 s; a push in on the Lich in its circle as the server wakes it and it roars (a green burst), 3.2 s | "NO ESCAPE" · "The Sanctum Gate Seals Shut!"; "SOULREAVER LICH" · "Master of the Frostfire Necropolis" |
+
+The ice door's and the seal's were recorded in a playtest (fired from the server); the arrival's and the gate's opening ran in the walkthrough but were not watched whole.
 
 The roar is played on the client that watches: the cinematic sets the boss's `Action` to Roar locally (`EnemyAnimation` poses it), with a violet burst, a deep boom and a shake; the server's next action takes over. Its camera points were checked as stills in Edit mode with the Overlord on its dais, and the whole seal cinematic recorded in a playtest (the event fired from the server). Mission 1's cinematics are unchanged.
 
@@ -161,6 +194,10 @@ The roar is played on the client that watches: the cinematic sets the boss's `Ac
 - **2026-12-15 — Joining has no least time.** On a lobby server the join screen lifts as soon as the player's progress has come and the ground round the spawn has streamed in; a move inside the endless tower likewise. Mission trips keep 5 s. *Why:* the first seconds are the ones Roblox counts ([[review-2026-12-15-first-minutes-and-market]]); the owner approved it with the tower's design after being told it reverses their request of 2026-12-12. *Instead of:* 5 s on joining too.
 - **2026-12-15 — The portal refuses nobody; its gate reads "Missions".** The mission gate stands north-west of the spawn as the co-op portal ([[lobby]]); setting off before the tutorial is done ends it ([[onboarding]]). *Why:* the new first minute; the sign becomes "Co-op Missions" with the co-op project. *Instead of:* the refusals for each tutorial step and the plate "Mission 1".
 - **2026-12-15 — A newer trip takes the loading screen over.** *Why:* the checks found a trip back to the lobby dropped while a mission's arrival still loaded, leaving that screen up. Only the newest of the tower's moves lands for the same reason ([[endless-tower]]). *Instead of:* ignoring a trip that comes during another.
+- **2026-12-17 — Every mission pays essence.** Its enemies as the tower's do, its completion (`firstEssence`, `essence`) and a vault's hoard (`vaultEssence`), shown on the bar's counter and in the completion view. *Why:* the owner: "missions should also reward players with those (we will need to update mission 1 to 3 too)" ([[feedback-2026-12-17-mission-4]]); enchanting should not need the tower alone. Supersedes, for missions, "Essence from the tower only" of 2026-12-16 ([[gear-and-enchanting]]). *Instead of:* essence from the tower alone.
+- **2026-12-17 — A mission names the boss that completes it.** `Config.Missions[n].boss`; until then any boss's fall completed the run. *Why:* Mission 4's key guardians are bosses too. *Instead of:* the guardians as regular enemies, without their boss bars.
+- **2026-12-17 — Markers can scale an enemy and put a boss to sleep.** `Strength` and `Asleep` on a marker. *Why:* the tower's bosses are tuned to be scaled, and Mission 4's guardians are weaker than its goal; a boss that waits asleep is in its circle when the seal's cinematic shows it, and does not attack a player frozen by the cinematic. *Instead of:* new kinds for the mission, or a wake only for the Behemoth.
+- **2026-12-17 — A mission's lines are data.** `Config.Missions[n].texts` for its puzzle's and vault's toasts. *Why:* Mission 3's lines were written into `MissionController`; a second puzzle and vault needed their own.
 
 ## Open questions
 
@@ -173,4 +210,4 @@ The roar is played on the client that watches: the cinematic sets the boss's `Ac
 
 ## Related
 
-[[endless-tower]] · [[level-structure]] · [[mission-1-forest-path]] · [[mission-2-map]] · [[mycelium-overlord]] · [[mission-3-map]] · [[crystalline-spore-behemoth]] · [[crystal-guardian]] · [[enemy-behavior]] · [[progression]] · [[lobby]] · [[hud-and-spellbook]] · [[gui-art]] · [[architecture]]
+[[endless-tower]] · [[level-structure]] · [[mission-1-forest-path]] · [[mission-2-map]] · [[mycelium-overlord]] · [[mission-3-map]] · [[crystalline-spore-behemoth]] · [[mission-4-map]] · [[soulreaver-lich]] · [[crystal-guardian]] · [[enemy-behavior]] · [[progression]] · [[lobby]] · [[hud-and-spellbook]] · [[gui-art]] · [[architecture]]

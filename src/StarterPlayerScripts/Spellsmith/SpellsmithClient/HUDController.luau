@@ -190,6 +190,7 @@ local MINIMAPS = {
 	mission1b = { image = HUDArt.minimapMission1B, x0 = 2776, x1 = 3224, z0 = -3424, z1 = -2864 },
 	mission2 = { image = HUDArt.minimapMission2, x0 = 5680, x1 = 6320, z0 = -3440, z1 = -2640 },
 	mission3 = { image = HUDArt.minimapMission3, x0 = 8640, x1 = 9360, z0 = -3336, z1 = -2584 },
+	mission4 = { image = HUDArt.minimapMission4, x0 = 11576, x1 = 12424, z0 = -3368, z1 = -2576 },
 	arena = { image = HUDArt.minimapArena, x0 = -3256, x1 = -2744, z0 = -256, z1 = 256 },
 }
 local COMPASS_MARKS = {
@@ -232,7 +233,7 @@ local function buildCompass(gui)
 end
 
 local function updateCompass(root)
-	local key = if root.Position.X > 7500 then "mission3" elseif root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b"
+	local key = if root.Position.X > 10500 then "mission4" elseif root.Position.X > 7500 then "mission3" elseif root.Position.X > 4500 then "mission2" elseif root.Position.X > 1500 then "mission1b"
 		elseif root.Position.X < -1500 then "arena" else "lobby"
 	local m = MINIMAPS[key]
 	if activeMinimapKey ~= key then
@@ -619,19 +620,21 @@ local function slowUpdate(char)
 	refs.chilled.Visible = player:GetAttribute("Chilled") == true and not refs.stunned.Visible
 	refs.spored.Visible = player:GetAttribute("Spored") == true and not refs.chilled.Visible and not refs.stunned.Visible
 
-	-- boss bar only while the player is near a boss (EnemyService marks one with Boss): the Crystal Guardian, the
-	-- Mycelium Overlord
-	local boss = nil
+	-- boss bar only while the player is near a boss (EnemyService marks one with Boss): the nearest within 90 studs,
+	-- since Mission 4 (2026-12-17) has three at once
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local boss, nearest = nil, 90
 	for _, model in ctx.enemies:GetChildren() do
-		if model:GetAttribute("Boss") or model.Name == "Crystal Guardian" then
-			boss = model
-			break
+		local part = model.PrimaryPart
+		if root and part and (model:GetAttribute("Boss") or model.Name == "Crystal Guardian") then
+			local d = (part.Position - root.Position).Magnitude
+			if d < nearest then
+				boss, nearest = model, d
+			end
 		end
 	end
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local bossPart = boss and boss.PrimaryPart
 	local show = false
-	if bossPart and root and (bossPart.Position - root.Position).Magnitude < 90 then
+	if boss then
 		show = true
 		refs.bossTitle.Text = boss.Name
 		local maxHp = boss:GetAttribute("MaxHP") or 1

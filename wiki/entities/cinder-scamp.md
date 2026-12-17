@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Cinder Scamp, CinderScamp, Cinder Brute, CinderBrute, Inferno minions]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Cinder Scamp (and the Cinder Brute)
@@ -34,6 +34,8 @@ Code: `Types.CinderScamp` and `Types.CinderBrute` in `EnemyService.luau`, `Brain
 
 It closes in until it is 5 studs from its player (the Brute 8). **Motion**: a bouncing trot, its tail flicking from side to side, its chest core and flames brightening as it exerts itself; flames dance on its crest and tail tip and embers rise off its chest.
 
+**In Mission 4** (since 2026-12-17): on the snowfield, in the caldera wing and guarding the second key with the Djinn ([[mission-4-map]]); the Cinder Brute in the hub and the caldera.
+
 ## Decisions
 
 - **2026-12-16 — Two attacks each, one at range and one up close.** *Why:* the owner: "smaller enemies can have 2 attacks"; a thrower that also bites keeps a player moving at any distance. *Instead of:* a melee-only swarm.
@@ -41,4 +43,4 @@ It closes in until it is 5 studs from its player (the Brute 8). **Motion**: a bo
 
 ## Related
 
-[[tower-enemies]] · [[pyroclastic-djinn]] · [[endless-tower]] · [[enemy-behavior]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[tower-enemies]] · [[pyroclastic-djinn]] · [[endless-tower]] · [[enemy-behavior]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

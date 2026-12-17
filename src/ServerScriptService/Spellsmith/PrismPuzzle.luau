@@ -9,6 +9,13 @@
 -- direction), Prisms (models with a part Crystal, a prompt, and attributes Turn 0..3 and Tint), Receiver (a part on
 -- the door: the beam must reach it), Seal (a model whose Wall blocks the doorway; its other parts fade when it breaks)
 -- and Tablet (a stone with a prompt that explains the puzzle).
+--
+-- Mission 4's Lava Sluices (since 2026-12-17, wiki/entities/mission-4-map.md) are the same puzzle in other clothes, in
+-- Map.Mission4.SluicePuzzle: the folder's BeamStyle "lava" draws the beam as a stream of lava along the floor (BeamDrop:
+-- how far under the traced line it lies; BeamWidth: how wide), its turners are stone sluice gates (still parts named
+-- Crystal; only glass ones change their look when lit, the rest light their PointLight), and a Seal with the Melt
+-- attribute melts down into the floor, breathing out its Steam, instead of bursting. HintText and SolvedText on the
+-- folder are the tablet's lines.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
@@ -40,10 +47,43 @@ local function crystalCFrame(prism)
 	return CFrame.lookAt(base, base + line) -- the plate's long side (Z) along the mirror's line
 end
 
+local LAVA = Color3.fromRGB(255, 118, 34)
+local CRUST = Color3.fromRGB(70, 30, 18)
+
+local function plain(name, size, cf, color, material)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = material
+	p.Color = color
+	p.Size = size
+	p.CFrame = cf
+	p.Parent = state.beams
+	return p
+end
+
+-- A stream of lava from a to b along the floor: a glowing body in a dark crust, overlapping at its ends so the turns
+-- join, a light over it.
+local function lavaPart(a, b, length)
+	local folder = state.folder
+	local drop = Vector3.new(0, folder:GetAttribute("BeamDrop") or 0, 0)
+	local w = folder:GetAttribute("BeamWidth") or 3
+	local cf = CFrame.lookAt((a - drop):Lerp(b - drop, 0.5), b - drop)
+	plain("Crust", Vector3.new(w + 1.4, 0.3, length + w + 1.4), cf * CFrame.new(0, -0.08, 0), CRUST, Enum.Material.CrackedLava)
+	local lava = plain("Beam", Vector3.new(w, 0.4, length + w), cf, LAVA, Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = LAVA, math.min(28, 10 + length * 0.25), 1.4, false
+	light.Parent = lava
+	return lava
+end
+
 local function beamPart(a, b, color, width)
 	local length = (b - a).Magnitude
 	if length < 0.05 then
 		return
+	end
+	if state.folder:GetAttribute("BeamStyle") == "lava" then
+		return lavaPart(a, b, length)
 	end
 	local p = Instance.new("Part")
 	p.Name = "Beam"
@@ -128,7 +168,7 @@ local function glowPrisms(lit)
 	for _, prism in state.folder.Prisms:GetChildren() do
 		local crystal = prism:FindFirstChild("Crystal")
 		local light = crystal and crystal:FindFirstChildWhichIsA("PointLight")
-		if crystal then
+		if crystal and crystal.Material == Enum.Material.Glass then -- a prism brightens; a sluice gate only lights up
 			crystal.Transparency = lit[prism] and 0.05 or 0.3
 		end
 		if light then
@@ -142,16 +182,26 @@ local function breakSeal(animate)
 	if not seal then
 		return
 	end
+	local melt = seal:GetAttribute("Melt") -- ice: it sinks into the floor as it fades, and steams
 	for _, d in seal:GetDescendants() do
 		if d:IsA("BasePart") then
 			if d.Name == "Wall" then
 				d.CanCollide, d.CanQuery = false, false
+			elseif animate and melt then
+				local size = d.Size
+				TweenService:Create(d, TweenInfo.new(2.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1, Size = Vector3.new(size.X * 1.05, size.Y * 0.06, size.Z * 1.05), CFrame = d.CFrame * CFrame.new(0, -size.Y * 0.47, 0),
+				}):Play()
 			elseif animate then
 				TweenService:Create(d, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					Transparency = 1, Size = d.Size * 1.4,
 				}):Play()
 			else
 				d.Transparency = 1
+			end
+		elseif d:IsA("ParticleEmitter") and d.Name == "Steam" then
+			if animate then
+				d:Emit(70)
 			end
 		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 			d.Enabled = false
@@ -169,13 +219,17 @@ local function closeSeal()
 			if d.Name == "Wall" then
 				d.CanCollide, d.CanQuery = true, true
 			else
-				local size, alpha = d:GetAttribute("BaseSize"), d:GetAttribute("BaseAlpha")
+				local size, alpha, at = d:GetAttribute("BaseSize"), d:GetAttribute("BaseAlpha"), d:GetAttribute("BaseCFrame")
 				if size == nil then
 					d:SetAttribute("BaseSize", d.Size)
 					d:SetAttribute("BaseAlpha", d.Transparency)
-					size, alpha = d.Size, d.Transparency
+					d:SetAttribute("BaseCFrame", d.CFrame)
+					size, alpha, at = d.Size, d.Transparency, d.CFrame
 				end
 				d.Size, d.Transparency = size, alpha
+				if at then -- a melted seal sank: it stands up again
+					d.CFrame = at
+				end
 			end
 		elseif d:IsA("PointLight") or d:IsA("ParticleEmitter") then
 			d.Enabled = true
@@ -265,8 +319,8 @@ function Puzzle.wire(folder, allowed, onSolved, notify)
 		read.Triggered:Connect(function(player)
 			if allowed(player) then
 				notify(player, if state and state.solved
-					then "The Prism Seal is broken: the Crystal Caverns lie open to the east."
-					else "\"Turn the three prisms (E) and carry the grotto's light to the sealed cavern door.\"")
+					then folder:GetAttribute("SolvedText") or "The Prism Seal is broken: the Crystal Caverns lie open to the east."
+					else folder:GetAttribute("HintText") or "\"Turn the three prisms (E) and carry the grotto's light to the sealed cavern door.\"")
 			end
 		end)
 	end

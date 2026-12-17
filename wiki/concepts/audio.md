@@ -2,7 +2,7 @@
 type: concept
 tags: [effects, workflow]
 aliases: [Audio, Sound effects, SFX, Music, Sound sheet, fal.ai audio, Sheet 4, Sheet 5, Sheet 6, ElevenLabs, Coin sounds, Gate sounds]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Audio
@@ -95,12 +95,13 @@ Code: `MusicController.luau`, called every frame from `init.client.luau`. All th
 | mission1 | Mission 1 (z < −40, past the gate wall), and a mission with no track of its own | 106.8 s | Bright woodland journey (since 2026-12-13): pizzicato and marimba, flute and recorder, acoustic guitar, hand drums, horn calls, chimes; major key, about 110 BPM |
 | mission2 | Mission 2, the Whispering Mire (since 2026-12-13) | 108.6 s | Mysterious twilight swamp: marimba and kalimba over a slow groove, bass clarinet and bassoon, muted trumpet, guiro and woodblock, celesta, airy pads; minor key, mischievous, about 90 BPM |
 | mission3 | Mission 3, the Crystal Spore Grotto (since 2026-12-13) | 110.9 s | Awe-filled crystal cavern: celesta and glass harmonica arpeggios, harp, warm synth pads and low cello, distant taiko and frame drums, a noble horn theme; minor key, about 100 BPM |
+| mission4 | Mission 4, the Frostfire Necropolis (since 2026-12-17) | 111.3 s | Epic frozen necropolis: icy celesta and glass bells, airy pads and low tremolo strings, deep taiko and timpani, a heroic brass theme answered by a dark cello motif, crackling fiery percussion; minor key, about 100 BPM |
 
 - On a run the player's `Mission` attribute picks the track (`mission` and its id; Mission 1's if a mission has none). Outside a run the lobby's track plays wherever the player is, the [[endless-tower]] included, all the way north (since 2026-12-15; until then a position north of z −1,500 played Mission 1's, for the first Mission 1 north of the lobby, deleted on 2026-12-11). Each plays looped at volume 0.3, and they crossfade over 2.5 s. A track that fades out pauses, and resumes where it was.
 - Once missions are their own places, each place plays its own track ([[level-structure]]).
 - `tools/audio/music_loop.py`, run in headless Blender (its `aud` module reads m4a and writes Ogg, so no ffmpeg is needed), cuts the track before its closing fade, crossfades its last 3 s into its start (equal power) so the loop wraps without a gap, levels it to about −18 dBFS RMS and writes Ogg Vorbis at 160 kbps.
 - fal.ai made two takes of each track: 90 s for the lobby (take 2 in the game: take 1 drops to near silence, −43 dB, for a few seconds), 120 s for each mission (take 1 of each in the game since 2026-12-13, the steadier by level profile; the other takes are in the git-ignored `assets/audio/music/` as `<name>_2.ogg`, and Mission 1's first track in `music/raw/old/`). The choices were made from level profiles, not by ear.
-- Ids (`AudioAssets.music`, written by `tools/audio/build_audio_module.py` from `uploaded.json`): lobby `rbxassetid://140723515476775`, mission1 `rbxassetid://90540434538124` (`rbxassetid://95412653232070` until 2026-12-13), mission2 `rbxassetid://106191524329346`, mission3 `rbxassetid://90515650574967`.
+- Ids (`AudioAssets.music`, written by `tools/audio/build_audio_module.py` from `uploaded.json`): lobby `rbxassetid://140723515476775`, mission1 `rbxassetid://90540434538124` (`rbxassetid://95412653232070` until 2026-12-13), mission2 `rbxassetid://106191524329346`, mission3 `rbxassetid://90515650574967`, mission4 `rbxassetid://88703414674762` (take 1 of two, both at −18 dB; take 2 is `music/mission4_2.ogg`; chosen unheard, so the owner may swap it by ear).
 
 **Uploaded audio**
 

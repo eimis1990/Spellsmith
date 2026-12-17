@@ -84,6 +84,18 @@ WALLPAPERS = {
                            "wooden mine tower, on the right deep purple caverns full of glowing crystals. Spores and "
                            "sparkles drifting in the air, teal and violet light. Mysterious and exciting. No people or "
                            "other figures."),
+    # Mission 4 (2026-12-17, its first): the Frostfire Necropolis, from above the camp's gate north over the snowfield and
+    # the citadel to the Lich's sanctum
+    "wallpaper_mission4": ("refs/mission4.jpg",
+                           "a frozen mountain necropolis at night under a sky of shimmering green aurora curtains and "
+                           "stars: a snowy field with blue pines and a wooden palisade gate in front, a long path up "
+                           "stone stairs to a walled citadel courtyard of pale icy stone with blue-roofed corner towers "
+                           "and a glowing ice crystal fountain, behind it a dark gate glowing with green soulfire and "
+                           "a round sanctum crater on the mountain top; on the left a glacier with a frozen lake and "
+                           "ice crystals, on the right a black volcanic caldera with rivers of glowing orange lava, "
+                           "and a misty graveyard with tombstones in the corner. Snow and embers drifting in the air, "
+                           "cold teal and warm orange light. Epic and mysterious. No people, characters or figures "
+                           "anywhere."),
     "wallpaper_arena": ("refs/arena.jpg",
                         "a magical battle arena at night under a purple starry sky: a square white stone tournament "
                         "stage with four tall pointed spires and a glowing magic circle, inside a great ring of "

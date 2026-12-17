@@ -132,6 +132,7 @@ local Images = {
 	wallpaper_mission1 = { id = "rbxassetid://82106156402064", w = 1024, h = 576 },
 	wallpaper_mission2 = { id = "rbxassetid://120859881919962", w = 1024, h = 576 },
 	wallpaper_mission3 = { id = "rbxassetid://112423199702572", w = 1024, h = 576 },
+	wallpaper_mission4 = { id = "rbxassetid://101052520502378", w = 1024, h = 576 },
 }
 
 -- Spell Forge preview art, one per Element|Behavior|Modifier.

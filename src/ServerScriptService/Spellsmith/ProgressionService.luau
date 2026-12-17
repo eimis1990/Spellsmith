@@ -785,8 +785,9 @@ function Progression.onDefeat(player, enemy)
 	-- as much more as it was stronger (its strength: TowerStages.strength)
 	local strength = enemy.strength or 1
 	Progression.earn(player, (enemy.def.coins or 0) * strength, (enemy.def.xp or 0) * strength, enemy.root.Position)
-	-- a tower enemy (one with an owner) pays essence too, a summons none (since 2026-12-16: Config.Essence)
-	if enemy.ownerId and not enemy.minion then
+	-- every enemy pays essence too, a summons none (since 2026-12-16 in the tower; since 2026-12-17 in missions as well:
+	-- Config.Essence)
+	if not enemy.minion and not enemy.def.dummy then
 		Progression.addEssence(player, Config.enemyEssence(enemy.def, strength), enemy.root.Position)
 	end
 	Progression.funnel(player, "firstKill")
@@ -976,28 +977,35 @@ function Progression.buy(player, kind, id)
 	changed(player, data)
 end
 
--- A treasure chest opened (Mission 3's Reward Vault): pays its coins; they pop at pos and fly to the purse.
-function Progression.treasure(player, coins, pos)
+-- A treasure chest opened (a Reward Vault's hoard): pays its coins, which pop at pos and fly to the purse, and its
+-- essence (since 2026-12-17).
+function Progression.treasure(player, coins, pos, essence)
 	local data = store[player]
-	if not data or coins <= 0 then
+	if not data or (coins <= 0 and (essence or 0) <= 0) then
 		return
 	end
-	Progression.earn(player, coins, 0, pos)
+	if coins > 0 then
+		Progression.earn(player, coins, 0, pos)
+	end
+	Progression.addEssence(player, essence or 0, pos and pos + Vector3.new(0, 1.5, 0))
 	changed(player, data)
 end
 
--- A mission's goal was reached. Pays the completion bonus and returns it, and whether this was the first time.
+-- A mission's goal was reached. Pays the completion bonus, coins and (since 2026-12-17) essence, and returns the coins,
+-- whether this was the first time, and the essence.
 function Progression.completeMission(player, id)
 	local data = store[player]
 	local mission = Config.Missions[id]
 	if not data or not mission then
-		return 0, false
+		return 0, false, 0
 	end
 	local key = tostring(id)
 	local first = (data.missions[key] or 0) == 0
 	local bonus = first and mission.firstBonus or mission.bonus
+	local essence = (first and mission.firstEssence or mission.essence) or 0
 	data.missions[key] = (data.missions[key] or 0) + 1
 	bonus = Progression.earn(player, bonus, 0) -- multiplied like every coin earned in play
+	Progression.addEssence(player, essence) -- never multiplied (Config.Essence)
 	if Progression.onEvent then
 		Progression.onEvent(player, "mission", 1)
 	end
@@ -1005,7 +1013,7 @@ function Progression.completeMission(player, id)
 		data.guideM1 = "done" -- Mission 1 cleared: its first-run guide is over (Tutorial.luau)
 	end
 	changed(player, data)
-	return bonus, first
+	return bonus, first, essence
 end
 
 -- The contextual introductions (Tutorial.luau on the client): which ones a player has had is saved, so each comes
@@ -1513,7 +1521,7 @@ function Progression.enchant(player, slot)
 	end
 	local coins, essence = Config.enchantCost(level + 1)
 	if data.essence < essence then
-		return refuse(string.format("You need %s more essence. It drops in the Endless Tower", number(essence - data.essence)))
+		return refuse(string.format("You need %s more essence. It drops in the Endless Tower and in missions", number(essence - data.essence)))
 	elseif data.coins < coins then
 		return refuse(string.format("You need %s more coins", number(coins - data.coins)))
 	end

@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Pyroclastic Djinn, PyroclasticDjinn, Djinn, Inferno boss, stage 40 boss]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Pyroclastic Djinn
@@ -38,12 +38,15 @@ Code: `Types.PyroclasticDjinn` in `EnemyService.luau`, `Brains.PyroclasticDjinn`
 
 **Motion**: slow, heavy strides; the flame wings beat slowly (spread wide for its big moments, folded in its crouch); its heart of lava pulses; tall flames burn on its crown and wing tips; embers rise off its body and its left hand. The staff follows its right hand through every pose.
 
+**In Mission 4** (since 2026-12-17, [[mission-4-map]]): in its lava-ringed circle before the step temple in the forge at the top of the caldera wing, with two Cinder Scamps, it guards the second Golden Key, at strength 0.65 (2,210 health, its hits 0.65 ×, 13 essence) from its marker's `Strength`. Its fall does not complete the run (the mission's boss is the Lich).
+
 ## Decisions
 
 - **2026-12-16 — The boss of stage 40, the Inferno's.** *Why:* the owner: six bosses, one every ten stages, make sixty stages; fire first after the Grotto, ice at 50, the Lich last. *Instead of:* a boss order by element wheel.
 - **2026-12-16 — It holds the Jeweled Crescent, enlarged.** *Why:* the owner's idea ("djin could have Jeveled staff"); the staff's orange crescent matches its fire, and its own effects come with it, grown more gently than the staff (scale ^ 0.6) so they do not swamp it. *Instead of:* a lava staff modelled for it.
 - **2026-12-16 — Ranged first, not all on the ground.** *Why:* the owner wants bosses that "fire different kind of attacks like a blast, or arrow": fireballs from the staff, meteors from the sky and waves along the ground, the slam only up close. *Instead of:* the earlier bosses' ground circles and lines alone.
+- **2026-12-17 — Mission 4's second key guardian, at strength 0.65.** *Why:* as the Titan's: a wing ends in a fight shorter than the final one. *Instead of:* its full 3,400.
 
 ## Related
 
-[[tower-enemies]] · [[cinder-scamp]] · [[endless-tower]] · [[enemy-behavior]] · [[wizard-staffs]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[tower-enemies]] · [[cinder-scamp]] · [[endless-tower]] · [[enemy-behavior]] · [[wizard-staffs]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

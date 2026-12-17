@@ -24,6 +24,11 @@ local M2 = Vector3.new(6000, 0, -3000)
 -- the marsh to z 80, the courtyard (floor 8) to z -72 with the Runic Gate, the arena (floor 16) round (0, -188), the
 -- quarry west of x -192, the caverns east of x 96.
 local M3 = Vector3.new(9000, 0, -3000)
+-- Mission 4, the Frostfire Necropolis (studio/build_mission4.luau), from M4 = (12000, 0, -3000): the camp at z 296..408,
+-- the snowfield to z 152, the citadel hub (floor 8) to z -72 with the Soulreaver's Gate, the sanctum (floor 24) round
+-- (0, -212), the glacier wing west of x -152 with the Titan's throne (20) north of it, the caldera east of x 152 with
+-- the Djinn's forge (20), the necropolis south-east, its Frozen Crypt's ice door at (344, 292).
+local M4 = Vector3.new(12000, 0, -3000)
 local SHOTS = {
 	[1] = {
 		{ 3.6, M1 + Vector3.new(4, 18, 42), M1 + Vector3.new(0, 10, -32), M1 + Vector3.new(-6, 22, 6), M1 + Vector3.new(0, 8, -48), "MISSION 1", "name" },
@@ -40,6 +45,11 @@ local SHOTS = {
 		{ 3.8, M3 + Vector3.new(-110, 80, 250), M3 + Vector3.new(-250, 8, 110), M3 + Vector3.new(150, 84, 110), M3 + Vector3.new(250, 6, -90), "Find three Golden Keys: in the marsh, the quarry and the crystal caverns", nil },
 		{ 3.8, M3 + Vector3.new(0, 44, 40), M3 + Vector3.new(0, 22, -180), M3 + Vector3.new(0, 52, -80), M3 + Vector3.new(0, 24, -196), "THE GROTTO'S HEART", "objective" },
 	},
+	[4] = {
+		{ 3.6, M4 + Vector3.new(8, 18, 404), M4 + Vector3.new(0, 8, 300), M4 + Vector3.new(-6, 30, 330), M4 + Vector3.new(0, 12, 160), "MISSION 4", "name" },
+		{ 3.8, M4 + Vector3.new(-150, 110, 210), M4 + Vector3.new(-300, 12, -60), M4 + Vector3.new(150, 110, 210), M4 + Vector3.new(300, 12, -60), "Find three Golden Keys: the Titan's throne, the Djinn's forge and the frozen crypt", nil },
+		{ 3.8, M4 + Vector3.new(0, 60, 10), M4 + Vector3.new(0, 26, -212), M4 + Vector3.new(0, 72, -100), M4 + Vector3.new(0, 28, -224), "THE SOULREAVER'S SANCTUM", "objective" },
+	},
 }
 
 local GATE_OPEN_SHOTS = {
@@ -54,6 +64,10 @@ local GATE_OPEN_SHOTS = {
 	[3] = {
 		{ 1.95, M3 + Vector3.new(-14, 16, -46), M3 + Vector3.new(0, 18, -72), M3 + Vector3.new(0, 17, -54), M3 + Vector3.new(0, 17, -76), "ANCIENT RUNIC GATE", "The Threefold Seal Breaks!", 42 },
 		{ 1.75, M3 + Vector3.new(0, 15, -62), M3 + Vector3.new(0, 24, -190), M3 + Vector3.new(6, 24, -100), M3 + Vector3.new(0, 26, -196), "THE BEHEMOTH'S ARENA", "Climb the stairs, if you dare", 30 },
+	},
+	[4] = {
+		{ 1.95, M4 + Vector3.new(-14, 16, -46), M4 + Vector3.new(0, 18, -72), M4 + Vector3.new(0, 17, -54), M4 + Vector3.new(0, 17, -76), "SOULREAVER'S GATE", "The Threefold Seal Breaks!", 42 },
+		{ 1.75, M4 + Vector3.new(0, 15, -62), M4 + Vector3.new(0, 30, -212), M4 + Vector3.new(6, 30, -104), M4 + Vector3.new(0, 32, -220), "THE LICH'S SANCTUM", "Climb the stairs, if you dare", 30 },
 	},
 }
 
@@ -75,17 +89,26 @@ local GATE_SEAL_SHOTS = {
 		{ 2.4, M3 + Vector3.new(16, 22, -160), M3 + Vector3.new(0, 36, -198), M3 + Vector3.new(10, 21, -166), M3 + Vector3.new(0, 39, -198), "CRYSTALLINE SPORE BEHEMOTH", "Colossus of the Crystal Spore Grotto", 40 },
 		{ 2.7, M3 + Vector3.new(-50, 36, -148), M3 + Vector3.new(0, 18, -198), M3 + Vector3.new(-34, 30, -132), M3 + Vector3.new(0, 16, -198), "Shatter its crystal heart!", nil },
 	},
+	-- the Lich's reveal (since 2026-12-17): a push in on it in its circle as it roars (BOSS_CUE)
+	[4] = {
+		{ 2.1, M4 + Vector3.new(10, 18, -98), M4 + Vector3.new(0, 15, -72), M4 + Vector3.new(-8, 20, -94), M4 + Vector3.new(0, 14, -72), "NO ESCAPE", "The Sanctum Gate Seals Shut!", 42 },
+		{ 3.2, M4 + Vector3.new(14, 30, -176), M4 + Vector3.new(0, 33, -224), M4 + Vector3.new(4, 33, -194), M4 + Vector3.new(0, 35, -224), "SOULREAVER LICH", "Master of the Frostfire Necropolis", 44 },
+	},
 }
 
 -- A mission whose seal cinematic ends on its boss: the shot the boss roars in, and how long into it. Mission 3's
 -- awakening is the server's: its cues only shake the camera with the roar and the slam.
-local BOSS_CUE = { [2] = { shot = 2, delay = 0.45 } }
+local BOSS_CUE = { [2] = { shot = 2, delay = 0.45 }, [4] = { shot = 2, delay = 0.45 } }
 local SEAL_SHAKES = { [3] = { { shot = 3, delay = 0.45, shake = 1.6 }, { shot = 4, delay = 0.75, shake = 2.6 } } }
 
 -- Mission 3's Prism Seal breaking (prismSolved): the camera on the caverns' door as the light strikes it.
 local PRISM_SHOTS = {
 	[3] = {
 		{ 2.6, M3 + Vector3.new(36, 20, -6), M3 + Vector3.new(94, 13, -28), M3 + Vector3.new(62, 16, -16), M3 + Vector3.new(94, 13, -28), "THE PRISM SEAL BREAKS", "The Crystal Caverns lie open", 40 },
+	},
+	-- Mission 4's Lava Sluices (since 2026-12-17): the camera on the crypt's ice door as the lava melts it
+	[4] = {
+		{ 3.0, M4 + Vector3.new(298, 16, 268), M4 + Vector3.new(344, 6, 292), M4 + Vector3.new(316, 11, 280), M4 + Vector3.new(344, 6, 292), "THE ICE DOOR MELTS", "The Frozen Crypt lies open", 40 },
 	},
 }
 

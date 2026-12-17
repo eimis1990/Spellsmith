@@ -737,7 +737,7 @@ local function build()
 		ctx.openCoinStore()
 	end)
 	purses.essence.frame.Activated:Connect(function()
-		ctx.toast("Essence drops from enemies in the Endless Tower. Enchanting needs it.", Color3.fromRGB(236, 200, 255))
+		ctx.toast("Essence drops from enemies in the Endless Tower and in missions. Enchanting needs it.", Color3.fromRGB(236, 200, 255))
 	end)
 	buildGear(body)
 	-- the Enchant and Stats pages

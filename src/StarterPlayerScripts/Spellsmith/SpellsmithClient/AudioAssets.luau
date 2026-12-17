@@ -176,5 +176,6 @@ return {
 		mission1 = "rbxassetid://90540434538124",
 		mission2 = "rbxassetid://106191524329346",
 		mission3 = "rbxassetid://90515650574967",
+		mission4 = "rbxassetid://88703414674762",
 	},
 }

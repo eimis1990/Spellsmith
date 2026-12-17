@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Soulreaver Lich, SoulreaverLich, Lich, Crypt boss, stage 60 boss, last boss, Crypt Wraith, CryptWraith]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Soulreaver Lich (and the Crypt Wraith)
@@ -42,13 +42,16 @@ Code: `Types.SoulreaverLich` and `Types.CryptWraith` in `EnemyService.luau`, `Br
 
 **Motion**: it floats a little off the floor, bobbing slowly; its robe trails behind as it drifts and ripples; its lanterns swing from their hooks and flicker; green wisps rise from its hem and its horns; its eyes and ribs blaze when it casts.
 
+**In Mission 4** (since 2026-12-17, [[mission-4-map]]): the mission's goal, at strength 1 (5,600 health): its fall completes the run (`Config.Missions[4].boss`). It waits asleep in its circle in the sanctum (its marker's `Asleep`) until the gate seals behind a player; the seal's cinematic pushes in on it as the server wakes it with a roar (`roarColor`, soul green: a green shock ring) and the client poses the roar with a green burst; it holds still until the camera is back with the player, and attacks from then on. After a wipe it sleeps again in its circle. Its summoned wraiths vanish when it falls; a boss pays 20 essence.
+
 ## Decisions
 
 - **2026-12-16 — The last boss, of stage 60.** *Why:* the owner's six bosses ("then last boss could just shoot epic green fire bals"); the Crypt closes the tower's first lap. Recorded on [[endless-tower]].
 - **2026-12-16 — Epic green fireballs as its signature.** *Why:* the owner asked for exactly that; it gathers in its hands first (the swelling orb), so a player sees it coming, and its landing is the tower's biggest. *Instead of:* the scythe of the concept art, which the model does not hold.
 - **2026-12-16 — The Crypt Wraith is the Lich at a third, not a seventh model.** *Why:* the concept sheet's Crypt Skitterer came without a model; a lesser lich in the same robe reads as its servant. *Instead of:* a Mission enemy in the Crypt.
 - **2026-12-16 — The orb a deeper green, its burst lighter.** The swelling ball and the flying orb are a deep green (50, 215, 110) more see-through, their flames' hearts pale green, and a big burst's flames add up less. *Why:* in the first playtest the orb read as a white disc and its landing whited out the screen: a large bright Neon ball and many near-white flame tongues bloom to white; the owner asked for green fireballs. *Instead of:* the pale green ball with a white heart.
+- **2026-12-17 — Mission 4's goal, asleep until the seal.** *Why:* the owner wanted the new bosses in Mission 4, and the Lich, the strongest, ends it; asleep, it is in its circle when the cinematic shows it, and does not attack a player the cinematic holds still. *Instead of:* awake from the start of the run, which beamed the player during the cinematic in the first test.
 
 ## Related
 
-[[tower-enemies]] · [[endless-tower]] · [[enemy-behavior]] · [[cinder-scamp]] · [[frost-shardling]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[tower-enemies]] · [[endless-tower]] · [[enemy-behavior]] · [[cinder-scamp]] · [[frost-shardling]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

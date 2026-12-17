@@ -473,7 +473,7 @@ local Types = {
 	},
 	SoulreaverLich = {
 		element = "Shadow",
-		name = "Soulreaver Lich", boss = true, hp = 5600, speed = 6.5, attackRange = 18, attackCd = 2.6,
+		name = "Soulreaver Lich", boss = true, roarColor = Color3.fromRGB(90, 255, 160), hp = 5600, speed = 6.5, attackRange = 18, attackCd = 2.6,
 		aggro = 96, xp = 1000, coins = 420, radius = 5.5, pullable = false, ccMult = 0.25,
 		resist = { Shadow = 0.5, Frost = 0.5 }, -- undead: the grave's cold is its own
 		-- each Soulfire Orb (the huge green fireballs), Reaper's Sweep, each grave of Grasping Graves, each Soul Beam,
@@ -781,8 +781,11 @@ function EnemyService.spawn(typeId, position, opts)
 	if def.boss then
 		model:SetAttribute("Boss", true) -- the HUD's boss bar looks for it
 	end
-	if def.awaken then -- it waits, head bowed and dim, until the gate seals behind a player (EnemyService.awaken)
+	-- it waits, head bowed and dim, until the gate seals behind a player (EnemyService.awaken); since 2026-12-17 a
+	-- mission's marker can put any boss to sleep so (its Asleep attribute: Mission 4's Lich waits in its circle)
+	if def.awaken or opts.asleep then
 		e.dormant = true
+		e.sleeper = true
 		model:SetAttribute("Dormant", true)
 	end
 	if e.ownerId then -- before it is parented, so no other client ever sees it without its owner
@@ -917,7 +920,7 @@ function EnemyService.healBosses()
 			e.enraged = false -- the Overlord's second phase starts again
 			e.phase = 0
 			showHealth(e)
-			if e.def.awaken then -- the Behemoth goes back to sleep at home: the next player through the gate wakes it again
+			if e.sleeper then -- a sleeping boss goes back to sleep at home: the next player through the gate wakes it again
 				e.dormant = true
 				e.provoked = nil
 				e.busyUntil, e.immuneUntil = 0, 0
@@ -1579,7 +1582,7 @@ function EnemyService.wake(e, cinematic)
 	e.model:SetAttribute("Dormant", nil)
 	local now = os.clock()
 	local here = e.root.Position
-	if cinematic then
+	if cinematic and e.def.awaken then
 		local seconds = e.def.awaken
 		action(e, "Awaken", seconds)
 		e.busyUntil = now + seconds + 0.3
@@ -1593,10 +1596,12 @@ function EnemyService.wake(e, cinematic)
 			end)
 		end
 	else
+		-- a short roar in its own colour (def.roarColor); woken by the cinematic, it holds still until the camera is
+		-- back with the player
 		action(e, "Roar", 1.4)
-		e.busyUntil = now + 1.6
-		e.nextAttack = now + 2.2
-		send(e, "awaken", { step = "roar", pos = here, model = e.model })
+		e.busyUntil = now + (cinematic and 3.4 or 1.6)
+		e.nextAttack = now + (cinematic and 4 or 2.2)
+		send(e, "awaken", { step = "roar", pos = here, model = e.model, color = e.def.roarColor })
 	end
 end
 

@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Frost Shardling, FrostShardling, Glacier minion]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Frost Shardling
@@ -31,10 +31,12 @@ Code: `Types.FrostShardling` in `EnemyService.luau`, `Brains.FrostShardling` in 
 
 It closes in until it is 6 studs from its player. **Motion**: a heavy, rolling stride, its tail swaying; frost mist sinks off its shoulders and snow drifts down round it.
 
+**In Mission 4** (since 2026-12-17): on the snowfield, across the glacier wing and guarding the first key with the Titan ([[mission-4-map]]).
+
 ## Decisions
 
 - **2026-12-16 — Its hits slow.** *Why:* it is the Glacier's minion, and the Frost Slime's aura already taught that frost slows ([[status-effects]]); a slow is what makes two minions' claws dangerous. *Instead of:* plain damage.
 
 ## Related
 
-[[tower-enemies]] · [[glacial-titan]] · [[endless-tower]] · [[enemy-behavior]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[tower-enemies]] · [[glacial-titan]] · [[endless-tower]] · [[enemy-behavior]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

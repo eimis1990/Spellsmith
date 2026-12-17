@@ -139,6 +139,13 @@ MUSIC = {
                       "and glass harmonica arpeggios, glittering harp, deep warm synth pads and low cello drones, echoing "
                       "taiko and frame drums in the distance, a noble horn theme, dreamy and majestic, minor key, medium "
                       "tempo around 100 BPM, steady and loopable, instrumental, no vocals"),
+    # Mission 4 (2026-12-17): the Frostfire Necropolis
+    "mission4": (120, "Epic frozen necropolis adventure music for a cartoon magic action game, a snowy mountain where a "
+                      "glacier meets a volcano under a green aurora night, an undead lich's sanctum on the summit: icy "
+                      "celesta and glass bells, airy ethereal pads and low tremolo strings, deep taiko and timpani, a "
+                      "heroic brass theme answered by a dark cello motif, crackling fiery percussion accents, minor key, "
+                      "dramatic but adventurous, medium tempo around 100 BPM, steady and loopable, instrumental, no "
+                      "vocals"),
 }
 MUSIC_SAMPLES = 2  # two takes of each track, so the owner can pick by ear
 

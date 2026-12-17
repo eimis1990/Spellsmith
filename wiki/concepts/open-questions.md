@@ -2,7 +2,7 @@
 type: concept
 tags: [open-question]
 aliases: [Open questions, Undecided, Not verified, Known limitations]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Open questions
@@ -118,6 +118,10 @@ Everything raised but not decided, and everything built but not verified. When o
 | A boss's walk out of its lair | 2026-12-15 | At its speed (the Crystal Guardian 5) a boss takes four or five seconds to walk out of its lair, and stands back in it if no player is near: dramatic or slow? Seen once, in a recording ([[endless-tower]]) |
 | A gate's break on a phone | 2026-12-15 | A stage's unlock breaks its red gate into 96 falling pieces with physics for about three seconds, on the client. Seen on a desktop only; on a weak phone it may hitch ([[endless-tower]]) |
 | The Universal studs on the stage ground, by eye | 2026-12-15 | The Resurface plugin's Universal maps were put on the tower's floors from the plugin's own file; the owner should say whether they are the look meant ([[tower-map]]) |
+| Mission 4's balance | 2026-12-17 | The key guardians at strength 0.65 (the Titan 2,860 health, the Djinn 2,210), the Lich at its full 5,600, 30 enemies from the tower at strength 1, three checkpoints: first guesses, the fights played only at a twentieth of their strength in Studio ([[mission-4-map]]) |
+| Essence from missions, how much | 2026-12-17 | Completion 30/10, 45/15, 60/20 and 80/30 essence (first time, after), vaults 15 and 25, enemies 1 (a boss 20): first guesses beside the tower's rates; watch whether missions or the tower become the place to farm it ([[gear-and-enchanting]], [[missions]]) |
+| Mission 4 on a phone | 2026-12-17 | 28,272 parts (Mission 3: 17,690), the crags filling every gap, map emitters of snow and embers and the client's aurora; streaming should keep the rest out of a phone's memory, but it was seen on a desktop only ([[mission-4-map]]) |
+| Mission 4's music, by ear | 2026-12-17 | Take 1 of two was chosen unheard (both level at −18 dB); take 2 is kept in `assets/audio/music/mission4_2.ogg` ([[audio]]) |
 
 **Not verified**
 

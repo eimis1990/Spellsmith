@@ -12,6 +12,7 @@ local UI = require(script.Parent.UIKit)
 local Loading = require(script.Parent.LoadingScreen)
 local Cutscene = require(script.Parent.Cutscene)
 local PlaceBar = require(script.Parent.PlaceBar)
+local ShopArt = require(script.Parent.ShopArt)
 local T = UI.Theme
 
 local Mission = {}
@@ -27,16 +28,24 @@ local BOSS_GATE_POS = {
 	[1] = Vector3.new(3000, 7, -3212), -- Mission 1 Option B Crystal Zone Gate center
 	[2] = Vector3.new(6000, 23, -3210), -- Mission 2 Tier 3 Iron-Vine Boss Gate center
 	[3] = Vector3.new(9000, 16, -3072), -- Mission 3's Ancient Runic Gate (studio/build_mission3.luau)
+	[4] = Vector3.new(12000, 16, -3072), -- Mission 4's Soulreaver's Gate (studio/build_mission4.luau)
 }
 -- What each mission's gate and boss are called in its toasts.
 local GATE_TOASTS = {
 	[1] = { open = "The Boss Gate is open! Step inside to face the Crystal Guardian!", sealed = "The Boss Gate seals behind you! Defeat the Crystal Guardian!" },
 	[2] = { open = "The Iron-Vine Boss Gate is open! Step onto the Sanctum!", sealed = "The Sanctum Gate seals behind you! Defeat the Mycelium Overlord!" },
 	[3] = { open = "The Ancient Runic Gate is open! Climb to the Behemoth's arena!", sealed = "The Runic Gate seals behind you! Shatter the Behemoth's crystal heart!" },
+	[4] = { open = "The Soulreaver's Gate is open! Climb to the Lich's sanctum!", sealed = "The Sanctum Gate seals behind you! Destroy the Soulreaver Lich!" },
 }
+-- A mission's own lines for its puzzle and its vault (Config: a mission's texts), else Mission 3's.
+local function said(key, default)
+	local mission = Config.Missions[player:GetAttribute("Mission")]
+	return mission and mission.texts and mission.texts[key] or default
+end
 
 local ctx
 local panel, missionName, keySlots -- the mission's bar (PlaceBar), its name label and the key slots under it
+local essenceChip -- the bar's essence counter (since 2026-12-17): { frame, text, bump }
 local shownKeys = 0
 local pendingKeyAnim = {} -- [slotIndex] = true while a collected Golden Key is flying into its slot
 local complete -- the completion view's ScreenGui while it is up
@@ -128,6 +137,25 @@ local function buildPanel()
 	panel, missionName = PlaceBar.new(gui, "", function()
 		ctx.leaveMission()
 	end)
+	-- the essence counter between the name and Leave, as on the tower's bar (since 2026-12-17: missions pay essence)
+	local strip = panel:FindFirstChild("Bar")
+	local leave = strip and strip:FindFirstChild("Leave")
+	if strip and leave then
+		leave.LayoutOrder = 3
+		local chip = UI.new("Frame", { Name = "Essence", LayoutOrder = 2, BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 30) }, strip)
+		UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, chip)
+		local icon = UI.new("ImageLabel", { Name = "Crystal", LayoutOrder = 1, BackgroundTransparency = 1, Image = ShopArt.essence,
+			Size = UDim2.fromOffset(28, 28) }, chip)
+		local text = UI.label({ Name = "Amount", LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 26),
+			Text = UI.number(ctx.state.essence or 0), FontFace = T.Heavy, TextSize = 18, TextColor3 = Color3.fromRGB(104, 36, 160) }, chip, false)
+		local pop = UI.new("UIScale", {}, icon)
+		essenceChip = { frame = icon, text = text, bump = function()
+			pop.Scale = 1.3
+			TweenService:Create(pop, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end }
+	end
 
 	-- the key slots, right-aligned under the bar (2 in Mission 1, 3 in Missions 2 and 3)
 	local holder = UI.new("Frame", {
@@ -250,17 +278,21 @@ local function showComplete(d)
 	local headRule = UI.new("Frame", { Position = UDim2.fromOffset(82, 171), Size = UDim2.fromOffset(396, 2), BackgroundColor3 = RULE_COL, BackgroundTransparency = 0.35 }, window)
 	UI.corner(headRule, 1)
 
+	-- a value is text, or a list of { icon, text } (coins, essence: since 2026-12-17 a mission pays essence too, from its
+	-- enemies and its completion bonus)
 	local rows = {
-		{ "Time", clock(math.floor(d.seconds or 0)), false },
-		{ "Enemies defeated", tostring(d.defeats or 0), false },
-		{ "Coins from enemies", "+" .. UI.number(d.coins or 0), true },
-		{ "Experience", "+" .. UI.number(d.xp or 0) .. " XP", false },
-		{ d.first and "First completion bonus" or "Completion bonus", "+" .. UI.number(d.bonus or 0), true },
+		{ "Time", clock(math.floor(d.seconds or 0)) },
+		{ "Enemies defeated", tostring(d.defeats or 0) },
+		{ "Coins from enemies", { { "coin", "+" .. UI.number(d.coins or 0) } } },
+		{ "Experience", "+" .. UI.number(d.xp or 0) .. " XP" },
+		{ "Essence from enemies", { { "essence", "+" .. UI.number(d.essence or 0) } } },
+		{ d.first and "First completion bonus" or "Completion bonus",
+			{ { "coin", "+" .. UI.number(d.bonus or 0) }, { "essence", "+" .. UI.number(d.essenceBonus or 0) } } },
 	}
 	for i, row in ipairs(rows) do
 		local last = i == #rows
-		local y = last and 322 or (182 + (i - 1) * 34)
-		local rowH = last and 36 or 32
+		local y = last and 324 or (180 + (i - 1) * 28)
+		local rowH = last and 36 or 26
 		if last then
 			-- Warm golden parchment highlight band for the completion bonus
 			local band = UI.new("Frame", {
@@ -286,32 +318,40 @@ local function showComplete(d)
 			TextXAlignment = LEFT,
 		}, window, false)
 
-		if row[3] then
-			-- Coin icon + number (never redundant "coins" text)
+		if type(row[2]) == "table" then
+			-- an icon + number for each (never redundant "coins" text): the coin, the violet essence crystal
 			local valBox = UI.new("Frame", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(312, y),
-				Size = UDim2.fromOffset(170, rowH),
+				Position = UDim2.fromOffset(252, y),
+				Size = UDim2.fromOffset(230, rowH),
 			}, window)
 			local layout = Instance.new("UIListLayout")
 			layout.FillDirection = Enum.FillDirection.Horizontal
 			layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 			layout.VerticalAlignment = Enum.VerticalAlignment.Center
 			layout.Padding = UDim.new(0, 6)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
 			layout.Parent = valBox
-			local coinIcon = UI.image("icon_coin", { Size = UDim2.fromOffset(20, 20), LayoutOrder = 1 }, valBox)
-			coinIcon.ScaleType = Enum.ScaleType.Fit
-			local num = UI.label({
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, rowH),
-				Text = row[2],
-				FontFace = T.Heavy,
-				TextSize = last and 18 or 16,
-				TextColor3 = INK_GOLD,
-				TextXAlignment = RIGHT,
-				LayoutOrder = 2,
-			}, valBox, false)
-			num.LayoutOrder = 2
+			for k, pair in ipairs(row[2]) do
+				local icon
+				if pair[1] == "coin" then
+					icon = UI.image("icon_coin", { Size = UDim2.fromOffset(20, 20), LayoutOrder = k * 2 - 1 }, valBox)
+				else
+					icon = UI.new("ImageLabel", { BackgroundTransparency = 1, Image = ShopArt.essence, Size = UDim2.fromOffset(22, 22),
+						LayoutOrder = k * 2 - 1 }, valBox)
+				end
+				icon.ScaleType = Enum.ScaleType.Fit
+				UI.label({
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, rowH),
+					Text = pair[2] .. (k < #row[2] and "  " or ""),
+					FontFace = T.Heavy,
+					TextSize = last and 18 or 16,
+					TextColor3 = if pair[1] == "coin" then INK_GOLD else Color3.fromRGB(110, 40, 160),
+					TextXAlignment = RIGHT,
+					LayoutOrder = k * 2,
+				}, valBox, false)
+			end
 		else
 			UI.label({
 				Position = UDim2.fromOffset(312, y),
@@ -922,7 +962,7 @@ function handlers.checkpoint(d)
 end
 
 function handlers.prismIntro()
-	ctx.toast("The Prism Seal! Turn the three prisms (E) to carry the light to the sealed cavern door.", T.Lilac)
+	ctx.toast(said("puzzleIntro", "The Prism Seal! Turn the three prisms (E) to carry the light to the sealed cavern door."), T.Lilac)
 end
 
 function handlers.prismSolved(d)
@@ -932,15 +972,16 @@ function handlers.prismSolved(d)
 		ctx.sound("unlock")
 		ctx.sound("shatter")
 		if typeof(d.pos) == "Vector3" then
-			burst3D(d.pos, Color3.fromRGB(190, 130, 255), 5, 28, 0.9)
+			-- the light's lilac, or the steam off Mission 4's melting ice
+			burst3D(d.pos, d.mission == 4 and Color3.fromRGB(220, 240, 255) or Color3.fromRGB(190, 130, 255), 5, 28, 0.9)
 		end
 	end)
 	setControls(true)
-	ctx.toast("The Prism Seal is broken! The Crystal Caverns lie open to the east.", T.Gold)
+	ctx.toast(said("puzzleSolved", "The Prism Seal is broken! The Crystal Caverns lie open to the east."), T.Gold)
 end
 
 function handlers.vaultOpen()
-	ctx.toast("The Behemoth falls! The Reward Vault opens: claim the hoard, then step through the portal.", T.Gold)
+	ctx.toast(said("vaultOpen", "The Behemoth falls! The Reward Vault opens: claim the hoard, then step through the portal."), T.Gold)
 end
 
 function handlers.vaultLooted(d)
@@ -948,7 +989,23 @@ function handlers.vaultLooted(d)
 	if typeof(d.pos) == "Vector3" then
 		burst3D(d.pos + Vector3.new(0, 3, 0), Color3.fromRGB(255, 214, 72), 4, 26, 0.8)
 	end
-	ctx.toast(string.format("The Behemoth's hoard: +%d coins! Step through the portal to finish.", d.coins or 0), T.Gold)
+	local hoard = said("hoard", "The Behemoth's hoard")
+	local essence = (d.essence or 0) > 0 and string.format(" and +%d essence", d.essence) or ""
+	ctx.toast(string.format("%s: +%d coins%s! Step through the portal to finish.", hoard, d.coins or 0, essence), T.Gold)
+end
+
+-- The bar's essence counter (since 2026-12-17): its number follows the player's essence; earned essence flies to it
+-- while the bar shows.
+function Mission.refreshEssence()
+	if essenceChip then
+		essenceChip.text.Text = UI.number(ctx.state.essence or 0)
+	end
+end
+function Mission.essenceTarget()
+	if panel and panel.Parent and panel.Parent.Enabled and essenceChip then
+		return { frame = essenceChip.frame, bump = essenceChip.bump }
+	end
+	return nil
 end
 
 function handlers.keyCollected(d)
@@ -984,7 +1041,7 @@ function handlers.bossGate(d)
 		Cutscene.playGateSeal(mId, setMissionHud, function()
 			ctx.sound("slam")
 			burst3D(gatePos, Color3.fromRGB(214, 52, 128), 3, 22, 0.7)
-		end, mId == 2 and function()
+		end, (mId == 2 or mId == 4) and function()
 			-- the boss roars for the camera: its pose is the client's own (EnemyAnimation reads these attributes), so
 			-- only this player's view of it changes; the server's next action takes over again
 			local enemies = workspace:FindFirstChild("Enemies")
@@ -994,8 +1051,8 @@ function handlers.bossGate(d)
 					model:SetAttribute("Windup", 1.6)
 					model:SetAttribute("ActionStart", workspace:GetServerTimeNow())
 					local root = model.PrimaryPart
-					if root then
-						burst3D(root.Position + Vector3.new(0, 6, 0), Color3.fromRGB(220, 120, 255), 5, 30, 0.9)
+					if root then -- the Overlord's spores violet, the Lich's soulfire green
+						burst3D(root.Position + Vector3.new(0, 6, 0), mId == 4 and Color3.fromRGB(110, 255, 170) or Color3.fromRGB(220, 120, 255), 5, 30, 0.9)
 					end
 				end
 			end

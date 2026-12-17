@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, effects, workflow]
 aliases: [Tower enemies, TowerEnemyModels, TowerEnemyData, stages 31 to 60 enemies, tower_enemies]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Tower enemies
@@ -72,6 +72,8 @@ then `tools/push_src.py`, and `studio/build_mission2_enemies.luau` with `MISSION
 
 **Checked on 2026-12-16** (the Windows PC; saving switched off in the place's copy, test saves restored past stages 34 to 59, the owner's save unwritten): the five rigs and two variants built and looked at in Studio, side by side and close up (matte lava rock and glowing seams, glossy ice and matte fur, bone, iron and cloth; both staffs in the right fist, the Silver Horns' head clear once its sparkle was toned down); in playtests every new kind fought in its stages: the Djinn's volley, meteors, flame waves, slam, summons and, below half health, its Inferno Nova; the Titan's spears, hail, lances, stomp and its slowing frost; the Lich floating, its swelling Soulfire Orb (white at first, a deeper green since), graves, beams, sweep, wraiths; Scamps and Brutes at stage 35, Shardlings with Frost Slimes and a Crawler at 45, Wraiths, a Brute and a Shardling at 55; health at the stage's strength (a Scamp 525 at stage 35, a Shardling 1,037 at 50, the Lich 15,512 at 60). `check_casts.luau`'s "tower:" boss stages (all six), the lap past arena 60, Continue, the jump stone, the gates and Stage 1 pass; no errors from the game's scripts on either side. Not verified: a phone, two players, the numbers' balance with a wizard of the stage's level.
 
+**In Mission 4** (since 2026-12-17): all seven kinds are Mission 4's enemies too, from its markers at strength 1 (the Titan and the Djinn at 0.65); the models are the same `TowerEnemyModels` ([[mission-4-map]]).
+
 ## Decisions
 
 - **2026-12-16 — Materials from the colour map, not Tripo's map.** *Why:* the owner: lava "should have none shiny lava surface with a glowing lava orange"; Tripo's map made the ice metal and the rock half-polished. Rules by colour give matte rock, glossy ice, dry bone, iron chains and dull cloth. *Instead of:* Tripo's roughness and metal, or one roughness for a whole creature.
@@ -81,4 +83,4 @@ then `tools/push_src.py`, and `studio/build_mission2_enemies.luau` with `MISSION
 
 ## Related
 
-[[endless-tower]] · [[tower-map]] · [[mission-2-enemies]] · [[mission-3-enemies]] · [[enemy-behavior]] · [[cinder-scamp]] · [[frost-shardling]] · [[pyroclastic-djinn]] · [[glacial-titan]] · [[soulreaver-lich]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[endless-tower]] · [[tower-map]] · [[mission-2-enemies]] · [[mission-3-enemies]] · [[enemy-behavior]] · [[cinder-scamp]] · [[frost-shardling]] · [[pyroclastic-djinn]] · [[glacial-titan]] · [[soulreaver-lich]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

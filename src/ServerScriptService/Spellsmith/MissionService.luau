@@ -191,12 +191,18 @@ end
 
 local wiredVault = {} -- [ProximityPrompt] = true so the vault's chest is connected once
 
+-- A mission's beam puzzle, played by PrismPuzzle.luau: Mission 3's Prism Seal (PrismPuzzle), Mission 4's Lava Sluices
+-- (SluicePuzzle, since 2026-12-17).
+local function puzzleOf(folder)
+	return folder and (folder:FindFirstChild("PrismPuzzle") or folder:FindFirstChild("SluicePuzzle"))
+end
+
 local function wireMissionInteractables()
 	local folder = activeMissionFolder()
 	if not folder then
 		return
 	end
-	Puzzle.wire(folder:FindFirstChild("PrismPuzzle"), function(player)
+	Puzzle.wire(puzzleOf(folder), function(player)
 		return run ~= nil and inRun[player] == true
 	end, function(pos)
 		Fx:FireAllClients("prismSolved", { pos = pos, mission = activeMission.id })
@@ -213,10 +219,10 @@ local function wireMissionInteractables()
 				return
 			end
 			run.looted[player] = true
-			local coins = activeMission.vaultCoins or 0
+			local coins, essence = activeMission.vaultCoins or 0, activeMission.vaultEssence or 0
 			local at = chest:GetPivot().Position
-			Progression.treasure(player, coins, at + Vector3.new(0, 3, 0))
-			Fx:FireClient(player, "vaultLooted", { coins = coins, pos = at })
+			Progression.treasure(player, coins, at + Vector3.new(0, 3, 0), essence)
+			Fx:FireClient(player, "vaultLooted", { coins = coins, essence = essence, pos = at, mission = activeMission.id })
 		end)
 	end
 	local boxes = folder:FindFirstChild("KeyBoxes")
@@ -353,7 +359,7 @@ local function resetInteractables()
 		end
 	end
 	setBossGate("locked")
-	Puzzle.reset(folder and folder:FindFirstChild("PrismPuzzle"))
+	Puzzle.reset(puzzleOf(folder))
 	setVault(false)
 	showCheckpoints()
 end
@@ -456,7 +462,9 @@ local function startRun()
 		local mId = marker:GetAttribute("MissionId") or 1
 		if kind ~= "Dummy" and mId == activeMission.id then
 			local gk = marker:GetAttribute("GuardKey")
-			Enemy.spawn(kind, marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro"), guardKey = gk })
+			-- a marker's Strength (since 2026-12-17: Mission 4's key guardians) scales the enemy as a tower stage does
+			Enemy.spawn(kind, marker.Position, { yaw = math.rad(marker.Orientation.Y), aggro = marker:GetAttribute("Aggro"), guardKey = gk,
+				strength = marker:GetAttribute("Strength"), asleep = marker:GetAttribute("Asleep") })
 			if gk then
 				guards[gk] = (guards[gk] or 0) + 1
 				guardKinds[gk] = guardKinds[gk] or {}
@@ -586,8 +594,11 @@ function Mission.onDefeat(player, enemy)
 	local stats = run and run.stats[player]
 	if stats then
 		stats.defeats += 1
-		stats.coins += enemy.def.coins or 0
-		stats.xp += enemy.def.xp or 0
+		stats.coins += math.floor((enemy.def.coins or 0) * (enemy.strength or 1) + 0.5)
+		stats.xp += math.floor((enemy.def.xp or 0) * (enemy.strength or 1) + 0.5)
+		if not enemy.minion then -- what Progression.onDefeat paid (since 2026-12-17)
+			stats.essence = (stats.essence or 0) + Config.enemyEssence(enemy.def, enemy.strength or 1)
+		end
 	end
 end
 
@@ -615,10 +626,12 @@ function Mission.onDeath(enemy)
 			end
 		end
 	end
-	if not enemy.def.boss then
+	-- the goal: the boss is down; in a mission that names its boss (Mission 4, since 2026-12-17), that one, for the
+	-- others there guard keys
+	if not enemy.def.boss or (activeMission.boss and enemy.typeId ~= activeMission.boss) then
 		return
 	end
-	run.complete = true -- the goal: the boss is down
+	run.complete = true
 	Enemy.banishMinions() -- immediately dissolve any summoned slimes so they cannot attack during victory/completion
 	Enemy.setPeaceful(true)
 	if run.gateState == "sealed" or run.gateState == "sealing" then
@@ -654,10 +667,11 @@ function Mission.finish(player, finished)
 		return
 	end
 	finished.finished[player] = true
-	local bonus, first = Progression.completeMission(player, activeMission.id)
+	local bonus, first, essenceBonus = Progression.completeMission(player, activeMission.id)
 	Fx:FireClient(player, "missionComplete", {
 		mission = activeMission.id, seconds = os.clock() - stats.started, defeats = stats.defeats,
 		coins = stats.coins, xp = stats.xp, bonus = bonus, first = first,
+		essence = stats.essence or 0, essenceBonus = essenceBonus or 0,
 	})
 end
 
@@ -680,7 +694,7 @@ function Mission.watchPlaces()
 	local vault = folder:FindFirstChild("Vault")
 	local portal = vault and vault:GetAttribute("Open") and vault:FindFirstChild("ExitPortal")
 	local trigger = portal and portal:FindFirstChild("Trigger")
-	local puzzle = folder:FindFirstChild("PrismPuzzle")
+	local puzzle = puzzleOf(folder)
 	for player in pairs(inRun) do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -708,8 +722,9 @@ function Mission.watchPlaces()
 					streamTo(player, back)
 					char:PivotTo(CFrame.new(back + Vector3.new(0, 3, 0)) * root.CFrame.Rotation)
 					root.AssemblyLinearVelocity = Vector3.zero
-					hum:TakeDamage(12)
-					Fx:FireClient(player, "notice", { text = "You tumbled into the crystal chasm!" })
+					-- a catch's own Damage and Notice (since 2026-12-17: Mission 4's ravine and lava), else the chasm's
+					hum:TakeDamage(catch:GetAttribute("Damage") or 12)
+					Fx:FireClient(player, "notice", { text = catch:GetAttribute("Notice") or "You tumbled into the crystal chasm!" })
 				end
 			end
 		end

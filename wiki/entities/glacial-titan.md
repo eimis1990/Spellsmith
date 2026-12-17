@@ -2,7 +2,7 @@
 type: entity
 tags: [enemies, balance, combat]
 aliases: [Glacial Titan, GlacialTitan, Titan, Glacier boss, stage 50 boss]
-updated: 2026-12-16
+updated: 2026-12-17
 reviewed: true
 ---
 # Glacial Titan
@@ -39,12 +39,15 @@ Code: `Types.GlacialTitan` in `EnemyService.luau`, `Brains.GlacialTitan` in `Ene
 
 **Motion**: ponderous strides; frost mist pours off its shoulders and snow falls round its head; frost wreathes its fists; its belt gem and eyes glow cold. The staff follows its right hand through every pose.
 
+**In Mission 4** (since 2026-12-17, [[mission-4-map]]): on its ice dais in the throne at the top of the glacier wing, with two Frost Shardlings, it guards the first Golden Key, at strength 0.65 (2,860 health, its hits 0.65 ×, 13 essence) from its marker's `Strength`. Its fall does not complete the run (the mission's boss is the Lich).
+
 ## Decisions
 
 - **2026-12-16 — The boss of stage 50, the Glacier's.** *Why:* the owner's six bosses, one every ten stages; recorded on [[endless-tower]].
 - **2026-12-16 — It holds the Silver Horns, enlarged.** *Why:* the owner's idea ("titan could have silver horns"); the ice-blue staff belongs to it. Its sparkle grown with the staff hid the staff's head in Studio; the staffs' effects now grow as scale ^ 0.6. *Instead of:* the ice spear of the concept art.
 - **2026-12-16 — Its frost slows.** *Why:* a frost giant's attacks should be felt beyond their damage, and slowing is the game's frost ([[status-effects]]).
+- **2026-12-17 — Mission 4's first key guardian, at strength 0.65.** *Why:* a wing should end in a fight, but not one as long as the final; 0.65 brings it near the Behemoth's 2,400 health. *Instead of:* its full 4,400.
 
 ## Related
 
-[[tower-enemies]] · [[frost-shardling]] · [[endless-tower]] · [[enemy-behavior]] · [[wizard-staffs]] · [[feedback-2026-12-16-tower-to-sixty]]
+[[tower-enemies]] · [[frost-shardling]] · [[endless-tower]] · [[enemy-behavior]] · [[wizard-staffs]] · [[feedback-2026-12-16-tower-to-sixty]] · [[mission-4-map]]

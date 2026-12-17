@@ -800,6 +800,7 @@ Remotes.State.OnClientEvent:Connect(function(snapshot)
 	MetaHUD.layout()
 	ShopDisplays.refresh()
 	TowerController.refresh() -- the gates' colours and Stage 1's runes follow the best stage
+	Mission.refreshEssence() -- the mission bar's essence counter
 end)
 
 -- Once a visit, after the loading screen: today's daily reward when it waits, and a minute later, for a wizard without
@@ -844,13 +845,14 @@ Remotes.Fx.OnClientEvent:Connect(function(kind, data)
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos })
 	elseif kind == "jackpot" then -- a tower stage's first clear: the biggest shower of coins (Rewards.luau)
 		Rewards.earned({ coins = data.amount, xp = data.xp, pos = data.pos, big = true })
-	elseif kind == "essence" then -- essence earned in the tower (since 2026-12-16): { amount, pos, total }; the crystals fly
-		-- to the tower bar's counter
+	elseif kind == "essence" then -- essence earned (the tower since 2026-12-16, missions since 2026-12-17): { amount, pos,
+		-- total }; the crystals fly to the tower bar's counter, or the mission bar's
 		if type(data.total) == "number" then
 			state.essence = data.total
 		end
-		Rewards.essence(data, TowerController.essenceTarget())
+		Rewards.essence(data, TowerController.essenceTarget() or Mission.essenceTarget())
 		TowerController.refreshEssence()
+		Mission.refreshEssence()
 	elseif kind == "enchanted" then -- an enchantment went through: { slot, level, grade } (the Wizard Gear window's forge)
 		WizardWindow.enchanted(data) -- its banner names a new look: no toast over it
 	elseif kind == "reward" then -- a training hit in the tutorial: { coins, xp, pos }

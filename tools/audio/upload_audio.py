@@ -20,7 +20,8 @@ NAMES = {"sfx_sheet.wav": "Spellsmith sound effects", "sfx_sheet3.wav": "Spellsm
          "sfx_sheet4.wav": "Spellsmith SFX sheet 4 (impacts and tiers)", "sfx_sheet5.wav": "Spellsmith SFX sheet 5",
          "sfx_sheet6.wav": "Spellsmith SFX sheet 6 (coins, gates, enchanting)",  # Roblox allows 50 characters
          "lobby.ogg": "Spellsmith lobby music", "mission1.ogg": "Spellsmith Mission 1 music",
-         "mission2.ogg": "Spellsmith Mission 2 music", "mission3.ogg": "Spellsmith Mission 3 music"}
+         "mission2.ogg": "Spellsmith Mission 2 music", "mission3.ogg": "Spellsmith Mission 3 music",
+         "mission4.ogg": "Spellsmith Mission 4 music"}
 
 
 def text_of(reply):

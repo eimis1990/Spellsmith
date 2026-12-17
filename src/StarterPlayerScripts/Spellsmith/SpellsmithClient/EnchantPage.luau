@@ -422,7 +422,7 @@ local function paintPane(slot)
 	if max then
 		pane.hint.Text = "This slot is at its strongest."
 	elseif not ok and haveEssence < essence then
-		pane.hint.Text = "Essence drops from enemies in the Endless Tower."
+		pane.hint.Text = "Essence drops from enemies in the Endless Tower and in missions."
 	elseif not ok and haveCoins < coins then
 		pane.hint.Text = "Coins come from enemies, stages, quests and daily rewards."
 	else

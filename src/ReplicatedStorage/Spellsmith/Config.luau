@@ -233,9 +233,11 @@ local Config = {
 			Staff05 = { Color3.fromRGB(255, 200, 80), Color3.fromRGB(110, 130, 255) }, -- Astral Compass: gold, night blue
 		},
 	},
-	-- Essence (since 2026-12-16): enchanting's currency, earned in the endless tower and never sold. A tower enemy pays
-	-- enemy (a boss boss) times its stage's strength, rounded, at least 1 (summons pay none); a stage's first clear pays
-	-- clear + perStage x the stage, times bossClear on a boss stage.
+	-- Essence (since 2026-12-16): enchanting's currency, earned in play and never sold. Every enemy pays enemy (a boss
+	-- boss) times its strength, rounded, at least 1 (a tower stage's strength; 1 in a mission; summons pay none); a tower
+	-- stage's first clear pays clear + perStage x the stage, times bossClear on a boss stage. Since 2026-12-17 missions pay
+	-- it too: their enemies, their completion (a mission's firstEssence the first time, essence after) and a Reward Vault's
+	-- hoard (vaultEssence).
 	Essence = { enemy = 1, boss = 20, clear = 5, perStage = 1, bossClear = 3 },
 
 	-- A player's stats (wiki/concepts/player-stats.md, since 2026-12-14; Stats.luau works them out on server and client):
@@ -336,6 +338,7 @@ local Config = {
 	LobbyPlace = 83850065815448, -- the experience's start place
 	Missions = {
 		{ id = 1, name = "Forest Path", folder = "Mission1B", keys = 2, keyObjective = "Collect 2 Golden Keys", objective = "Defeat the Crystal Guardian", place = 0, firstBonus = 150, bonus = 50,
+			firstEssence = 30, essence = 10,
 			look = { -- a soft, clear afternoon in a magical wood: the place's lighting until 2026-12-11
 				sky = { -- "Scandinavian Cliff Sky", Creator Store asset 131901020859521
 					Bk = "rbxassetid://112787460200811", Dn = "rbxassetid://81076181399899", Ft = "rbxassetid://124332264322305",
@@ -356,6 +359,7 @@ local Config = {
 			} },
 		-- its map is built by studio/build_mission2.luau since 2026-12-13 (wiki/entities/mission-2-map.md)
 		{ id = 2, name = "Whispering Mire", folder = "Mission2", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Mycelium Overlord", place = 0, firstBonus = 300, bonus = 120,
+			firstEssence = 45, essence = 15,
 			look = { -- a warm sunset over a misty mire, the mushrooms and lamps glowing (since 2026-12-13)
 				sky = { -- "Simple Sunset Sky", Creator Store asset 82796424171704
 					Bk = "rbxassetid://116125630991600", Dn = "rbxassetid://129095827049856", Ft = "rbxassetid://102861865671030",
@@ -375,7 +379,8 @@ local Config = {
 		-- the Reward Vault's chest pays each player once a run, after the boss; chests: what the key chests' wards are
 		-- called when they break
 		{ id = 3, name = "Crystal Spore Grotto", folder = "Mission3", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Crystalline Spore Behemoth", place = 0, firstBonus = 450, bonus = 180,
-			vaultCoins = 100, chests = { "Spore Marsh", "Crawler Quarry", "Crystal Caverns" },
+			vaultCoins = 100, vaultEssence = 15, chests = { "Spore Marsh", "Crawler Quarry", "Crystal Caverns" },
+			firstEssence = 60, essence = 20,
 			look = { -- a bright magical night over a glowing grotto: the Battle Arena's starry sky and light, a lilac haze
 				sky = { -- "Purple Space Sky Galaxy Night Skybox Stars Dark HD", Creator Store asset 138820118883293
 					Bk = "rbxassetid://14543264135", Dn = "rbxassetid://14543358958", Ft = "rbxassetid://14543257810",
@@ -390,6 +395,36 @@ local Config = {
 				},
 				atmosphere = { Density = 0.22, Offset = 0.1, Color = Color3.fromRGB(150, 128, 210), Decay = Color3.fromRGB(84, 64, 146), Glare = 0, Haze = 1.1 },
 				grade = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.2, TintColor = Color3.fromRGB(248, 244, 255) },
+			} },
+		-- since 2026-12-17 (wiki/entities/mission-4-map.md): the Frostfire Necropolis, built by studio/build_mission4.luau
+		-- after Layout B, a citadel hub with wings round it. boss: the kind whose fall completes the run (here the Glacial
+		-- Titan and the Pyroclastic Djinn guard keys, bosses too); texts: the lines of its puzzle, its vault and its hoard
+		{ id = 4, name = "Frostfire Necropolis", folder = "Mission4", keys = 3, keyObjective = "Collect 3 Golden Keys", objective = "Defeat the Soulreaver Lich", place = 0, firstBonus = 650, bonus = 260,
+			boss = "SoulreaverLich",
+			vaultCoins = 150, vaultEssence = 25, chests = { "Titan's Throne", "Djinn's Forge", "Frozen Crypt" },
+			firstEssence = 80, essence = 30,
+			texts = {
+				puzzleIntro = "The Frozen Crypt! Turn the three sluice gates (E) to lead the lava to its door of ice.",
+				puzzleSolved = "The ice door melts! The Frozen Crypt lies open.",
+				vaultOpen = "The Lich is destroyed! The Reward Vault opens: claim the hoard, then step through the portal.",
+				hoard = "The Lich's hoard",
+			},
+			look = { -- a frozen night under a green aurora: Mission 3's starry sky, a cold teal light, and the aurora's
+				-- curtains, which MissionLook draws in the sky round the map (aurora: its centre)
+				sky = { -- "Purple Space Sky Galaxy Night Skybox Stars Dark HD", Creator Store asset 138820118883293
+					Bk = "rbxassetid://14543264135", Dn = "rbxassetid://14543358958", Ft = "rbxassetid://14543257810",
+					Lf = "rbxassetid://14543275895", Rt = "rbxassetid://14543280890", Up = "rbxassetid://14543371676",
+					sun = 0, moon = 10,
+				},
+				lighting = {
+					ClockTime = 0.1, GeographicLatitude = 24, Brightness = 2.8, ExposureCompensation = 0.7,
+					Ambient = Color3.fromRGB(132, 156, 168), OutdoorAmbient = Color3.fromRGB(160, 190, 200),
+					ColorShift_Bottom = Color3.fromRGB(0, 0, 0), ColorShift_Top = Color3.fromRGB(110, 180, 160),
+					EnvironmentDiffuseScale = 0.5, EnvironmentSpecularScale = 0.35, ShadowSoftness = 0.4,
+				},
+				atmosphere = { Density = 0.18, Offset = 0.08, Color = Color3.fromRGB(120, 176, 176), Decay = Color3.fromRGB(56, 112, 122), Glare = 0, Haze = 1.1 },
+				grade = { Brightness = 0.02, Contrast = 0.1, Saturation = 0.15, TintColor = Color3.fromRGB(240, 252, 250) },
+				aurora = { centre = Vector3.new(12000, 0, -3000) },
 			} },
 	},
 

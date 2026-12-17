@@ -20,7 +20,7 @@ sheet3 = json.loads(Path("sheet3_signatures.json").read_text(encoding="utf-8"))
 sheet4 = json.loads(Path("sheet4.json").read_text(encoding="utf-8"))
 sheet5 = json.loads(Path("sheet5.json").read_text(encoding="utf-8"))
 sheet6 = json.loads(Path("sheet6.json").read_text(encoding="utf-8"))
-TRACKS = ("lobby", "mission1", "mission2", "mission3")  # a mission plays its own since 2026-12-13
+TRACKS = ("lobby", "mission1", "mission2", "mission3", "mission4")  # a mission plays its own since 2026-12-13
 music = {name: ids.get(f"{name}.ogg") or re.search(rf'\t\t{name} = "([^"]+)"', old).group(1) for name in TRACKS}
 
 text = "".join([

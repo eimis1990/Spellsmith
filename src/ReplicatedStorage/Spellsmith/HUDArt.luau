@@ -34,6 +34,7 @@ local Art = {
 	minimapMission1B = "rbxassetid://88874377712854",
 	minimapMission2 = "rbxassetid://129380227845992", -- baked 2026-12-13 (the rebuilt map) by tools/ui_art/bake_hud_map.py --region 5680 -3440 6320 -2640, cut to 819 x 1024
 	minimapMission3 = "rbxassetid://140624127161566", -- baked 2026-12-13 by tools/ui_art/bake_hud_map.py --region 8640 -3336 9360 -2584, cut to 980 x 1024
+	minimapMission4 = "rbxassetid://116538039749830", -- baked 2026-12-17 by tools/ui_art/bake_hud_map.py --region 11576 -3368 12424 -2576, 1,696 x 1,584 cut to 1,024 x 956
 	minimapArena = "rbxassetid://87096739898493", -- baked 2026-12-13 (the reworked cover) by tools/ui_art/bake_hud_map.py --region -3256 -256 -2744 256, the ring wall (radius 130) drawn on in lilac with Pillow
 	keyEngraved = "rbxassetid://131730554470722",
 	keyGolden = "rbxassetid://134119527423470",

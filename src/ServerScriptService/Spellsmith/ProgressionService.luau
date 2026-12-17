@@ -1291,7 +1291,8 @@ end
 
 -- An admin's edit of any player in this server (wiki/concepts/admin-menu.md). action: "look" (no change), "give",
 -- "take" or "coins" (set) coins, "level", "shelves" (every level gate), "spells" (every rune and ready spell), "portal"
--- (the tutorial done and a first wand in hand) or "guide" (Mission 1's first-run guide and the hints again). Coins and levels are
+-- (the tutorial done and a first wand in hand), "guide" (Mission 1's first-run guide and the hints again) or "reset" (a
+-- new player's progress, since 2026-12-16; the reply's `reset` tells Main to send them to the spawn). Coins and levels are
 -- clamped to Config.AdminMaxCoins and AdminMaxLevel. With sessionOnly (Studio, which shares the live saves) the
 -- target's session stops saving, as after a failed load; otherwise the edit saves like any progress. Every edit is
 -- logged to the server's output, and a target other than the admin is told. Returns the reply for the admin's menu: a
@@ -1299,7 +1300,8 @@ end
 function Progression.admin(admin, target, action, value, sessionOnly)
 	local data = store[target]
 	local function reply(text)
-		return { text = text, target = target, coins = data and data.coins, level = data and data.level }
+		return { text = text, target = target, coins = data and data.coins, level = data and data.level,
+			rebirths = data and data.rebirths }
 	end
 	if not data then
 		return reply(target.Name .. "'s progress is still loading.")
@@ -1315,7 +1317,7 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		if type(value) ~= "number" or value % 1 ~= 0 or value < 0 then
 			return reply("Enter a whole number of rebirths from 0 up.")
 		end
-	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" and action ~= "guide" then
+	elseif action ~= "shelves" and action ~= "spells" and action ~= "portal" and action ~= "guide" and action ~= "reset" then
 		return reply("Unknown admin action.")
 	end
 
@@ -1345,6 +1347,11 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 		gearChanged(target, data)
 		text = "rebirths " .. before .. " -> " .. data.rebirths
 		told = "An admin set your rebirths to " .. data.rebirths .. "."
+	elseif action == "reset" then -- since 2026-12-16: a new player's progress; Main then sends them back to the spawn
+		local rebirths = data.rebirths
+		Progression.devReset(target, nil, true)
+		text = "reset to a new player (was level " .. level .. ", " .. number(coins) .. " coins, " .. rebirths .. " rebirths)"
+		told = "An admin reset your progress: you start again as a new player."
 	elseif action == "spells" then
 		Progression.unlockAll(target)
 		text, told = "every rune and ready spell owned", "An admin gave you every rune and ready spell."
@@ -1400,15 +1407,19 @@ function Progression.admin(admin, target, action, value, sessionOnly)
 	if target ~= admin then
 		Remotes.Fx:FireClient(target, "notice", { text = told, sound = "equip" })
 	end
-	return reply(target.Name .. ": " .. text .. "." .. note)
+	local answer = reply(target.Name .. ": " .. text .. "." .. note)
+	answer.reset = action == "reset"
+	return answer
 end
 
 ---------------------------------------------------------------- development (Main refuses these outside Studio)
 
 -- Back to a new player's progress, which is saved like any progress ("DEV: reset progress"). With a saved table (the
 -- Market's "devRestore", for migration checks), to that table restored as a join restores it; a test's table is
--- never real progress, so the session stops saving, as after a failed load.
-function Progression.devReset(player, saved)
+-- never real progress, so the session stops saving, as after a failed load. With asNew (the admin menu's "reset",
+-- since 2026-12-16) the bundles go too, so the shop offers them as to a new player, and the funnel's record stays, so
+-- a player reset is never counted as a new one; the purchase ids and the invite records stay in both.
+function Progression.devReset(player, saved, asNew)
 	local data = store[player]
 	if not data then
 		return
@@ -1416,7 +1427,11 @@ function Progression.devReset(player, saved)
 	local new = fresh()
 	restore(new, saved)
 	new.receipts = data.receipts -- the purchases already paid stay paid, whatever the progress becomes
-	new.bundles = data.bundles
+	if asNew then
+		new.funnel = data.funnel
+	else
+		new.bundles = data.bundles
+	end
 	new.invitedBy = data.invitedBy
 	new.referrals = data.referrals
 	for field, value in pairs(new) do

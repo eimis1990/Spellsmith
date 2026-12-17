@@ -480,6 +480,17 @@ local function onPlayer(player)
 	end)
 end
 
+-- The run ends without a fall (the admin menu's reset, since 2026-12-16, before the character is made again): their
+-- enemies go, Stage 1's waiting slimes included, so a player whose best is now 0 gets them anew.
+function Tower.endRun(player)
+	local s = states[player]
+	if s then
+		leaveStage(player, s)
+		s.cleared, s.lap, s.moving, s.lapping = {}, 0, nil, false
+		s.moveToken = (s.moveToken or 0) + 1 -- a move on its way does not land on the new character
+	end
+end
+
 function Tower.start()
 	if Mission.isMissionServer() then
 		return -- the tower is the lobby's: a mission's server runs none of it

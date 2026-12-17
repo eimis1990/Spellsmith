@@ -362,6 +362,22 @@ Remotes.Admin.OnServerEvent:Connect(function(player, action, target, value)
 		reply = { text = "That player is no longer in this server." }
 	else
 		reply = Progression.admin(player, target, action, value, RunService:IsStudio())
+		if reply.reset then
+			-- since 2026-12-16: a reset player starts again as on a first join, at the lobby's spawn with a new character
+			-- (the tutorial's Stage 1 slimes waiting): out of a mission run (on a mission's own server that is the trip
+			-- back to the lobby) or the Battle Arena first, and out of the tower
+			task.spawn(function()
+				if target:GetAttribute("Mission") then
+					Mission.leave(target)
+				elseif target:GetAttribute("Arena") then
+					Arena.leave(target)
+				end
+				if target.Parent == Players and not Mission.isMissionServer() then
+					Tower.endRun(target)
+					target:LoadCharacter()
+				end
+			end)
+		end
 	end
 	Remotes.Fx:FireClient(player, "adminResult", reply)
 end)

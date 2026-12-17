@@ -128,7 +128,7 @@ local Images = {
 	spell_voidlance = { id = "rbxassetid://80068995638829", w = 768, h = 429 },
 	spell_worldbreaker = { id = "rbxassetid://75483635014731", w = 768, h = 429 },
 	wallpaper_arena = { id = "rbxassetid://117431381940789", w = 1024, h = 576 },
-	wallpaper_lobby = { id = "rbxassetid://75806677127069", w = 1024, h = 576 },
+	wallpaper_lobby = { id = "rbxassetid://117071968326962", w = 1024, h = 576 },
 	wallpaper_mission1 = { id = "rbxassetid://82106156402064", w = 1024, h = 576 },
 	wallpaper_mission2 = { id = "rbxassetid://120859881919962", w = 1024, h = 576 },
 	wallpaper_mission3 = { id = "rbxassetid://112423199702572", w = 1024, h = 576 },

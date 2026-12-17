@@ -47,15 +47,19 @@ PAINT = ("Turn this screenshot of a toy-brick game world into polished key art f
          "beautiful cinematic illustration: {what} Rich colours, depth and atmosphere, soft light shafts, glowing "
          "magic sparkles in the air. Wide 16:9. No text, no logo, no user interface, no watermark.")
 WALLPAPERS = {
-    # the lobby since 2026-12-12: from above the training wing, looking north over the spawn to the gate
+    # the lobby since 2026-12-17 (the layout of 2026-12-15): from above the south wall, looking north over the spawn
+    # up the endless tower; 2026-12-12 to 2026-12-17 from above the old training wing
     "wallpaper_lobby": ("refs/lobby.jpg",
-                        "a cosy magic village hub at golden hour, seen from above: four fenced checkered training "
-                        "lawns with a loam lane between them in the foreground, a round loam plaza with a gold star "
-                        "sigil, a little wooden bridge over a sparkling blue stream with a small waterfall, two market "
-                        "stalls with purple and white striped awnings, a weeping willow and an orange maple, and at "
-                        "the back a grand stone gate on a stair dais with a swirling glowing pink portal, purple "
-                        "banners and glowing pink crystals, low cream stone walls with gold caps, tall blocky trees "
-                        "all around. No people, characters or figures anywhere."),
+                        "a cosy walled magic plaza at golden hour under a soft pink and lilac sky: a wide crossroads "
+                        "of warm loam paths on a bright lawn with a glowing gold star sigil in the middle, on the left "
+                        "a grand stone portal gate on a stair dais with a swirling glowing pink portal, purple "
+                        "banners, little lanterns and glowing pink crystals beside a fenced checkered training lawn, "
+                        "on the right two market stalls with purple and white striped awnings against the wall, a "
+                        "weeping willow by a sparkling blue stream crossed by a little wooden bridge, an orange maple "
+                        "at the left edge, low cream stone walls with gold caps, tall blocky trees all around. "
+                        "Beyond the bridge an endless tower of stages rises far into the misty distance: terraced "
+                        "cliffs of grass-topped brown brick with a long shining path of glowing pink magic gates "
+                        "climbing between them, mysterious and inviting. No people, characters or figures anywhere."),
     # Mission 1 since 2026-12-12: the Studio-made Forest Path (Mission1B), from above the Blossom Crossroads
     "wallpaper_mission1": ("refs/mission1.jpg",
                            "an enchanted valley on a bright, adventurous afternoon: a giant pink blossom tree on a "
